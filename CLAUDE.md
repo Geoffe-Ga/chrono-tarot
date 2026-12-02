@@ -1,10 +1,12 @@
 # Claude Code project context: ChronoTarot
 
-ChronoTarot is a watch-only tarot app for watchOS 27: a fast card reference for people reading with a physical deck, and a cryptographically secure draw for people without one. It is a from-scratch rewrite of Wrist Arcana.
+ChronoTarot is a watch-only tarot app for watchOS 26 and later, built with the watchOS 27 SDK: a fast card reference for people reading with a physical deck, and a cryptographically secure draw for people without one. It is a from-scratch rewrite of Wrist Arcana.
 
-The product source of truth is [`docs/spec/chrono-tarot-spec.md`](docs/spec/chrono-tarot-spec.md). Read it before designing anything. Its section 15 lists decisions that are still open; when work depends on one, flag it instead of picking an answer.
+The product source of truth is [`docs/SPEC.md`](docs/SPEC.md). Read it before designing anything.
 
-**Status:** pre-development. The repository holds the lint foundation, the spec, and the imported skills. No app code exists yet.
+Decisions and the reasons for them are in [`docs/adr/`](docs/adr/README.md). A new architectural choice gets a new ADR; a settled one is not reopened without the owner. Section 15 of the spec lists two defaults and the assumptions still to confirm; when work depends on one of those, flag it instead of picking an answer.
+
+**Status:** pre-development. The repository holds the lint foundation, the spec, the ADRs, and the imported skills. No app code exists yet.
 
 ## Non-negotiables
 
@@ -14,6 +16,7 @@ The product source of truth is [`docs/spec/chrono-tarot-spec.md`](docs/spec/chro
 4. **Rewrite, don't port.** Wrist Arcana is the reference for features and flow. Do not copy its code; spec section 2 lists the defects to avoid.
 5. **No shortcuts.** No lint suppressions, no skipped or commented-out tests, no lowered thresholds. Fix the cause.
 6. **A flaky test is worse than no test.** Fix its root cause, decouple what it tests, or delete it with a stated reason. Never retry, quarantine, or skip it to get green. CI has no retries.
+7. **Public-domain art only.** A deck ships only with a provenance record that says where its scans came from and why they may be sold (ADR-0007).
 
 ## Commands
 
@@ -42,7 +45,8 @@ On Linux (including Claude Code cloud sessions) SwiftLint runs inside a pinned S
 
 ```text
 chrono-tarot/
-├── docs/spec/            # the specification
+├── docs/SPEC.md          # the specification
+├── docs/adr/             # decisions and their reasons
 ├── docs/linting.md       # lint standards and their reasons
 ├── scripts/              # check-all, bootstrap, lint runner, pinned-tool installer
 │   └── lint/             # fixtures and self-test for the Swift lint rules
