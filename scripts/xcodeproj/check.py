@@ -11,10 +11,18 @@ What it checks (docs/SPEC.md sections 5, 9.1 and 13.5):
 * The watch app is a single-target watchOS application, watch-only, with
   deployment target watchOS 26.0 (ADR-0001), and links ``AppShell`` from the
   local ChronoTarotKit package.
-* The container is a ``watchapp2-container`` with no sources, which embeds the
-  watch app in ``$(CONTENTS_FOLDER_PATH)/Watch`` (REL-9).
-* Both bundle identifiers come from the one setting in
-  App/Config/Identity.xcconfig, which every configuration is based on.
+* The container is a ``watchapp2-container`` with no sources and no build
+  phase but the one that embeds the watch app in
+  ``$(CONTENTS_FOLDER_PATH)/Watch`` (REL-9): no resources, scripts, frameworks
+  or other copy phases.
+* Every project configuration is based on App/Config/Project.xcconfig, and no
+  target has an xcconfig of its own. Both bundle identifiers come from the one
+  setting in App/Config/Identity.xcconfig, which Project.xcconfig includes.
+* The strict compiler settings (docs/SPEC.md 12.2) are set in the xcconfig
+  files and nowhere in the project file (QE-4): Swift 6 language mode for every
+  target (QE-1), warnings as errors (QE-2), and the three upcoming features
+  (QE-3). Neither may set ``OTHER_SWIFT_FLAGS`` or the other settings that
+  could undo them.
 * The shared watch scheme never names the container (REL-11).
 * The project format is one Xcode 16 and later can read, and no file in the
   project is over the 250 KB limit of check-added-large-files.
@@ -35,7 +43,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 PROJECT_NAME = "ChronoTarot.xcodeproj"
 SCHEME_NAME = "ChronoTarot Watch App"
-IDENTITY_CONFIG = Path("Config") / "Identity.xcconfig"
+CONFIG_DIR = Path("Config")
+IDENTITY_CONFIG = CONFIG_DIR / "Identity.xcconfig"
+PROJECT_CONFIG = CONFIG_DIR / "Project.xcconfig"
+COMPILER_CONFIG = CONFIG_DIR / "Compiler.xcconfig"
 BUNDLE_ID_SETTING = "CHRONOTAROT_BUNDLE_ID"
 CONTAINER_BUNDLE_ID = f"$({BUNDLE_ID_SETTING})"
 WATCH_BUNDLE_ID = f"$({BUNDLE_ID_SETTING}).watchkitapp"
@@ -52,6 +63,27 @@ PACKAGE_PATH = "../Packages/ChronoTarotKit"
 PACKAGE_PRODUCT = "AppShell"
 MAX_OBJECT_VERSION = 77
 MAX_FILE_BYTES = 250 * 1024
+
+# The strict compiler settings and their required values (docs/SPEC.md 12.2).
+STRICT_SETTINGS = {
+    "SWIFT_VERSION": "6",
+    "SWIFT_TREAT_WARNINGS_AS_ERRORS": "YES",
+    "GCC_TREAT_WARNINGS_AS_ERRORS": "YES",
+    "SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY": "YES",
+    "SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT": "YES",
+    "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+}
+# Settings that could quietly undo the strict ones, so no file may set them:
+# OTHER_SWIFT_FLAGS = -swift-version 5, for example. ASSETCATALOG_WARNINGS = NO
+# silences actool, whose warnings fail scripts/strict-build.sh (QE-2), and
+# GCC_WARN_INHIBIT_ALL_WARNINGS silences C.
+UNDOING_SETTINGS = (
+    "OTHER_SWIFT_FLAGS",
+    "SWIFT_SUPPRESS_WARNINGS",
+    "SWIFT_WARNINGS_AS_WARNINGS_GROUPS",
+    "ASSETCATALOG_WARNINGS",
+    "GCC_WARN_INHIBIT_ALL_WARNINGS",
+)
 
 BUNDLE_ID_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)+$")
 
@@ -246,6 +278,47 @@ def _setting_everywhere(project: Project, target: PlistDict, key: str, expected:
     return failures
 
 
+# --- Reading the xcconfig files -------------------------------------------------------
+
+_XCCONFIG_INCLUDE = re.compile(r'^\s*#include\??\s+"(?P<path>[^"]+)"\s*$')
+_XCCONFIG_SETTING = re.compile(
+    r"^\s*(?P<key>[A-Za-z_][A-Za-z0-9_]*)(?P<condition>\[[^\]]*\])?\s*=\s*(?P<value>.*?)\s*;?\s*$",
+)
+
+
+@dataclass(frozen=True)
+class XcconfigSetting:
+    """One assignment in an xcconfig file."""
+
+    key: str
+    condition: str
+    value: str
+    source: str
+
+
+def read_xcconfig(path: Path, seen: frozenset[Path] = frozenset()) -> list[XcconfigSetting]:
+    """Return every assignment in an xcconfig file and the files it includes, in order.
+
+    Raises:
+        ProjectError: a file is missing, or includes itself.
+    """
+    resolved = path.resolve()
+    if resolved in seen:
+        message = f"{path.name} includes itself"
+        raise ProjectError(message)
+    if not path.is_file():
+        message = f"{path} not found"
+        raise ProjectError(message)
+    settings: list[XcconfigSetting] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if (include := _XCCONFIG_INCLUDE.match(line)) is not None:
+            settings += read_xcconfig(path.parent / include["path"], seen | {resolved})
+        elif (setting := _XCCONFIG_SETTING.match(line.split("//", 1)[0])) is not None:
+            condition = setting["condition"] or ""
+            settings.append(XcconfigSetting(setting["key"], condition, setting["value"], path.name))
+    return settings
+
+
 # --- The checks -----------------------------------------------------------------------
 
 
@@ -320,14 +393,38 @@ def check_container(project: Project, targets: Targets) -> list[str]:
         for phase in project.phases(container, "PBXCopyFilesBuildPhase")
         if phase.get("dstPath") == WATCH_CONTENT_PATH and phase.get("dstSubfolderSpec") == PRODUCTS_DIRECTORY_SPEC
     ]
-    embedded = {_as_str(project.obj(item).get("fileRef")) for phase in embeds for item in _as_list(phase.get("files"))}
+    embedded = [_as_str(project.obj(item).get("fileRef")) for phase in embeds for item in _as_list(phase.get("files"))]
     if watch_product not in embedded:
         failures.append(f"the iOS container does not embed the watch app in {WATCH_CONTENT_PATH}")
+    if any(reference != watch_product for reference in embedded):
+        failures.append(f"the iOS container copies something besides the watch app into {WATCH_CONTENT_PATH}")
+    return failures + check_container_phases(project, container, embeds)
+
+
+def check_container_phases(project: Project, container: PlistDict, embeds: list[PlistDict]) -> list[str]:
+    """The container has no build phase but its empty Sources phase and one watch-app embed.
+
+    A Resources phase, a Run Script phase, a Frameworks phase or a second copy
+    phase would each put something into the container that is not the watch
+    app, or run code while building it (REL-9).
+    """
+    failures: list[str] = []
+    embed = embeds[0] if embeds else None
+    for item in _as_list(container.get("buildPhases")):
+        phase = project.obj(item)
+        isa = _as_str(phase.get("isa"))
+        if isa == "PBXSourcesBuildPhase" or phase is embed:
+            continue
+        name = _as_str(phase.get("name")) or isa
+        failures.append(
+            f"the iOS container has a {isa} ({name!r}); its only build phase may be the one that embeds the "
+            "watch app (REL-9)",
+        )
     return failures
 
 
-def check_project_level(project: Project, identity: Path) -> list[str]:
-    """Format version, and every project configuration based on Identity.xcconfig."""
+def check_project_level(project: Project, base: Path) -> list[str]:
+    """Format version, and every project configuration based on Project.xcconfig."""
     failures: list[str] = []
     version = _as_str(project.root.get("objectVersion"))
     if not version.isdigit() or int(version) > MAX_OBJECT_VERSION:
@@ -335,8 +432,64 @@ def check_project_level(project: Project, identity: Path) -> list[str]:
 
     configs = project.configurations(project.project_object())
     based = [_as_str(project.obj(config.get("baseConfigurationReference")).get("path")) for config in configs]
-    if not configs or any(Path(path).name != identity.name for path in based):
-        failures.append(f"every project configuration must be based on {identity.name}, found {based}")
+    if not configs or any(Path(path).name != base.name for path in based):
+        failures.append(f"every project configuration must be based on {base.name}, found {based}")
+    return failures
+
+
+def check_xcconfig_settings(base: Path) -> list[str]:
+    """The xcconfig files set every strict setting, plainly, and nothing that could undo them."""
+    try:
+        settings = read_xcconfig(base)
+    except ProjectError as error:
+        return [f"cannot read the xcconfig files: {error}"]
+    failures: list[str] = []
+    effective = {setting.key: setting.value for setting in settings if not setting.condition}
+    if BUNDLE_ID_SETTING not in effective:
+        failures.append(f"{base.name} does not bring in {BUNDLE_ID_SETTING} from {IDENTITY_CONFIG.name}")
+    failures += [
+        f"the xcconfig files set {key} to {effective.get(key)!r}, expected {expected!r} (docs/SPEC.md 12.2)"
+        for key, expected in STRICT_SETTINGS.items()
+        if effective.get(key) != expected
+    ]
+    failures += [
+        f"{setting.source} sets {setting.key}{setting.condition}; set only the plain {setting.key}"
+        for setting in settings
+        if setting.condition and setting.key in STRICT_SETTINGS
+    ]
+    failures += [
+        f"{setting.source} sets {setting.key}, which could undo the strict compiler settings"
+        for setting in settings
+        if setting.key in UNDOING_SETTINGS
+    ]
+    return failures
+
+
+def check_project_file_settings(project: Project, base: Path) -> list[str]:
+    """The project file sets none of the strict settings, and no target has an xcconfig of its own (QE-4).
+
+    In Xcode a setting in the project file wins over the xcconfig its
+    configuration is based on, and a target's own xcconfig wins over the
+    project's, so the check refuses both.
+    """
+    guarded = {*STRICT_SETTINGS, *UNDOING_SETTINGS}
+    owners = [("the project", project.project_object(), True)]
+    owners += [
+        (f"target {_as_str(target.get('name'))!r}", target, False)
+        for target in project.of_isa("PBXNativeTarget").values()
+    ]
+    failures: list[str] = []
+    for owner_name, owner, is_project in owners:
+        for config in project.configurations(owner):
+            config_name = _as_str(config.get("name"))
+            failures += [
+                f"{owner_name} ({config_name}) sets {key} in the project file; "
+                f"it belongs in App/{COMPILER_CONFIG} (QE-4)"
+                for key in _settings(config)
+                if key.split("[", 1)[0] in guarded
+            ]
+            if not is_project and config.get("baseConfigurationReference") is not None:
+                failures.append(f"{owner_name} ({config_name}) has an xcconfig of its own; use {base.name}")
     return failures
 
 
@@ -407,6 +560,7 @@ def check(app_dir: Path) -> list[str]:
     project_dir = app_dir / PROJECT_NAME
     pbxproj = project_dir / "project.pbxproj"
     identity = app_dir / IDENTITY_CONFIG
+    base = app_dir / PROJECT_CONFIG
     if not pbxproj.is_file():
         return [f"{pbxproj} not found"]
     try:
@@ -414,7 +568,8 @@ def check(app_dir: Path) -> list[str]:
     except ProjectError as error:
         return [f"{pbxproj} is not a readable project file: {error}"]
 
-    failures = check_identity(identity) + check_project_level(project, identity) + check_sizes(project_dir)
+    failures = check_identity(identity) + check_project_level(project, base) + check_sizes(project_dir)
+    failures += check_xcconfig_settings(base) + check_project_file_settings(project, base)
     targets, target_failures = find_targets(project)
     failures += target_failures
     if targets is not None:
@@ -436,7 +591,10 @@ def main(argv: list[str] | None = None) -> int:
         for failure in failures:
             print(f"  {failure}", file=sys.stderr)
         return 1
-    print("Xcode project check passed: three targets, an empty container, and a scheme that never builds it.")
+    print(
+        "Xcode project check passed: three targets, an empty container, a scheme that never builds it, "
+        "and the strict compiler settings set in the xcconfig files only.",
+    )
     return 0
 
 

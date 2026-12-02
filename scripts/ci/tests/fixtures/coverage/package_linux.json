@@ -1,0 +1,13 @@
+{
+  "name": "ChronoTarotKit",
+  "targets": [
+    {
+      "name": "TarotCore",
+      "type": "regular"
+    },
+    {
+      "name": "TarotCoreTests",
+      "type": "test"
+    }
+  ]
+}

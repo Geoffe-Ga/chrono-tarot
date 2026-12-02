@@ -11,7 +11,8 @@
 #   ChronoTarot             the empty iOS container the App Store requires (REL-9)
 #   ChronoTarotUITests      XCUITest smoke tests on the watch simulator
 #
-# The bundle identifiers are set once, in Config/Identity.xcconfig.
+# The bundle identifiers are set once, in Config/Identity.xcconfig, and the
+# compiler settings once, in Config/Compiler.xcconfig.
 name: ChronoTarot
 
 options:
@@ -25,13 +26,15 @@ options:
     watchOS: "26.0"
     iOS: "26.0"
 
+# Every configuration is based on Config/Project.xcconfig, which brings in the
+# bundle identifiers and the strict compiler settings. Compiler settings go
+# in Config/Compiler.xcconfig, never here (docs/SPEC.md QE-4).
 configFiles:
-  Debug: Config/Identity.xcconfig
-  Release: Config/Identity.xcconfig
+  Debug: Config/Project.xcconfig
+  Release: Config/Project.xcconfig
 
 settings:
   base:
-    SWIFT_VERSION: "6.0"
     CURRENT_PROJECT_VERSION: "1"
     MARKETING_VERSION: "1.0"
 

@@ -88,16 +88,22 @@ It ignores any Swift toolchain on the Linux host, deliberately. The first CI run
 
 `App/ChronoTarot.xcodeproj` is generated from `App/project.yml` ([ADR-0010](adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md)), and three steps of `scripts/check-all.sh` guard it:
 
-- `scripts/xcodeproj/check.py` reads the committed project with the Python standard library and checks what the spec requires of it: three targets, a watch-only watchOS 26.0 app that links `AppShell`, an iOS container with no sources that embeds the watch app (REL-9), bundle identifiers built from `App/Config/Identity.xcconfig`, a project format Xcode 16 and later read, and a shared scheme that never names the container (REL-11). It runs on Linux too.
+- `scripts/xcodeproj/check.py` reads the committed project with the Python standard library and checks what the spec requires of it: three targets, a watch-only watchOS 26.0 app that links `AppShell`, an iOS container with no sources and no build phase but the one that embeds the watch app (REL-9), bundle identifiers built from `App/Config/Identity.xcconfig`, a project format Xcode 16 and later read, and a shared scheme that never names the container (REL-11). It also checks the compiler settings (QE-1 to QE-4). Every configuration must be based on `App/Config/Project.xcconfig`, and the xcconfig files must set Swift 6 language mode, warnings as errors and the three upcoming features. The project file must not set any of these. No file may set the settings that could undo them: `OTHER_SWIFT_FLAGS`, `SWIFT_SUPPRESS_WARNINGS`, `SWIFT_WARNINGS_AS_WARNINGS_GROUPS`, `ASSETCATALOG_WARNINGS` (which would silence the asset catalog compiler) and `GCC_WARN_INHIBIT_ALL_WARNINGS`. No target may have an xcconfig of its own. It runs on Linux too.
 - `scripts/xcodeproj/check_selftest.py` breaks a copy of the project in each of those ways and fails unless the checker reports every one, so the checker cannot quietly stop checking.
 - `scripts/generate-project.sh --check` regenerates the project and fails if anything changed, which catches a hand edit or a `project.yml` change committed without its project. XcodeGen runs only on macOS, so on Linux this step prints `SKIPPED` and says why; CI's "Build and test" job runs it on macOS on every pull request.
 
-## Still to come with the Xcode project
+## The strict compiler settings
 
-These need build settings and CI jobs that later issues of the first epic add, so they are requirements in [the spec](SPEC.md#12-quality-engineering) for now:
+Swift 6 language mode, warnings as errors and the three stricter upcoming features ([the spec](SPEC.md#122-compiler), QE-1 to QE-3) are set twice: once in `App/Config/Compiler.xcconfig` for the app's targets, and once in `Packages/ChronoTarotKit/Package.swift`, where one `strict` array of `swiftSettings` goes to every target, tests included. A local package takes its settings from its manifest, never from the app's xcconfig. Three things hold them in place:
 
-- Swift 6 language mode, warnings as errors, and the stricter upcoming-feature flags.
-- `swiftlint analyze` for the four analyzer rules (unused imports and declarations), which need a compiler log.
+- `scripts/xcodeproj/check.py` fails if the xcconfig files stop setting them, or if the project file sets them (QE-4).
+- `scripts/strict-build.sh` builds every Swift file from clean: the watch scheme for testing, and the package's tests for macOS. It then fails on any of these:
+  - The build reported a warning from any tool. The asset and string catalog compilers have no warnings-as-errors setting (QE-2), so this check is how their warnings fail the build.
+  - A Swift module was compiled without `-swift-version 6`, `-warnings-as-errors` or one of the three `-enable-upcoming-feature` flags, or with any language mode but 6 anywhere in its arguments. `Package.swift` may not use `unsafeFlags`, which could pass such a flag.
+  - `swiftlint analyze`, run on the build's compiler log, found anything, or analyzed fewer files than the repository has. It runs the four analyzer rules: unused imports and declarations, `capture_variable` and `typesafe_array_init`.
+- `scripts/ci/strict_build.py` does the checking, and `scripts/ci/tests/test_strict_build.py` tests it.
+
+The strict build runs in `scripts/check-all.sh` on a Mac and on CI's watchOS 27 leg, where it runs on Xcode 27.
 
 ## Tests in the gate and in CI
 
@@ -107,7 +113,9 @@ These need build settings and CI jobs that later issues of the first epic add, s
 | --- | --- | --- |
 | Static checks and the self-tests (lint rules, Xcode project checker, `scripts/ci/scripts_selftest.py`) | yes | yes |
 | `scripts/generate-project.sh --check` | prints `SKIPPED` | yes |
-| `scripts/test-package.sh`: `swift test` for ChronoTarotKit, with line coverage per module (reported, not enforced until #15) | not run, and says so | yes |
+| `pytest scripts/ci/tests`: the coverage gate and the strict build checks, against committed fixtures | yes | yes |
+| `scripts/test-package.sh`: `swift test` for ChronoTarotKit, then the coverage thresholds of the spec's section 12.3, per module (`scripts/ci/coverage_gate.py`) | not run, and says so | yes |
+| `scripts/strict-build.sh`: a clean build with no warnings, the strict compiler flags on every module, and `swiftlint analyze` | not run, and says so | yes |
 | `scripts/test-watch.sh 26` and `scripts/test-watch.sh 27`: build the watch app and run its tests on a watchOS 26 and a watchOS 27 simulator | not run, and says so | yes |
 
 On Linux the gate stays static and prints `NOT RUN` for the tests. CI runs them in its own jobs, and `scripts/test-package.sh` runs the domain tests on Linux in Docker if you want them there.
@@ -116,7 +124,7 @@ CI (`.github/workflows/ci.yml`) has three jobs, none of which retries, sleeps or
 
 - **Static checks** (`ubuntu-latest`): `scripts/check-all.sh`.
 - **Domain tests** (`ubuntu-latest`): `scripts/test-package.sh`, which runs `swift test` inside the pinned Swift image. Where SwiftUI cannot be imported, `Package.swift` declares only TarotCore, so nothing that needs SwiftUI, SwiftData or StoreKit is built. SwiftPM builds every declared test target into one bundle, which is why `--filter` alone would not do.
-- **Build and test (watchOS 26)** and **(watchOS 27)** (`xcode-27`, Xcode pinned with `DEVELOPER_DIR`): `scripts/generate-project.sh --check`, `scripts/test-package.sh`, and `scripts/test-watch.sh` for that leg's runtime. `fail-fast` is off, so one leg's failure never hides the other's result.
+- **Build and test (watchOS 26)** and **(watchOS 27)** (`xcode-27`, Xcode pinned with `DEVELOPER_DIR`): `scripts/generate-project.sh --check`, `scripts/test-package.sh`, and `scripts/test-watch.sh` for that leg's runtime. The watchOS 27 leg also runs `scripts/strict-build.sh`. `fail-fast` is off, so one leg's failure never hides the other's result.
 
 ### The simulator runtimes
 

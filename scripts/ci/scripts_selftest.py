@@ -30,6 +30,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+# Python puts this script's directory first on sys.path, so the sibling module imports.
+import coverage_gate
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -117,6 +120,30 @@ if args == ["-version"]:
 sys.exit(state.get("xcodebuild_status", 0))
 """
 
+# The fake swift: `swift test` passes (or fails with the case's status), the
+# coverage report is the one the case wrote, and dump-package describes the
+# modules the case declares.
+FAKE_SWIFT = r"""#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+path = Path(os.environ["FAKE_STATE"])
+state = json.loads(path.read_text(encoding="utf-8"))
+args = sys.argv[1:]
+if args == ["--version"]:
+    print("Swift version 6.2 (fake)")
+elif args[:1] == ["test"] and "--show-codecov-path" in args:
+    report = path.parent / "codecov.json"
+    report.write_text(json.dumps(state["codecov"]), encoding="utf-8")
+    print(report)
+elif args[:1] == ["test"]:
+    sys.exit(state.get("swift_test_status", 0))
+elif args[:1] == ["package"] and args[-1:] == ["dump-package"]:
+    targets = [{"name": name, "type": "regular"} for name in state["declared"]]
+    print(json.dumps({"name": "ChronoTarotKit", "targets": targets}))
+else:
+    sys.exit(f"fake swift: unexpected {args}")
+"""
+
 FAKE_UNAME = "#!/bin/sh\necho Darwin\n"
 
 FAKE_VM_STAT = """#!/bin/sh
@@ -165,6 +192,7 @@ def run(case: Case) -> Result:
         bin_dir.mkdir()
         write_executable(bin_dir / "xcrun", FAKE_XCRUN)
         write_executable(bin_dir / "xcodebuild", FAKE_XCODEBUILD)
+        write_executable(bin_dir / "swift", FAKE_SWIFT)
         write_executable(bin_dir / "uname", FAKE_UNAME)
         write_executable(bin_dir / "vm_stat", FAKE_VM_STAT)
         state_path = Path(scratch) / "state.json"
@@ -272,7 +300,102 @@ def no_download(result: Result) -> list[str]:
     return [f"downloaded {downloads(result)} when the runtime was installed"] if downloads(result) else []
 
 
+PACKAGE_SOURCES = ROOT / "Packages" / "ChronoTarotKit" / "Sources"
+EVERY_MODULE_COVERED = dict.fromkeys(coverage_gate.THRESHOLDS, (3, 3))
+
+
+def codecov(sources: Path, lines: dict[str, tuple[int, int]]) -> dict[str, Any]:
+    """An llvm-cov export with one file per module under ``sources``: (count, covered) lines."""
+    files = [
+        {
+            "filename": str(sources / module / f"{module}Module.swift"),
+            "summary": {"lines": {"count": count, "covered": covered}},
+        }
+        for module, (count, covered) in lines.items()
+    ]
+    return {"type": coverage_gate.REPORT_TYPE, "version": "2.0.1", "data": [{"files": files}]}
+
+
+EVERY_MODULE = [*coverage_gate.THRESHOLDS, *sorted(coverage_gate.UNMEASURED)]
+
+
+def package_tests(
+    lines: dict[str, tuple[int, int]],
+    sources: Path = PACKAGE_SOURCES,
+    declared: list[str] = EVERY_MODULE,
+) -> dict[str, Any]:
+    """The fake world for scripts/test-package.sh on macOS: the modules declared, and this report."""
+    return {"codecov": codecov(sources, lines), "declared": declared}
+
+
+def rename_modules(modules: list[str], old: str, new: str) -> list[str]:
+    """The same declared modules, with one renamed."""
+    return [new if name == old else name for name in modules]
+
+
+def rename_lines(lines: dict[str, tuple[int, int]], old: str, new: str) -> dict[str, tuple[int, int]]:
+    """The same report lines, with one module renamed."""
+    return {new if name == old else name: counts for name, counts in lines.items()}
+
+
+def without(module: str) -> dict[str, tuple[int, int]]:
+    """Every module covered, except that ``module`` is missing from the report."""
+    return {name: lines for name, lines in EVERY_MODULE_COVERED.items() if name != module}
+
+
 CASES = [
+    # scripts/test-package.sh enforces coverage and never passes for want of data (#15).
+    Case(
+        "the package tests pass when every module meets its threshold",
+        ["scripts/test-package.sh"],
+        expect(status="zero", contains=("Coverage gate passed",)),
+        extra_state=package_tests(EVERY_MODULE_COVERED),
+    ),
+    Case(
+        "the package tests fail when no coverage entry is under Sources (a path mismatch)",
+        ["scripts/test-package.sh"],
+        expect(status="nonzero", contains=("the report's paths do not match this checkout", "/workspace/Packages")),
+        extra_state=package_tests(EVERY_MODULE_COVERED, Path("/workspace/Packages/ChronoTarotKit/Sources")),
+    ),
+    Case(
+        "the package tests fail when a measured module has no executable lines",
+        ["scripts/test-package.sh"],
+        expect(status="nonzero", contains=("TarotCore has no executable lines",)),
+        extra_state=package_tests({**EVERY_MODULE_COVERED, "TarotCore": (0, 0)}),
+    ),
+    Case(
+        "the package tests fail when a measured module is missing from the report",
+        ["scripts/test-package.sh"],
+        expect(status="nonzero", contains=("DrawService has a 95% threshold and is missing",)),
+        extra_state=package_tests(without("DrawService")),
+    ),
+    Case(
+        "the package tests fail when a module is below its threshold",
+        ["scripts/test-package.sh"],
+        expect(status="nonzero", contains=("Journal covers 94.00% of its lines, below its 95% threshold",)),
+        extra_state=package_tests({**EVERY_MODULE_COVERED, "Journal": (100, 94)}),
+    ),
+    Case(
+        "the package tests fail on macOS when a thresholded module is renamed in Package.swift",
+        ["scripts/test-package.sh"],
+        expect(
+            status="nonzero",
+            contains=(
+                "DrawService has a 95% threshold but Package.swift does not declare it",
+                "Drawing is declared in Package.swift but has no threshold",
+            ),
+        ),
+        extra_state=package_tests(
+            rename_lines({**EVERY_MODULE_COVERED, "DrawService": (100, 0)}, "DrawService", "Drawing"),
+            declared=rename_modules(EVERY_MODULE, "DrawService", "Drawing"),
+        ),
+    ),
+    Case(
+        "the package tests fail when swift test fails",
+        ["scripts/test-package.sh"],
+        expect(status="nonzero"),
+        extra_state={**package_tests(EVERY_MODULE_COVERED), "swift_test_status": 1},
+    ),
     Case(
         "watchOS 26 requested, only watchOS 27 installed",
         ["scripts/test-watch.sh", "26"],
@@ -409,6 +532,7 @@ def check_workflow() -> list[str]:
                 "scripts/install-watch-runtime.sh 26",
                 "scripts/generate-project.sh --check",
                 "scripts/test-package.sh",
+                "scripts/strict-build.sh",
                 "scripts/test-watch.sh",
             ],
         ),

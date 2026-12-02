@@ -1,0 +1,7 @@
+// The base of every build configuration of App/ChronoTarot.xcodeproj
+// (App/project.yml, configFiles). Build settings live in these files and in
+// Packages/ChronoTarotKit/Package.swift, never in the project file
+// (docs/SPEC.md QE-4): scripts/xcodeproj/check.py fails if the project file
+// sets any of the compiler settings in Compiler.xcconfig.
+#include "Identity.xcconfig"
+#include "Compiler.xcconfig"

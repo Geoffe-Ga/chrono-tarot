@@ -1,0 +1,93 @@
+{
+  "name": "ChronoTarotKit",
+  "targets": [
+    {
+      "name": "TarotCore",
+      "type": "regular"
+    },
+    {
+      "name": "TarotCoreTests",
+      "type": "test"
+    },
+    {
+      "name": "DeckLibrary",
+      "type": "regular"
+    },
+    {
+      "name": "DeckLibraryTests",
+      "type": "test"
+    },
+    {
+      "name": "Journal",
+      "type": "regular"
+    },
+    {
+      "name": "JournalTests",
+      "type": "test"
+    },
+    {
+      "name": "DeckStore",
+      "type": "regular"
+    },
+    {
+      "name": "DeckStoreTests",
+      "type": "test"
+    },
+    {
+      "name": "DrawService",
+      "type": "regular"
+    },
+    {
+      "name": "DrawServiceTests",
+      "type": "test"
+    },
+    {
+      "name": "DrawFeature",
+      "type": "regular"
+    },
+    {
+      "name": "DrawFeatureTests",
+      "type": "test"
+    },
+    {
+      "name": "ReferenceFeature",
+      "type": "regular"
+    },
+    {
+      "name": "ReferenceFeatureTests",
+      "type": "test"
+    },
+    {
+      "name": "JournalFeature",
+      "type": "regular"
+    },
+    {
+      "name": "JournalFeatureTests",
+      "type": "test"
+    },
+    {
+      "name": "DecksFeature",
+      "type": "regular"
+    },
+    {
+      "name": "DecksFeatureTests",
+      "type": "test"
+    },
+    {
+      "name": "DesignSystem",
+      "type": "regular"
+    },
+    {
+      "name": "DesignSystemTests",
+      "type": "test"
+    },
+    {
+      "name": "AppShell",
+      "type": "regular"
+    },
+    {
+      "name": "AppShellTests",
+      "type": "test"
+    }
+  ]
+}

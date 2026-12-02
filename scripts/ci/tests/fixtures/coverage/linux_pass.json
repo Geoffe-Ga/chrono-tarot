@@ -1,0 +1,20 @@
+{
+  "type": "llvm.coverage.json.export",
+  "version": "2.0.1",
+  "data": [
+    {
+      "files": [
+        {
+          "filename": "/checkout/Packages/ChronoTarotKit/Sources/TarotCore/TarotCoreModule.swift",
+          "summary": {
+            "lines": {
+              "count": 1,
+              "covered": 1,
+              "percent": 100.0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

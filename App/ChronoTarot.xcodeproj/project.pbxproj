@@ -43,10 +43,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		5CF94CEBD40FB71BFD74D96A /* Identity.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Identity.xcconfig; sourceTree = "<group>"; };
 		76947E59C0F74A13362B5871 /* ChronoTarotKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ChronoTarotKit; path = ../Packages/ChronoTarotKit; sourceTree = SOURCE_ROOT; };
 		95D9781C807D63103C672D3B /* ChronoTarot.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ChronoTarot.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CA0B6F7FFEAB6103F58851CC /* ChronoTarot Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "ChronoTarot Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		F2D56507EC5128058C01ADC1 /* Project.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Project.xcconfig; sourceTree = "<group>"; };
 		FA801376B6D8CE7402706D32 /* ChronoTarotUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChronoTarotUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -86,7 +86,7 @@
 		4D252D56A295946149D32641 /* Config */ = {
 			isa = PBXGroup;
 			children = (
-				5CF94CEBD40FB71BFD74D96A /* Identity.xcconfig */,
+				F2D56507EC5128058C01ADC1 /* Project.xcconfig */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -282,7 +282,7 @@
 /* Begin XCBuildConfiguration section */
 		1A7A6FA5DEDD9BFC4736127C /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 5CF94CEBD40FB71BFD74D96A /* Identity.xcconfig */;
+			baseConfigurationReference = F2D56507EC5128058C01ADC1 /* Project.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -334,7 +334,6 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 6.0;
 				WATCHOS_DEPLOYMENT_TARGET = 26.0;
 			};
 			name = Release;
@@ -430,7 +429,7 @@
 		};
 		DA5BFA3B9B6605D4C2D0066F /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 5CF94CEBD40FB71BFD74D96A /* Identity.xcconfig */;
+			baseConfigurationReference = F2D56507EC5128058C01ADC1 /* Project.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -489,7 +488,6 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 6.0;
 				WATCHOS_DEPLOYMENT_TARGET = 26.0;
 			};
 			name = Debug;

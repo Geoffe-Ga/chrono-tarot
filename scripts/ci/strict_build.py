@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Hold a clean build to the strict rules of docs/SPEC.md 12.2. scripts/strict-build.sh runs it.
+
+Three checks, one per subcommand:
+
+``warnings``
+    Every ``xcrun xcresulttool get build-results`` document given reports a
+    succeeded build with no warnings, analyzer warnings or errors. The asset and
+    string catalog compilers have no warnings-as-errors setting, so this is how
+    their warnings fail the build (QE-2). It counts every warning, from any tool.
+
+``flags``
+    Every Swift module the build log compiles was given ``-swift-version 6``,
+    ``-warnings-as-errors`` and ``-enable-upcoming-feature`` for ExistentialAny,
+    InternalImportsByDefault and MemberImportVisibility, and none of the flags
+    that undo them (QE-1 to QE-3). Every ``-swift-version`` or
+    ``-language-mode`` it was given must be 6, because swiftc honours the last
+    one. Each module named must appear, and Package.swift may not use
+    ``unsafeFlags``. Because the flags come from the xcconfig and manifest
+    settings, this also confirms the setting names on whichever Xcode ran the
+    build.
+
+``analyzed``
+    ``swiftlint analyze`` analyzed as many files as the repository has Swift
+    files, so it cannot pass by finding no compiler arguments (QE-5).
+
+Usage:
+    scripts/ci/strict_build.py warnings RESULTS.json...
+    scripts/ci/strict_build.py flags BUILD.log --package PACKAGE.json --manifest Package.swift [--module NAME]...
+    scripts/ci/strict_build.py analyzed SWIFTLINT.txt --files N
+"""
+
+from __future__ import annotations
+
+import argparse
+import itertools
+import json
+import re
+import shlex
+import sys
+from pathlib import Path
+from typing import Any
+
+# The flags every Swift module must be compiled with, as consecutive arguments.
+REQUIRED_FLAGS: tuple[tuple[str, ...], ...] = (
+    ("-swift-version", "6"),
+    ("-warnings-as-errors",),
+    ("-enable-upcoming-feature", "ExistentialAny"),
+    ("-enable-upcoming-feature", "InternalImportsByDefault"),
+    ("-enable-upcoming-feature", "MemberImportVisibility"),
+)
+# Flags that would undo them.
+FORBIDDEN_FLAGS = ("-no-warnings-as-errors", "-suppress-warnings", "-disable-upcoming-feature")
+# The two spellings of the language mode; each occurrence must be 6.
+LANGUAGE_MODE_FLAGS = ("-swift-version", "-language-mode")
+
+_DRIVER = "builtin-SwiftDriver -- "
+_ANALYZED = re.compile(r"Done analyzing! Found (?P<violations>\d+) violations?, \d+ serious in (?P<files>\d+) files?\.")
+
+
+class InputError(Exception):
+    """An input file is missing or not in the expected shape."""
+
+
+def _load_json(path: Path) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        message = f"cannot read {path}: {error}"
+        raise InputError(message) from error
+    if not isinstance(value, dict):
+        message = f"{path} is not a JSON object"
+        raise InputError(message)
+    return value
+
+
+def build_result_problems(name: str, results: dict[str, Any]) -> list[str]:
+    """Problems in one build-results document: a failed build, or any warning or error."""
+    if "warningCount" not in results or "warnings" not in results:
+        return [f"{name}: no warning count; this is not xcresulttool build-results output"]
+    problems: list[str] = []
+    if results.get("status") != "succeeded":
+        problems.append(f"{name}: the build status is {results.get('status')!r}, expected 'succeeded'")
+    for key in ("warnings", "analyzerWarnings", "errors"):
+        issues = results.get(key) or []
+        problems += [f"{name}: {key[:-1]}: {issue.get('message', issue)}" for issue in issues]
+    counted = sum(int(results.get(key, 0)) for key in ("warningCount", "analyzerWarningCount", "errorCount"))
+    if counted and not problems:
+        problems.append(f"{name}: counts {counted} warnings or errors without listing them")
+    return problems
+
+
+def _contains(arguments: list[str], flag: tuple[str, ...]) -> bool:
+    width = len(flag)
+    return any(tuple(arguments[index : index + width]) == flag for index in range(len(arguments) - width + 1))
+
+
+def compiler_invocations(log: str) -> dict[str, list[list[str]]]:
+    """The swiftc driver invocations in an xcodebuild log, as argument lists, by module name.
+
+    Raises:
+        InputError: an invocation cannot be split into arguments.
+    """
+    found: dict[str, list[list[str]]] = {}
+    for line in log.splitlines():
+        if _DRIVER not in line or " -module-name " not in line:
+            continue
+        try:
+            arguments = shlex.split(line.split(_DRIVER, 1)[1])
+        except ValueError as error:
+            message = f"cannot split a compiler invocation: {error}: {line[:200]}"
+            raise InputError(message) from error
+        module = arguments[arguments.index("-module-name") + 1]
+        found.setdefault(module, []).append(arguments)
+    return found
+
+
+def flag_problems(log: str, modules: set[str]) -> list[str]:
+    """Problems with the compiler flags: a module not compiled, or compiled without a strict flag.
+
+    Raises:
+        InputError: an invocation cannot be split into arguments.
+    """
+    invocations = compiler_invocations(log)
+    problems = [f"{module}: not compiled in this build log" for module in sorted(modules - invocations.keys())]
+    for module, calls in sorted(invocations.items()):
+        for arguments in calls:
+            problems += [
+                f"{module}: compiled without {' '.join(flag)}"
+                for flag in REQUIRED_FLAGS
+                if not _contains(arguments, flag)
+            ]
+            problems += [f"{module}: compiled with {flag}" for flag in FORBIDDEN_FLAGS if flag in arguments]
+            # swiftc honours the last language mode it is given, so every one must be 6.
+            problems += [
+                f"{module}: compiled with {flag} {value}"
+                for flag, value in itertools.pairwise(arguments)
+                if flag in LANGUAGE_MODE_FLAGS and value != "6"
+            ]
+    # One message per module and flag, however many invocations repeat it.
+    return list(dict.fromkeys(problems))
+
+
+def manifest_problems(manifest: str) -> list[str]:
+    """Problems with Package.swift: ``unsafeFlags`` could pass any compiler flag, including ones that undo these."""
+    if "unsafeFlags" in manifest:
+        return ["Package.swift uses unsafeFlags, which could undo the strict settings"]
+    return []
+
+
+def package_targets(package: dict[str, Any]) -> set[str]:
+    """Every target name, tests included, in ``swift package dump-package`` output.
+
+    Raises:
+        InputError: the description lists no targets.
+    """
+    targets = package.get("targets")
+    if not isinstance(targets, list) or not targets:
+        message = "the package description lists no targets"
+        raise InputError(message)
+    return {str(target.get("name")) for target in targets if isinstance(target, dict)}
+
+
+def analyzed_problems(output: str, expected_files: int) -> list[str]:
+    """Problems with a swiftlint analyze run: no summary, violations, or fewer files than expected."""
+    match = _ANALYZED.search(output)
+    if match is None:
+        return ["swiftlint analyze printed no summary line; did it run?"]
+    problems: list[str] = []
+    if int(match["violations"]) != 0:
+        problems.append(f"swiftlint analyze found {match['violations']} violations")
+    if int(match["files"]) != expected_files:
+        problems.append(f"swiftlint analyze analyzed {match['files']} files, expected all {expected_files} Swift files")
+    return problems
+
+
+def run(options: argparse.Namespace) -> list[str]:
+    """Run the chosen check and return its problems.
+
+    Raises:
+        InputError: an input is missing or not in the expected shape.
+    """
+    if options.check == "warnings":
+        return [problem for path in options.results for problem in build_result_problems(path.name, _load_json(path))]
+    if options.check == "flags":
+        modules = package_targets(_load_json(options.package)) | set(options.module)
+        return manifest_problems(_read(options.manifest)) + flag_problems(_read(options.log), modules)
+    return analyzed_problems(_read(options.output), options.files)
+
+
+def _read(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError as error:
+        message = f"cannot read {path}: {error}"
+        raise InputError(message) from error
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point: print the outcome and return the process exit code."""
+    arguments = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
+    checks = arguments.add_subparsers(dest="check", required=True)
+    warnings = checks.add_parser("warnings", help="no warnings in xcresulttool build-results documents")
+    warnings.add_argument("results", type=Path, nargs="+")
+    flags = checks.add_parser("flags", help="the strict flags on every Swift module in a build log")
+    flags.add_argument("log", type=Path)
+    flags.add_argument("--package", type=Path, required=True, help="swift package dump-package output")
+    flags.add_argument("--manifest", type=Path, required=True, help="the package's Package.swift")
+    flags.add_argument("--module", action="append", default=[], help="another module that must be compiled")
+    analyzed = checks.add_parser("analyzed", help="swiftlint analyze covered every Swift file")
+    analyzed.add_argument("output", type=Path)
+    analyzed.add_argument("--files", type=int, required=True, help="how many Swift files the repository has")
+    options = arguments.parse_args(argv)
+    try:
+        problems = run(options)
+    except InputError as error:
+        problems = [str(error)]
+    if problems:
+        print(f"Strict build check '{options.check}' failed ({len(problems)}):", file=sys.stderr)
+        for problem in problems:
+            print(f"  {problem}", file=sys.stderr)
+        return 1
+    print(f"Strict build check '{options.check}' passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

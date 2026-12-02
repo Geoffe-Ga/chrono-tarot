@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prove that scripts/xcodeproj/check.py catches what it claims to catch.
 
-Each case copies the committed project and App/Config/Identity.xcconfig into a
+Each case copies the committed project and the App/Config xcconfig files into a
 scratch directory, breaks one invariant, and runs the checker. A case passes
 only if the checker reports a failure containing that case's message. The
 untouched copy must pass, so the checker is shown to tell the two apart.
@@ -88,6 +88,41 @@ class Case:
 
 
 CONTAINER_TARGET_LINE = '/* Build configuration list for PBXNativeTarget "ChronoTarot" */;'
+COMPILER = Path(check.COMPILER_CONFIG)
+PROJECT_CONFIG = Path(check.PROJECT_CONFIG)
+EXTRA_ID = "0123456789ABCDEF0123ABCD"
+
+
+def add_container_phase(phase: str) -> Callable[[Path], None]:
+    """Return an edit that adds a build phase object and lists it in the container's build phases.
+
+    Only the container lists the "Embed Watch Content" phase among its build
+    phases, so the new phase lands on the container and on no other target.
+    """
+    add_object = replace(PBXPROJ, "\tobjects = {\n", f"\tobjects = {{\n\t\t{EXTRA_ID} /* Extra */ = {phase};\n")
+    add_to_container = substitute(
+        PBXPROJ,
+        r"(?m)^(\t+[0-9A-F]{24} /\* Embed Watch Content \*/,\n)",
+        rf"\g<1>\t\t\t\t{EXTRA_ID} /* Extra */,\n",
+    )
+
+    def edit(app_dir: Path) -> None:
+        add_object(app_dir)
+        add_to_container(app_dir)
+
+    return edit
+
+
+def turn_off(setting: str) -> Case:
+    """A case where Compiler.xcconfig turns one strict setting off."""
+    value = check.STRICT_SETTINGS[setting]
+    off = "5" if setting == "SWIFT_VERSION" else "NO"
+    return Case(
+        f"Compiler.xcconfig sets {setting} = {off}",
+        substitute(COMPILER, rf"(?m)^{setting} = {value}$", f"{setting} = {off}"),
+        f"the xcconfig files set {setting} to '{off}', expected '{value}'",
+    )
+
 
 CASES = [
     Case(
@@ -139,9 +174,9 @@ CASES = [
         "PRODUCT_BUNDLE_IDENTIFIER is 'com.example'",
     ),
     Case(
-        "the project configurations are not based on Identity.xcconfig",
-        substitute(PBXPROJ, r"\t*baseConfigurationReference = [0-9A-F]+ /\* Identity\.xcconfig \*/;\n", ""),
-        "every project configuration must be based on Identity.xcconfig",
+        "the project configurations are not based on Project.xcconfig",
+        substitute(PBXPROJ, r"\t*baseConfigurationReference = [0-9A-F]+ /\* Project\.xcconfig \*/;\n", ""),
+        "every project configuration must be based on Project.xcconfig",
     ),
     Case(
         "Identity.xcconfig does not set the bundle ID",
@@ -192,17 +227,141 @@ CASES = [
         write_large_file,
         f"over {check.MAX_FILE_BYTES}",
     ),
+    # The container may have no build phase but the watch-app embed (#67).
+    Case(
+        "the container has a Resources phase with files",
+        add_container_phase(
+            "{isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; "
+            "files = (0123456789ABCDEF0123ABCE,); runOnlyForDeploymentPostprocessing = 0; }"
+        ),
+        "the iOS container has a PBXResourcesBuildPhase",
+    ),
+    Case(
+        "the container has a Run Script phase",
+        add_container_phase(
+            '{isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; files = (); name = "Run Script"; '
+            'runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "echo container"; }'
+        ),
+        "the iOS container has a PBXShellScriptBuildPhase ('Run Script')",
+    ),
+    Case(
+        "the container has a second copy phase",
+        add_container_phase(
+            '{isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 7; '
+            'files = (); name = "Copy Extra"; runOnlyForDeploymentPostprocessing = 0; }'
+        ),
+        "the iOS container has a PBXCopyFilesBuildPhase ('Copy Extra')",
+    ),
+    Case(
+        "the container has a Frameworks phase",
+        add_container_phase(
+            "{isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); "
+            "runOnlyForDeploymentPostprocessing = 0; }"
+        ),
+        "the iOS container has a PBXFrameworksBuildPhase",
+    ),
+    Case(
+        "the container's embed phase copies something besides the watch app",
+        substitute(
+            PBXPROJ,
+            r"(?m)^(\t+[0-9A-F]{24} /\* ChronoTarot Watch App\.app in Embed Watch Content \*/,\n)",
+            r"\g<1>\t\t\t\t0123456789ABCDEF0123ABCF /* Extra in Embed Watch Content */,\n",
+        ),
+        "the iOS container copies something besides the watch app",
+    ),
+    # The strict compiler settings live in the xcconfig files only (QE-1 to QE-4, #15 and #67).
+    *(turn_off(setting) for setting in check.STRICT_SETTINGS),
+    Case(
+        "Project.xcconfig does not include Compiler.xcconfig",
+        replace(PROJECT_CONFIG, '#include "Compiler.xcconfig"\n', ""),
+        "the xcconfig files set SWIFT_VERSION to None, expected '6'",
+    ),
+    Case(
+        "Compiler.xcconfig sets a different language mode for the simulator",
+        replace(COMPILER, "SWIFT_VERSION = 6\n", "SWIFT_VERSION = 6\nSWIFT_VERSION[sdk=watchsimulator*] = 5\n"),
+        "Compiler.xcconfig sets SWIFT_VERSION[sdk=watchsimulator*]",
+    ),
+    Case(
+        "Compiler.xcconfig passes its own Swift flags",
+        replace(COMPILER, "SWIFT_VERSION = 6\n", "SWIFT_VERSION = 6\nOTHER_SWIFT_FLAGS = -swift-version 5\n"),
+        "Compiler.xcconfig sets OTHER_SWIFT_FLAGS",
+    ),
+    # Silencing actool would let catalog warnings past the strict build (QE-2).
+    Case(
+        "Compiler.xcconfig silences the asset catalog compiler",
+        replace(COMPILER, "SWIFT_VERSION = 6\n", "SWIFT_VERSION = 6\nASSETCATALOG_WARNINGS = NO\n"),
+        "Compiler.xcconfig sets ASSETCATALOG_WARNINGS",
+    ),
+    Case(
+        "the watch app silences the asset catalog compiler in the project file",
+        replace(
+            PBXPROJ,
+            "INFOPLIST_KEY_WKWatchOnly = YES;",
+            "INFOPLIST_KEY_WKWatchOnly = YES;\n\t\t\t\tASSETCATALOG_WARNINGS = NO;",
+        ),
+        "target 'ChronoTarot Watch App' (Debug) sets ASSETCATALOG_WARNINGS in the project file",
+    ),
+    Case(
+        "Compiler.xcconfig inhibits all C warnings",
+        replace(COMPILER, "SWIFT_VERSION = 6\n", "SWIFT_VERSION = 6\nGCC_WARN_INHIBIT_ALL_WARNINGS = YES\n"),
+        "Compiler.xcconfig sets GCC_WARN_INHIBIT_ALL_WARNINGS",
+    ),
+    Case(
+        "the project inhibits all C warnings in the project file",
+        replace(
+            PBXPROJ,
+            "CURRENT_PROJECT_VERSION = 1;",
+            "CURRENT_PROJECT_VERSION = 1;\n\t\t\t\tGCC_WARN_INHIBIT_ALL_WARNINGS = YES;",
+        ),
+        "the project (Debug) sets GCC_WARN_INHIBIT_ALL_WARNINGS in the project file",
+    ),
+    Case(
+        "the watch app sets its language mode in the project file",
+        replace(
+            PBXPROJ,
+            "INFOPLIST_KEY_WKWatchOnly = YES;",
+            "INFOPLIST_KEY_WKWatchOnly = YES;\n\t\t\t\tSWIFT_VERSION = 5.0;",
+        ),
+        "target 'ChronoTarot Watch App' (Debug) sets SWIFT_VERSION in the project file",
+    ),
+    Case(
+        "the project turns warnings as errors off in the project file",
+        replace(
+            PBXPROJ,
+            "CURRENT_PROJECT_VERSION = 1;",
+            "CURRENT_PROJECT_VERSION = 1;\n\t\t\t\tSWIFT_TREAT_WARNINGS_AS_ERRORS = NO;",
+        ),
+        "the project (Debug) sets SWIFT_TREAT_WARNINGS_AS_ERRORS in the project file",
+    ),
+    Case(
+        "the UI tests pass their own Swift flags in the project file",
+        replace(
+            PBXPROJ,
+            'TEST_TARGET_NAME = "ChronoTarot Watch App";',
+            'TEST_TARGET_NAME = "ChronoTarot Watch App";\n\t\t\t\tOTHER_SWIFT_FLAGS = "-swift-version 5";',
+        ),
+        "target 'ChronoTarotUITests' (Debug) sets OTHER_SWIFT_FLAGS in the project file",
+    ),
+    Case(
+        "the watch app has an xcconfig of its own",
+        replace(
+            PBXPROJ,
+            "buildSettings = {\n\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME",
+            f"baseConfigurationReference = {EXTRA_ID};\n"
+            "\t\t\tbuildSettings = {\n\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME",
+        ),
+        "target 'ChronoTarot Watch App' (Debug) has an xcconfig of its own",
+    ),
 ]
 
 
 def copy_app(source: Path, destination: Path) -> Path:
-    """Copy the project and the identity config into a scratch App directory."""
+    """Copy the project and the xcconfig files into a scratch App directory."""
     app_dir = destination / "App"
     shutil.copytree(
         source / check.PROJECT_NAME, app_dir / check.PROJECT_NAME, ignore=shutil.ignore_patterns("xcuserdata")
     )
-    (app_dir / check.IDENTITY_CONFIG).parent.mkdir(parents=True)
-    shutil.copyfile(source / check.IDENTITY_CONFIG, app_dir / check.IDENTITY_CONFIG)
+    shutil.copytree(source / check.CONFIG_DIR, app_dir / check.CONFIG_DIR)
     return app_dir
 
 
