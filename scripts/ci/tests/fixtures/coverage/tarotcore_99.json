@@ -1,0 +1,130 @@
+{
+  "type": "llvm.coverage.json.export",
+  "version": "2.0.1",
+  "data": [
+    {
+      "files": [
+        {
+          "filename": "/checkout/Packages/ChronoTarotKit/Sources/TarotCore/TarotCore.swift",
+          "summary": {
+            "lines": {
+              "count": 100,
+              "covered": 99,
+              "percent": 99.0
+            }
+          }
+        },
+        {
+          "filename": "/checkout/Packages/ChronoTarotKit/Sources/DeckLibrary/DeckLibrary.swift",
+          "summary": {
+            "lines": {
+              "count": 100,
+              "covered": 95,
+              "percent": 95.0
+            }
+          }
+        },
+        {
+          "filename": "/checkout/Packages/ChronoTarotKit/Sources/Journal/Journal.swift",
+          "summary": {
+            "lines": {
+              "count": 100,
+              "covered": 95,
+              "percent": 95.0
+            }
+          }
+        },
+        {
+          "filename": "/checkout/Packages/ChronoTarotKit/Sources/DeckStore/DeckStore.swift",
+          "summary": {
+            "lines": {
+              "count": 100,
+              "covered": 95,
+              "percent": 95.0
+            }
+          }
+        },
+        {
+          "filename": "/checkout/Packages/ChronoTarotKit/Sources/DrawService/DrawService.swift",
+          "summary": {
+            "lines": {
+              "count": 100,
+              "covered": 95,
+              "percent": 95.0
+            }
+          }
+        },
+        {
+          "filename": "/checkout/Packages/ChronoTarotKit/Sources/DrawFeature/DrawFeature.swift",
+          "summary": {
+            "lines": {
+              "count": 100,
+              "covered": 95,
+              "percent": 95.0
+            }
+          }
+        },
+        {
+          "filename": "/checkout/Packages/ChronoTarotKit/Sources/ReferenceFeature/ReferenceFeature.swift",
+          "summary": {
+            "lines": {
+              "count": 100,
+              "covered": 95,
+              "percent": 95.0
+            }
+          }
+        },
+        {
+          "filename": "/checkout/Packages/ChronoTarotKit/Sources/JournalFeature/JournalFeature.swift",
+          "summary": {
+            "lines": {
+              "count": 100,
+              "covered": 95,
+              "percent": 95.0
+            }
+          }
+        },
+        {
+          "filename": "/checkout/Packages/ChronoTarotKit/Sources/DecksFeature/DecksFeature.swift",
+          "summary": {
+            "lines": {
+              "count": 100,
+              "covered": 95,
+              "percent": 95.0
+            }
+          }
+        },
+        {
+          "filename": "/checkout/Packages/ChronoTarotKit/Sources/AppShell/RootView.swift",
+          "summary": {
+            "lines": {
+              "count": 36,
+              "covered": 4,
+              "percent": 11.11111111111111
+            }
+          }
+        },
+        {
+          "filename": "/checkout/Packages/ChronoTarotKit/Tests/TarotCoreTests/TarotCoreModuleTests.swift",
+          "summary": {
+            "lines": {
+              "count": 10,
+              "covered": 0,
+              "percent": 0.0
+            }
+          }
+        },
+        {
+          "filename": "/checkout/Packages/ChronoTarotKit/.build/arm64-apple-macosx/debug/ChronoTarotKitPackageTests.derived/runner.swift",
+          "summary": {
+            "lines": {
+              "count": 50,
+              "covered": 0,
+              "percent": 0.0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

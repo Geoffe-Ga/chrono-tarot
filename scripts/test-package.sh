@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run ChronoTarotKit's tests with `swift test` and report line coverage.
+# Run ChronoTarotKit's tests with `swift test` and enforce line coverage.
 #
 # Usage: scripts/test-package.sh
 #
@@ -9,7 +9,11 @@
 # build without Apple's UI and storage frameworks: the Domain layer, TarotCore.
 # CI's "Domain tests" job is this script on Linux.
 #
-# Coverage is reported per module and not enforced; thresholds arrive with #15.
+# After the tests, scripts/ci/coverage_gate.py enforces the per-module line
+# coverage thresholds of docs/SPEC.md 12.3 for every module the package
+# declares on this platform. It fails, and never passes for want of data, when
+# a module is below its threshold, missing from the report, or has no
+# executable lines, and when no file in the report is under Sources at all.
 set -euo pipefail
 
 # From the script's own path, not from git: in a linked worktree git exports
@@ -34,26 +38,13 @@ swift_cmd --version
 swift_cmd test --package-path "${PACKAGE}" --enable-code-coverage
 
 codecov="$(swift_cmd test --package-path "${PACKAGE}" --show-codecov-path)"
-echo
-echo "Line coverage by module (reported, not enforced):"
-python3 - "${codecov}" "${PACKAGE}/Sources" <<'PYTHON'
-import json, sys
-from pathlib import Path
+# The modules the package declares here: all of them on macOS, TarotCore on Linux.
+description="$(mktemp)"
+trap 'rm -f "${description}"' EXIT
+swift_cmd package --package-path "${PACKAGE}" dump-package >"${description}"
 
-report, sources = Path(sys.argv[1]), Path(sys.argv[2]).resolve()
-totals = {}
-for entry in json.loads(report.read_text(encoding="utf-8"))["data"][0]["files"]:
-    path = Path(entry["filename"]).resolve()
-    if sources not in path.parents:
-        continue
-    module = path.relative_to(sources).parts[0]
-    lines = entry["summary"]["lines"]
-    covered, count = totals.get(module, (0, 0))
-    totals[module] = (covered + lines["covered"], count + lines["count"])
-if not totals:
-    # TarotCore holds only a declaration so far, which has no executable lines.
-    print("  no executable lines in the modules built here yet")
-for module, (covered, count) in sorted(totals.items()):
-    percent = 100.0 * covered / count if count else 100.0
-    print(f"  {module:<20} {percent:6.1f}%  ({covered}/{count} lines)")
-PYTHON
+echo
+python3 "${ROOT}/scripts/ci/coverage_gate.py" \
+  --report "${codecov}" \
+  --sources "${PACKAGE}/Sources" \
+  --package "${description}"

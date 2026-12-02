@@ -6,8 +6,8 @@
 #
 # On Linux it runs the static checks only, and says so: the package and watch
 # tests need macOS, and CI's "Domain tests" and "Build and test" jobs run them.
-# On macOS it also runs the package tests and the watch app's tests on a
-# watchOS 26 and a watchOS 27 simulator. CHECK_ALL_WATCH_OS picks which of
+# On macOS it also runs the package tests with their coverage thresholds and
+# the watch app's tests on a watchOS 26 and a watchOS 27 simulator. CHECK_ALL_WATCH_OS picks which of
 # those two legs run (default "26 27"); a leg left out is printed as NOT RUN,
 # and a requested leg whose runtime is missing fails the gate.
 set -euo pipefail
@@ -67,6 +67,11 @@ step "Xcode project matches App/project.yml"
 step "CI script self-test (the test scripts fail loudly; CI runs them as the spec says)"
 python3 "${ROOT}/scripts/ci/scripts_selftest.py"
 
+step "CI script tests (pytest: the coverage gate)"
+# No cache directory: the tests write nothing into the tree. pytest exits
+# non-zero when it collects no tests, so an empty run cannot pass.
+python3 -m pytest -p no:cacheprovider -q "${ROOT}/scripts/ci/tests"
+
 os="$(uname -s)"
 if [[ ${os} != "Darwin" ]]; then
   printf '\nAll static checks passed.\n'
@@ -75,7 +80,7 @@ if [[ ${os} != "Darwin" ]]; then
   exit 0
 fi
 
-step "Package tests (ChronoTarotKit; coverage reported, not enforced)"
+step "Package tests (ChronoTarotKit, with the coverage thresholds of docs/SPEC.md 12.3)"
 "${ROOT}/scripts/test-package.sh"
 
 not_run=()
