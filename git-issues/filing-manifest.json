@@ -1,0 +1,612 @@
+[
+  {
+    "key": "1",
+    "file": "EPIC_01_walking-skeleton.md",
+    "title": "epic: Walking skeleton",
+    "labels": [
+      "epic",
+      "spec-decomposition",
+      "area:foundation"
+    ]
+  },
+  {
+    "key": "2",
+    "file": "EPIC_02_decks-and-content.md",
+    "title": "epic: Decks and content",
+    "labels": [
+      "epic",
+      "spec-decomposition",
+      "area:decks"
+    ]
+  },
+  {
+    "key": "3",
+    "file": "EPIC_03_draw.md",
+    "title": "epic: Draw",
+    "labels": [
+      "epic",
+      "spec-decomposition",
+      "area:draw"
+    ]
+  },
+  {
+    "key": "4",
+    "file": "EPIC_04_reference.md",
+    "title": "epic: Reference",
+    "labels": [
+      "epic",
+      "spec-decomposition",
+      "area:reference"
+    ]
+  },
+  {
+    "key": "5",
+    "file": "EPIC_05_journal.md",
+    "title": "epic: Journal",
+    "labels": [
+      "epic",
+      "spec-decomposition",
+      "area:journal"
+    ]
+  },
+  {
+    "key": "6",
+    "file": "EPIC_06_premium-decks.md",
+    "title": "epic: Premium decks",
+    "labels": [
+      "epic",
+      "spec-decomposition",
+      "area:premium"
+    ]
+  },
+  {
+    "key": "7",
+    "file": "EPIC_07_system-surfaces.md",
+    "title": "epic: System surfaces",
+    "labels": [
+      "epic",
+      "spec-decomposition",
+      "area:system"
+    ]
+  },
+  {
+    "key": "8",
+    "file": "EPIC_08_release.md",
+    "title": "epic: Release",
+    "labels": [
+      "epic",
+      "spec-decomposition",
+      "area:release"
+    ]
+  },
+  {
+    "key": "1.1",
+    "file": "EPIC_01_ISSUE_01_create-the-project-the-chronotarotkit-package.md",
+    "title": "build(app): create the project, the ChronoTarotKit package, and the empty iOS container",
+    "labels": [
+      "spec-decomposition",
+      "tracer-skeleton",
+      "area:foundation",
+      "needs-owner",
+      "needs-verification"
+    ]
+  },
+  {
+    "key": "1.2",
+    "file": "EPIC_01_ISSUE_02_add-linux-domain-tests-and-macos-build-and-test.md",
+    "title": "ci: add Linux domain tests and macOS build-and-test on watchOS 26 and 27",
+    "labels": [
+      "spec-decomposition",
+      "tracer-skeleton",
+      "area:foundation",
+      "needs-verification"
+    ]
+  },
+  {
+    "key": "1.3",
+    "file": "EPIC_01_ISSUE_03_turn-on-the-strict-compiler-settings-and-enforce.md",
+    "title": "build: turn on the strict compiler settings and enforce per-module coverage",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:foundation",
+      "needs-verification"
+    ]
+  },
+  {
+    "key": "1.4",
+    "file": "EPIC_01_ISSUE_04_thread-a-tracer-draw-from-a-stub-deck-into-an-in.md",
+    "title": "feat(app): thread a tracer draw from a stub deck into an in-memory journal",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:foundation"
+    ]
+  },
+  {
+    "key": "1.5",
+    "file": "EPIC_01_ISSUE_05_add-the-archive-guard-for-the-container-the.md",
+    "title": "ci: add the archive guard for the container, the embedded watch app, and the size budget",
+    "labels": [
+      "spec-decomposition",
+      "edges",
+      "area:foundation",
+      "needs-verification"
+    ]
+  },
+  {
+    "key": "2.1",
+    "file": "EPIC_02_ISSUE_01_define-card-positions-the-deck-json-schema-and.md",
+    "title": "feat(core): define card positions, the deck.json schema, and its Swift decoder",
+    "labels": [
+      "spec-decomposition",
+      "tracer-skeleton",
+      "area:decks"
+    ]
+  },
+  {
+    "key": "2.2",
+    "file": "EPIC_02_ISSUE_02_layer-base-text-under-deck-overrides-and.md",
+    "title": "feat(core): layer base text under deck overrides and validate packs with typed errors",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:decks"
+    ]
+  },
+  {
+    "key": "2.3",
+    "file": "EPIC_02_ISSUE_03_add-validate-and-a-pre-commit-hook-that-checks.md",
+    "title": "feat(deck-tool): add `validate` and a pre-commit hook that checks every deck.json",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:decks"
+    ]
+  },
+  {
+    "key": "2.4",
+    "file": "EPIC_02_ISSUE_04_add-build-to-make-heic-cards-and-thumbnails.md",
+    "title": "feat(deck-tool): add `build` to make HEIC cards and thumbnails within the size budget",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:decks",
+      "needs-verification"
+    ]
+  },
+  {
+    "key": "2.5",
+    "file": "EPIC_02_ISSUE_05_add-decklibrary-and-the-bundle-decksource.md",
+    "title": "feat(decks): add DeckLibrary and the bundle DeckSource, replacing the stub deck",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:decks"
+    ]
+  },
+  {
+    "key": "2.6",
+    "file": "EPIC_02_ISSUE_06_write-the-content-style-guide-and-the-major.md",
+    "title": "docs(content): write the content style guide and the Major Arcana base text for owner approval",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:decks",
+      "needs-owner"
+    ]
+  },
+  {
+    "key": "2.7",
+    "file": "EPIC_02_ISSUE_07_draft-the-minor-arcana-base-text-one-suit-per.md",
+    "title": "docs(content): draft the Minor Arcana base text, one suit per pull request, for owner approval",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:decks",
+      "needs-owner"
+    ]
+  },
+  {
+    "key": "2.8",
+    "file": "EPIC_02_ISSUE_08_build-the-waite-smith-1909-pack-from-public.md",
+    "title": "feat(decks): build the Waite–Smith (1909) pack from public-domain 1909 scans",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:decks",
+      "needs-owner"
+    ]
+  },
+  {
+    "key": "3.1",
+    "file": "EPIC_03_ISSUE_01_add-the-draw-engine-and-drawservice-behind-the.md",
+    "title": "feat(draw): add the draw engine and DrawService behind the existing draw control",
+    "labels": [
+      "spec-decomposition",
+      "tracer-skeleton",
+      "area:draw"
+    ]
+  },
+  {
+    "key": "3.2",
+    "file": "EPIC_03_ISSUE_02_reveal-the-card-at-full-height-and-open-card.md",
+    "title": "feat(draw): reveal the card at full height and open card detail",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:draw"
+    ]
+  },
+  {
+    "key": "3.3",
+    "file": "EPIC_03_ISSUE_03_make-the-draw-control-a-liquid-glass-orb-that.md",
+    "title": "feat(draw): make the draw control a Liquid Glass orb that morphs into the card",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:draw"
+    ]
+  },
+  {
+    "key": "3.4",
+    "file": "EPIC_03_ISSUE_04_add-reversals-and-quick-reveal-as-settings.md",
+    "title": "feat(draw): add reversals and quick reveal as settings",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:draw"
+    ]
+  },
+  {
+    "key": "3.5",
+    "file": "EPIC_03_ISSUE_05_add-double-tap-draw-and-reveal-haptics-and.md",
+    "title": "feat(draw): add Double Tap, draw and reveal haptics, and Always On behaviour",
+    "labels": [
+      "spec-decomposition",
+      "polish",
+      "area:draw"
+    ]
+  },
+  {
+    "key": "3.6",
+    "file": "EPIC_03_ISSUE_06_handle-a-failed-save-and-a-deck-that-fails-to.md",
+    "title": "feat(draw): handle a failed save and a deck that fails to load",
+    "labels": [
+      "spec-decomposition",
+      "edges",
+      "area:draw"
+    ]
+  },
+  {
+    "key": "4.1",
+    "file": "EPIC_04_ISSUE_01_list-groups-and-cards-and-show-card-detail-from.md",
+    "title": "feat(reference): list groups and cards and show card detail from the deck library",
+    "labels": [
+      "spec-decomposition",
+      "tracer-skeleton",
+      "area:reference"
+    ]
+  },
+  {
+    "key": "4.2",
+    "file": "EPIC_04_ISSUE_02_flip-card-detail-between-upright-and-reversed.md",
+    "title": "feat(reference): flip card detail between upright and reversed",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:reference"
+    ]
+  },
+  {
+    "key": "4.3",
+    "file": "EPIC_04_ISSUE_03_search-cards-by-name-number-or-keyword-as-the.md",
+    "title": "feat(reference): search cards by name, number, or keyword as the wearer types",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:reference"
+    ]
+  },
+  {
+    "key": "4.4",
+    "file": "EPIC_04_ISSUE_04_show-recently-viewed-cards-at-the-top-of.md",
+    "title": "feat(reference): show recently viewed cards at the top of Reference",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:reference"
+    ]
+  },
+  {
+    "key": "4.5",
+    "file": "EPIC_04_ISSUE_05_step-cards-with-the-digital-crown-finish-detail.md",
+    "title": "feat(reference): step cards with the Digital Crown, finish detail effects, and prove S1",
+    "labels": [
+      "spec-decomposition",
+      "polish",
+      "area:reference",
+      "needs-verification"
+    ]
+  },
+  {
+    "key": "5.1",
+    "file": "EPIC_05_ISSUE_01_persist-draws-in-a-versioned-swiftdata-store-in.md",
+    "title": "feat(journal): persist draws in a versioned SwiftData store in the App Group",
+    "labels": [
+      "spec-decomposition",
+      "tracer-skeleton",
+      "area:journal",
+      "needs-owner"
+    ]
+  },
+  {
+    "key": "5.2",
+    "file": "EPIC_05_ISSUE_02_group-entries-by-local-day-and-page-the-list-to.md",
+    "title": "feat(journal): group entries by local day and page the list to 5,000 entries",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:journal"
+    ]
+  },
+  {
+    "key": "5.3",
+    "file": "EPIC_05_ISSUE_03_show-entry-detail-from-its-snapshot-with-a.md",
+    "title": "feat(journal): show entry detail from its snapshot, with a placeholder when art is gone",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:journal"
+    ]
+  },
+  {
+    "key": "5.4",
+    "file": "EPIC_05_ISSUE_04_add-edit-and-delete-notes-with-sanitizing-and.md",
+    "title": "feat(journal): add, edit, and delete notes with sanitizing and privacy",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:journal"
+    ]
+  },
+  {
+    "key": "5.5",
+    "file": "EPIC_05_ISSUE_05_delete-by-swipe-by-selection-and-all-at-once.md",
+    "title": "feat(journal): delete by swipe, by selection, and all at once; explain an empty journal",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:journal"
+    ]
+  },
+  {
+    "key": "5.6",
+    "file": "EPIC_05_ISSUE_06_report-every-failed-write-and-never-reset-an.md",
+    "title": "feat(journal): report every failed write and never reset an unopenable store",
+    "labels": [
+      "spec-decomposition",
+      "edges",
+      "area:journal"
+    ]
+  },
+  {
+    "key": "6.1",
+    "file": "EPIC_06_ISSUE_01_list-the-deck-catalog-choose-the-active-deck-and.md",
+    "title": "feat(decks): list the deck catalog, choose the active deck, and stub entitlements",
+    "labels": [
+      "spec-decomposition",
+      "tracer-skeleton",
+      "area:premium"
+    ]
+  },
+  {
+    "key": "6.2",
+    "file": "EPIC_06_ISSUE_02_retint-the-whole-interface-from-the-active-deck.md",
+    "title": "feat(design): retint the whole interface from the active deck's theme",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:premium"
+    ]
+  },
+  {
+    "key": "6.3",
+    "file": "EPIC_06_ISSUE_03_show-only-preview-cards-for-locked-decks-in.md",
+    "title": "feat(decks): show only preview cards for locked decks, in Decks and Reference",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:premium"
+    ]
+  },
+  {
+    "key": "6.4",
+    "file": "EPIC_06_ISSUE_04_buy-decks-with-storekit-2-and-cover-every.md",
+    "title": "feat(store): buy decks with StoreKit 2 and cover every purchase outcome in tests",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:premium"
+    ]
+  },
+  {
+    "key": "6.5",
+    "file": "EPIC_06_ISSUE_05_restore-purchases-relock-on-refund-and-cache.md",
+    "title": "feat(store): restore purchases, relock on refund, and cache ownership offline",
+    "labels": [
+      "spec-decomposition",
+      "edges",
+      "area:premium",
+      "needs-verification"
+    ]
+  },
+  {
+    "key": "6.6",
+    "file": "EPIC_06_ISSUE_06_build-the-tarot-de-marseille-pack-from-public.md",
+    "title": "feat(decks): build the Tarot de Marseille pack from public-domain Conver scans",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:premium",
+      "needs-owner",
+      "needs-verification"
+    ]
+  },
+  {
+    "key": "6.7",
+    "file": "EPIC_06_ISSUE_07_draft-the-tarot-de-marseille-s-own-text-for.md",
+    "title": "docs(content): draft the Tarot de Marseille's own text for owner approval",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:premium",
+      "needs-owner"
+    ]
+  },
+  {
+    "key": "7.1",
+    "file": "EPIC_07_ISSUE_01_add-the-widget-extension-and-a-stub-draw-intent.md",
+    "title": "feat(system): add the widget extension and a stub Draw intent sharing the App Group",
+    "labels": [
+      "spec-decomposition",
+      "tracer-skeleton",
+      "area:system"
+    ]
+  },
+  {
+    "key": "7.2",
+    "file": "EPIC_07_ISSUE_02_draw-and-save-a-card-from-siri-through.md",
+    "title": "feat(intents): draw and save a card from Siri through DrawService with no delay",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:system"
+    ]
+  },
+  {
+    "key": "7.3",
+    "file": "EPIC_07_ISSUE_03_add-the-look-up-a-card-intent-and-app-shortcuts.md",
+    "title": "feat(intents): add the Look up a card intent and App Shortcuts phrases",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:system"
+    ]
+  },
+  {
+    "key": "7.4",
+    "file": "EPIC_07_ISSUE_04_compute-the-moon-s-phase-from-a-date-as-a-pure.md",
+    "title": "feat(core): compute the moon's phase from a date as a pure function",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:system"
+    ]
+  },
+  {
+    "key": "7.5",
+    "file": "EPIC_07_ISSUE_05_draw-a-card-of-the-day-once-per-local-day-with-a.md",
+    "title": "feat(draw): draw a card of the day once per local day with a moon-phase stamp",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:system"
+    ]
+  },
+  {
+    "key": "7.6",
+    "file": "EPIC_07_ISSUE_06_show-the-card-of-the-day-in-complications-and.md",
+    "title": "feat(widgets): show the card of the day in complications and the Smart Stack",
+    "labels": [
+      "spec-decomposition",
+      "core",
+      "area:system"
+    ]
+  },
+  {
+    "key": "7.7",
+    "file": "EPIC_07_ISSUE_07_add-a-control-center-and-action-button-control.md",
+    "title": "feat(system): add a Control Center and Action button control to draw, if watchOS offers it",
+    "labels": [
+      "spec-decomposition",
+      "polish",
+      "area:system",
+      "needs-verification"
+    ]
+  },
+  {
+    "key": "8.1",
+    "file": "EPIC_08_ISSUE_01_add-the-privacy-manifest-and-run-an.md",
+    "title": "build(release): add the privacy manifest and run an accessibility audit in UI tests",
+    "labels": [
+      "spec-decomposition",
+      "tracer-skeleton",
+      "area:release",
+      "needs-verification"
+    ]
+  },
+  {
+    "key": "8.2",
+    "file": "EPIC_08_ISSUE_02_label-every-control-reflow-at-the-largest-text.md",
+    "title": "fix(a11y): label every control, reflow at the largest text size, and meet contrast",
+    "labels": [
+      "spec-decomposition",
+      "polish",
+      "area:release"
+    ]
+  },
+  {
+    "key": "8.3",
+    "file": "EPIC_08_ISSUE_03_measure-launch-draw-and-frame-rate-against-the.md",
+    "title": "perf: measure launch, draw, and frame rate against the budgets on the slowest watch",
+    "labels": [
+      "spec-decomposition",
+      "polish",
+      "area:release",
+      "needs-verification"
+    ]
+  },
+  {
+    "key": "8.4",
+    "file": "EPIC_08_ISSUE_04_add-about-with-attributions-from-provenance-and.md",
+    "title": "feat(about): add About with attributions from provenance and audit the String Catalog",
+    "labels": [
+      "spec-decomposition",
+      "polish",
+      "area:release"
+    ]
+  },
+  {
+    "key": "8.5",
+    "file": "EPIC_08_ISSUE_05_run-mutation-testing-on-tarotcore-and-kill-at.md",
+    "title": "test(core): run mutation testing on TarotCore and kill at least 80% of mutants",
+    "labels": [
+      "spec-decomposition",
+      "polish",
+      "area:release"
+    ]
+  },
+  {
+    "key": "8.6",
+    "file": "EPIC_08_ISSUE_06_write-the-app-store-listing-and-review-notes.md",
+    "title": "docs(release): write the App Store listing and review notes that argue guideline 4.3(b)",
+    "labels": [
+      "spec-decomposition",
+      "polish",
+      "area:release",
+      "needs-owner"
+    ]
+  },
+  {
+    "key": "8.7",
+    "file": "EPIC_08_ISSUE_07_ship-a-testflight-build-pass-the-airplane-mode.md",
+    "title": "build(release): ship a TestFlight build, pass the Airplane Mode check, and submit",
+    "labels": [
+      "spec-decomposition",
+      "polish",
+      "area:release",
+      "needs-owner"
+    ]
+  }
+]
