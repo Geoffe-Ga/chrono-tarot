@@ -95,6 +95,16 @@
           }
         },
         {
+          "filename": "/container/workspace/Packages/ChronoTarotKit/Sources/TestSupport/TestSupport.swift",
+          "summary": {
+            "lines": {
+              "count": 100,
+              "covered": 100,
+              "percent": 100.0
+            }
+          }
+        },
+        {
           "filename": "/container/workspace/Packages/ChronoTarotKit/Sources/AppShell/RootView.swift",
           "summary": {
             "lines": {

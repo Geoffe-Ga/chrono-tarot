@@ -88,6 +88,14 @@
     {
       "name": "AppShellTests",
       "type": "test"
+    },
+    {
+      "name": "TestSupport",
+      "type": "regular"
+    },
+    {
+      "name": "TestSupportTests",
+      "type": "test"
     }
   ]
 }

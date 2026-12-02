@@ -484,6 +484,7 @@ Tests use a deterministic generator and assert exact outcomes. One test feeds th
 | Domain | `TarotCore`: engine, validation, decoding | `swift test` on Linux and macOS | 100% |
 | Services | `DeckLibrary`, `Journal`, `DeckStore`, `DrawService` | `swift test` on macOS | at least 95% |
 | Feature models | every `@Observable` model | `swift test` on macOS | at least 95% |
+| Test support | `TestSupport`: the doubles the test targets share, such as the seeded generator ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `swift test` on macOS | 100% |
 | Views | previews compile; no logic to cover | build | not measured |
 | App | launch, one draw, one lookup, one journal edit, one purchase | XCUITest on the watch simulator | not measured |
 

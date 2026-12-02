@@ -54,6 +54,9 @@ THRESHOLDS: dict[str, int] = {
     "ReferenceFeature": 95,
     "JournalFeature": 95,
     "DecksFeature": 95,
+    # The test doubles the test targets share. A double no test exercises is
+    # dead, and a double that is wrong makes every test that uses it wrong.
+    "TestSupport": 100,
 }
 
 # Modules docs/SPEC.md 12.3 does not measure: the shell that composes the
