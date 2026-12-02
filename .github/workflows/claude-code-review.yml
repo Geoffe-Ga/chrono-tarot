@@ -2,7 +2,7 @@ name: Claude Code Review
 
 on:
   pull_request:
-    types: [opened, synchronize]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # A full agent review is the most expensive thing this repo runs. Without a
 # concurrency group, every ``synchronize`` started another one and left the
@@ -15,12 +15,6 @@ concurrency:
 
 # Nothing by default; the job grants exactly what it needs.
 permissions: {}
-    # Optional: Only run on specific file changes
-    # paths:
-    #   - "src/**/*.ts"
-    #   - "src/**/*.tsx"
-    #   - "src/**/*.js"
-    #   - "src/**/*.jsx"
 
 jobs:
   claude-review:
@@ -33,9 +27,16 @@ jobs:
     # the review permanently on bot PRs we had already pushed to, the very runs
     # where the secrets ARE available. Once one of our commits lands on the
     # branch, the synchronize run is ours and the bump gets a real review.
-    if: github.actor != 'dependabot[bot]'
+    # Also skip pull requests from forks: GitHub withholds secrets and the
+    # OIDC token from them, so the review could only fail, and reviewing
+    # untrusted fork content with the token is exposure for nothing. A skipped
+    # job counts as passing.
+    if: >-
+      github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
 
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read # check out the code under review
       pull-requests: write # the Post review step comments with GITHUB_TOKEN when the PAT is absent
@@ -153,8 +154,10 @@ jobs:
             # claude-code-action self-skips (anti-tamper) on any PR that edits this
             # workflow file, so there is no review to post — that is expected and
             # must not fail the check (the workflow change is reviewed manually).
-            if gh pr diff "$PR_NUMBER" -R "$REPO" --name-only \
-                 | grep -qx '.github/workflows/claude-code-review.yml'; then
+            # Capture first: `grep -q` under pipefail can SIGPIPE `gh` and turn
+            # a match into a failure.
+            changed=$(gh pr diff "$PR_NUMBER" -R "$REPO" --name-only)
+            if grep -qx '.github/workflows/claude-code-review.yml' <<<"$changed"; then
               echo "::warning::This PR edits the review workflow, so the action self-skips — no automated verdict; review manually."
               exit 0
             fi

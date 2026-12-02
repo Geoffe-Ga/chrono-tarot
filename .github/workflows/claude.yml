@@ -12,12 +12,6 @@ on:
   pull_request_review:
     types: [submitted]
 
-# One response per issue or PR at a time; a newer mention waits rather than
-# racing the one in flight.
-concurrency:
-  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
-  cancel-in-progress: false
-
 # Nothing by default; the job grants exactly what it needs.
 permissions: {}
 
@@ -37,6 +31,12 @@ jobs:
       )
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # One response per issue or PR at a time. Job-level, so only runs that
+    # pass the gate above enter the group: review noise from anyone else
+    # cannot displace a queued @claude request.
+    concurrency:
+      group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
       contents: read # check out the code it is asked about
       pull-requests: read # read the PR it was mentioned on
