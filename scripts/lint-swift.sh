@@ -6,7 +6,10 @@
 #   scripts/lint-swift.sh --fix   rewrite what the tools can fix, then check
 set -euo pipefail
 
-ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+# From the script's own path, not from git: in a linked worktree git exports
+# GIT_DIR to hooks, and `rev-parse --show-toplevel` then answers with the
+# current directory instead of the top of the tree.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT
 readonly SWIFTFORMAT="${ROOT}/.tools/bin/swiftformat"
 

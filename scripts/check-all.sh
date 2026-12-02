@@ -5,7 +5,10 @@
 # Usage: scripts/check-all.sh
 set -euo pipefail
 
-ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+# From the script's own path, not from git: in a linked worktree git exports
+# GIT_DIR to hooks, and `rev-parse --show-toplevel` then answers with the
+# current directory instead of the top of the tree.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT
 cd "${ROOT}"
 
@@ -30,5 +33,14 @@ SKIP="no-commit-to-branch${SKIP:+,${SKIP}}" \
 
 step "Lint self-test (the lint rules themselves are tested)"
 python3 "${ROOT}/scripts/lint/selftest.py"
+
+step "Xcode project check self-test (the checker catches each broken invariant)"
+python3 "${ROOT}/scripts/xcodeproj/check_selftest.py"
+
+step "Xcode project invariants (targets, empty container, scheme)"
+python3 "${ROOT}/scripts/xcodeproj/check.py"
+
+step "Xcode project matches App/project.yml"
+"${ROOT}/scripts/generate-project.sh" --check
 
 printf '\nAll checks passed.\n'

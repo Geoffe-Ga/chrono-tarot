@@ -1,0 +1,570 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		528972884BCFD479B2AF7A8D /* AppShell in Frameworks */ = {isa = PBXBuildFile; productRef = 2EAE3B4452E1C7E25FFA127C /* AppShell */; };
+		C961B48922E883F322154AC3 /* ChronoTarot Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = CA0B6F7FFEAB6103F58851CC /* ChronoTarot Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		04275A589BE5CE6CB59AAD31 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EAA69CD4CBB48594AEE7D46D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B97250447FA73163CA861456;
+			remoteInfo = "ChronoTarot Watch App";
+		};
+		DE8D438317C6F939455E6AC0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EAA69CD4CBB48594AEE7D46D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B97250447FA73163CA861456;
+			remoteInfo = "ChronoTarot Watch App";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		8344CB8694016A1CB31021DF /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				C961B48922E883F322154AC3 /* ChronoTarot Watch App.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		5CF94CEBD40FB71BFD74D96A /* Identity.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Identity.xcconfig; sourceTree = "<group>"; };
+		76947E59C0F74A13362B5871 /* ChronoTarotKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ChronoTarotKit; path = ../Packages/ChronoTarotKit; sourceTree = SOURCE_ROOT; };
+		95D9781C807D63103C672D3B /* ChronoTarot.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ChronoTarot.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CA0B6F7FFEAB6103F58851CC /* ChronoTarot Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "ChronoTarot Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		FA801376B6D8CE7402706D32 /* ChronoTarotUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChronoTarotUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		5905C37AA1145D4BD7ADF476 /* ChronoTarotUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = ChronoTarotUITests;
+			sourceTree = "<group>";
+		};
+		616D93F8A217ECA722E75BA4 /* ChronoTarot Watch App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = "ChronoTarot Watch App";
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		104932CC3A54B38A076DEDBF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				528972884BCFD479B2AF7A8D /* AppShell in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		4D252D56A295946149D32641 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				5CF94CEBD40FB71BFD74D96A /* Identity.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		8AAD5A524FC83129DDEAB81C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				CA0B6F7FFEAB6103F58851CC /* ChronoTarot Watch App.app */,
+				95D9781C807D63103C672D3B /* ChronoTarot.app */,
+				FA801376B6D8CE7402706D32 /* ChronoTarotUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		943B098C8F9A157A64A8A26D = {
+			isa = PBXGroup;
+			children = (
+				616D93F8A217ECA722E75BA4 /* ChronoTarot Watch App */,
+				5905C37AA1145D4BD7ADF476 /* ChronoTarotUITests */,
+				4D252D56A295946149D32641 /* Config */,
+				BF7A8E82E238CD6A98E03236 /* Packages */,
+				8AAD5A524FC83129DDEAB81C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		BF7A8E82E238CD6A98E03236 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				76947E59C0F74A13362B5871 /* ChronoTarotKit */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5687777B1D321ADFEE29ACEB /* ChronoTarotUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BCAA7C7AA01D710C2ED85A3F /* Build configuration list for PBXNativeTarget "ChronoTarotUITests" */;
+			buildPhases = (
+				3678C0C6C879FDF325F18A74 /* Sources */,
+				646762715FB7A9FC05CAA666 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AA8EFB13A3FAE5FF6C02500F /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5905C37AA1145D4BD7ADF476 /* ChronoTarotUITests */,
+			);
+			name = ChronoTarotUITests;
+			packageProductDependencies = (
+			);
+			productName = ChronoTarotUITests;
+			productReference = FA801376B6D8CE7402706D32 /* ChronoTarotUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		775F31C90831D32AF8CEDEF7 /* ChronoTarot */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3CE37C4D96A6C52951594320 /* Build configuration list for PBXNativeTarget "ChronoTarot" */;
+			buildPhases = (
+				5AB62C98B8386932A7F27E4C /* Sources */,
+				8344CB8694016A1CB31021DF /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A31CA1EA5D86681A52D53B0F /* PBXTargetDependency */,
+			);
+			name = ChronoTarot;
+			packageProductDependencies = (
+			);
+			productName = ChronoTarot;
+			productReference = 95D9781C807D63103C672D3B /* ChronoTarot.app */;
+			productType = "com.apple.product-type.application.watchapp2-container";
+		};
+		B97250447FA73163CA861456 /* ChronoTarot Watch App */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 84038C6F6110BD88F12BFF69 /* Build configuration list for PBXNativeTarget "ChronoTarot Watch App" */;
+			buildPhases = (
+				D7996B256F0CBDA1A6093645 /* Sources */,
+				9AB651034CFF216338DDC50A /* Resources */,
+				104932CC3A54B38A076DEDBF /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				616D93F8A217ECA722E75BA4 /* ChronoTarot Watch App */,
+			);
+			name = "ChronoTarot Watch App";
+			packageProductDependencies = (
+				2EAE3B4452E1C7E25FFA127C /* AppShell */,
+			);
+			productName = "ChronoTarot Watch App";
+			productReference = CA0B6F7FFEAB6103F58851CC /* ChronoTarot Watch App.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EAA69CD4CBB48594AEE7D46D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2630;
+				TargetAttributes = {
+					5687777B1D321ADFEE29ACEB = {
+						TestTargetID = B97250447FA73163CA861456;
+					};
+				};
+			};
+			buildConfigurationList = FEB4AAFBD3CE4F0A30607BDE /* Build configuration list for PBXProject "ChronoTarot" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 943B098C8F9A157A64A8A26D;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				3B2FAB0B883A9AFD91FAC7BB /* XCLocalSwiftPackageReference "../Packages/ChronoTarotKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 8AAD5A524FC83129DDEAB81C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B97250447FA73163CA861456 /* ChronoTarot Watch App */,
+				775F31C90831D32AF8CEDEF7 /* ChronoTarot */,
+				5687777B1D321ADFEE29ACEB /* ChronoTarotUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		646762715FB7A9FC05CAA666 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9AB651034CFF216338DDC50A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		3678C0C6C879FDF325F18A74 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5AB62C98B8386932A7F27E4C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D7996B256F0CBDA1A6093645 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A31CA1EA5D86681A52D53B0F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B97250447FA73163CA861456 /* ChronoTarot Watch App */;
+			targetProxy = DE8D438317C6F939455E6AC0 /* PBXContainerItemProxy */;
+		};
+		AA8EFB13A3FAE5FF6C02500F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B97250447FA73163CA861456 /* ChronoTarot Watch App */;
+			targetProxy = 04275A589BE5CE6CB59AAD31 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1A7A6FA5DEDD9BFC4736127C /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5CF94CEBD40FB71BFD74D96A /* Identity.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		495B459B12D93EFD889EBDA1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = ChronoTarot;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHRONOTAROT_BUNDLE_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		5C18DD9496BE4DC6ADFAAED5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHRONOTAROT_BUNDLE_ID).watchkitapp.uitests";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = "ChronoTarot Watch App";
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		6F789A9B6BE5E057295A542B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = ChronoTarot;
+				INFOPLIST_KEY_WKWatchOnly = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHRONOTAROT_BUNDLE_ID).watchkitapp";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		BA7F009B28D0F7FBD2DF4E6F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHRONOTAROT_BUNDLE_ID).watchkitapp.uitests";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = "ChronoTarot Watch App";
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		C1BE8076AF44F058FDC72ECE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = ChronoTarot;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHRONOTAROT_BUNDLE_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		DA5BFA3B9B6605D4C2D0066F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5CF94CEBD40FB71BFD74D96A /* Identity.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		F85FE25774138EBF6B7296FE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = ChronoTarot;
+				INFOPLIST_KEY_WKWatchOnly = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHRONOTAROT_BUNDLE_ID).watchkitapp";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3CE37C4D96A6C52951594320 /* Build configuration list for PBXNativeTarget "ChronoTarot" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C1BE8076AF44F058FDC72ECE /* Debug */,
+				495B459B12D93EFD889EBDA1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		84038C6F6110BD88F12BFF69 /* Build configuration list for PBXNativeTarget "ChronoTarot Watch App" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F85FE25774138EBF6B7296FE /* Debug */,
+				6F789A9B6BE5E057295A542B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BCAA7C7AA01D710C2ED85A3F /* Build configuration list for PBXNativeTarget "ChronoTarotUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C18DD9496BE4DC6ADFAAED5 /* Debug */,
+				BA7F009B28D0F7FBD2DF4E6F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FEB4AAFBD3CE4F0A30607BDE /* Build configuration list for PBXProject "ChronoTarot" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DA5BFA3B9B6605D4C2D0066F /* Debug */,
+				1A7A6FA5DEDD9BFC4736127C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		3B2FAB0B883A9AFD91FAC7BB /* XCLocalSwiftPackageReference "../Packages/ChronoTarotKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/ChronoTarotKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		2EAE3B4452E1C7E25FFA127C /* AppShell */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AppShell;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = EAA69CD4CBB48594AEE7D46D /* Project object */;
+}

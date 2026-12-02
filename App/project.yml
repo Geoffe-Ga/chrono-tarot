@@ -1,0 +1,115 @@
+# ChronoTarot — the Xcode project, as XcodeGen input.
+#
+# This file is the source of truth for App/ChronoTarot.xcodeproj
+# (docs/adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md). Edit it,
+# then run scripts/generate-project.sh and commit both. Never edit the
+# generated project by hand: scripts/check-all.sh regenerates it and fails on
+# any difference.
+#
+# Three targets (docs/SPEC.md 9.1 and 13.5):
+#   ChronoTarot Watch App   the watch-only app; logic lives in ChronoTarotKit
+#   ChronoTarot             the empty iOS container the App Store requires (REL-9)
+#   ChronoTarotUITests      XCUITest smoke tests on the watch simulator
+#
+# The bundle identifiers are set once, in Config/Identity.xcconfig.
+name: ChronoTarot
+
+options:
+  # xcodeVersion is what LastUpgradeCheck records. xcode16_0 writes
+  # objectVersion 77, which every Xcode from 16.0 on reads, Xcode 26.3 and
+  # Xcode 27 included. (xcode16_3 writes 90.)
+  xcodeVersion: "26.3"
+  projectFormat: xcode16_0
+  developmentLanguage: en
+  deploymentTarget:
+    watchOS: "26.0"
+    iOS: "26.0"
+
+configFiles:
+  Debug: Config/Identity.xcconfig
+  Release: Config/Identity.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.0"
+
+packages:
+  ChronoTarotKit:
+    path: ../Packages/ChronoTarotKit
+
+targets:
+  ChronoTarot Watch App:
+    type: application
+    platform: watchOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: ChronoTarot Watch App
+        type: syncedFolder
+    dependencies:
+      - package: ChronoTarotKit
+        product: AppShell
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(CHRONOTAROT_BUNDLE_ID).watchkitapp
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: ChronoTarot
+        INFOPLIST_KEY_WKWatchOnly: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+        SKIP_INSTALL: YES
+
+  # Packaging only: no sources, no interface, never built day to day (REL-11).
+  # It exists because App Store Connect accepts a watch-only app only inside
+  # one. Never add code to it, and never remove it (CLAUDE.md non-negotiable 1).
+  ChronoTarot:
+    type: application.watchapp2-container
+    platform: iOS
+    deploymentTarget: "26.0"
+    dependencies:
+      - target: ChronoTarot Watch App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(CHRONOTAROT_BUNDLE_ID)
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: ChronoTarot
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  ChronoTarotUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: ChronoTarotUITests
+        type: syncedFolder
+    dependencies:
+      - target: ChronoTarot Watch App
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(CHRONOTAROT_BUNDLE_ID).watchkitapp.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ChronoTarot Watch App
+
+# The only scheme. It builds, tests, runs and analyzes the watch app and never
+# names the container (REL-11).
+schemes:
+  ChronoTarot Watch App:
+    build:
+      targets:
+        ChronoTarot Watch App: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - ChronoTarotUITests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
