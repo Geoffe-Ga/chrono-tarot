@@ -3,3 +3,8 @@
 [default.extend-identifiers]
 Conver = "Conver" # Nicolas Conver, printer of the 1760 Tarot de Marseille
 PNGs = "PNGs"
+
+[default]
+# XcodeGen writes random 24-character uppercase-hex object IDs into the
+# generated project (ADR-0010). They are identifiers, not words.
+extend-ignore-re = ["\\b[0-9A-F]{24}\\b"]
