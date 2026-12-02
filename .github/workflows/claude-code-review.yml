@@ -138,12 +138,12 @@ jobs:
         # failed/empty review), fail so the check is red and the review is
         # re-run — never a silent success with no review.
         env:
-          # Prefer GEOFFE_GA_PAT (a real PAT with pull-requests:write) so the
-          # verdict comment is authored by a real account a downstream webhook
-          # recognizes; fall back to GITHUB_TOKEN
+          # Prefer RALPH_BOT_PAT (a real PAT with pull-requests:write; ADR-0008)
+          # so the verdict comment is authored by a real account a downstream
+          # webhook recognizes; fall back to GITHUB_TOKEN
           # (github-actions[bot]) if the PAT secret is absent. NOT the action's
           # Claude App github_token output — that 401s with gh.
-          GH_TOKEN: ${{ secrets.GEOFFE_GA_PAT || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RALPH_BOT_PAT || secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
           STRUCTURED: ${{ steps.claude-review.outputs.structured_output }}
