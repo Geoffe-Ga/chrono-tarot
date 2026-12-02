@@ -1,5 +1,6 @@
 import DrawFeature
 import Foundation
+import Journal
 import JournalFeature
 import TarotCore
 import Testing
