@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Prove that scripts/xcodeproj/check.py catches what it claims to catch.
+
+Each case copies the committed project and App/Config/Identity.xcconfig into a
+scratch directory, breaks one invariant, and runs the checker. A case passes
+only if the checker reports a failure containing that case's message. The
+untouched copy must pass, so the checker is shown to tell the two apart.
+
+Every edit has to change the file: an edit whose text is not there fails the
+self-test, so a regenerated project cannot quietly turn a case into a no-op.
+
+Usage: scripts/xcodeproj/selftest.py
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+# Python puts this script's directory first on sys.path, so the sibling module imports.
+import check
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+PBXPROJ = Path(check.PROJECT_NAME) / "project.pbxproj"
+SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.SCHEME_NAME}.xcscheme"
+
+
+class SelfTestError(Exception):
+    """A case could not be set up: the text it edits is not in the project."""
+
+
+def replace(relative: Path, old: str, new: str) -> Callable[[Path], None]:
+    """Return an edit that replaces every ``old`` with ``new`` in one file."""
+
+    def edit(app_dir: Path) -> None:
+        path = app_dir / relative
+        text = path.read_text(encoding="utf-8")
+        if old not in text:
+            message = f"{relative}: {old!r} not found"
+            raise SelfTestError(message)
+        path.write_text(text.replace(old, new), encoding="utf-8")
+
+    return edit
+
+
+def substitute(relative: Path, pattern: str, new: str) -> Callable[[Path], None]:
+    """Return an edit that replaces every match of a regular expression in one file."""
+
+    def edit(app_dir: Path) -> None:
+        path = app_dir / relative
+        text, count = re.subn(pattern, new, path.read_text(encoding="utf-8"))
+        if count == 0:
+            message = f"{relative}: /{pattern}/ not found"
+            raise SelfTestError(message)
+        path.write_text(text, encoding="utf-8")
+
+    return edit
+
+
+def delete(relative: Path) -> Callable[[Path], None]:
+    """Return an edit that deletes one file."""
+
+    def edit(app_dir: Path) -> None:
+        (app_dir / relative).unlink()
+
+    return edit
+
+
+def write_large_file(app_dir: Path) -> None:
+    """Put a file over the size limit inside the project."""
+    (app_dir / check.PROJECT_NAME / "large.bin").write_bytes(b"\0" * (check.MAX_FILE_BYTES + 1))
+
+
+@dataclass(frozen=True)
+class Case:
+    """One broken invariant and the message the checker must give for it."""
+
+    name: str
+    edit: Callable[[Path], None]
+    expected: str
+
+
+CONTAINER_TARGET_LINE = '/* Build configuration list for PBXNativeTarget "ChronoTarot" */;'
+
+CASES = [
+    Case(
+        "the container is not a watchapp2-container",
+        replace(PBXPROJ, f'"{check.CONTAINER_TYPE}"', f'"{check.WATCH_APP_TYPE}"'),
+        f"expected one target of type {check.CONTAINER_TYPE}, found 0",
+    ),
+    Case(
+        "the UI tests are unit tests",
+        replace(PBXPROJ, f'"{check.UI_TEST_TYPE}"', '"com.apple.product-type.bundle.unit-test"'),
+        f"expected one target of type {check.UI_TEST_TYPE}, found 0",
+    ),
+    Case(
+        "the container has sources",
+        replace(
+            PBXPROJ,
+            CONTAINER_TARGET_LINE,
+            CONTAINER_TARGET_LINE + "\n\t\t\tfileSystemSynchronizedGroups = (0123456789ABCDEF01234567,);",
+        ),
+        "the iOS container has sources",
+    ),
+    Case(
+        "the container does not embed the watch app",
+        replace(PBXPROJ, f'dstPath = "{check.WATCH_CONTENT_PATH}";', 'dstPath = "";'),
+        "the iOS container does not embed the watch app",
+    ),
+    Case(
+        "the watch app targets watchOS 11",
+        replace(PBXPROJ, "WATCHOS_DEPLOYMENT_TARGET = 26.0;", "WATCHOS_DEPLOYMENT_TARGET = 11.0;"),
+        "WATCHOS_DEPLOYMENT_TARGET is '11.0', expected '26.0'",
+    ),
+    Case(
+        "the watch app is not watch-only",
+        replace(PBXPROJ, "INFOPLIST_KEY_WKWatchOnly = YES;", "INFOPLIST_KEY_WKWatchOnly = NO;"),
+        "INFOPLIST_KEY_WKWatchOnly is 'NO', expected 'YES'",
+    ),
+    Case(
+        "the watch app's bundle ID is set in the project",
+        replace(PBXPROJ, '"$(CHRONOTAROT_BUNDLE_ID).watchkitapp";', "com.example.watchkitapp;"),
+        "PRODUCT_BUNDLE_IDENTIFIER is 'com.example.watchkitapp'",
+    ),
+    Case(
+        "the container's bundle ID is set in the project",
+        replace(
+            PBXPROJ,
+            'PRODUCT_BUNDLE_IDENTIFIER = "$(CHRONOTAROT_BUNDLE_ID)";',
+            "PRODUCT_BUNDLE_IDENTIFIER = com.example;",
+        ),
+        "PRODUCT_BUNDLE_IDENTIFIER is 'com.example'",
+    ),
+    Case(
+        "the project configurations are not based on Identity.xcconfig",
+        substitute(PBXPROJ, r"\t*baseConfigurationReference = [0-9A-F]+ /\* Identity\.xcconfig \*/;\n", ""),
+        "every project configuration must be based on Identity.xcconfig",
+    ),
+    Case(
+        "Identity.xcconfig does not set the bundle ID",
+        substitute(Path(check.IDENTITY_CONFIG), rf"(?m)^{check.BUNDLE_ID_SETTING} = .*$", ""),
+        f"must set {check.BUNDLE_ID_SETTING} exactly once, found 0",
+    ),
+    Case(
+        "Identity.xcconfig sets a bundle ID that is not reverse DNS",
+        substitute(
+            Path(check.IDENTITY_CONFIG),
+            rf"(?m)^{check.BUNDLE_ID_SETTING} = .*$",
+            f"{check.BUNDLE_ID_SETTING} = ChronoTarot",
+        ),
+        "is not a reverse-DNS bundle identifier",
+    ),
+    Case(
+        "the watch app does not link AppShell",
+        replace(PBXPROJ, f"productName = {check.PACKAGE_PRODUCT};", "productName = Elsewhere;"),
+        f"does not link the package product {check.PACKAGE_PRODUCT}",
+    ),
+    Case(
+        "the package is somewhere else",
+        replace(PBXPROJ, f"relativePath = {check.PACKAGE_PATH};", "relativePath = ../Elsewhere;"),
+        f"expected one local package at {check.PACKAGE_PATH!r}",
+    ),
+    Case(
+        "the project format is newer than Xcode 16.0 reads",
+        replace(PBXPROJ, "objectVersion = 77;", "objectVersion = 90;"),
+        "objectVersion is '90'",
+    ),
+    Case(
+        "the project file is truncated",
+        substitute(PBXPROJ, r"(?s)rootObject = .*\Z", ""),
+        "is not a readable project file",
+    ),
+    Case(
+        "the scheme builds the container",
+        substitute(SCHEME, r'BlueprintName = "ChronoTarot Watch App"', 'BlueprintName = "ChronoTarot"'),
+        "names the iOS container",
+    ),
+    Case(
+        "the scheme is missing",
+        delete(SCHEME),
+        f"shared scheme '{check.SCHEME_NAME}.xcscheme' not found",
+    ),
+    Case(
+        "a file in the project is over the size limit",
+        write_large_file,
+        f"over {check.MAX_FILE_BYTES}",
+    ),
+]
+
+
+def copy_app(source: Path, destination: Path) -> Path:
+    """Copy the project and the identity config into a scratch App directory."""
+    app_dir = destination / "App"
+    shutil.copytree(
+        source / check.PROJECT_NAME, app_dir / check.PROJECT_NAME, ignore=shutil.ignore_patterns("xcuserdata")
+    )
+    (app_dir / check.IDENTITY_CONFIG).parent.mkdir(parents=True)
+    shutil.copyfile(source / check.IDENTITY_CONFIG, app_dir / check.IDENTITY_CONFIG)
+    return app_dir
+
+
+def run_case(source: Path, case: Case) -> str | None:
+    """Run one case; return why it failed, or None when the checker caught it."""
+    with tempfile.TemporaryDirectory() as scratch:
+        app_dir = copy_app(source, Path(scratch))
+        try:
+            case.edit(app_dir)
+        except SelfTestError as error:
+            return f"{case.name}: could not break the project: {error}"
+        failures = check.check(app_dir)
+    if not any(case.expected in failure for failure in failures):
+        return f"{case.name}: expected a failure containing {case.expected!r}, got {failures}"
+    return None
+
+
+def main() -> int:
+    """Entry point: print the outcome and return the process exit code."""
+    source = check.ROOT / "App"
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory() as scratch:
+        baseline = check.check(copy_app(source, Path(scratch)))
+    problems += [f"the untouched project fails: {failure}" for failure in baseline]
+    problems += [problem for case in CASES if (problem := run_case(source, case)) is not None]
+    if problems:
+        print(f"Xcode project check self-test failed ({len(problems)}):", file=sys.stderr)
+        for problem in problems:
+            print(f"  {problem}", file=sys.stderr)
+        return 1
+    print(f"Xcode project check self-test passed: the project passes, and all {len(CASES)} broken copies fail.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

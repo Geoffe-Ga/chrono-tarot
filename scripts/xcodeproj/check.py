@@ -1,0 +1,444 @@
+#!/usr/bin/env python3
+"""Check that App/ChronoTarot.xcodeproj keeps the shape the spec requires.
+
+The project is generated from App/project.yml (ADR-0010), and this script reads
+the generated files, so it checks what Xcode will actually open. It needs only
+the Python standard library, so it runs in the Linux gate as well as on a Mac.
+
+What it checks (docs/SPEC.md sections 5, 9.1 and 13.5):
+
+* Exactly three targets: the watch app, the iOS container, and the UI tests.
+* The watch app is a single-target watchOS application, watch-only, with
+  deployment target watchOS 26.0 (ADR-0001), and links ``AppShell`` from the
+  local ChronoTarotKit package.
+* The container is a ``watchapp2-container`` with no sources, which embeds the
+  watch app in ``$(CONTENTS_FOLDER_PATH)/Watch`` (REL-9).
+* Both bundle identifiers come from the one setting in
+  App/Config/Identity.xcconfig, which every configuration is based on.
+* The shared watch scheme never names the container (REL-11).
+* The project format is one Xcode 16 and later can read, and no file in the
+  project is over the 250 KB limit of check-added-large-files.
+
+Usage: scripts/xcodeproj/check.py [--app-dir DIR]
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from xml.parsers import expat
+
+ROOT = Path(__file__).resolve().parents[2]
+
+PROJECT_NAME = "ChronoTarot.xcodeproj"
+SCHEME_NAME = "ChronoTarot Watch App"
+IDENTITY_CONFIG = Path("Config") / "Identity.xcconfig"
+BUNDLE_ID_SETTING = "CHRONOTAROT_BUNDLE_ID"
+CONTAINER_BUNDLE_ID = f"$({BUNDLE_ID_SETTING})"
+WATCH_BUNDLE_ID = f"$({BUNDLE_ID_SETTING}).watchkitapp"
+
+WATCH_APP_TYPE = "com.apple.product-type.application"
+CONTAINER_TYPE = "com.apple.product-type.application.watchapp2-container"
+UI_TEST_TYPE = "com.apple.product-type.bundle.ui-testing"
+EXPECTED_TARGET_COUNT = 3
+
+WATCH_DEPLOYMENT_TARGET = "26.0"
+WATCH_CONTENT_PATH = "$(CONTENTS_FOLDER_PATH)/Watch"
+PRODUCTS_DIRECTORY_SPEC = "16"
+PACKAGE_PATH = "../Packages/ChronoTarotKit"
+PACKAGE_PRODUCT = "AppShell"
+MAX_OBJECT_VERSION = 77
+MAX_FILE_BYTES = 250 * 1024
+
+BUNDLE_ID_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)+$")
+
+type PlistValue = str | list[PlistValue] | dict[str, PlistValue]
+type PlistDict = dict[str, PlistValue]
+
+
+class ProjectError(Exception):
+    """The project file could not be read."""
+
+
+# --- Reading the OpenStep property list that project.pbxproj is written in ------
+
+_LEXEME = re.compile(
+    r"""
+    (?P<space>\s+|/\*.*?\*/|//[^\n]*)
+    | (?P<quoted>"(?:[^"\\]|\\.)*")
+    | (?P<bare>[A-Za-z0-9_$/:.\-+<>]+)
+    | (?P<punct>[{}();=,])
+    """,
+    re.VERBOSE | re.DOTALL,
+)
+
+
+def _lexemes(text: str) -> list[str]:
+    """Split OpenStep plist text into strings and punctuation, without comments."""
+    lexemes: list[str] = []
+    position = 0
+    while position < len(text):
+        match = _LEXEME.match(text, position)
+        if match is None:
+            message = f"unexpected character {text[position]!r} at offset {position}"
+            raise ProjectError(message)
+        position = match.end()
+        if match["quoted"] is not None:
+            lexemes.append("\0" + match["quoted"][1:-1].replace('\\"', '"').replace("\\\\", "\\"))
+        elif match["bare"] is not None:
+            lexemes.append("\0" + match["bare"])
+        elif match["punct"] is not None:
+            lexemes.append(match["punct"])
+    return lexemes
+
+
+class _Parser:
+    """Recursive-descent parser over the lexeme list. Strings carry a NUL prefix."""
+
+    def __init__(self, lexemes: list[str]) -> None:
+        self._lexemes = lexemes
+        self._index = 0
+
+    def _next(self) -> str:
+        if self._index >= len(self._lexemes):
+            message = "unexpected end of file"
+            raise ProjectError(message)
+        lexeme = self._lexemes[self._index]
+        self._index += 1
+        return lexeme
+
+    def _expect(self, punct: str) -> None:
+        lexeme = self._next()
+        if lexeme != punct:
+            message = f"expected {punct!r}, found {lexeme.lstrip(chr(0))!r}"
+            raise ProjectError(message)
+
+    def _peek(self) -> str:
+        if self._index >= len(self._lexemes):
+            message = "unexpected end of file"
+            raise ProjectError(message)
+        return self._lexemes[self._index]
+
+    def value(self) -> PlistValue:
+        lexeme = self._next()
+        if lexeme == "{":
+            return self._dict()
+        if lexeme == "(":
+            return self._array()
+        if lexeme.startswith("\0"):
+            return lexeme[1:]
+        message = f"unexpected {lexeme!r}"
+        raise ProjectError(message)
+
+    def _dict(self) -> PlistDict:
+        result: PlistDict = {}
+        while self._peek() != "}":
+            key = self.value()
+            if not isinstance(key, str):
+                message = "a dictionary key must be a string"
+                raise ProjectError(message)
+            self._expect("=")
+            result[key] = self.value()
+            self._expect(";")
+        self._next()
+        return result
+
+    def _array(self) -> list[PlistValue]:
+        result: list[PlistValue] = []
+        while self._peek() != ")":
+            result.append(self.value())
+            if self._peek() == ",":
+                self._next()
+        self._next()
+        return result
+
+    def finish(self) -> None:
+        if self._index != len(self._lexemes):
+            message = "text after the end of the property list"
+            raise ProjectError(message)
+
+
+def parse_openstep(text: str) -> PlistDict:
+    """Parse an OpenStep-format property list into dictionaries, lists and strings.
+
+    Raises:
+        ProjectError: the text is not a well-formed OpenStep property list.
+    """
+    parser = _Parser(_lexemes(text))
+    root = parser.value()
+    parser.finish()
+    if not isinstance(root, dict):
+        message = "the top level is not a dictionary"
+        raise ProjectError(message)
+    return root
+
+
+# --- A view of the project ---------------------------------------------------------
+
+
+def _as_dict(value: PlistValue | None) -> PlistDict:
+    return value if isinstance(value, dict) else {}
+
+
+def _as_list(value: PlistValue | None) -> list[PlistValue]:
+    return value if isinstance(value, list) else []
+
+
+def _as_str(value: PlistValue | None) -> str:
+    return value if isinstance(value, str) else ""
+
+
+@dataclass(frozen=True)
+class Project:
+    """The parsed project file, with lookups by object ID."""
+
+    root: PlistDict
+
+    @property
+    def objects(self) -> PlistDict:
+        """Every object in the file, keyed by its ID."""
+        return _as_dict(self.root.get("objects"))
+
+    def obj(self, object_id: PlistValue | None) -> PlistDict:
+        """Return the object with this ID, or an empty dictionary."""
+        return _as_dict(self.objects.get(_as_str(object_id)))
+
+    def of_isa(self, isa: str) -> dict[str, PlistDict]:
+        """Return every object of one class, keyed by ID."""
+        return {
+            key: value for key, value in self.objects.items() if isinstance(value, dict) and value.get("isa") == isa
+        }
+
+    def project_object(self) -> PlistDict:
+        """Return the PBXProject object."""
+        return self.obj(self.root.get("rootObject"))
+
+    def configurations(self, owner: PlistDict) -> list[PlistDict]:
+        """Return the build configurations of a target or of the project."""
+        config_list = self.obj(owner.get("buildConfigurationList"))
+        return [self.obj(item) for item in _as_list(config_list.get("buildConfigurations"))]
+
+    def phases(self, target: PlistDict, isa: str) -> list[PlistDict]:
+        """Return a target's build phases of one class."""
+        found = [self.obj(item) for item in _as_list(target.get("buildPhases"))]
+        return [phase for phase in found if phase.get("isa") == isa]
+
+
+def _settings(config: PlistDict) -> PlistDict:
+    return _as_dict(config.get("buildSettings"))
+
+
+def _setting_everywhere(project: Project, target: PlistDict, key: str, expected: str) -> list[str]:
+    """Fail unless every configuration of the target sets ``key`` to ``expected``."""
+    failures: list[str] = []
+    name = _as_str(target.get("name"))
+    configs = project.configurations(target)
+    if not configs:
+        failures.append(f"target {name!r} has no build configurations")
+    for config in configs:
+        actual = _as_str(_settings(config).get(key))
+        if actual != expected:
+            config_name = _as_str(config.get("name"))
+            failures.append(f"target {name!r} ({config_name}): {key} is {actual!r}, expected {expected!r}")
+    return failures
+
+
+# --- The checks -----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Targets:
+    """The three targets, found by product type."""
+
+    watch: tuple[str, PlistDict]
+    container: tuple[str, PlistDict]
+    ui_tests: tuple[str, PlistDict]
+
+
+def find_targets(project: Project) -> tuple[Targets | None, list[str]]:
+    """Find the three targets by product type, or explain why they are not there."""
+    targets = project.of_isa("PBXNativeTarget")
+    failures: list[str] = []
+    if len(targets) != EXPECTED_TARGET_COUNT:
+        names = sorted(_as_str(target.get("name")) for target in targets.values())
+        failures.append(f"expected exactly {EXPECTED_TARGET_COUNT} targets, found {len(targets)}: {names}")
+    by_type: dict[str, list[tuple[str, PlistDict]]] = {}
+    for key, target in targets.items():
+        by_type.setdefault(_as_str(target.get("productType")), []).append((key, target))
+    found: dict[str, tuple[str, PlistDict]] = {}
+    for product_type in (WATCH_APP_TYPE, CONTAINER_TYPE, UI_TEST_TYPE):
+        matches = by_type.get(product_type, [])
+        if len(matches) != 1:
+            failures.append(f"expected one target of type {product_type}, found {len(matches)}")
+        else:
+            found[product_type] = matches[0]
+    if failures:
+        return None, failures
+    return Targets(found[WATCH_APP_TYPE], found[CONTAINER_TYPE], found[UI_TEST_TYPE]), []
+
+
+def check_watch_app(project: Project, targets: Targets) -> list[str]:
+    """The watch app: watchOS, watch-only, 26.0, its bundle ID, and AppShell linked."""
+    _, watch = targets.watch
+    failures: list[str] = []
+    failures += _setting_everywhere(project, watch, "SDKROOT", "watchos")
+    failures += _setting_everywhere(project, watch, "WATCHOS_DEPLOYMENT_TARGET", WATCH_DEPLOYMENT_TARGET)
+    failures += _setting_everywhere(project, watch, "INFOPLIST_KEY_WKWatchOnly", "YES")
+    failures += _setting_everywhere(project, watch, "PRODUCT_BUNDLE_IDENTIFIER", WATCH_BUNDLE_ID)
+
+    products = [project.obj(item) for item in _as_list(watch.get("packageProductDependencies"))]
+    linked = [product for product in products if product.get("productName") == PACKAGE_PRODUCT]
+    if not linked:
+        failures.append(f"the watch app does not link the package product {PACKAGE_PRODUCT}")
+    package_paths = [
+        _as_str(project.obj(reference).get("relativePath"))
+        for reference in _as_list(project.project_object().get("packageReferences"))
+        if project.obj(reference).get("isa") == "XCLocalSwiftPackageReference"
+    ]
+    if package_paths != [PACKAGE_PATH]:
+        failures.append(f"expected one local package at {PACKAGE_PATH!r}, found {package_paths}")
+    return failures
+
+
+def check_container(project: Project, targets: Targets) -> list[str]:
+    """The container: no sources, its bundle ID, and the watch app embedded."""
+    _, container = targets.container
+    failures = _setting_everywhere(project, container, "PRODUCT_BUNDLE_IDENTIFIER", CONTAINER_BUNDLE_ID)
+
+    source_files = [
+        item for phase in project.phases(container, "PBXSourcesBuildPhase") for item in _as_list(phase.get("files"))
+    ]
+    if source_files or _as_list(container.get("fileSystemSynchronizedGroups")):
+        failures.append("the iOS container has sources; it must hold no code (REL-9)")
+
+    watch_product = _as_str(targets.watch[1].get("productReference"))
+    embeds = [
+        phase
+        for phase in project.phases(container, "PBXCopyFilesBuildPhase")
+        if phase.get("dstPath") == WATCH_CONTENT_PATH and phase.get("dstSubfolderSpec") == PRODUCTS_DIRECTORY_SPEC
+    ]
+    embedded = {_as_str(project.obj(item).get("fileRef")) for phase in embeds for item in _as_list(phase.get("files"))}
+    if watch_product not in embedded:
+        failures.append(f"the iOS container does not embed the watch app in {WATCH_CONTENT_PATH}")
+    return failures
+
+
+def check_project_level(project: Project, identity: Path) -> list[str]:
+    """Format version, and every project configuration based on Identity.xcconfig."""
+    failures: list[str] = []
+    version = _as_str(project.root.get("objectVersion"))
+    if not version.isdigit() or int(version) > MAX_OBJECT_VERSION:
+        failures.append(f"objectVersion is {version!r}; Xcode 16 and later read at most {MAX_OBJECT_VERSION}")
+
+    configs = project.configurations(project.project_object())
+    based = [_as_str(project.obj(config.get("baseConfigurationReference")).get("path")) for config in configs]
+    if not configs or any(Path(path).name != identity.name for path in based):
+        failures.append(f"every project configuration must be based on {identity.name}, found {based}")
+    return failures
+
+
+def check_identity(identity: Path) -> list[str]:
+    """The one place the bundle identifier is set."""
+    if not identity.is_file():
+        return [f"{identity} not found"]
+    pattern = re.compile(rf"^\s*{BUNDLE_ID_SETTING}\s*=\s*(?P<value>\S+)\s*$", re.MULTILINE)
+    values = [match["value"] for match in pattern.finditer(identity.read_text(encoding="utf-8"))]
+    if len(values) != 1:
+        return [f"{identity} must set {BUNDLE_ID_SETTING} exactly once, found {len(values)}"]
+    if not BUNDLE_ID_PATTERN.match(values[0]):
+        return [f"{BUNDLE_ID_SETTING} = {values[0]!r} is not a reverse-DNS bundle identifier"]
+    return []
+
+
+def buildable_references(scheme: Path) -> set[tuple[str | None, str | None]]:
+    """Return (BlueprintIdentifier, BlueprintName) for each BuildableReference in a scheme.
+
+    Expat neither fetches external entities nor expands entities recursively
+    when nothing asks it to, and a scheme has no DTD.
+
+    Raises:
+        expat.ExpatError: the scheme is not well-formed XML.
+    """
+    found: set[tuple[str | None, str | None]] = set()
+
+    def start(name: str, attributes: dict[str, str]) -> None:
+        if name == "BuildableReference":
+            found.add((attributes.get("BlueprintIdentifier"), attributes.get("BlueprintName")))
+
+    parser = expat.ParserCreate()
+    parser.StartElementHandler = start
+    with scheme.open("rb") as stream:
+        parser.ParseFile(stream)
+    return found
+
+
+def check_scheme(scheme: Path, targets: Targets) -> list[str]:
+    """The shared watch scheme exists, builds the watch app, and never names the container."""
+    if not scheme.is_file():
+        return [f"shared scheme {scheme.name!r} not found"]
+    try:
+        named = buildable_references(scheme)
+    except expat.ExpatError as error:
+        return [f"{scheme.name} is not valid XML: {error}"]
+    container_id, container = targets.container
+    watch_id, _ = targets.watch
+    failures: list[str] = []
+    if any(ident == container_id or name == container.get("name") for ident, name in named):
+        failures.append(f"the scheme {SCHEME_NAME!r} names the iOS container; it must never build it (REL-11)")
+    if watch_id not in {ident for ident, _ in named}:
+        failures.append(f"the scheme {SCHEME_NAME!r} does not build the watch app")
+    return failures
+
+
+def check_sizes(project_dir: Path) -> list[str]:
+    """No file in the project may exceed check-added-large-files' limit."""
+    return [
+        f"{path.relative_to(project_dir)} is {path.stat().st_size} bytes, over {MAX_FILE_BYTES}"
+        for path in sorted(project_dir.rglob("*"))
+        if path.is_file() and path.stat().st_size > MAX_FILE_BYTES
+    ]
+
+
+def check(app_dir: Path) -> list[str]:
+    """Run every check against the project in ``app_dir``; return the failures."""
+    project_dir = app_dir / PROJECT_NAME
+    pbxproj = project_dir / "project.pbxproj"
+    identity = app_dir / IDENTITY_CONFIG
+    if not pbxproj.is_file():
+        return [f"{pbxproj} not found"]
+    try:
+        project = Project(parse_openstep(pbxproj.read_text(encoding="utf-8")))
+    except ProjectError as error:
+        return [f"{pbxproj} is not a readable project file: {error}"]
+
+    failures = check_identity(identity) + check_project_level(project, identity) + check_sizes(project_dir)
+    targets, target_failures = find_targets(project)
+    failures += target_failures
+    if targets is not None:
+        failures += check_watch_app(project, targets)
+        failures += check_container(project, targets)
+        scheme = project_dir / "xcshareddata" / "xcschemes" / f"{SCHEME_NAME}.xcscheme"
+        failures += check_scheme(scheme, targets)
+    return failures
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point: print the outcome and return the process exit code."""
+    arguments = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
+    arguments.add_argument("--app-dir", type=Path, default=ROOT / "App", help="directory holding the project")
+    options = arguments.parse_args(argv)
+    failures = check(options.app_dir)
+    if failures:
+        print(f"Xcode project check failed ({len(failures)}):", file=sys.stderr)
+        for failure in failures:
+            print(f"  {failure}", file=sys.stderr)
+        return 1
+    print("Xcode project check passed: three targets, an empty container, and a scheme that never builds it.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
