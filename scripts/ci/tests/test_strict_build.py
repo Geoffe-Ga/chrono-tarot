@@ -10,6 +10,8 @@ The checks raise AssertionError through ``expect`` rather than using bare
 
 from __future__ import annotations
 
+from pathlib import Path
+
 # pytest puts scripts/ci, the directory above this test package, on sys.path.
 import strict_build
 
@@ -84,7 +86,10 @@ def test_a_module_without_an_upcoming_feature_fails() -> None:
 def test_a_module_in_swift_5_mode_fails() -> None:
     """A module in swift 5 mode fails."""
     problems = strict_build.flag_problems(driver_line("TarotCore", STRICT.replace("6", "5", 1)), {"TarotCore"})
-    expect(problems == ["TarotCore: compiled without -swift-version 6"], f"got {problems}")
+    expect(
+        problems == ["TarotCore: compiled without -swift-version 6", "TarotCore: compiled with -swift-version 5"],
+        f"got {problems}",
+    )
 
 
 def test_a_flag_that_undoes_warnings_as_errors_fails() -> None:
@@ -115,3 +120,29 @@ def test_swiftlint_analyze_without_a_summary_fails() -> None:
     """Swiftlint analyze without a summary fails."""
     problems = strict_build.analyzed_problems("", 26)
     expect(len(problems) == 1 and "no summary line" in problems[0], f"got {problems}")
+
+
+def test_a_later_swift_version_5_fails_even_after_swift_version_6() -> None:
+    """Swiftc takes the last -swift-version, so a 5 after the 6 (an unsafe flag, say) must fail."""
+    problems = strict_build.flag_problems(driver_line("TarotCore", STRICT + " -swift-version 5"), {"TarotCore"})
+    expect(problems == ["TarotCore: compiled with -swift-version 5"], f"got {problems}")
+
+
+def test_a_language_mode_other_than_6_fails() -> None:
+    """``-language-mode`` is the newer spelling of ``-swift-version`` and must be 6 too."""
+    problems = strict_build.flag_problems(driver_line("TarotCore", STRICT + " -language-mode 5"), {"TarotCore"})
+    expect(problems == ["TarotCore: compiled with -language-mode 5"], f"got {problems}")
+
+
+def test_a_manifest_with_unsafe_flags_fails() -> None:
+    """``unsafeFlags`` in Package.swift could pass any compiler flag, so the manifest may not use it."""
+    manifest = 'let strict: [SwiftSetting] = [.unsafeFlags(["-swift-version", "5"])]\n'
+    problems = strict_build.manifest_problems(manifest)
+    expect(problems == ["Package.swift uses unsafeFlags, which could undo the strict settings"], f"got {problems}")
+
+
+def test_the_real_manifest_has_no_unsafe_flags() -> None:
+    """The committed Package.swift passes the manifest check."""
+    manifest = Path(__file__).resolve().parents[3] / "Packages" / "ChronoTarotKit" / "Package.swift"
+    problems = strict_build.manifest_problems(manifest.read_text(encoding="utf-8"))
+    expect(problems == [], f"got {problems}")

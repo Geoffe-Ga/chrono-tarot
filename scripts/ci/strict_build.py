@@ -13,9 +13,12 @@ Three checks, one per subcommand:
     Every Swift module the build log compiles was given ``-swift-version 6``,
     ``-warnings-as-errors`` and ``-enable-upcoming-feature`` for ExistentialAny,
     InternalImportsByDefault and MemberImportVisibility, and none of the flags
-    that undo them (QE-1 to QE-3). Each module named must appear. Because the
-    flags come from the xcconfig and manifest settings, this also confirms the
-    setting names on whichever Xcode ran the build.
+    that undo them (QE-1 to QE-3). Every ``-swift-version`` or
+    ``-language-mode`` it was given must be 6, because swiftc honours the last
+    one. Each module named must appear, and Package.swift may not use
+    ``unsafeFlags``. Because the flags come from the xcconfig and manifest
+    settings, this also confirms the setting names on whichever Xcode ran the
+    build.
 
 ``analyzed``
     ``swiftlint analyze`` analyzed as many files as the repository has Swift
@@ -23,13 +26,14 @@ Three checks, one per subcommand:
 
 Usage:
     scripts/ci/strict_build.py warnings RESULTS.json...
-    scripts/ci/strict_build.py flags BUILD.log --package PACKAGE.json [--module NAME]...
+    scripts/ci/strict_build.py flags BUILD.log --package PACKAGE.json --manifest Package.swift [--module NAME]...
     scripts/ci/strict_build.py analyzed SWIFTLINT.txt --files N
 """
 
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import re
 import shlex
@@ -47,6 +51,8 @@ REQUIRED_FLAGS: tuple[tuple[str, ...], ...] = (
 )
 # Flags that would undo them.
 FORBIDDEN_FLAGS = ("-no-warnings-as-errors", "-suppress-warnings", "-disable-upcoming-feature")
+# The two spellings of the language mode; each occurrence must be 6.
+LANGUAGE_MODE_FLAGS = ("-swift-version", "-language-mode")
 
 _DRIVER = "builtin-SwiftDriver -- "
 _ANALYZED = re.compile(r"Done analyzing! Found (?P<violations>\d+) violations?, \d+ serious in (?P<files>\d+) files?\.")
@@ -125,8 +131,21 @@ def flag_problems(log: str, modules: set[str]) -> list[str]:
                 if not _contains(arguments, flag)
             ]
             problems += [f"{module}: compiled with {flag}" for flag in FORBIDDEN_FLAGS if flag in arguments]
+            # swiftc honours the last language mode it is given, so every one must be 6.
+            problems += [
+                f"{module}: compiled with {flag} {value}"
+                for flag, value in itertools.pairwise(arguments)
+                if flag in LANGUAGE_MODE_FLAGS and value != "6"
+            ]
     # One message per module and flag, however many invocations repeat it.
     return list(dict.fromkeys(problems))
+
+
+def manifest_problems(manifest: str) -> list[str]:
+    """Problems with Package.swift: ``unsafeFlags`` could pass any compiler flag, including ones that undo these."""
+    if "unsafeFlags" in manifest:
+        return ["Package.swift uses unsafeFlags, which could undo the strict settings"]
+    return []
 
 
 def package_targets(package: dict[str, Any]) -> set[str]:
@@ -165,7 +184,7 @@ def run(options: argparse.Namespace) -> list[str]:
         return [problem for path in options.results for problem in build_result_problems(path.name, _load_json(path))]
     if options.check == "flags":
         modules = package_targets(_load_json(options.package)) | set(options.module)
-        return flag_problems(_read(options.log), modules)
+        return manifest_problems(_read(options.manifest)) + flag_problems(_read(options.log), modules)
     return analyzed_problems(_read(options.output), options.files)
 
 
@@ -186,6 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     flags = checks.add_parser("flags", help="the strict flags on every Swift module in a build log")
     flags.add_argument("log", type=Path)
     flags.add_argument("--package", type=Path, required=True, help="swift package dump-package output")
+    flags.add_argument("--manifest", type=Path, required=True, help="the package's Package.swift")
     flags.add_argument("--module", action="append", default=[], help="another module that must be compiled")
     analyzed = checks.add_parser("analyzed", help="swiftlint analyze covered every Swift file")
     analyzed.add_argument("output", type=Path)

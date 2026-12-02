@@ -74,7 +74,7 @@ python3 "${CHECK}" warnings "${OUT}/watch-build-results.json" "${OUT}/package-bu
 echo "==> The strict compiler flags on every Swift module (QE-1 to QE-3)"
 swift package --package-path "${PACKAGE}" dump-package >"${OUT}/package.json"
 python3 "${CHECK}" flags "${OUT}/build.log" --package "${OUT}/package.json" \
-  --module ChronoTarot_Watch_App --module ChronoTarotUITests
+  --manifest "${PACKAGE}/Package.swift" --module ChronoTarot_Watch_App --module ChronoTarotUITests
 
 echo "==> swiftlint analyze (QE-5)"
 # Every Swift file but the package manifest, which no target compiles.
