@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import stat
 import subprocess
 import sys
@@ -34,6 +35,8 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+# Every case finishes in about a second; one that runs this long did not stop.
+CASE_TIMEOUT_SECONDS = 60
 
 WATCH_26 = {
     "identifier": "com.apple.CoreSimulator.SimRuntime.watchOS-26-2",
@@ -182,16 +185,26 @@ def run(case: Case) -> Result:
             **case.env,
         }
         env.pop("DEVELOPER_DIR", None)
-        completed = subprocess.run(
+        # Its own process group, so a script that runs on when it should have
+        # stopped (check-all running the whole gate, which runs this self-test
+        # again) is ended with everything it started.
+        with subprocess.Popen(
             [str(script), *case.command[1:]],
             cwd=ROOT,
             env=env,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
             text=True,
-            check=False,
-        )
+            start_new_session=True,
+        ) as process:
+            try:
+                output, _ = process.communicate(timeout=CASE_TIMEOUT_SECONDS)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                output, _ = process.communicate()
+                output += f"\n[still running after {CASE_TIMEOUT_SECONDS} s; stopped]"
         final = json.loads(state_path.read_text(encoding="utf-8"))
-    return Result(completed.returncode, completed.stdout + completed.stderr, final)
+    return Result(process.returncode, output, final)
 
 
 def tests_run(result: Result) -> list[list[str]]:
