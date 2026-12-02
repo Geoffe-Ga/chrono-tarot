@@ -90,7 +90,7 @@ It ignores any Swift toolchain on the Linux host, deliberately. The first CI run
 
 - `scripts/xcodeproj/check.py` reads the committed project with the Python standard library and checks what the spec requires of it: three targets, a watch-only watchOS 26.0 app that links `AppShell`, an iOS container with no sources that embeds the watch app (REL-9), bundle identifiers built from `App/Config/Identity.xcconfig`, a project format Xcode 16 and later read, and a shared scheme that never names the container (REL-11). It runs on Linux too.
 - `scripts/xcodeproj/check_selftest.py` breaks a copy of the project in each of those ways and fails unless the checker reports every one, so the checker cannot quietly stop checking.
-- `scripts/generate-project.sh --check` regenerates the project and fails if anything changed, which catches a hand edit or a `project.yml` change committed without its project. XcodeGen runs only on macOS, so on Linux this step prints `SKIPPED` and says why; the macOS CI job (#14) will enforce it in CI.
+- `scripts/generate-project.sh --check` regenerates the project and fails if anything changed, which catches a hand edit or a `project.yml` change committed without its project. XcodeGen runs only on macOS, so on Linux this step prints `SKIPPED` and says why; CI's "Build and test" job runs it on macOS on every pull request.
 
 ## Still to come with the Xcode project
 
@@ -98,7 +98,40 @@ These need build settings and CI jobs that later issues of the first epic add, s
 
 - Swift 6 language mode, warnings as errors, and the stricter upcoming-feature flags.
 - `swiftlint analyze` for the four analyzer rules (unused imports and declarations), which need a compiler log.
-- The macOS build-and-test job, and tests in the gate.
+
+## Tests in the gate and in CI
+
+`scripts/check-all.sh` runs the static checks everywhere, and on a Mac it also builds and tests the app:
+
+| Step | Linux | macOS |
+| --- | --- | --- |
+| Static checks and the self-tests (lint rules, Xcode project checker, `scripts/ci/scripts_selftest.py`) | yes | yes |
+| `scripts/generate-project.sh --check` | prints `SKIPPED` | yes |
+| `scripts/test-package.sh`: `swift test` for ChronoTarotKit, with line coverage per module (reported, not enforced until #15) | not run, and says so | yes |
+| `scripts/test-watch.sh 26` and `scripts/test-watch.sh 27`: build the watch app and run its tests on a watchOS 26 and a watchOS 27 simulator | not run, and says so | yes |
+
+On Linux the gate stays static and prints `NOT RUN` for the tests. CI runs them in its own jobs, and `scripts/test-package.sh` runs the domain tests on Linux in Docker if you want them there.
+
+CI (`.github/workflows/ci.yml`) has three jobs, none of which retries, sleeps or continues on error (QE-11):
+
+- **Static checks** (`ubuntu-latest`): `scripts/check-all.sh`.
+- **Domain tests** (`ubuntu-latest`): `scripts/test-package.sh`, which runs `swift test` inside the pinned Swift image. Where SwiftUI cannot be imported, `Package.swift` declares only TarotCore, so nothing that needs SwiftUI, SwiftData or StoreKit is built. SwiftPM builds every declared test target into one bundle, which is why `--filter` alone would not do.
+- **Build and test (watchOS 26)** and **(watchOS 27)** (`xcode-27`, Xcode pinned with `DEVELOPER_DIR`): `scripts/generate-project.sh --check`, `scripts/test-package.sh`, and `scripts/test-watch.sh` for that leg's runtime. `fail-fast` is off, so one leg's failure never hides the other's result.
+
+### The simulator runtimes
+
+`scripts/test-watch.sh` uses the newest installed runtime of the version it is given, on an "Apple Watch Series 11 (46mm)" for watchOS 26 and an "Apple Watch Series 12 (46mm)" for watchOS 27. A missing runtime or device type fails with the command that installs it; it never skips.
+
+- **watchOS 27** ships with Xcode 27.
+- **watchOS 26** comes from `scripts/install-watch-runtime.sh 26`, locally and in CI. It downloads the runtime pinned in `scripts/tools/versions.env` (26.2, build 23S303, arm64) with `xcodebuild -downloadPlatform`, does nothing if that build is already installed, and fails if the download brings any other build ([ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md)).
+
+### Running fewer watchOS legs locally
+
+`CHECK_ALL_WATCH_OS` chooses which watchOS legs `scripts/check-all.sh` runs on a Mac. The default is `"26 27"`, the same as CI. It accepts only `26` and `27`; anything else, or an empty value, stops the gate before it runs anything. A leg you leave out is printed as `NOT RUN` at the end. A leg you ask for whose runtime is missing fails the gate.
+
+A Mac without Xcode 27 cannot run the watchOS 27 leg (Xcode 27 needs macOS Tahoe 26.6 or later). On such a Mac, run `CHECK_ALL_WATCH_OS=26 scripts/check-all.sh`, and leave the watchOS 27 leg to CI. The pre-push hook passes the variable through from your environment.
+
+The simulator steps make the pre-push hook slower and heavier: on a Mac a push now builds the app and boots a simulator for each leg, minutes rather than seconds, and several gigabytes of memory while it runs. `scripts/watch-sim.sh` checks free disk and available memory before it builds and stops with a message when either is short.
 
 ## Changing a rule
 
