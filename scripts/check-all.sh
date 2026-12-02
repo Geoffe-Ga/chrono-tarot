@@ -34,4 +34,13 @@ SKIP="no-commit-to-branch${SKIP:+,${SKIP}}" \
 step "Lint self-test (the lint rules themselves are tested)"
 python3 "${ROOT}/scripts/lint/selftest.py"
 
+step "Xcode project check self-test (the checker catches each broken invariant)"
+python3 "${ROOT}/scripts/xcodeproj/check_selftest.py"
+
+step "Xcode project invariants (targets, empty container, scheme)"
+python3 "${ROOT}/scripts/xcodeproj/check.py"
+
+step "Xcode project matches App/project.yml"
+"${ROOT}/scripts/generate-project.sh" --check
+
 printf '\nAll checks passed.\n'

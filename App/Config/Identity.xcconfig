@@ -1,0 +1,12 @@
+// The app's bundle identifiers, set in this one place. Every build
+// configuration of App/ChronoTarot.xcodeproj is based on this file, and the
+// targets build their identifiers from this setting:
+//
+//   iOS container    $(CHRONOTAROT_BUNDLE_ID)
+//   watch app        $(CHRONOTAROT_BUNDLE_ID).watchkitapp
+//   watch UI tests   $(CHRONOTAROT_BUNDLE_ID).watchkitapp.uitests
+//
+// The value is the one docs/SPEC.md section 5 assumes from Wrist Arcana's
+// pattern. The owner has not confirmed it yet (docs/SPEC.md section 15); to
+// change it, edit the line below. Nothing needs regenerating.
+CHRONOTAROT_BUNDLE_ID = com.creekmasons.ChronoTarot
