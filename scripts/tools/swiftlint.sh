@@ -20,9 +20,6 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 readonly ROOT
 readonly SWIFTLINT="${ROOT}/.tools/bin/swiftlint"
 
-# shellcheck source=scripts/tools/versions.env
-source "${ROOT}/scripts/tools/versions.env"
-
 "${ROOT}/scripts/tools/install.sh" >/dev/null
 
 cd "${ROOT}"
@@ -32,19 +29,4 @@ if [[ ${os} == "Darwin" ]]; then
   exec "${SWIFTLINT}" "$@"
 fi
 
-if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
-  echo "swiftlint.sh: on Linux, SwiftLint runs inside the pinned Swift image," >&2
-  echo "and no Docker daemon is reachable. Start Docker (for example with" >&2
-  echo "'dockerd') and run this again." >&2
-  exit 1
-fi
-
-user_id="$(id -u)"
-group_id="$(id -g)"
-exec docker run --rm \
-  --user "${user_id}:${group_id}" \
-  --env HOME=/tmp \
-  --volume "${ROOT}:${ROOT}" \
-  --workdir "${ROOT}" \
-  "${SWIFT_TOOLCHAIN_IMAGE}" \
-  "${SWIFTLINT}" "$@"
+exec "${ROOT}/scripts/tools/swift-image.sh" "${SWIFTLINT}" "$@"
