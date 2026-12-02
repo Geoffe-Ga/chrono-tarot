@@ -26,3 +26,8 @@ updates:
       default-days: 7
     commit-message:
       prefix: chore
+    ignore:
+      # crate-ci/typos tags every crate in its repository. Dependabot read the
+      # tag varcon-core-v5.0.7, which belongs to a different crate, as typos
+      # 5.0.7. Bump this hook by hand to the newest plain vX.Y.Z tag.
+      - dependency-name: "https://github.com/crate-ci/typos"
