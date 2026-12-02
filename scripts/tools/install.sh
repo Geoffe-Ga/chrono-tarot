@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Install the pinned SwiftLint and SwiftFormat into .tools/bin, verified by
-# SHA-256. Safe to run repeatedly: a tool already at the pinned version is
-# left alone.
+# Install the pinned SwiftLint, SwiftFormat and (on macOS) XcodeGen into
+# .tools, verified by SHA-256. Safe to run repeatedly: a tool already at the
+# pinned version is left alone.
 #
 # Usage: scripts/tools/install.sh
 set -euo pipefail
 
 ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 readonly ROOT
-readonly BIN_DIR="${ROOT}/.tools/bin"
+readonly TOOLS_DIR="${ROOT}/.tools"
+readonly BIN_DIR="${TOOLS_DIR}/bin"
 
 # shellcheck source=scripts/tools/versions.env
 source "${ROOT}/scripts/tools/versions.env"
@@ -40,20 +41,28 @@ sha256_of() {
   fi
 }
 
-# install_tool <name> <version> <url> <expected-sha256> <path-of-binary-in-zip>
-install_tool() {
-  local name="$1" version="$2" url="$3" expected="$4" member="$5"
+# install_state <name> <version>: prints "current" when .tools/bin/<name> is
+# already at <version>, and "missing" otherwise. It prints rather than returns
+# a status so callers can test it without switching off set -e.
+install_state() {
+  local name="$1" version="$2"
   local stamp="${BIN_DIR}/.${name}.version"
-
   local installed=""
   if [[ -f ${stamp} ]]; then
     installed="$(<"${stamp}")"
   fi
   if [[ -x "${BIN_DIR}/${name}" && ${installed} == "${version}" ]]; then
-    echo "${name} ${version} already installed"
-    return
+    echo "current"
+  else
+    echo "missing"
   fi
+}
 
+# download_verified <name> <version> <url> <expected-sha256>
+# Downloads a release zip, checks its SHA-256 and unpacks it into
+# ${WORK_DIR}/<name>/out.
+download_verified() {
+  local name="$1" version="$2" url="$3" expected="$4"
   local work="${WORK_DIR}/${name}"
   mkdir -p "${work}"
 
@@ -67,9 +76,46 @@ install_tool() {
   fi
 
   unzip -q "${work}/tool.zip" -d "${work}/out"
+}
+
+# install_tool <name> <version> <url> <expected-sha256> <path-of-binary-in-zip>
+# For a tool that is a single binary.
+install_tool() {
+  local name="$1" version="$2" url="$3" expected="$4" member="$5"
+  local state
+  state="$(install_state "${name}" "${version}")"
+  if [[ ${state} == "current" ]]; then
+    echo "${name} ${version} already installed"
+    return
+  fi
+
+  download_verified "${name}" "${version}" "${url}" "${expected}"
+  local out="${WORK_DIR}/${name}/out"
   mkdir -p "${BIN_DIR}"
-  install -m 0755 "${work}/out/${member}" "${BIN_DIR}/${name}"
-  echo "${version}" >"${stamp}"
+  install -m 0755 "${out}/${member}" "${BIN_DIR}/${name}"
+  echo "${version}" >"${BIN_DIR}/.${name}.version"
+}
+
+# install_tree <name> <version> <url> <expected-sha256> <directory-in-zip>
+# For a tool that needs files beside its binary: XcodeGen reads its setting
+# presets from ../share/xcodegen relative to bin/xcodegen. The whole directory
+# goes to .tools/<name>, and .tools/bin/<name> links to its bin/<name>.
+install_tree() {
+  local name="$1" version="$2" url="$3" expected="$4" subdir="$5"
+  local state
+  state="$(install_state "${name}" "${version}")"
+  if [[ ${state} == "current" ]]; then
+    echo "${name} ${version} already installed"
+    return
+  fi
+
+  download_verified "${name}" "${version}" "${url}" "${expected}"
+  local out="${WORK_DIR}/${name}/out"
+  rm -rf "${TOOLS_DIR:?}/${name}"
+  mkdir -p "${BIN_DIR}"
+  mv "${out}/${subdir}" "${TOOLS_DIR}/${name}"
+  ln -sfn "../${name}/bin/${name}" "${BIN_DIR}/${name}"
+  echo "${version}" >"${BIN_DIR}/.${name}.version"
 }
 
 main() {
@@ -113,6 +159,14 @@ main() {
   install_tool swiftformat "${SWIFTFORMAT_VERSION}" \
     "https://github.com/nicklockwood/SwiftFormat/releases/download/${SWIFTFORMAT_VERSION}/${format_asset}" \
     "${!format_sha_var}" "${format_member}"
+
+  if [[ ${key} == "MACOS" ]]; then
+    install_tree xcodegen "${XCODEGEN_VERSION}" \
+      "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip" \
+      "${XCODEGEN_SHA256_MACOS}" xcodegen
+  else
+    echo "xcodegen: macOS-only, not installed on this platform"
+  fi
 }
 
 main "$@"
