@@ -286,6 +286,35 @@ CASES = [
         replace(COMPILER, "SWIFT_VERSION = 6\n", "SWIFT_VERSION = 6\nOTHER_SWIFT_FLAGS = -swift-version 5\n"),
         "Compiler.xcconfig sets OTHER_SWIFT_FLAGS",
     ),
+    # Silencing actool would let catalog warnings past the strict build (QE-2).
+    Case(
+        "Compiler.xcconfig silences the asset catalog compiler",
+        replace(COMPILER, "SWIFT_VERSION = 6\n", "SWIFT_VERSION = 6\nASSETCATALOG_WARNINGS = NO\n"),
+        "Compiler.xcconfig sets ASSETCATALOG_WARNINGS",
+    ),
+    Case(
+        "the watch app silences the asset catalog compiler in the project file",
+        replace(
+            PBXPROJ,
+            "INFOPLIST_KEY_WKWatchOnly = YES;",
+            "INFOPLIST_KEY_WKWatchOnly = YES;\n\t\t\t\tASSETCATALOG_WARNINGS = NO;",
+        ),
+        "target 'ChronoTarot Watch App' (Debug) sets ASSETCATALOG_WARNINGS in the project file",
+    ),
+    Case(
+        "Compiler.xcconfig inhibits all C warnings",
+        replace(COMPILER, "SWIFT_VERSION = 6\n", "SWIFT_VERSION = 6\nGCC_WARN_INHIBIT_ALL_WARNINGS = YES\n"),
+        "Compiler.xcconfig sets GCC_WARN_INHIBIT_ALL_WARNINGS",
+    ),
+    Case(
+        "the project inhibits all C warnings in the project file",
+        replace(
+            PBXPROJ,
+            "CURRENT_PROJECT_VERSION = 1;",
+            "CURRENT_PROJECT_VERSION = 1;\n\t\t\t\tGCC_WARN_INHIBIT_ALL_WARNINGS = YES;",
+        ),
+        "the project (Debug) sets GCC_WARN_INHIBIT_ALL_WARNINGS in the project file",
+    ),
     Case(
         "the watch app sets its language mode in the project file",
         replace(

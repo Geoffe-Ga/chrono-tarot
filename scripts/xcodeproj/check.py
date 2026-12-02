@@ -73,9 +73,17 @@ STRICT_SETTINGS = {
     "SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT": "YES",
     "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
 }
-# Settings that could quietly undo the strict ones (for example
-# OTHER_SWIFT_FLAGS = -swift-version 5), so no file may set them.
-UNDOING_SETTINGS = ("OTHER_SWIFT_FLAGS", "SWIFT_SUPPRESS_WARNINGS", "SWIFT_WARNINGS_AS_WARNINGS_GROUPS")
+# Settings that could quietly undo the strict ones, so no file may set them:
+# OTHER_SWIFT_FLAGS = -swift-version 5, for example. ASSETCATALOG_WARNINGS = NO
+# silences actool, whose warnings fail scripts/strict-build.sh (QE-2), and
+# GCC_WARN_INHIBIT_ALL_WARNINGS silences C.
+UNDOING_SETTINGS = (
+    "OTHER_SWIFT_FLAGS",
+    "SWIFT_SUPPRESS_WARNINGS",
+    "SWIFT_WARNINGS_AS_WARNINGS_GROUPS",
+    "ASSETCATALOG_WARNINGS",
+    "GCC_WARN_INHIBIT_ALL_WARNINGS",
+)
 
 BUNDLE_ID_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)+$")
 
