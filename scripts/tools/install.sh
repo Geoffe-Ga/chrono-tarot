@@ -102,7 +102,7 @@ install_tool() {
 # install_tree <name> <version> <url> <expected-sha256> <directory-in-zip>
 # For a tool that needs files beside its binary: XcodeGen reads its setting
 # presets from ../share/xcodegen relative to bin/xcodegen. The whole directory
-# goes to .tools/<name>, and .tools/bin/<name> links to its bin/<name>.
+# goes to .tools/<name>, and .tools/bin/<name> runs its bin/<name>.
 install_tree() {
   local name="$1" version="$2" url="$3" expected="$4" subdir="$5"
   local state
@@ -117,7 +117,11 @@ install_tree() {
   rm -rf "${TOOLS_DIR:?}/${name}"
   mkdir -p "${BIN_DIR}"
   mv "${out}/${subdir}" "${TOOLS_DIR}/${name}"
-  ln -sfn "../${name}/bin/${name}" "${BIN_DIR}/${name}"
+  # A wrapper, not a symlink: XcodeGen finds its presets relative to the path
+  # it was started by, and through a symlink that path is .tools/bin.
+  rm -f "${BIN_DIR}/${name}"
+  printf '#!/bin/sh\nexec "%s" "$@"\n' "${TOOLS_DIR}/${name}/bin/${name}" >"${BIN_DIR}/${name}"
+  chmod 0755 "${BIN_DIR}/${name}"
   echo "${version}" >"${BIN_DIR}/.${name}.version"
 }
 
