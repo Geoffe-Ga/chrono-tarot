@@ -11,8 +11,10 @@ What it checks (docs/SPEC.md sections 5, 9.1 and 13.5):
 * The watch app is a single-target watchOS application, watch-only, with
   deployment target watchOS 26.0 (ADR-0001), and links ``AppShell`` from the
   local ChronoTarotKit package.
-* The container is a ``watchapp2-container`` with no sources, which embeds the
-  watch app in ``$(CONTENTS_FOLDER_PATH)/Watch`` (REL-9).
+* The container is a ``watchapp2-container`` with no sources and no build
+  phase but the one that embeds the watch app in
+  ``$(CONTENTS_FOLDER_PATH)/Watch`` (REL-9): no resources, scripts, frameworks
+  or other copy phases.
 * Both bundle identifiers come from the one setting in
   App/Config/Identity.xcconfig, which every configuration is based on.
 * The shared watch scheme never names the container (REL-11).
@@ -320,9 +322,33 @@ def check_container(project: Project, targets: Targets) -> list[str]:
         for phase in project.phases(container, "PBXCopyFilesBuildPhase")
         if phase.get("dstPath") == WATCH_CONTENT_PATH and phase.get("dstSubfolderSpec") == PRODUCTS_DIRECTORY_SPEC
     ]
-    embedded = {_as_str(project.obj(item).get("fileRef")) for phase in embeds for item in _as_list(phase.get("files"))}
+    embedded = [_as_str(project.obj(item).get("fileRef")) for phase in embeds for item in _as_list(phase.get("files"))]
     if watch_product not in embedded:
         failures.append(f"the iOS container does not embed the watch app in {WATCH_CONTENT_PATH}")
+    if any(reference != watch_product for reference in embedded):
+        failures.append(f"the iOS container copies something besides the watch app into {WATCH_CONTENT_PATH}")
+    return failures + check_container_phases(project, container, embeds)
+
+
+def check_container_phases(project: Project, container: PlistDict, embeds: list[PlistDict]) -> list[str]:
+    """The container has no build phase but its empty Sources phase and one watch-app embed.
+
+    A Resources phase, a Run Script phase, a Frameworks phase or a second copy
+    phase would each put something into the container that is not the watch
+    app, or run code while building it (REL-9).
+    """
+    failures: list[str] = []
+    embed = embeds[0] if embeds else None
+    for item in _as_list(container.get("buildPhases")):
+        phase = project.obj(item)
+        isa = _as_str(phase.get("isa"))
+        if isa == "PBXSourcesBuildPhase" or phase is embed:
+            continue
+        name = _as_str(phase.get("name")) or isa
+        failures.append(
+            f"the iOS container has a {isa} ({name!r}); its only build phase may be the one that embeds the "
+            "watch app (REL-9)",
+        )
     return failures
 
 

@@ -88,6 +88,28 @@ class Case:
 
 
 CONTAINER_TARGET_LINE = '/* Build configuration list for PBXNativeTarget "ChronoTarot" */;'
+EXTRA_ID = "0123456789ABCDEF0123ABCD"
+
+
+def add_container_phase(phase: str) -> Callable[[Path], None]:
+    """Return an edit that adds a build phase object and lists it in the container's build phases.
+
+    Only the container lists the "Embed Watch Content" phase among its build
+    phases, so the new phase lands on the container and on no other target.
+    """
+    add_object = replace(PBXPROJ, "\tobjects = {\n", f"\tobjects = {{\n\t\t{EXTRA_ID} /* Extra */ = {phase};\n")
+    add_to_container = substitute(
+        PBXPROJ,
+        r"(?m)^(\t+[0-9A-F]{24} /\* Embed Watch Content \*/,\n)",
+        rf"\g<1>\t\t\t\t{EXTRA_ID} /* Extra */,\n",
+    )
+
+    def edit(app_dir: Path) -> None:
+        add_object(app_dir)
+        add_to_container(app_dir)
+
+    return edit
+
 
 CASES = [
     Case(
@@ -191,6 +213,48 @@ CASES = [
         "a file in the project is over the size limit",
         write_large_file,
         f"over {check.MAX_FILE_BYTES}",
+    ),
+    # The container may have no build phase but the watch-app embed (#67).
+    Case(
+        "the container has a Resources phase with files",
+        add_container_phase(
+            "{isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; "
+            "files = (0123456789ABCDEF0123ABCE,); runOnlyForDeploymentPostprocessing = 0; }"
+        ),
+        "the iOS container has a PBXResourcesBuildPhase",
+    ),
+    Case(
+        "the container has a Run Script phase",
+        add_container_phase(
+            '{isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; files = (); name = "Run Script"; '
+            'runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "echo container"; }'
+        ),
+        "the iOS container has a PBXShellScriptBuildPhase ('Run Script')",
+    ),
+    Case(
+        "the container has a second copy phase",
+        add_container_phase(
+            '{isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 7; '
+            'files = (); name = "Copy Extra"; runOnlyForDeploymentPostprocessing = 0; }'
+        ),
+        "the iOS container has a PBXCopyFilesBuildPhase ('Copy Extra')",
+    ),
+    Case(
+        "the container has a Frameworks phase",
+        add_container_phase(
+            "{isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); "
+            "runOnlyForDeploymentPostprocessing = 0; }"
+        ),
+        "the iOS container has a PBXFrameworksBuildPhase",
+    ),
+    Case(
+        "the container's embed phase copies something besides the watch app",
+        substitute(
+            PBXPROJ,
+            r"(?m)^(\t+[0-9A-F]{24} /\* ChronoTarot Watch App\.app in Embed Watch Content \*/,\n)",
+            r"\g<1>\t\t\t\t0123456789ABCDEF0123ABCF /* Extra in Embed Watch Content */,\n",
+        ),
+        "the iOS container copies something besides the watch app",
     ),
 ]
 
