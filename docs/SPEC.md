@@ -591,6 +591,7 @@ The eight scoping decisions were made by the owner on 2026-12-02 and are recorde
 | [ADR-0007](adr/0007-launch-with-public-domain-decks-only.md) | Launch with public-domain decks only: Waite–Smith free, Tarot de Marseille for sale, Thoth left out | 8, 10.5, 13, 14 |
 | [ADR-0008](adr/0008-add-claude-review-workflows.md) | Add the Claude review workflows | repository, not product |
 | [ADR-0009](adr/0009-adapt-the-claude-workflows-to-the-workflow-audit.md) | Adapt the Claude workflows to the workflow audit (amends ADR-0008) | repository, not product |
+| [ADR-0010](adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md) | Generate the Xcode project with a pinned XcodeGen | 9.1, 12.1 |
 
 Two calls were not questions on the sheet. Both follow from the brief and were stated in the sheet's introduction, and neither was changed. They remain defaults, not recorded decisions:
 
