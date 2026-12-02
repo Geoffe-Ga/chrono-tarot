@@ -2,14 +2,19 @@
 # Build, launch and test the watch app on a watchOS simulator, from the
 # terminal. Every step Xcode would do by hand is here, so it repeats exactly.
 #
-# Usage: scripts/watch-sim.sh <step>...
-#   device   find or create the simulator "ChronoTarot Watch 26" (newest watchOS 26 runtime)
+# Usage: scripts/watch-sim.sh [--os 26|27] <step>...
+#   --os     the watchOS major version to run on (default 26)
+#   device   find or create the simulator "ChronoTarot Watch <os>" (newest watchOS <os> runtime)
 #   build    build the "ChronoTarot Watch App" scheme for that simulator
 #   launch   boot it, install the app, launch it, and save a screenshot
 #   test     run the scheme's UI tests on it
 #   clean    delete the build products this script made (.build/DerivedData)
 #
-# Steps run in the order given: scripts/watch-sim.sh device build launch
+# Steps run in the order given: scripts/watch-sim.sh --os 27 device build launch
+#
+# The simulator is an "Apple Watch Series 12 (46mm)" on watchOS 27, as GitHub's
+# runner image names it, and an "Apple Watch Series 11 (46mm)" on watchOS 26.
+# A missing runtime or device type is an error, never a skip.
 #
 # Before building it checks free disk and available memory, and stops with a
 # message rather than filling the disk. WATCH_SIM_MIN_FREE_MB and
@@ -23,11 +28,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT
 readonly PROJECT="${ROOT}/App/ChronoTarot.xcodeproj"
 readonly SCHEME="ChronoTarot Watch App"
-readonly DEVICE_NAME="ChronoTarot Watch 26"
-readonly DEVICE_TYPE="com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-11-46mm"
 readonly DERIVED_DATA="${ROOT}/.build/DerivedData"
 readonly PRODUCT="${DERIVED_DATA}/Build/Products/Debug-watchsimulator/${SCHEME}.app"
-readonly SCREENSHOT="${ROOT}/.build/screenshots/launch-watchos26.png"
 readonly MIN_FREE_MB="${WATCH_SIM_MIN_FREE_MB:-4096}"
 readonly MIN_RAM_MB="${WATCH_SIM_MIN_RAM_MB:-3072}"
 
@@ -37,7 +39,36 @@ die() {
 }
 
 usage() {
-  sed -n '5,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '5,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+# Set by --os in main().
+WATCH_OS=26
+DEVICE_NAME="ChronoTarot Watch 26"
+DEVICE_TYPE_NAME="Apple Watch Series 11 (46mm)"
+SCREENSHOT="${ROOT}/.build/screenshots/launch-watchos26.png"
+
+select_os() {
+  case "$1" in
+    26) DEVICE_TYPE_NAME="Apple Watch Series 11 (46mm)" ;;
+    27) DEVICE_TYPE_NAME="Apple Watch Series 12 (46mm)" ;;
+    *)
+      usage >&2
+      exit 2
+      ;;
+  esac
+  WATCH_OS="$1"
+  DEVICE_NAME="ChronoTarot Watch $1"
+  SCREENSHOT="${ROOT}/.build/screenshots/launch-watchos$1.png"
+}
+
+# How to get a runtime this script did not find.
+install_hint() {
+  if [[ ${WATCH_OS} == "26" ]]; then
+    echo "Install the watchOS 26 runtime: scripts/install-watch-runtime.sh 26"
+  else
+    echo "Install the watchOS 27 runtime: it ships with Xcode 27, so select Xcode 27 (xcode-select -s, or DEVELOPER_DIR), or run 'xcodebuild -downloadPlatform watchOS' with Xcode 27 selected"
+  fi
 }
 
 # The watch app's bundle identifier, from the one place it is set.
@@ -72,26 +103,45 @@ require_resources() {
   ((ram >= MIN_RAM_MB)) || die "not enough available memory to build; stop other builds and try again"
 }
 
-# The newest installed watchOS 26 runtime, as "<identifier> <version>".
+# The newest installed watchOS <os> runtime, as "<identifier> <version>".
 runtime() {
   local found
   found="$(xcrun simctl list -j runtimes | python3 -c '
 import json, sys
+major = sys.argv[1]
 runtimes = [
     r for r in json.load(sys.stdin)["runtimes"]
-    if r.get("platform") == "watchOS" and r.get("isAvailable") and r["version"].split(".")[0] == "26"
+    if r.get("platform") == "watchOS" and r.get("isAvailable") and r["version"].split(".")[0] == major
 ]
 runtimes.sort(key=lambda r: [int(part) for part in r["version"].split(".")])
 print(runtimes[-1]["identifier"] + " " + runtimes[-1]["version"] if runtimes else "")
-')"
-  [[ -n ${found} ]] || die "no watchOS 26 simulator runtime is installed (xcodebuild -downloadPlatform watchOS)"
+' "${WATCH_OS}")"
+  if [[ -z ${found} ]]; then
+    local hint
+    hint="$(install_hint)"
+    die "no watchOS ${WATCH_OS} simulator runtime is installed. ${hint}"
+  fi
+  echo "${found}"
+}
+
+# The identifier of the device type, looked up by the name the runner image lists.
+device_type() {
+  local found
+  found="$(xcrun simctl list -j devicetypes | python3 -c '
+import json, sys
+name = sys.argv[1]
+print(next((t["identifier"] for t in json.load(sys.stdin)["devicetypes"] if t["name"] == name), ""))
+' "${DEVICE_TYPE_NAME}")"
+  [[ -n ${found} ]] || die "this Xcode has no device type \"${DEVICE_TYPE_NAME}\" for watchOS ${WATCH_OS}. Select Xcode 27 (xcode-select -s, or DEVELOPER_DIR)."
   echo "${found}"
 }
 
 # Makes sure the ChronoTarot simulator exists on that runtime, creating it if
-# needed. simctl and xcodebuild both address it by its name from then on.
+# needed, and sets DESTINATION to its xcodebuild destination. simctl addresses
+# it by its name, which no other simulator uses.
+DESTINATION=""
 ensure_device() {
-  local found identifier exists
+  local found identifier type exists
   found="$(runtime)"
   identifier="${found%% *}"
   exists="$(xcrun simctl list -j devices available | python3 -c '
@@ -101,34 +151,25 @@ devices = json.load(sys.stdin)["devices"].get(runtime, [])
 print("yes" if any(d["name"] == name for d in devices) else "no")
 ' "${DEVICE_NAME}" "${identifier}")"
   if [[ ${exists} == "no" ]]; then
-    xcrun simctl create "${DEVICE_NAME}" "${DEVICE_TYPE}" "${identifier}" >/dev/null
-    echo "Created simulator ${DEVICE_NAME} on ${identifier}" >&2
+    type="$(device_type)"
+    xcrun simctl create "${DEVICE_NAME}" "${type}" "${identifier}" >/dev/null
+    echo "Created simulator ${DEVICE_NAME} (${DEVICE_TYPE_NAME}) on ${identifier}" >&2
   fi
-}
-
-# The xcodebuild destination for the ChronoTarot simulator.
-destination() {
-  local found
-  found="$(runtime)"
-  echo "platform=watchOS Simulator,OS=${found#* },name=${DEVICE_NAME}"
+  DESTINATION="platform=watchOS Simulator,OS=${found#* },name=${DEVICE_NAME}"
 }
 
 step_device() {
   ensure_device
-  local where
-  where="$(destination)"
-  echo "Simulator ready: ${where}"
+  echo "Simulator ready: ${DESTINATION}"
 }
 
 step_build() {
-  require_resources
   ensure_device
-  local where
-  where="$(destination)"
+  require_resources
   xcodebuild build \
     -project "${PROJECT}" \
     -scheme "${SCHEME}" \
-    -destination "${where}" \
+    -destination "${DESTINATION}" \
     -derivedDataPath "${DERIVED_DATA}" \
     -quiet
   echo "Built ${PRODUCT#"${ROOT}/"}"
@@ -136,8 +177,9 @@ step_build() {
 
 step_launch() {
   [[ -d ${PRODUCT} ]] || die "no build at ${PRODUCT#"${ROOT}/"}; run the build step first"
-  ensure_device
   local id
+  ensure_device
+  echo "Simulator: ${DESTINATION}"
   id="$(bundle_id)"
   xcrun simctl bootstatus "${DEVICE_NAME}" -b
   xcrun simctl install "${DEVICE_NAME}" "${PRODUCT}"
@@ -148,23 +190,26 @@ step_launch() {
 }
 
 step_test() {
-  require_resources
   ensure_device
-  local where
-  where="$(destination)"
+  echo "Testing on ${DESTINATION}"
+  require_resources
   xcodebuild test \
     -project "${PROJECT}" \
     -scheme "${SCHEME}" \
-    -destination "${where}" \
+    -destination "${DESTINATION}" \
     -derivedDataPath "${DERIVED_DATA}"
 }
 
 step_clean() {
-  rm -rf "${DERIVED_DATA}" "$(dirname "${SCREENSHOT}")"
+  rm -rf "${DERIVED_DATA}" "${ROOT}/.build/screenshots"
   echo "Removed ${DERIVED_DATA#"${ROOT}/"}"
 }
 
 main() {
+  if [[ ${1:-} == "--os" ]]; then
+    select_os "${2:-}"
+    shift 2
+  fi
   [[ $# -gt 0 ]] || {
     usage >&2
     exit 2

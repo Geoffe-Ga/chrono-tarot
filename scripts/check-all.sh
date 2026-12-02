@@ -3,6 +3,13 @@
 # hook, so "green here" and "green in CI" mean the same thing.
 #
 # Usage: scripts/check-all.sh
+#
+# On Linux it runs the static checks only, and says so: the package and watch
+# tests need macOS, and CI's "Domain tests" and "Build and test" jobs run them.
+# On macOS it also runs the package tests and the watch app's tests on a
+# watchOS 26 and a watchOS 27 simulator. CHECK_ALL_WATCH_OS picks which of
+# those two legs run (default "26 27"); a leg left out is printed as NOT RUN,
+# and a requested leg whose runtime is missing fails the gate.
 set -euo pipefail
 
 # From the script's own path, not from git: in a linked worktree git exports
@@ -11,6 +18,20 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT
 cd "${ROOT}"
+
+# The watchOS legs to run on macOS: 26, 27, or both. Checked before anything
+# runs, so a typo cannot turn into a gate that quietly tests less.
+read -r -a WATCH_LEGS <<<"${CHECK_ALL_WATCH_OS-26 27}"
+if [[ ${#WATCH_LEGS[@]} -eq 0 ]]; then
+  echo 'check-all.sh: CHECK_ALL_WATCH_OS is empty; set it to "26", "27" or "26 27" (the default).' >&2
+  exit 2
+fi
+for leg in "${WATCH_LEGS[@]}"; do
+  if [[ ${leg} != "26" && ${leg} != "27" ]]; then
+    echo "check-all.sh: CHECK_ALL_WATCH_OS has '${leg}'; it takes 26 and/or 27 (default \"26 27\")." >&2
+    exit 2
+  fi
+done
 
 # Prefer the project's virtualenv, so the pinned pre-commit is the one that runs.
 if [[ -x "${ROOT}/.venv/bin/pre-commit" ]]; then
@@ -43,4 +64,31 @@ python3 "${ROOT}/scripts/xcodeproj/check.py"
 step "Xcode project matches App/project.yml"
 "${ROOT}/scripts/generate-project.sh" --check
 
+step "CI script self-test (the test scripts fail loudly; CI runs them as the spec says)"
+python3 "${ROOT}/scripts/ci/scripts_selftest.py"
+
+os="$(uname -s)"
+if [[ ${os} != "Darwin" ]]; then
+  printf '\nAll static checks passed.\n'
+  echo "NOT RUN on Linux: the package tests and the watch tests need macOS."
+  echo 'CI runs them in the "Domain tests" and "Build and test" jobs; scripts/test-package.sh runs the domain tests here in Docker.'
+  exit 0
+fi
+
+step "Package tests (ChronoTarotKit; coverage reported, not enforced)"
+"${ROOT}/scripts/test-package.sh"
+
+not_run=()
+for leg in 26 27; do
+  if [[ " ${WATCH_LEGS[*]} " == *" ${leg} "* ]]; then
+    step "Watch app build and tests on watchOS ${leg}"
+    "${ROOT}/scripts/test-watch.sh" "${leg}"
+  else
+    not_run+=("${leg}")
+  fi
+done
+
 printf '\nAll checks passed.\n'
+for leg in ${not_run[@]+"${not_run[@]}"}; do
+  echo "NOT RUN: the watch tests on watchOS ${leg}, left out by CHECK_ALL_WATCH_OS=\"${CHECK_ALL_WATCH_OS-}\". CI runs them."
+done
