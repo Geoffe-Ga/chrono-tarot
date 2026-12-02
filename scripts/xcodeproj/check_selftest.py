@@ -9,7 +9,7 @@ untouched copy must pass, so the checker is shown to tell the two apart.
 Every edit has to change the file: an edit whose text is not there fails the
 self-test, so a regenerated project cannot quietly turn a case into a no-op.
 
-Usage: scripts/xcodeproj/selftest.py
+Usage: scripts/xcodeproj/check_selftest.py
 """
 
 from __future__ import annotations

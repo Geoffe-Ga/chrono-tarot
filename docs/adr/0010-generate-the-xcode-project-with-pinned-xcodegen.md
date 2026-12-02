@@ -20,7 +20,7 @@ The repository already pins every tool by version and SHA-256 in `scripts/tools/
 - The generated project is committed, so a clean clone opens it without installing anything. It is never edited by hand: change `project.yml` and regenerate.
 - Sources use XcodeGen's `syncedFolder` (Xcode 16 synchronized folders, `projectFormat: xcode16_0`, `objectVersion` 77, which every Xcode from 16.0 on opens), so adding a Swift file does not change the project file.
 - `scripts/generate-project.sh --check` regenerates and fails if the committed project differs. It runs in `scripts/check-all.sh`. XcodeGen ships for macOS only, so on Linux the step prints `SKIPPED` and says why; the macOS CI job in #14 enforces it there.
-- `scripts/xcodeproj/check.py` reads the committed project with the Python standard library and checks the invariants the spec sets: three targets, the container's product type and empty sources, the embedded watch app, the deployment target, the bundle identifiers, and a scheme that never names the container. It runs on Linux and macOS, and `scripts/xcodeproj/selftest.py` proves it fails on broken copies of the project.
+- `scripts/xcodeproj/check.py` reads the committed project with the Python standard library and checks the invariants the spec sets: three targets, the container's product type and empty sources, the embedded watch app, the deployment target, the bundle identifiers, and a scheme that never names the container. It runs on Linux and macOS, and `scripts/xcodeproj/check_selftest.py` proves it fails on broken copies of the project.
 
 ## Options considered
 

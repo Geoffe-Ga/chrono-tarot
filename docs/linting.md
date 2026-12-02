@@ -89,7 +89,7 @@ It ignores any Swift toolchain on the Linux host, deliberately. The first CI run
 `App/ChronoTarot.xcodeproj` is generated from `App/project.yml` ([ADR-0010](adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md)), and three steps of `scripts/check-all.sh` guard it:
 
 - `scripts/xcodeproj/check.py` reads the committed project with the Python standard library and checks what the spec requires of it: three targets, a watch-only watchOS 26.0 app that links `AppShell`, an iOS container with no sources that embeds the watch app (REL-9), bundle identifiers built from `App/Config/Identity.xcconfig`, a project format Xcode 16 and later read, and a shared scheme that never names the container (REL-11). It runs on Linux too.
-- `scripts/xcodeproj/selftest.py` breaks a copy of the project in each of those ways and fails unless the checker reports every one, so the checker cannot quietly stop checking.
+- `scripts/xcodeproj/check_selftest.py` breaks a copy of the project in each of those ways and fails unless the checker reports every one, so the checker cannot quietly stop checking.
 - `scripts/generate-project.sh --check` regenerates the project and fails if anything changed, which catches a hand edit or a `project.yml` change committed without its project. XcodeGen runs only on macOS, so on Linux this step prints `SKIPPED` and says why; the macOS CI job (#14) will enforce it in CI.
 
 ## Still to come with the Xcode project
