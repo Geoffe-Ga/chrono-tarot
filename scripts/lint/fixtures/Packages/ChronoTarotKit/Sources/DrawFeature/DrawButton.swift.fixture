@@ -1,0 +1,27 @@
+import SwiftUI
+
+// MARK: - DrawButton
+
+/// The primary action on the draw screen, drawn in Liquid Glass.
+public struct DrawButton: View {
+  // MARK: Lifecycle
+
+  /// Creates a button that shows `title` and runs `action` when pressed.
+  public init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
+    self.title = title
+    self.action = action
+  }
+
+  // MARK: Public
+
+  public var body: some View {
+    Button(title, action: action)
+      .buttonStyle(.glassProminent)
+      .tint(Palette.accent)
+  }
+
+  // MARK: Private
+
+  private let title: LocalizedStringKey
+  private let action: () -> Void
+}

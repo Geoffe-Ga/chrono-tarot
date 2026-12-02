@@ -1,0 +1,49 @@
+import Combine
+import Foundation
+import SwiftUI
+
+// Every line tagged `expect:` must raise exactly the named rules.
+// Every untagged line must raise no project rule at all.
+
+final class LegacyModel: ObservableObject { // expect: no_observable_object
+  static let shared = LegacyModel() // expect: no_singletons
+
+  @Published var count = 0 // expect: no_observable_object
+
+  func run(generator: inout some RandomNumberGenerator) async {
+    print("drawing") // expect: no_print
+    try? await Task.sleep(nanoseconds: 500_000_000) // expect: no_silent_try, no_unstructured_sleep
+    let today = Date() // expect: no_wall_clock
+    let calendar = Calendar.current // expect: no_wall_clock
+    let index = Int.random(in: 0 ..< 78) // expect: no_insecure_random
+    let flip = Bool.random() // expect: no_insecure_random
+    let card = [1, 2, 3].randomElement() // expect: no_insecure_random
+    let deck = [1, 2, 3].shuffled() // expect: no_insecure_random
+    DispatchQueue.main.async {} // expect: no_dispatch_queue
+    let session = URLSession.shared // expect: no_networking
+    // swiftlint:disable:next force_cast // expect: no_suppression_comments
+    let forced = today as! NSDate
+    fatalError("unreachable") // expect: no_fatal_error
+
+    // The rest is allowed: injected randomness, and prose that only names a
+    // banned API, such as DispatchQueue, print( or Date().
+    let seededIndex = Int.random(in: 0 ..< 78, using: &generator)
+    let seededCard = [1, 2, 3].randomElement(using: &generator)
+    let seededDeck = [1, 2, 3].shuffled(using: &generator)
+    let prose = "URLSession, Date() and try? are only words inside a string"
+  }
+}
+
+struct Unchecked: @unchecked Sendable {} // expect: no_unchecked_sendable
+
+struct Erased {
+  let view = AnyView(EmptyView()) // expect: no_any_view
+}
+
+struct Legacy_Previews: PreviewProvider { // expect: no_legacy_previews
+  static var previews: some View {
+    Text("Draw")
+      .foregroundStyle(Color.purple) // expect: no_hardcoded_colors
+      .font(.system(size: 24)) // expect: no_hardcoded_fonts
+  }
+}

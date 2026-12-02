@@ -1,0 +1,7 @@
+import XCTest // expect: no_xctest_unit_tests
+
+final class LegacyXCTest: XCTestCase {
+  func testNothing() {
+    XCTAssertTrue(true)
+  }
+}

@@ -1,0 +1,36 @@
+# Tooling configuration for the first-party Python under scripts/.
+# ChronoTarot is a Swift app; Python here is build and lint tooling only.
+# Why each choice was made: docs/linting.md.
+
+[project]
+name = "chrono-tarot-tooling"
+version = "0.0.0"
+description = "Build and lint tooling for ChronoTarot."
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+extend-exclude = [".claude/skills"]
+
+[tool.ruff.lint]
+# Every rule, minus the few listed. The ruff version is pinned in
+# .pre-commit-config.yaml, so a new rule arrives only with a deliberate bump.
+select = ["ALL"]
+ignore = [
+    "COM812", # trailing commas: the formatter owns them
+    "CPY001", # no per-file copyright headers (SwiftFormat strips them from Swift too)
+    "D203",   # conflicts with D211 (no blank line before a class docstring)
+    "D213",   # conflicts with D212 (summary on the first docstring line)
+    "S603",   # flags every subprocess call; the scripts run fixed argument lists
+    "T201",   # print is how a command-line script talks to its user
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]

@@ -1,0 +1,41 @@
+# macOS
+.DS_Store
+
+# Xcode
+DerivedData/
+build/
+*.xcuserstate
+*.xcscmblueprint
+xcuserdata/
+*.xcresult/
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Pinned lint tools (scripts/tools/install.sh) and lint self-test scratch tree
+.tools/
+.lint-selftest/
+
+# Python tooling
+.venv/
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+
+# Editors
+.idea/
+.vscode/
+
+# Claude Code: track skills, ignore machine-local state
+.claude/settings.local.json
+.claude/worktrees/
+
+# Signing material never belongs in the repository
+*.p12
+*.mobileprovision
+*.provisionprofile
+AuthKey_*.p8

@@ -1,0 +1,11 @@
+import Testing
+
+struct DrawTallyTests {
+  @Test
+  func `a full deck has seventy eight cards`() {
+    let majorArcana = 22
+    let minorArcana = 56
+
+    #expect(majorArcana + minorArcana == 78)
+  }
+}

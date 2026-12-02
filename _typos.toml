@@ -1,0 +1,5 @@
+# Configuration for the typos spell-checker.
+# Tokens listed here are spelled correctly and must be left alone.
+[default.extend-identifiers]
+Conver = "Conver" # Nicolas Conver, printer of the 1760 Tarot de Marseille
+PNGs = "PNGs"

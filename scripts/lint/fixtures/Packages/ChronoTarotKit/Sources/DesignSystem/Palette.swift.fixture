@@ -1,0 +1,9 @@
+import SwiftUI
+
+// MARK: - Palette
+
+/// Colour tokens. DesignSystem is the only place allowed to name a raw colour.
+public enum Palette {
+  /// Tint for the primary action.
+  public static let accent = Color.purple
+}

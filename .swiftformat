@@ -1,0 +1,62 @@
+# ChronoTarot — SwiftFormat configuration
+#
+# SwiftFormat owns layout; SwiftLint (.swiftlint.yml) owns semantics. No rule is
+# enabled in both. Why each choice was made: docs/linting.md.
+#
+# The version is pinned in scripts/tools/versions.env and installed with a
+# checksum by scripts/tools/install.sh. Do not `brew install swiftformat`:
+# an unpinned formatter grows new default rules and fails CI on files nobody
+# touched.
+--min-version 0.64.7
+
+# Lowest toolchain the code must parse with. Raising it turns on rules that
+# need newer syntax, so raise it only after `swift --version` under the
+# project's Xcode confirms the number.
+--swift-version 6.2
+--language-mode 6
+
+--exclude .build,.tools,DerivedData,build,**/Generated
+
+# --- Inherited from WavelengthWatch -----------------------------------------
+--indent 2
+--wrap-arguments before-first
+--wrap-collections before-first
+--ifdef no-indent
+--strip-unused-args closure-only
+--self init-only
+
+# --- Tightened for ChronoTarot ----------------------------------------------
+--max-width 120
+--wrap-parameters before-first
+--wrap-conditions before-first
+--wrap-ternary before-operators
+--wrap-effects never
+--wrap-return-type never
+--header strip
+--import-grouping testable-last,alpha
+--redundant-async always
+--redundant-throws always
+--mark-types if-not-empty
+--mark-extensions if-not-empty
+--line-between-guards false
+--type-attributes prev-line
+--func-attributes prev-line
+--computed-var-attributes prev-line
+--stored-var-attributes same-line
+--complex-attributes prev-line
+
+# Opt-in rules, grouped by what they buy.
+#
+# Correctness and dead code
+--enable isEmpty,preferContains,preferCountWhere,preferFirstWhere,preferMinOverSorted
+--enable unusedPrivateDeclarations,emptyExtensions,redundantSendable,redundantExtendedLifetime
+# Modern Swift and SwiftUI
+--enable preferFinalClasses,privateSwiftUIDynamicProperties,preferSwiftStringAPI,forWhere
+# Tests are Swift Testing, written as structs, with no force unwraps or guards
+--enable preferSwiftTesting,preferStructSwiftTestingSuites,noGuardInTests
+--enable testSuiteAccessControl,validateTestCases
+# One shape for every file
+--enable organizeDeclarations,markTypes,acronyms,blockComments,singlePropertyPerLine
+--enable sortSwitchCases,wrapEnumCases,wrapSwitchCases,blankLineAfterSwitchCase
+--enable blankLinesAfterGuardStatements,wrapMultilineConditionalAssignment
+--enable wrapMultilineFunctionChains

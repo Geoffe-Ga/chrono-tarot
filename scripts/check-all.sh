@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# The one quality gate. CI runs this exact script, and so does the pre-push
+# hook, so "green here" and "green in CI" mean the same thing.
+#
+# Usage: scripts/check-all.sh
+set -euo pipefail
+
+ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+readonly ROOT
+cd "${ROOT}"
+
+# Prefer the project's virtualenv, so the pinned pre-commit is the one that runs.
+if [[ -x "${ROOT}/.venv/bin/pre-commit" ]]; then
+  PATH="${ROOT}/.venv/bin:${PATH}"
+fi
+if ! command -v pre-commit >/dev/null 2>&1; then
+  echo "check-all.sh: pre-commit is not installed. Run scripts/bootstrap.sh first." >&2
+  exit 1
+fi
+
+step() {
+  printf '\n==> %s\n' "$1"
+}
+
+step "Static checks (every hook, every file)"
+# no-commit-to-branch guards the act of committing to main. It says nothing
+# about whether the tree is sound, so the gate leaves it out.
+SKIP="no-commit-to-branch${SKIP:+,${SKIP}}" \
+  pre-commit run --all-files --hook-stage pre-commit --show-diff-on-failure
+
+step "Lint self-test (the lint rules themselves are tested)"
+python3 "${ROOT}/scripts/lint/selftest.py"
+
+printf '\nAll checks passed.\n'

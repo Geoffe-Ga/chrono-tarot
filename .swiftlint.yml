@@ -1,0 +1,235 @@
+# ChronoTarot — SwiftLint configuration
+#
+# Run it through scripts/lint-swift.sh, which passes --strict: every warning
+# fails. There is one severity here, and it is "broken".
+#
+# SwiftLint owns semantics; SwiftFormat (.swiftformat) owns layout. A rule that
+# only restates layout is disabled below, with its reason.
+# Why each choice was made: docs/linting.md.
+#
+# The version is pinned in scripts/tools/versions.env. Because it is pinned,
+# `opt_in_rules: all` is safe: a new rule arrives only when someone bumps the
+# pin on purpose and fixes what the rule finds in the same pull request.
+#
+# scripts/lint/selftest.py proves this file: every custom rule fires on its
+# fixture, and the clean fixtures pass both tools.
+
+strict: true
+check_for_updates: false
+
+excluded:
+  - .build
+  - .tools
+  - DerivedData
+  - build
+  - "**/.build"
+  - "**/Generated"
+
+opt_in_rules:
+  - all
+
+# Analyzer rules need a compiler log, so they run in the macOS build job
+# (`swiftlint analyze`), not in the plain lint pass.
+analyzer_rules:
+  - capture_variable
+  - typesafe_array_init
+  - unused_declaration
+  - unused_import
+
+disabled_rules:
+  # --- Layout: SwiftFormat decides these and fixes them automatically ---------
+  - attributes
+  - closure_end_indentation
+  - conditional_returns_on_newline
+  - contrasted_opening_brace
+  - explicit_self
+  - file_types_order
+  - indentation_width
+  - literal_expression_end_indentation
+  - multiline_arguments_brackets
+  - multiline_function_chains
+  - multiline_literal_brackets
+  - multiline_parameters_brackets
+  - number_separator
+  - opening_brace
+  - prefer_self_in_static_references
+  - redundant_self
+  - sorted_imports
+  - statement_position
+  - switch_case_on_newline
+  - trailing_comma
+  - type_contents_order
+  - vertical_parameter_alignment_on_call
+  - vertical_whitespace_between_cases
+  - vertical_whitespace_closing_braces
+  - vertical_whitespace_opening_braces
+  # --- Pairs that contradict each other: one of each pair has to go -----------
+  - no_extension_access_modifier # keeps extension_access_modifier
+  - explicit_acl # `internal` on every line is noise; lower_acl_than_parent stays
+  - explicit_top_level_acl
+  - explicit_type_interface # inference is idiomatic; redundant_type_annotation stays
+  - explicit_enum_raw_value
+  - no_grouping_extension # protocol conformances live in extensions here
+  # --- Wrong for this codebase ------------------------------------------------
+  - discouraged_default_parameter # default arguments are idiomatic Swift
+  - file_header # SwiftFormat strips file headers
+  - incompatible_concurrency_annotation # every client is Swift 6; nothing older to stay compatible with
+  - no_magic_numbers # also flags named constants built through a call, e.g. `.milliseconds(500)`
+  - prefixed_toplevel_constant
+  - required_deinit
+  - sorted_enum_cases # tarot order (arcana, suits, ranks) carries meaning
+  # --- Frameworks this project does not use -----------------------------------
+  - balanced_xctest_lifecycle
+  - empty_xctest_method
+  - final_test_case
+  - nimble_operator
+  - prefer_nimble
+  - quick_discouraged_call
+  - quick_discouraged_focused_test
+  - quick_discouraged_pending_test
+  - single_test_class
+  - test_case_accessibility
+  - xct_specific_matcher
+
+# --- Size and complexity budgets ----------------------------------------------
+# One threshold each: under --strict the warning level already fails, so a
+# second "error" level would never be reached.
+line_length:
+  warning: 120
+  ignores_urls: true
+file_length:
+  warning: 300
+  ignore_comment_only_lines: true
+type_body_length:
+  warning: 200
+function_body_length:
+  warning: 40
+closure_body_length:
+  warning: 30
+cyclomatic_complexity:
+  warning: 8
+  ignores_case_statements: true
+function_parameter_count:
+  warning: 5
+nesting:
+  type_level:
+    warning: 2
+  function_level:
+    warning: 2
+large_tuple:
+  warning: 2
+enum_case_associated_values_count:
+  warning: 3
+type_name:
+  min_length: 3
+  max_length: 50
+identifier_name:
+  min_length: 2
+  max_length: 50
+
+# --- Rule options ---------------------------------------------------------------
+implicitly_unwrapped_optional:
+  mode: all
+unused_declaration:
+  include_public_and_open: false
+trailing_closure:
+  only_single_muted_parameter: true
+# Flags availability checks the deployment target already satisfies.
+deployment_target:
+  watchOS_deployment_target: "27.0"
+  watchOSApplicationExtension_deployment_target: "27.0"
+
+# --- Project rules ----------------------------------------------------------------
+# Each one bans something Wrist Arcana did and names the replacement.
+# `excluded_match_kinds` keeps a rule from firing on prose that mentions the
+# banned name in a comment or a string.
+custom_rules:
+  no_suppression_comments:
+    name: "No lint suppressions"
+    regex: '(swiftlint|swiftformat):\s*(disable|enable|options)'
+    match_kinds: [comment, doccomment]
+    message: "Fix the cause. If a rule is wrong for the project, change the config in a reviewed pull request."
+  no_print:
+    name: "No print"
+    regex: '\b(print|debugPrint|dump|NSLog)\s*\('
+    match_kinds: [identifier]
+    message: "Log with os.Logger and a privacy level."
+  no_fatal_error:
+    name: "No fatalError"
+    regex: '\bfatalError\s*\('
+    match_kinds: [identifier]
+    message: "Return a typed error and show a degraded state. A launch crash is an App Review rejection."
+  no_silent_try:
+    name: "No silent try"
+    regex: '\btry\?'
+    excluded_match_kinds: &prose [comment, comment.mark, comment.url, doccomment, doccomment.field, string]
+    message: "`try?` throws the error away. Handle it, or let it propagate."
+  no_observable_object:
+    name: "Observation, not Combine"
+    regex: '\bObservableObject\b|@(Published|StateObject|ObservedObject|EnvironmentObject)\b'
+    excluded_match_kinds: *prose
+    message: "Use @Observable with @State, @Bindable and @Environment."
+  no_unchecked_sendable:
+    name: "No unchecked concurrency"
+    regex: '@unchecked\s+Sendable|nonisolated\(unsafe\)|@preconcurrency\s+import'
+    excluded_match_kinds: *prose
+    message: "Make the type genuinely Sendable, or isolate it to an actor."
+  no_dispatch_queue:
+    name: "Structured concurrency only"
+    regex: '\b(DispatchQueue|DispatchGroup|DispatchSemaphore|OperationQueue|NSLock)\b'
+    excluded_match_kinds: *prose
+    message: "Use async/await, actors and task groups."
+  no_unstructured_sleep:
+    name: "Inject the clock"
+    regex: '\bTask\.sleep\s*\('
+    excluded_match_kinds: *prose
+    message: "Sleep on an injected `any Clock<Duration>` so tests run in zero time."
+  no_wall_clock:
+    name: "Inject the date"
+    regex: '\bDate\(\)|\bDate\.now\b|\b(Calendar|Locale|TimeZone)\.(current|autoupdatingCurrent)\b'
+    excluded_match_kinds: *prose
+    excluded: '.*/Live/.*\.swift'
+    message: "Take the date, calendar and locale as inputs. Only a type under Live/ reads the wall clock."
+  no_insecure_random:
+    name: "One source of randomness"
+    regex: '\b(arc4random(_uniform|_buf)?|drand48|srand48)\b|\.random\(\)|\.random\(in:(?![^)]*using:)[^)]*\)|\.randomElement\(\)|\.shuffled\(\)|\.shuffle\(\)'
+    excluded_match_kinds: *prose
+    message: "Pass the injected RandomNumberGenerator (`using:`): secure in the app, seeded in tests."
+  no_networking:
+    name: "Offline by construction"
+    regex: '\b(URLSession|URLRequest|NWConnection|NWPathMonitor|AsyncImage|WCSession)\b'
+    excluded_match_kinds: *prose
+    message: "ChronoTarot makes no network calls of its own. StoreKit is the only path to Apple."
+  no_singletons:
+    name: "No singletons"
+    regex: '\bstatic\s+(let|var)\s+shared\b'
+    excluded_match_kinds: *prose
+    message: "Build the object once in the composition root and inject it."
+  no_any_view:
+    name: "No AnyView"
+    regex: '\bAnyView\b'
+    excluded_match_kinds: *prose
+    message: "Type erasure defeats SwiftUI diffing. Use @ViewBuilder, generics or `some View`."
+  no_legacy_previews:
+    name: "Preview macro"
+    regex: ':\s*PreviewProvider\b'
+    excluded_match_kinds: *prose
+    message: "Use the #Preview macro."
+  no_hardcoded_colors:
+    name: "Design tokens for colour"
+    regex: '\bColor\.(red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|black|white|gray)\b|\bColor\(\s*(red|white|hue|\.sRGB)\b'
+    excluded_match_kinds: *prose
+    excluded: '.*/DesignSystem/.*\.swift'
+    message: "Use a DesignSystem colour token so glass tints, contrast and deck themes stay consistent."
+  no_hardcoded_fonts:
+    name: "Design tokens for type"
+    regex: '\bFont\.system\(\s*size:|\.system\(\s*size:|\bFont\.custom\('
+    excluded_match_kinds: *prose
+    excluded: '.*/DesignSystem/.*\.swift'
+    message: "Use a text style. Dynamic Type scales a style; it cannot scale a fixed point size."
+  no_xctest_unit_tests:
+    name: "Swift Testing for unit tests"
+    regex: '\bimport\s+XCTest\b'
+    excluded_match_kinds: *prose
+    excluded: '.*UITests/.*\.swift'
+    message: "Unit tests use Swift Testing (`import Testing`). XCTest is for XCUITest targets only."

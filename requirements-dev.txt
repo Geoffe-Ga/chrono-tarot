@@ -1,0 +1,3 @@
+# Developer tooling. Every other tool is pinned inside .pre-commit-config.yaml
+# or scripts/tools/versions.env.
+pre-commit==4.7.0

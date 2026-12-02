@@ -1,0 +1,35 @@
+import Observation
+
+// MARK: - DrawModel
+
+/// State for the draw screen: how many cards have been drawn, and the next one.
+@MainActor
+@Observable
+public final class DrawModel {
+  // MARK: Lifecycle
+
+  /// Creates a model that draws with `generator` and waits on `clock`.
+  public init(generator: any RandomNumberGenerator, clock: any Clock<Duration>) {
+    self.generator = generator
+    self.clock = clock
+  }
+
+  // MARK: Public
+
+  /// How many cards this model has drawn.
+  public private(set) var drawCount = 0
+
+  /// Waits for the reveal, then returns the index of the drawn card.
+  public func draw(fromDeckOf cardCount: Int) async throws -> Int {
+    try await clock.sleep(for: Self.revealDelay)
+    drawCount += 1
+    return Int.random(in: 0 ..< cardCount, using: &generator)
+  }
+
+  // MARK: Private
+
+  private static let revealDelay = Duration.milliseconds(500)
+
+  private var generator: any RandomNumberGenerator
+  private let clock: any Clock<Duration>
+}

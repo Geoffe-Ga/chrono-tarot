@@ -1,0 +1,14 @@
+# markdownlint-cli2 configuration. Rule reference:
+# https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md
+config:
+  default: true
+  # Prose wraps in the editor; hard-wrapped Markdown makes noisy diffs.
+  MD013: false
+  # The same heading text may repeat under different parents (per-feature
+  # "Acceptance criteria" sections in the spec).
+  MD024:
+    siblings_only: true
+ignores:
+  - ".claude/skills/**"
+  - ".venv/**"
+  - ".tools/**"
