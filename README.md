@@ -21,7 +21,8 @@ Pre-development. This repository currently holds the engineering foundation and 
 
 | What | Where |
 | --- | --- |
-| Product and technical specification | [`docs/spec/chrono-tarot-spec.md`](docs/spec/chrono-tarot-spec.md) |
+| Product and technical specification | [`docs/SPEC.md`](docs/SPEC.md) |
+| Decisions and the reasons for them | [`docs/adr/`](docs/adr/README.md) |
 | Lint standards and the reasons behind them | [`docs/linting.md`](docs/linting.md) |
 | Guidance for AI agents working here | [`CLAUDE.md`](CLAUDE.md) |
 | Development skills (imported from well-worn-tools) | [`.claude/skills/`](.claude/skills/) |
@@ -30,7 +31,7 @@ ChronoTarot is a from-scratch rewrite of [Wrist Arcana](https://github.com/Geoff
 
 ## Platform
 
-- watchOS 27, built with Xcode 27 and Swift 6
+- watchOS 26 and later, built with Xcode 27 and Swift 6
 - SwiftUI with Liquid Glass
 - Apple Watch only
 
@@ -49,4 +50,6 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/); a h
 
 ## Card art
 
-The base deck is the 1909 Rider–Waite–Smith tarot, illustrated by Pamela Colman Smith.
+The free deck is the tarot Pamela Colman Smith illustrated for A. E. Waite, first published in 1909 and commonly known as the Rider–Waite–Smith deck. A Tarot de Marseille is planned as an in-app purchase.
+
+Every deck uses public-domain art, and each records where its scans came from and why they may be used.
