@@ -576,7 +576,7 @@ The spec is written to the **default** in each row. A decision sheet lays out th
 | D9 | How much of the well-worn-tools automation to install | Skills only is what is installed. The Claude review workflows, the Ralph loop, and the scheduled scans need repository secrets, so none was added unasked | repository, not product |
 | D10 | Draw rules | Independent draws with no no-repeat memory; reversals on by default | 7.1, 11 |
 
-Smaller assumptions to confirm: the bundle identifiers (section 5), a new App Store record (REL-3), and whether the repository will be public and under what licence.
+Smaller assumptions to confirm: the bundle identifiers (section 5), a new App Store record (REL-3), and the licence. The repository is public and has no licence file yet.
 
 ## 16. Suggested epics
 
