@@ -13,6 +13,7 @@ The checks raise AssertionError through ``expect`` rather than using bare
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 # pytest puts scripts/ci, the directory above this test package, on sys.path.
@@ -121,3 +122,79 @@ def test_a_value_just_below_the_threshold_never_prints_as_meeting_it() -> None:
 def test_a_report_of_another_format_fails() -> None:
     """A report of another format fails."""
     expect(run_main("package_macos.json") == 1, "a file that is not an llvm-cov export must fail the gate")
+
+
+PACKAGE_SWIFT = Path(__file__).resolve().parents[3] / "Packages" / "ChronoTarotKit" / "Package.swift"
+
+
+def renamed(value: object, old: str, new: str) -> object:
+    """A copy of a JSON fixture with one module renamed, in its paths and as a target name."""
+    return json.loads(json.dumps(value).replace(f"/{old}/", f"/{new}/").replace(f'"{old}"', f'"{new}"'))
+
+
+def as_package(value: object) -> dict[str, list[dict[str, str]]]:
+    """A package fixture, typed for editing."""
+    if not isinstance(value, dict):
+        raise TypeError(value)
+    return value
+
+
+def on_macos(report: object, package: object) -> coverage_gate.Outcome:
+    """Run the gate as test-package.sh does on macOS, where the package declares every module."""
+    return coverage_gate.evaluate(report, SOURCES, coverage_gate.declared_modules(package), every_module=True)
+
+
+def test_on_macos_a_renamed_module_fails() -> None:
+    """On macOS, a thresholded module renamed in Package.swift fails, and so does its new name."""
+    report = renamed(fixture("pass.json"), "DrawService", "Drawing")
+    outcome = on_macos(report, renamed(fixture("package_macos.json"), "DrawService", "Drawing"))
+    expect(
+        "DrawService has a 95% threshold but Package.swift does not declare it" in outcome.failures,
+        f"expected the old name to fail, got {outcome.failures}",
+    )
+    expect(
+        any(failure.startswith("Drawing is declared in Package.swift") for failure in outcome.failures),
+        f"expected the new name to fail, got {outcome.failures}",
+    )
+
+
+def test_on_macos_a_removed_module_fails() -> None:
+    """On macOS, a thresholded module that Package.swift no longer declares fails."""
+    package = as_package(fixture("package_macos.json"))
+    package["targets"] = [target for target in package["targets"] if target["name"] != "DrawService"]
+    outcome = on_macos(fixture("missing_module.json"), package)
+    expect(
+        outcome.failures == ["DrawService has a 95% threshold but Package.swift does not declare it"],
+        f"got {outcome.failures}",
+    )
+
+
+def test_a_new_module_with_no_threshold_and_no_exemption_fails() -> None:
+    """A declared module that is neither thresholded nor listed as unmeasured fails, on any platform."""
+    package = as_package(fixture("package_linux.json"))
+    package["targets"].append({"name": "Widgets", "type": "regular"})
+    outcome = coverage_gate.evaluate(fixture("linux_pass.json"), SOURCES, coverage_gate.declared_modules(package))
+    expect(
+        any(failure.startswith("Widgets is declared in Package.swift") for failure in outcome.failures),
+        f"got {outcome.failures}",
+    )
+
+
+def test_the_command_line_on_macos_fails_for_a_renamed_module(tmp_path: Path) -> None:
+    """``--every-module``, which test-package.sh passes on macOS, makes a renamed module fail the command."""
+    report, package = tmp_path / "report.json", tmp_path / "package.json"
+    report.write_text(json.dumps(renamed(fixture("pass.json"), "DrawService", "Drawing")), encoding="utf-8")
+    package.write_text(json.dumps(renamed(fixture("package_macos.json"), "DrawService", "Drawing")), encoding="utf-8")
+    arguments = ["--report", str(report), "--sources", str(SOURCES), "--package", str(package)]
+    expect(coverage_gate.main([*arguments, "--every-module"]) == 1, "a renamed module must fail on macOS")
+
+
+def test_the_gate_knows_every_module_package_swift_declares() -> None:
+    """Every module in Package.swift is thresholded or listed as unmeasured, and the gate knows no other."""
+    text = PACKAGE_SWIFT.read_text(encoding="utf-8")
+    features = re.search(r"let features = \[(?P<names>[^\]]*)\]", text)
+    expect(features is not None, "Package.swift no longer has `let features = [...]`; update this test")
+    names = set(re.findall(r'\("(\w+)", \[', text))
+    names |= set(re.findall(r'"(\w+)"', features["names"] if features else ""))
+    known = coverage_gate.THRESHOLDS.keys() | coverage_gate.UNMEASURED
+    expect(names == known, f"Package.swift declares {sorted(names)}; the gate knows {sorted(known)}")

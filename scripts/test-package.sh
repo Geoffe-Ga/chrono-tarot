@@ -43,8 +43,17 @@ description="$(mktemp)"
 trap 'rm -f "${description}"' EXIT
 swift_cmd package --package-path "${PACKAGE}" dump-package >"${description}"
 
+# On macOS the package declares every module, so a thresholded module it does
+# not declare was renamed or removed, and fails rather than going unmeasured.
+every_module=()
+os="$(uname -s)"
+if [[ ${os} == "Darwin" ]]; then
+  every_module=(--every-module)
+fi
+
 echo
 python3 "${ROOT}/scripts/ci/coverage_gate.py" \
   --report "${codecov}" \
   --sources "${PACKAGE}/Sources" \
-  --package "${description}"
+  --package "${description}" \
+  ${every_module[@]+"${every_module[@]}"}

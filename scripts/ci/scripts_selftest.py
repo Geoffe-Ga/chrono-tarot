@@ -316,9 +316,26 @@ def codecov(sources: Path, lines: dict[str, tuple[int, int]]) -> dict[str, Any]:
     return {"type": coverage_gate.REPORT_TYPE, "version": "2.0.1", "data": [{"files": files}]}
 
 
-def package_tests(lines: dict[str, tuple[int, int]], sources: Path = PACKAGE_SOURCES) -> dict[str, Any]:
-    """The fake world for scripts/test-package.sh: every thresholded module declared, and this report."""
-    return {"codecov": codecov(sources, lines), "declared": list(coverage_gate.THRESHOLDS)}
+EVERY_MODULE = [*coverage_gate.THRESHOLDS, *sorted(coverage_gate.UNMEASURED)]
+
+
+def package_tests(
+    lines: dict[str, tuple[int, int]],
+    sources: Path = PACKAGE_SOURCES,
+    declared: list[str] = EVERY_MODULE,
+) -> dict[str, Any]:
+    """The fake world for scripts/test-package.sh on macOS: the modules declared, and this report."""
+    return {"codecov": codecov(sources, lines), "declared": declared}
+
+
+def rename_modules(modules: list[str], old: str, new: str) -> list[str]:
+    """The same declared modules, with one renamed."""
+    return [new if name == old else name for name in modules]
+
+
+def rename_lines(lines: dict[str, tuple[int, int]], old: str, new: str) -> dict[str, tuple[int, int]]:
+    """The same report lines, with one module renamed."""
+    return {new if name == old else name: counts for name, counts in lines.items()}
 
 
 def without(module: str) -> dict[str, tuple[int, int]]:
@@ -357,6 +374,21 @@ CASES = [
         ["scripts/test-package.sh"],
         expect(status="nonzero", contains=("Journal covers 94.00% of its lines, below its 95% threshold",)),
         extra_state=package_tests({**EVERY_MODULE_COVERED, "Journal": (100, 94)}),
+    ),
+    Case(
+        "the package tests fail on macOS when a thresholded module is renamed in Package.swift",
+        ["scripts/test-package.sh"],
+        expect(
+            status="nonzero",
+            contains=(
+                "DrawService has a 95% threshold but Package.swift does not declare it",
+                "Drawing is declared in Package.swift but has no threshold",
+            ),
+        ),
+        extra_state=package_tests(
+            rename_lines({**EVERY_MODULE_COVERED, "DrawService": (100, 0)}, "DrawService", "Drawing"),
+            declared=rename_modules(EVERY_MODULE, "DrawService", "Drawing"),
+        ),
     ),
     Case(
         "the package tests fail when swift test fails",

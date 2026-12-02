@@ -15,14 +15,20 @@ It never passes for want of data. It fails when:
 * a module the package declares here and that has a threshold is missing from
   the report, or has no executable lines: a 100% of nothing proves nothing.
 
-A module with a threshold that the package does not declare on this platform
-(on Linux, everything but TarotCore) is listed as not built here. CI's macOS
-job measures it. Modules without a threshold (views, the shell, the design
-system: docs/SPEC.md 12.3 "not measured") are reported, never enforced.
+Every module the package declares must have a threshold or be in
+``UNMEASURED`` (the shell and the design system: docs/SPEC.md 12.3 "not
+measured"), which are reported and never enforced. So a new or renamed module
+cannot go unmeasured.
+
+On macOS the package declares every module, and test-package.sh passes
+``--every-module``: then a thresholded module the package does not declare
+fails, because it was renamed or removed. On Linux, where only TarotCore is
+declared, the others are listed as not built here, and CI's macOS job
+measures them.
 
 The thresholds are QE-9's: they are never lowered to merge.
 
-Usage: scripts/ci/coverage_gate.py --report CODECOV.json --sources DIR --package PACKAGE.json
+Usage: scripts/ci/coverage_gate.py --report CODECOV.json --sources DIR --package PACKAGE.json [--every-module]
 """
 
 from __future__ import annotations
@@ -49,6 +55,10 @@ THRESHOLDS: dict[str, int] = {
     "JournalFeature": 95,
     "DecksFeature": 95,
 }
+
+# Modules docs/SPEC.md 12.3 does not measure: the shell that composes the
+# features, and the design system's views and tokens. Reported, never enforced.
+UNMEASURED: frozenset[str] = frozenset({"AppShell", "DesignSystem"})
 
 REPORT_TYPE = "llvm.coverage.json.export"
 
@@ -149,8 +159,29 @@ def declared_modules(package: object) -> set[str]:
     return names
 
 
-def evaluate(report: object, sources: Path, declared: Iterable[str]) -> Outcome:
+def declaration_failures(built: set[str], *, every_module: bool) -> list[str]:
+    """Modules the gate does not know, and, with ``every_module``, thresholded modules the package lacks."""
+    failures = [
+        f"{module} is declared in Package.swift but has no threshold and is not in UNMEASURED; add it to one "
+        "of them in scripts/ci/coverage_gate.py (docs/SPEC.md 12.3)"
+        for module in sorted(built - THRESHOLDS.keys() - UNMEASURED)
+    ]
+    if every_module:
+        failures += [
+            f"{module} has a {THRESHOLDS[module]}% threshold but Package.swift does not declare it"
+            for module in sorted(THRESHOLDS.keys() - built)
+        ]
+    return failures
+
+
+def evaluate(report: object, sources: Path, declared: Iterable[str], *, every_module: bool = False) -> Outcome:
     """Apply the thresholds to a report, for the modules the package declares here.
+
+    Every declared module must have a threshold or be in ``UNMEASURED``, so a
+    new or renamed module cannot go unmeasured. With ``every_module`` (macOS,
+    where the package declares all of its modules), every thresholded module
+    must also be declared, so a removed or renamed one fails instead of being
+    listed as not built.
 
     Raises:
         ReportError: the report is not an llvm-cov JSON export.
@@ -165,15 +196,21 @@ def evaluate(report: object, sources: Path, declared: Iterable[str]) -> Outcome:
             f"this checkout (first file in the report: {first})",
         )
         return outcome
+    outcome.failures += declaration_failures(built, every_module=every_module)
     for module in sorted(built | THRESHOLDS.keys()):
         lines = totals.get(module)
         threshold = THRESHOLDS.get(module)
+        if module not in built and every_module:
+            continue
         if module not in built:
             outcome.report.append(f"  {module:<18} not built on this platform; CI's macOS job measures it")
             continue
-        if threshold is None:
+        if threshold is None and module in UNMEASURED:
             measured = f"{lines.percent_text():>8}  ({lines.covered}/{lines.count} lines)" if lines else "no lines"
             outcome.report.append(f"  {module:<18} {measured}  reported only: no threshold (docs/SPEC.md 12.3)")
+            continue
+        if threshold is None:
+            # Neither thresholded nor unmeasured: already a failure above.
             continue
         if lines is None:
             outcome.failures.append(f"{module} has a {threshold}% threshold and is missing from the coverage report")
@@ -208,10 +245,15 @@ def main(argv: list[str] | None = None) -> int:
     arguments.add_argument("--report", type=Path, required=True, help="llvm-cov JSON export from swift test")
     arguments.add_argument("--sources", type=Path, required=True, help="the package's Sources directory")
     arguments.add_argument("--package", type=Path, required=True, help="swift package dump-package output")
+    arguments.add_argument(
+        "--every-module",
+        action="store_true",
+        help="the package declares every module here (macOS): a thresholded module it does not declare fails",
+    )
     options = arguments.parse_args(argv)
     try:
         declared = declared_modules(_load(options.package))
-        outcome = evaluate(_load(options.report), options.sources, declared)
+        outcome = evaluate(_load(options.report), options.sources, declared, every_module=options.every_module)
     except ReportError as error:
         print(f"Coverage gate failed: {error}", file=sys.stderr)
         return 1
