@@ -471,11 +471,11 @@ Tests use a deterministic generator and assert exact outcomes. One test feeds th
 
 ### 12.2 Compiler
 
-- **QE-1.** Swift 6 language mode in every target.
-- **QE-2.** Warnings are errors, in Swift and in the asset and string catalogs.
-- **QE-3.** The stricter upcoming features are on: explicit `any` for existentials, internal imports by default, and member import visibility. Epic 1 confirms the setting names against Xcode 27 and proves each is active by showing a violating line fail the build.
+- **QE-1.** Swift 6 language mode in every target: `SWIFT_VERSION = 6` for the app's targets and `swiftLanguageModes: [.v6]` for the package's.
+- **QE-2.** Warnings are errors, in Swift and in the asset and string catalogs. Swift has a setting for it (`SWIFT_TREAT_WARNINGS_AS_ERRORS`, and `.treatAllWarnings(as: .error)` in the package). The asset catalog and String Catalog compilers have none: Xcode 26.3's build specifications offer only switches that turn their warnings on or off. So `scripts/strict-build.sh` builds everything from clean and fails if the build reports a warning from any tool, catalogs included. On Xcode 26.3 a missing image in an asset catalog fails it this way. Malformed String Catalogs produced no warning to test against.
+- **QE-3.** The stricter upcoming features are on: explicit `any` for existentials, internal imports by default, and member import visibility. The settings are `SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY`, `SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT` and `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY` in the xcconfig, and `.enableUpcomingFeature` with `ExistentialAny`, `InternalImportsByDefault` and `MemberImportVisibility` in the package. Swift 6 mode does not turn them on by itself. #15 proved each one active with a violating line that failed the build, and `scripts/strict-build.sh` confirms the names on every CI run on Xcode 27: it fails unless every Swift module was compiled with the matching flags.
 - **QE-4.** Settings live in shared `.xcconfig` files and the package manifest, not in the project file.
-- **QE-5.** `swiftlint analyze` runs in the macOS job for unused imports and declarations.
+- **QE-5.** `swiftlint analyze` runs in the macOS job for unused imports and declarations, on the compiler log of `scripts/strict-build.sh`'s clean build, and fails unless it analyzed every Swift file.
 
 ### 12.3 Tests
 
@@ -490,7 +490,7 @@ Tests use a deterministic generator and assert exact outcomes. One test feeds th
 - **QE-6.** Unit tests use Swift Testing. Suites are structs, names are sentences, and a missing value fails through `#require`, not a force unwrap.
 - **QE-7.** Tests are deterministic: seeded randomness, an instant clock, a fixed date and calendar, an in-memory store. No sleeps and no dependence on test order.
 - **QE-8.** UI tests are few. Launch arguments select the in-memory store, a fixed seed, and reduced motion. A UI test that fails intermittently is fixed or deleted, never retried.
-- **QE-9.** Coverage thresholds are enforced per module in CI and are never lowered to merge.
+- **QE-9.** Coverage thresholds are enforced per module in CI and are never lowered to merge. `scripts/test-package.sh` enforces them through `scripts/ci/coverage_gate.py`, which counts lines by source path (`Sources/<Module>/`). A module with a threshold that is missing from the report or has no executable lines fails, and so does a report with no file under `Sources`, which is what a path mismatch looks like. For now each feature module is measured as a whole, views included. How a feature module keeps its views out of the count is still open (#15).
 - **QE-10.** Mutation testing on `TarotCore` runs before each release, aiming for at least 80% of mutants killed. It is not a merge gate.
 
 ### 12.4 Continuous integration

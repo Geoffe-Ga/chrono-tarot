@@ -57,6 +57,7 @@ The app is a thin target over a local Swift package:
 | The app's entry point and assets | `App/ChronoTarot Watch App/` |
 | Everything else: the modules and their tests | `Packages/ChronoTarotKit/` |
 | The bundle identifiers, set once | `App/Config/Identity.xcconfig` |
+| The strict compiler settings (the package sets them in `Package.swift`) | `App/Config/Compiler.xcconfig` |
 
 Open `App/ChronoTarot.xcodeproj` and use the **ChronoTarot Watch App** scheme. It is the only scheme, and it never builds the iOS container target, which exists only because the App Store requires one for a watch-only app.
 
@@ -67,6 +68,8 @@ swift test --package-path Packages/ChronoTarotKit   # the package's tests, on th
 scripts/watch-sim.sh device build launch            # build, install and launch on a watchOS 26 simulator
 scripts/watch-sim.sh --os 27 device build launch    # the same on watchOS 27 (needs Xcode 27)
 scripts/test-watch.sh 26                            # build and run the app's tests on watchOS 26, as CI does
+scripts/test-package.sh                             # the package's tests, then the per-module coverage thresholds
+scripts/strict-build.sh                             # clean build: no warnings, strict flags, swiftlint analyze
 scripts/install-watch-runtime.sh 26                 # install the pinned watchOS 26 simulator runtime
 scripts/watch-sim.sh clean                          # delete what the build left in .build/
 ```
@@ -78,7 +81,7 @@ xcodebuild build -project App/ChronoTarot.xcodeproj -scheme "ChronoTarot Watch A
   -destination "platform=watchOS Simulator,OS=26.2,name=ChronoTarot Watch 26"
 ```
 
-To change a target, a build setting or the scheme, edit `App/project.yml` and run `scripts/generate-project.sh`, which regenerates the project with a pinned XcodeGen ([ADR-0010](docs/adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md)). Commit both files. `scripts/check-all.sh` regenerates the project and fails if the committed one differs. Adding or removing a source file needs no regeneration: the app's folders are synchronized folders.
+To change a compiler setting, edit `App/Config/Compiler.xcconfig` and the `strict` settings in `Package.swift` together; the project file holds none (`scripts/xcodeproj/check.py` fails if it does). To change a target, another build setting or the scheme, edit `App/project.yml` and run `scripts/generate-project.sh`, which regenerates the project with a pinned XcodeGen ([ADR-0010](docs/adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md)). Commit both files. `scripts/check-all.sh` regenerates the project and fails if the committed one differs. Adding or removing a source file needs no regeneration: the app's folders are synchronized folders.
 
 Toolchains: the package declares `swift-tools-version: 6.2`, so Xcode 26.3 (Swift 6.2) builds it today. Xcode 27, which the App Store will require from April 2027, includes Swift 6.4 and SDKs for watchOS 27 ([Xcode 27 release notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-27-release-notes)); it needs macOS Tahoe 26.6 or later.
 
