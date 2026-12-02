@@ -1,0 +1,466 @@
+{
+  "id": "2026-12-02-chronotarot-scope",
+  "title": "ChronoTarot Scoping Calls",
+  "prompt": "ChronoTarot is my new app, based on Wrist Arcana, which the App Store rejected as derivative. Import strict lint standards, target watchOS 27 with Liquid Glass, import the well-worn-tools skills, write the full spec for decomposition, make the README wrist-only, and design for selling premium decks. Give me a /decide doc if questions arise.",
+  "context": "The lint foundation, the skills import, the README, and a full draft spec are done. The spec (docs/spec/chrono-tarot-spec.md) is written to my lean on each call below, so a different answer changes only the requirements tagged with that decision. Two smaller calls I took from what you already said: each premium deck is a one-time purchase, and the journal stays on the watch with no sync.",
+  "created": "2026-12-02",
+  "decisions": [
+    {
+      "id": "d1-min-os",
+      "title": "Minimum watchOS",
+      "question": "Which watchOS versions can install ChronoTarot?",
+      "summary": "The app is built with the watchOS 27 SDK either way; this sets the oldest watch software that can install it. Every Liquid Glass API the spec uses arrived in watchOS 26, so the interface would look the same on both. It fixes the deployment target, the test matrix, and one lint setting in the first epic.",
+      "options": [
+        {
+          "id": "os27",
+          "label": "watchOS 27 only",
+          "summary": "One code path, with no availability checks anywhere.",
+          "pros": ["Simplest code and tests", "Every wearer gets identical behaviour", "CI needs one simulator runtime"],
+          "cons": ["A watch still on watchOS 26 cannot install the app", "Which watch models stop at 26 is not confirmed yet"]
+        },
+        {
+          "id": "os26",
+          "label": "watchOS 26 and 27",
+          "summary": "Deployment target 26.0, with availability checks around the few 27-only APIs.",
+          "pros": ["Reaches people who have not updated, or cannot", "All the Liquid Glass APIs are already there"],
+          "cons": ["Two runtimes to test on every change", "The paged TabView reports selection differently on 26 and 27", "GitHub's macOS 27 image ships only watchOS 27 simulators"]
+        }
+      ],
+      "recommended": "os27",
+      "recommendation_reason": "There are no existing users to strand, and lowering the target later is easy while raising it is not. Start with one code path and widen if the audience asks.",
+      "tradeoffs": [
+        { "dimension": "Audience at launch", "values": { "os27": "Watches on 27 only", "os26": "Watches on 26 or 27" } },
+        { "dimension": "Code paths", "values": { "os27": "One", "os26": "Availability checks for concentric corners and TabView selection timing" } },
+        { "dimension": "Liquid Glass", "values": { "os27": "Full", "os26": "Full; the glass APIs date from 26.0" } },
+        { "dimension": "Test matrix", "values": { "os27": "One runtime", "os26": "Two runtimes; UI smoke tests run twice" } },
+        { "dimension": "CI runner", "values": { "os27": "The xcode-27 image as it ships", "os26": "Needs a watchOS 26 runtime added, or a second job on the macOS 26 image" } }
+      ],
+      "costs": [
+        { "item": "Build time", "values": { "os27": "None extra", "os26": "About two days across the project, plus the CI matrix" } },
+        { "item": "Running cost", "values": { "os27": "One macOS test job", "os26": "Roughly double the macOS test minutes" } },
+        { "item": "Complexity", "values": { "os27": "Low", "os26": "Moderate: version-specific behaviour to reason about" } },
+        { "item": "Reversibility", "values": { "os27": "Easy to lower later", "os26": "Hard to raise later without stranding wearers" } }
+      ],
+      "risks": [
+        { "risk": "People on watchOS 26 cannot install and never see the app", "severity": "medium", "mitigation": "Lower the target in a point release; nothing in the design blocks it.", "options": ["os27"] },
+        { "risk": "A bug appears on one OS version only and CI does not cover it", "severity": "medium", "mitigation": "Run the UI smoke tests on both runtimes.", "options": ["os26"] },
+        { "risk": "The list of watches that run watchOS 27 is still unconfirmed", "severity": "low", "mitigation": "Epic 1 confirms it and records the slowest supported model for performance budgets." }
+      ],
+      "examples": [
+        { "title": "WavelengthWatch", "detail": "Deployment target watchOS 11, with `if #available(watchOS 26, *)` gates around its Liquid Glass code. It shows the cost of the wider option: two toolchains kept buildable in CI." },
+        { "title": "Wrist Arcana", "detail": "Targeted watchOS 10 and 11, with CI pinned to Xcode 16.4." },
+        { "title": "Apple's SDK deadline", "detail": "From April 2027 watchOS submissions must be built with the watchOS 27 SDK. That rule is about the SDK, not the minimum OS, so it does not decide this." }
+      ]
+    },
+    {
+      "id": "d2-differentiators",
+      "title": "Version 1 extras",
+      "question": "Beyond the baseline, which features should version 1 carry?",
+      "summary": "Guideline 4.3(b) accepts a new tarot app only if it is meaningfully different or improved. The baseline already in the spec is fast reference (search, recents, upright and reversed flip), the secure draw with a Liquid Glass reveal, the journal, and Siri. This picks what else goes into the first submission. Each addition strengthens the case and delays the submission.",
+      "multi": true,
+      "options": [
+        {
+          "id": "daily",
+          "label": "Card of the day",
+          "summary": "One optional draw per day, shown in complications and the Smart Stack.",
+          "pros": ["Puts the app on the watch face, where no phone app can be", "Gives the name its meaning", "A reason to open the app every day"],
+          "cons": ["Adds a widget extension and shared storage", "Timeline and time-zone edge cases to test"]
+        },
+        {
+          "id": "spread",
+          "label": "Three-card spread",
+          "summary": "Past, present, future: three cards drawn without repeats and saved as one entry.",
+          "pros": ["The most requested step beyond a single card", "The draw engine already supports it"],
+          "cons": ["Three cards are tight on a small screen", "Changes the journal's shape, so it is harder to add later"]
+        },
+        {
+          "id": "moon",
+          "label": "Moon-phase stamp",
+          "summary": "Each entry and the daily card show the moon's phase, computed on the watch.",
+          "pros": ["Small to build: one pure function", "Works offline", "Fits the time theme"],
+          "cons": ["Leans toward astrology, away from the reference-tool stance", "Adds little to the 4.3(b) case"]
+        },
+        {
+          "id": "reflect",
+          "label": "On-device reflections",
+          "summary": "watchOS 27's on-device language model writes a short reflection prompt for a drawn card.",
+          "pros": ["Genuinely new for a watch tarot app", "Stays on the watch, so the offline promise holds"],
+          "cons": ["Generated text can read as prediction", "Which watches can run the model is unconfirmed", "Output is not deterministic, which fights the test standards"]
+        }
+      ],
+      "recommended": "daily",
+      "recommendation_reason": "It is the one extra that only a watch can do, it is what the name promises, and it is the strongest single line in the review notes. I would leave the other three for later releases.",
+      "tradeoffs": [
+        { "dimension": "Strengthens the 4.3(b) case", "values": { "daily": "Strongly: watch-face presence", "spread": "Somewhat: common in tarot apps", "moon": "Slightly", "reflect": "Strongly, but with review risk" } },
+        { "dimension": "Only possible on a watch", "values": { "daily": "Yes", "spread": "No", "moon": "No", "reflect": "No" } },
+        { "dimension": "Offline", "values": { "daily": "Yes", "spread": "Yes", "moon": "Yes", "reflect": "Yes, where the model is available" } },
+        { "dimension": "Reference tool, not oracle", "values": { "daily": "Consistent", "spread": "Consistent", "moon": "Drifts toward astrology", "reflect": "At risk: generated advice" } },
+        { "dimension": "Deterministic tests", "values": { "daily": "Yes, with an injected date", "spread": "Yes", "moon": "Yes", "reflect": "No" } }
+      ],
+      "costs": [
+        { "item": "Build time", "values": { "daily": "About one epic", "spread": "About one epic", "moon": "A few days", "reflect": "Unknown until prototyped; at least one epic" } },
+        { "item": "Running cost", "values": { "daily": "None", "spread": "None", "moon": "None", "reflect": "None" } },
+        { "item": "Complexity", "values": { "daily": "Moderate: a second target and an App Group store", "spread": "Moderate: new reveal, entry shape, and layouts", "moon": "Low", "reflect": "High: prompt design, safety, fallbacks" } },
+        { "item": "Reversibility", "values": { "daily": "Easy to add later; the spec already puts the store in an App Group", "spread": "Adding later needs a journal migration", "moon": "Easy either way", "reflect": "Easy to add later; hard to withdraw once people rely on it" } }
+      ],
+      "risks": [
+        { "risk": "Every extra pushes the first submission back", "severity": "medium", "mitigation": "Pick the fewest that make the case; the rest become point releases." },
+        { "risk": "Generated text is read by App Review, or by a wearer, as prediction or advice", "severity": "high", "mitigation": "Constrain it to questions for reflection, never statements about the future; or defer it.", "options": ["reflect"] },
+        { "risk": "The on-device model is missing on some watches that run watchOS 27", "severity": "high", "mitigation": "Prototype on real hardware before committing; hide the feature where unavailable.", "options": ["reflect"] },
+        { "risk": "Three cards do not read well on a 40 mm display", "severity": "medium", "mitigation": "Page through them one at a time and show a strip of thumbnails.", "options": ["spread"] },
+        { "risk": "Complications show stale content after midnight or a time-zone change", "severity": "low", "mitigation": "Store the zone with each draw and reload the timeline at local midnight.", "options": ["daily"] }
+      ],
+      "examples": [
+        { "title": "Apple's own watch apps", "detail": "Apple designs its own watch apps around complications, and a Moon Phase complication already puts the lunar phase on the face." },
+        { "title": "Labyrinthos and Golden Thread Tarot", "detail": "Well-known phone tarot apps built around spreads and lessons. Spreads are where the category is crowded." },
+        { "title": "Wrist Arcana", "detail": "Shipped with no complication or widget at all, so it had no presence outside its own window." }
+      ]
+    },
+    {
+      "id": "d10-draw-rules",
+      "title": "Draw rules",
+      "question": "Does a draw remember earlier draws, and are reversals on by default?",
+      "summary": "Wrist Arcana drew upright cards only and avoided repeats within a session, with the memory held in one screen's object so it reset unpredictably and Siri never saw it. The spec changes both. This is a visible change to a feature you liked, so it is your call. It fixes the draw engine's contract in Epic 3.",
+      "options": [
+        {
+          "id": "independent-reversed",
+          "label": "Independent, reversals on",
+          "summary": "Every draw is a fresh shuffle of all 78; half come up reversed; a setting turns reversals off.",
+          "pros": ["Behaves like a reshuffled physical deck", "No hidden state anywhere", "Uses the reversed meanings the reference already has"],
+          "cons": ["The same card can come up twice running", "A reversed card may puzzle a newcomer"]
+        },
+        {
+          "id": "independent-upright",
+          "label": "Independent, upright default",
+          "summary": "Fresh shuffle every time; reversals exist but start switched off.",
+          "pros": ["Simplest first impression", "Still no hidden state"],
+          "cons": ["Most wearers never find the setting", "Half the reference content goes unused in draws"]
+        },
+        {
+          "id": "no-repeat",
+          "label": "No repeats, as before",
+          "summary": "No card repeats until all 78 have been drawn; reversals start off.",
+          "pros": ["Matches what Wrist Arcana did", "Feels fair to people who expect variety"],
+          "cons": ["Needs a saved memory shared by the app, Siri, and widgets", "Late in a cycle the next card is predictable; the 78th is certain", "Harder to describe as a secure, unbiased draw"]
+        }
+      ],
+      "recommended": "independent-reversed",
+      "recommendation_reason": "Independence is what a secure, unbiased draw means, and it removes state that would have to be kept consistent across the app, Siri, and widgets. I hold that part firmly. Reversals on by default is the weaker half of the lean: it shows off the full reference, and one switch turns it off.",
+      "tradeoffs": [
+        { "dimension": "Like a physical deck", "values": { "independent-reversed": "Yes: reshuffled, with reversals", "independent-upright": "Yes, for readers who do not use reversals", "no-repeat": "No: like never returning cards to the deck" } },
+        { "dimension": "Hidden state", "values": { "independent-reversed": "None", "independent-upright": "None", "no-repeat": "A saved list of drawn cards" } },
+        { "dimension": "Same card twice running", "values": { "independent-reversed": "Possible, about 1 in 78", "independent-upright": "Possible, about 1 in 78", "no-repeat": "Impossible until the cycle ends" } },
+        { "dimension": "Predictability", "values": { "independent-reversed": "None", "independent-upright": "None", "no-repeat": "Grows through the cycle" } },
+        { "dimension": "First-time clarity", "values": { "independent-reversed": "Needs a label and a hint for reversed", "independent-upright": "Clearest", "no-repeat": "Clear" } }
+      ],
+      "costs": [
+        { "item": "Build time", "values": { "independent-reversed": "Baseline", "independent-upright": "Baseline", "no-repeat": "Two to three more days: saved memory, reset rules, tests on every entry point" } },
+        { "item": "Running cost", "values": { "independent-reversed": "None", "independent-upright": "None", "no-repeat": "None" } },
+        { "item": "Complexity", "values": { "independent-reversed": "Low", "independent-upright": "Low", "no-repeat": "Moderate" } },
+        { "item": "Reversibility", "values": { "independent-reversed": "The default is one setting; cheap to flip", "independent-upright": "The default is one setting; cheap to flip", "no-repeat": "Changing draw semantics after launch surprises people" } }
+      ],
+      "risks": [
+        { "risk": "A wearer sees the same card twice and assumes a bug", "severity": "low", "mitigation": "The About screen states the rule: every draw is a fresh shuffle.", "options": ["independent-reversed", "independent-upright"] },
+        { "risk": "A draw can be predicted near the end of a cycle, which undercuts the secure-draw claim", "severity": "medium", "mitigation": "None within this option.", "options": ["no-repeat"] },
+        { "risk": "A reversed card confuses someone new to tarot", "severity": "low", "mitigation": "Label the orientation, explain it once, and keep the switch in Settings.", "options": ["independent-reversed"] }
+      ],
+      "examples": [
+        { "title": "Wrist Arcana", "detail": "Kept the no-repeat set inside CardDrawViewModel, so it reset whenever that object was rebuilt and was never shared with the Siri intent." },
+        { "title": "Music shuffle", "detail": "Streaming services famously made shuffle less random because true randomness produces repeats that feel wrong. That is the same tension, in a product whose promise is not randomness." },
+        { "title": "Table practice", "detail": "Readers reshuffle the whole deck between readings, so the same card returning is ordinary and often treated as significant." }
+      ]
+    },
+    {
+      "id": "d6-card-text",
+      "title": "Card text",
+      "question": "Who writes the meanings, and how deep do they go?",
+      "summary": "Reference is the app's main job, so the text is the product. Wrist Arcana's meanings are usable, but its keywords were split from sentences by machine, which produced entries such as \"A Leap Of Faith Into The Unknown With Optimism\". The spec needs upright and reversed meanings, keywords for each, and a one-line summary for all 78 cards. This blocks the content epic.",
+      "options": [
+        {
+          "id": "reuse",
+          "label": "Reuse and tidy",
+          "summary": "Carry Wrist Arcana's text over and repair the keywords by hand.",
+          "pros": ["Fastest", "Text you have already lived with"],
+          "cons": ["Inherits whatever read as generic before", "No one-line summaries or reversed keywords yet"]
+        },
+        {
+          "id": "draft",
+          "label": "New draft, your edit",
+          "summary": "I draft all 78 cards to a short style guide; you review and approve each one.",
+          "pros": ["One consistent voice", "You keep the final say on every card", "Written for a small screen from the start"],
+          "cons": ["Your review of 78 cards takes real time", "A drafted text can be subtly wrong about tradition"]
+        },
+        {
+          "id": "yours",
+          "label": "You write it",
+          "summary": "Your own text, end to end.",
+          "pros": ["Most distinctive", "No question about authorship"],
+          "cons": ["The slowest path by far", "Likely to stall the build"]
+        },
+        {
+          "id": "waite",
+          "label": "Draft plus Waite's original",
+          "summary": "The new draft, with A. E. Waite's 1910 wording available on each card as the original text.",
+          "pros": ["A real reference feature for practitioners", "Public-domain source with clear provenance"],
+          "cons": ["Archaic language on a tiny screen", "More content to source, proof, and lay out"]
+        }
+      ],
+      "recommended": "draft",
+      "recommendation_reason": "It is the quickest route to consistent, reviewed text, and it keeps you as the editor. Waite's original is a good later addition once the layout is proven.",
+      "tradeoffs": [
+        { "dimension": "Quality and consistency", "values": { "reuse": "Uneven", "draft": "Consistent after your edit", "yours": "As good as your time allows", "waite": "Consistent, plus a historical layer" } },
+        { "dimension": "Your time", "values": { "reuse": "About an hour of spot checks", "draft": "A few hours of review", "yours": "Weeks", "waite": "A few hours, plus proofing the 1910 text" } },
+        { "dimension": "Distinct from other apps", "values": { "reuse": "Low", "draft": "Moderate", "yours": "High", "waite": "High" } },
+        { "dimension": "Fits a watch screen", "values": { "reuse": "Mostly", "draft": "Written for it", "yours": "If you write for it", "waite": "The original needs its own scrolling view" } },
+        { "dimension": "Rights", "values": { "reuse": "Yours", "draft": "Yours", "yours": "Yours", "waite": "Public domain; record the edition used" } }
+      ],
+      "costs": [
+        { "item": "Build time", "values": { "reuse": "About a day", "draft": "Two to three days including review rounds", "yours": "Open-ended", "waite": "The draft, plus two to three days" } },
+        { "item": "Running cost", "values": { "reuse": "None", "draft": "None", "yours": "None", "waite": "None" } },
+        { "item": "Complexity", "values": { "reuse": "Low", "draft": "Low", "yours": "Low", "waite": "One more content field and a second text view" } },
+        { "item": "Reversibility", "values": { "reuse": "Text is data; replace it in any release", "draft": "Text is data; replace it in any release", "yours": "Text is data; replace it in any release", "waite": "Easy to add or drop" } }
+      ],
+      "risks": [
+        { "risk": "Drafted text is bland, or states something tradition does not support", "severity": "medium", "mitigation": "A style guide, named sources, and your sign-off on every card before it ships.", "options": ["draft", "waite"] },
+        { "risk": "Reused text carries over what made the first app feel derivative", "severity": "medium", "mitigation": "Rewrite at least the summaries and keywords.", "options": ["reuse"] },
+        { "risk": "Writing stalls and holds up every later epic", "severity": "high", "mitigation": "Ship with a draft and replace cards as you write them.", "options": ["yours"] }
+      ],
+      "examples": [
+        { "title": "The Pictorial Key to the Tarot (A. E. Waite, 1910)", "detail": "The book written to accompany this deck, long in the public domain. Wrist Arcana's art was downloaded from a hosted copy of it." },
+        { "title": "Wrist Arcana's DecksData.json", "detail": "78 cards with upright text, reversed text, and five machine-derived keywords each." },
+        { "title": "Biddy Tarot", "detail": "A widely used meanings site whose strength is one consistent editorial voice across every card." }
+      ]
+    },
+    {
+      "id": "d7-base-art",
+      "title": "Base deck art",
+      "question": "Where do the 78 images of the free deck come from?",
+      "summary": "Wrist Arcana's card art is not in its repository: a script downloads scans and another turns them into PNGs up to 2,000 pixels tall, far larger than any watch displays. I could not see the results, so I cannot judge them. The spec requires art to be committed with its deck at watch size, with its source recorded. This blocks the content epic.",
+      "options": [
+        {
+          "id": "reuse",
+          "label": "Reuse your files",
+          "summary": "Take the processed images from your Mac and re-encode them at watch size.",
+          "pros": ["Fastest", "No new sourcing"],
+          "cons": ["Quality is whatever the original scans were", "The source's printing and rights basis are not documented"]
+        },
+        {
+          "id": "remaster",
+          "label": "Re-source and re-master",
+          "summary": "Find the best public-domain scans of a 1909 printing, then crop, colour-correct, and encode them consistently.",
+          "pros": ["Sharp and consistent at watch size", "Provenance written down once", "A look of its own among apps using the same deck"],
+          "cons": ["Several days of careful work", "78 images to check by eye"]
+        },
+        {
+          "id": "commission",
+          "label": "Commission a restoration",
+          "summary": "Pay an illustrator to clean or redraw the 1909 art for small screens.",
+          "pros": ["The most distinctive result", "Detail tuned for 40 to 49 mm"],
+          "cons": ["Costs money and calendar time", "Depends on someone else's schedule"]
+        }
+      ],
+      "recommended": "remaster",
+      "recommendation_reason": "Art is the first thing a reviewer and a wearer see, and a consistent, sharp set is the cheapest visible quality gain. If your existing files already look crisp on a 46 mm watch, reusing them is fine; the provenance note is the part I would not skip.",
+      "tradeoffs": [
+        { "dimension": "Quality at watch size", "values": { "reuse": "Unknown until inspected", "remaster": "High and consistent", "commission": "Highest" } },
+        { "dimension": "Provenance and rights", "values": { "reuse": "Undocumented today", "remaster": "Documented in the deck manifest", "commission": "Yours by contract" } },
+        { "dimension": "Distinct look", "values": { "reuse": "Same as before", "remaster": "Moderate", "commission": "High" } },
+        { "dimension": "App size", "values": { "reuse": "Fine once re-encoded", "remaster": "Fine: built to the budget", "commission": "Fine: built to the budget" } }
+      ],
+      "costs": [
+        { "item": "Build time", "values": { "reuse": "Half a day", "remaster": "Two to four days", "commission": "Weeks of elapsed time" } },
+        { "item": "Running cost", "values": { "reuse": "None", "remaster": "None", "commission": "A one-off fee, set by the artist" } },
+        { "item": "Complexity", "values": { "reuse": "Low", "remaster": "Low: the deck tool does the batch work", "commission": "A brief, a contract, and review rounds" } },
+        { "item": "Reversibility", "values": { "reuse": "Art is data; replace it in any release", "remaster": "Art is data; replace it in any release", "commission": "Art is data, but the fee is spent" } }
+      ],
+      "risks": [
+        { "risk": "The scans come from a later recoloured edition that a publisher claims rights in, not from a 1909 printing", "severity": "high", "mitigation": "Identify the printing, and record the source and its public-domain basis in the deck manifest before shipping.", "options": ["reuse", "remaster"] },
+        { "risk": "Fine line work turns to mush on a 40 mm display", "severity": "medium", "mitigation": "Check all 78 at the smallest size; sharpen and adjust contrast per card where needed.", "options": ["reuse", "remaster"] },
+        { "risk": "The commission runs late and holds the launch", "severity": "medium", "mitigation": "Launch on re-mastered scans and swap the art in a later release.", "options": ["commission"] }
+      ],
+      "examples": [
+        { "title": "The 1909 Rider–Waite–Smith deck", "detail": "Pamela Colman Smith's original artwork is in the public domain in the United States. U.S. Games Systems asserts rights in its own later editions, which is why the printing matters." },
+        { "title": "Wrist Arcana's pipeline", "detail": "download_rws_cards.sh pulled 78 images from sacred-texts.com; process_images.sh resized them to 666, 1,333, and 2,000 pixels tall as PNG." },
+        { "title": "Wikimedia Commons", "detail": "Hosts scans of early printings of this deck with source and licence information attached to each file." }
+      ]
+    },
+    {
+      "id": "d3-deck-delivery",
+      "title": "Premium deck delivery",
+      "question": "How does a purchased deck get onto the watch?",
+      "summary": "A deck is budgeted at about 5 MB of art. Apple offers no hosted delivery for watchOS: Background Assets does not list the platform, and on-demand resources are deprecated in watchOS 27. So the choice is between shipping every deck inside the app, or running a download service of your own. It shapes the deck format, the size budget, and the offline promise.",
+      "options": [
+        {
+          "id": "bundled",
+          "label": "Bundle and unlock",
+          "summary": "Every deck ships inside the app; a purchase unlocks it.",
+          "pros": ["The offline promise has no exceptions", "No server, ever", "Purchase takes effect instantly"],
+          "cons": ["Every wearer downloads every deck", "About ten decks fit under the 75 MB ceiling", "Locked art sits in the app bundle"]
+        },
+        {
+          "id": "download",
+          "label": "Download on purchase",
+          "summary": "The app ships with the free deck; bought decks download from a host you run.",
+          "pros": ["No limit on the catalog", "A small app"],
+          "cons": ["You run and pay for a file host indefinitely", "The app makes network requests after all", "A watch on a weak connection can pay and then fail to download"]
+        },
+        {
+          "id": "both",
+          "label": "Build both now",
+          "summary": "Bundle the first few decks and also build the download path in version 1.",
+          "pros": ["Ready for a large catalog from day one"],
+          "cons": ["Pays the full cost of downloading before any deck needs it", "Two delivery paths to test"]
+        }
+      ],
+      "recommended": "bundled",
+      "recommendation_reason": "It keeps \"offline, no server\" literally true, which is half of the review argument, and there is room for about ten decks. The spec reads decks through a DeckSource, so a download path can be added later without touching the features.",
+      "tradeoffs": [
+        { "dimension": "Offline promise", "values": { "bundled": "Absolute", "download": "Broken at the moment a deck is installed", "both": "Broken for downloaded decks" } },
+        { "dimension": "Servers you run", "values": { "bundled": "None", "download": "A file host and its upkeep", "both": "A file host and its upkeep" } },
+        { "dimension": "Catalog ceiling", "values": { "bundled": "About ten decks", "download": "None", "both": "None" } },
+        { "dimension": "Lint rule no_networking", "values": { "bundled": "Holds everywhere", "download": "Needs one carved-out module", "both": "Needs one carved-out module" } },
+        { "dimension": "Privacy label", "values": { "bundled": "Data Not Collected, with nothing to explain", "download": "Still none collected, but a host sees requests", "both": "Still none collected, but a host sees requests" } }
+      ],
+      "costs": [
+        { "item": "Build time", "values": { "bundled": "Inside the premium epic", "download": "One to two more epics: downloads, verification, storage, retry", "both": "One to two more epics" } },
+        { "item": "Running cost", "values": { "bundled": "None", "download": "Hosting and bandwidth, for as long as decks are sold", "both": "Hosting and bandwidth" } },
+        { "item": "Complexity", "values": { "bundled": "Low", "download": "High", "both": "Highest" } },
+        { "item": "Reversibility", "values": { "bundled": "A download path can be added behind the existing seam", "download": "Bundling later is trivial", "both": "Nothing to reverse, but the cost is already paid" } }
+      ],
+      "risks": [
+        { "risk": "The app approaches 75 MB as the catalog grows", "severity": "medium", "mitigation": "A 5 MB budget per deck checked in CI, and the DeckSource seam for the day it is needed.", "options": ["bundled"] },
+        { "risk": "A licensor objects to its art shipping to people who have not paid", "severity": "medium", "mitigation": "This only matters for licensed art; public-domain and commissioned decks are unaffected.", "options": ["bundled", "both"] },
+        { "risk": "A wearer pays and the download fails on the watch", "severity": "high", "mitigation": "Resumable downloads and a clear retry, which is most of the extra build cost.", "options": ["download", "both"] },
+        { "risk": "The host lapses or goes down and purchases stop working", "severity": "medium", "mitigation": "Monitoring and a paid plan you keep renewing.", "options": ["download", "both"] }
+      ],
+      "examples": [
+        { "title": "Background Assets", "detail": "Apple's documentation lists iOS, iPadOS, macOS, tvOS, and visionOS for the framework, and not watchOS.", "url": "https://developer.apple.com/documentation/backgroundassets" },
+        { "title": "Guideline 4.3(a)", "detail": "Apple's own advice for variations of one app: \"consider submitting a single app and providing the variations using in-app purchase.\"", "url": "https://developer.apple.com/app-store/review/guidelines/" },
+        { "title": "Wrist Arcana", "detail": "Already planned this shape: a multiDeckEnabled flag and decks listed in one bundled JSON file, with nothing fetched." }
+      ]
+    },
+    {
+      "id": "d5-launch-deck",
+      "title": "First deck for sale",
+      "question": "What is for sale on day one, and where does its art come from?",
+      "summary": "You asked for the architecture to sell decks. This decides whether the first submission also carries a live product. The purchase code is built and tested either way; the difference is content work, App Store Connect setup, and how much there is for App Review to examine in a submission that most needs to pass.",
+      "options": [
+        {
+          "id": "later",
+          "label": "Sell from 1.1",
+          "summary": "Build and test the whole purchase path now against a test deck; the first real deck goes on sale in the next release.",
+          "pros": ["The smallest first submission", "No paid-apps agreement, tax, or banking setup needed to launch", "The first premium deck gets your full attention"],
+          "cons": ["No revenue at launch", "The purchase path is not proven in production until 1.1"]
+        },
+        {
+          "id": "public-domain",
+          "label": "One historical deck",
+          "summary": "Launch with a public-domain deck for sale, such as a Tarot de Marseille.",
+          "pros": ["Proves the premium path under review once", "No licence fee", "Two traditions side by side suits a reference tool"],
+          "cons": ["Sourcing and preparing 78 more images", "Marseille pip cards need their own text", "In-app purchase review on the first submission"]
+        },
+        {
+          "id": "commissioned",
+          "label": "One commissioned deck",
+          "summary": "Launch with original art you paid for.",
+          "pros": ["Exclusive to ChronoTarot", "Clean rights"],
+          "cons": ["Money up front", "Launch waits on an illustrator"]
+        },
+        {
+          "id": "licensed",
+          "label": "License a known deck",
+          "summary": "Launch with a modern deck under a revenue share.",
+          "pros": ["A deck people already want", "No art to produce"],
+          "cons": ["Negotiation before you have an app to show", "Royalty accounting for as long as it sells", "Licensors may not accept art bundled in the app"]
+        }
+      ],
+      "recommended": "later",
+      "recommendation_reason": "The first submission has one job, which is to be approved after a rejection, so I would keep it as small as the argument allows. The architecture is still complete and tested, and adding the deck in 1.1 is a content change by design.",
+      "tradeoffs": [
+        { "dimension": "Time to first submission", "values": { "later": "Shortest", "public-domain": "One to two weeks longer", "commissioned": "Months longer", "licensed": "Unknown: depends on a negotiation" } },
+        { "dimension": "Review surface at launch", "values": { "later": "The app only", "public-domain": "The app and an in-app purchase", "commissioned": "The app and an in-app purchase", "licensed": "The app and an in-app purchase" } },
+        { "dimension": "Premium path proven", "values": { "later": "In tests and the sandbox", "public-domain": "In production", "commissioned": "In production", "licensed": "In production" } },
+        { "dimension": "Rights", "values": { "later": "Nothing to clear yet", "public-domain": "Depends on the scans chosen", "commissioned": "Yours by contract", "licensed": "By agreement" } },
+        { "dimension": "Revenue at launch", "values": { "later": "None", "public-domain": "Some", "commissioned": "Some", "licensed": "Some, shared" } }
+      ],
+      "costs": [
+        { "item": "Build time", "values": { "later": "The premium epic, with a test deck", "public-domain": "That, plus one to two weeks of content", "commissioned": "That, plus the commission", "licensed": "That, plus the negotiation" } },
+        { "item": "Running cost", "values": { "later": "None", "public-domain": "None", "commissioned": "A one-off fee", "licensed": "Royalties" } },
+        { "item": "Complexity", "values": { "later": "Low", "public-domain": "Moderate: a second tradition's naming and text", "commissioned": "A contract and review rounds", "licensed": "A contract and ongoing reporting" } },
+        { "item": "Reversibility", "values": { "later": "Adding a deck later is content only", "public-domain": "A sold deck cannot be withdrawn from buyers", "commissioned": "A sold deck cannot be withdrawn from buyers", "licensed": "A sold deck cannot be withdrawn; the licence may end" } }
+      ],
+      "risks": [
+        { "risk": "The purchase code meets the real App Store for the first time in 1.1", "severity": "medium", "mitigation": "StoreKit tests in CI, plus a sandbox purchase of a non-public test product on TestFlight before 1.0.", "options": ["later"] },
+        { "risk": "An in-app purchase problem holds up the first approval", "severity": "medium", "mitigation": "Review notes that walk through buying and restoring on the watch.", "options": ["public-domain", "commissioned", "licensed"] },
+        { "risk": "A scan believed to be public domain carries a museum's or restorer's rights", "severity": "medium", "mitigation": "Use sources with an explicit open-access statement and record them in the manifest.", "options": ["public-domain"] },
+        { "risk": "Launch slips on someone else's schedule", "severity": "high", "mitigation": "Launch with \"Sell from 1.1\" and add the deck when it is ready.", "options": ["commissioned", "licensed"] }
+      ],
+      "examples": [
+        { "title": "Tarot de Marseille", "detail": "The 18th-century woodcut tradition, for example Nicolas Conver's 1760 deck. Old enough to be public domain, and visually unlike Rider–Waite–Smith." },
+        { "title": "Visconti-Sforza and Sola Busca", "detail": "15th-century Italian decks held by museums and libraries; candidates for later historical decks." },
+        { "title": "Apple's first-purchase rule", "detail": "An app's first in-app purchase has to be submitted together with a new app version, so a deck added in 1.1 is reviewed with 1.1." }
+      ]
+    },
+    {
+      "id": "d9-automation",
+      "title": "Repository automation",
+      "question": "Which well-worn-tools automation should this repository run?",
+      "summary": "The 40 distributable skills are imported. well-worn-tools also ships workflows and bundles that need repository secrets, so I did not install them unasked. One constraint is specific to this project: an agent in a Linux cloud session can lint and can test the pure-Swift core, but cannot build or run the watch app, which needs a Mac. This decides how the decomposed backlog gets worked.",
+      "options": [
+        {
+          "id": "skills",
+          "label": "Skills only",
+          "summary": "Leave it as it is now.",
+          "pros": ["Nothing more to set up", "No secrets in the repository"],
+          "cons": ["No independent review of pull requests", "You drive every issue by hand"]
+        },
+        {
+          "id": "review",
+          "label": "Add Claude review",
+          "summary": "Install the review, mention, and iteration-trigger workflows.",
+          "pros": ["Every pull request gets a second read and a verdict", "The address-feedback and await-claude-review skills start working"],
+          "cons": ["One secret to add (CLAUDE_CODE_OAUTH_TOKEN)", "Usage on every pull request"]
+        },
+        {
+          "id": "ralph",
+          "label": "Review plus Ralph",
+          "summary": "Also install the Ralph loop: agents, the tick command, and the fleet scripts.",
+          "pros": ["The backlog is worked in parallel lanes", "Matches how you run Reconcile"],
+          "cons": ["Its house rules and gate scripts assume Python and TypeScript and need adapting to Swift", "Workers on Linux cannot compile SwiftUI"]
+        },
+        {
+          "id": "full",
+          "label": "Everything",
+          "summary": "Ralph, plus the scheduled maintenance scans and the Dependabot bridge.",
+          "pros": ["Bugs, dead code, and dependency updates are filed for you"],
+          "cons": ["Scans have nothing to scan until there is code", "The most setup and the most usage"]
+        }
+      ],
+      "recommended": "review",
+      "recommendation_reason": "Review pays off from the first pull request for one secret. I would add Ralph after the first epic lands, once there is a build for CI to verify what a Linux worker cannot.",
+      "tradeoffs": [
+        { "dimension": "Secrets to add", "values": { "skills": "None", "review": "CLAUDE_CODE_OAUTH_TOKEN", "ralph": "That, plus RALPH_BOT_PAT", "full": "Both" } },
+        { "dimension": "Independent review", "values": { "skills": "None", "review": "Every pull request", "ralph": "Every pull request", "full": "Every pull request" } },
+        { "dimension": "Works without a Mac", "values": { "skills": "Not applicable", "review": "Yes: review reads the diff", "ralph": "Partly: lint and core tests only, until CI runs", "full": "Partly" } },
+        { "dimension": "Setup to adapt", "values": { "skills": "None", "review": "Copy three workflows", "ralph": "Rewrite house rules for Swift; point it at scripts/check-all.sh", "full": "That, plus labels and scan areas" } },
+        { "dimension": "Usage", "values": { "skills": "None", "review": "Per pull request", "ralph": "Per pull request and per tick", "full": "Also on a schedule" } }
+      ],
+      "costs": [
+        { "item": "Build time", "values": { "skills": "None", "review": "About half an hour", "ralph": "Half a day to a day", "full": "A day or more" } },
+        { "item": "Running cost", "values": { "skills": "None", "review": "Claude usage per pull request", "ralph": "More usage, and more macOS CI minutes", "full": "The most usage" } },
+        { "item": "Complexity", "values": { "skills": "None", "review": "Low", "ralph": "Moderate", "full": "High" } },
+        { "item": "Reversibility", "values": { "skills": "Nothing to undo", "review": "Delete three files", "ralph": "Delete the bundle", "full": "Delete the bundles and labels" } }
+      ],
+      "risks": [
+        { "risk": "A worker that cannot compile the app pushes code that only CI can reject", "severity": "medium", "mitigation": "Keep logic in the package, where the core tests run on Linux, and treat macOS CI as the judge.", "options": ["ralph", "full"] },
+        { "risk": "Workflows that hold secrets are triggered by an outsider on a public repository", "severity": "medium", "mitigation": "The well-worn-tools workflows only act for owners and members; keep that gate.", "options": ["review", "ralph", "full"] },
+        { "risk": "Scheduled scans file issues faster than they are closed", "severity": "low", "mitigation": "Turn scans on after the first few epics.", "options": ["full"] }
+      ],
+      "examples": [
+        { "title": "Reconcile", "detail": "Runs the review workflow with a required verdict (LGTM, CHANGES_REQUESTED, or COMMENTS) and the Ralph loop with parallel lanes." },
+        { "title": "WavelengthWatch", "detail": "Runs the Claude review, mention, and iteration-trigger workflows without Ralph, on a project that also needs a Mac to build." },
+        { "title": "well-worn-tools", "detail": "The source: three distributable workflows and four bundles, each listing the secrets and setup it needs." }
+      ]
+    }
+  ]
+}
