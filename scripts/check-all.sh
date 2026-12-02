@@ -6,7 +6,8 @@
 #
 # On Linux it runs the static checks only, and says so: the package and watch
 # tests need macOS, and CI's "Domain tests" and "Build and test" jobs run them.
-# On macOS it also runs the package tests with their coverage thresholds and
+# On macOS it also runs the package tests with their coverage thresholds, the
+# strict build (no warnings, the strict compiler flags, swiftlint analyze), and
 # the watch app's tests on a watchOS 26 and a watchOS 27 simulator. CHECK_ALL_WATCH_OS picks which of
 # those two legs run (default "26 27"); a leg left out is printed as NOT RUN,
 # and a requested leg whose runtime is missing fails the gate.
@@ -67,7 +68,7 @@ step "Xcode project matches App/project.yml"
 step "CI script self-test (the test scripts fail loudly; CI runs them as the spec says)"
 python3 "${ROOT}/scripts/ci/scripts_selftest.py"
 
-step "CI script tests (pytest: the coverage gate)"
+step "CI script tests (pytest: the coverage gate and the strict build checks)"
 # No cache directory: the tests write nothing into the tree. pytest exits
 # non-zero when it collects no tests, so an empty run cannot pass.
 python3 -m pytest -p no:cacheprovider -q "${ROOT}/scripts/ci/tests"
@@ -75,13 +76,16 @@ python3 -m pytest -p no:cacheprovider -q "${ROOT}/scripts/ci/tests"
 os="$(uname -s)"
 if [[ ${os} != "Darwin" ]]; then
   printf '\nAll static checks passed.\n'
-  echo "NOT RUN on Linux: the package tests and the watch tests need macOS."
+  echo "NOT RUN on Linux: the package tests, the strict build and the watch tests need macOS."
   echo 'CI runs them in the "Domain tests" and "Build and test" jobs; scripts/test-package.sh runs the domain tests here in Docker.'
   exit 0
 fi
 
 step "Package tests (ChronoTarotKit, with the coverage thresholds of docs/SPEC.md 12.3)"
 "${ROOT}/scripts/test-package.sh"
+
+step "Strict build (no warnings, the strict compiler flags, swiftlint analyze)"
+"${ROOT}/scripts/strict-build.sh"
 
 not_run=()
 for leg in 26 27; do

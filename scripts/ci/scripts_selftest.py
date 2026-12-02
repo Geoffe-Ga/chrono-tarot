@@ -500,6 +500,7 @@ def check_workflow() -> list[str]:
                 "scripts/install-watch-runtime.sh 26",
                 "scripts/generate-project.sh --check",
                 "scripts/test-package.sh",
+                "scripts/strict-build.sh",
                 "scripts/test-watch.sh",
             ],
         ),

@@ -108,8 +108,17 @@ jobs:
       - name: Check the Xcode project matches App/project.yml
         run: scripts/generate-project.sh --check
 
+      # Fails below a module's coverage threshold (docs/SPEC.md 12.3, QE-9).
       - name: Run the package tests
         run: scripts/test-package.sh
+
+      # A clean build of every Swift file: no warnings from any tool (QE-2),
+      # the strict compiler flags on every module, which confirms the setting
+      # names on Xcode 27 (QE-1 to QE-3), and swiftlint analyze (QE-5). One leg
+      # is enough: the build is the same on both and needs no simulator.
+      - name: Strict build and swiftlint analyze
+        if: matrix.watchos == '27'
+        run: scripts/strict-build.sh
 
       - name: Build and run the watch app's tests
         run: scripts/test-watch.sh "${WATCH_OS}"
