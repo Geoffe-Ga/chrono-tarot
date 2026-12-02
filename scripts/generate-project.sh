@@ -38,7 +38,7 @@ if [[ ${os} != "Darwin" ]]; then
   if "${check}"; then
     # Said out loud rather than passed quietly: this check did not run here.
     echo "SKIPPED: the regeneration check needs macOS, where XcodeGen runs."
-    echo "         It runs on every Mac through this script; the macOS CI job (#14) will enforce it in CI."
+    echo "         It runs on every Mac through this script, and CI's \"Build and test\" job enforces it."
     exit 0
   fi
   echo "generate-project.sh: XcodeGen runs on macOS only." >&2

@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+"""Prove that the test scripts fail loudly and that CI runs them the way the spec asks.
+
+The simulator scripts (scripts/test-watch.sh, scripts/watch-sim.sh and
+scripts/install-watch-runtime.sh) run here against fake ``xcrun``,
+``xcodebuild``, ``uname`` and ``vm_stat`` commands placed first on the PATH, so
+the self-test runs on Linux too and never touches a real simulator. The fakes
+answer from a JSON state file that each case writes, and ``xcodebuild`` logs
+every call it receives.
+
+Each case asserts an exit status and the text the script must print. A missing
+runtime or device type must fail with an install hint; nothing may report a
+skip. The last cases read .github/workflows/ci.yml and check the jobs, the
+matrix, the pinned Xcode, and that nothing retries, sleeps or continues on error.
+
+Usage: scripts/ci/scripts_selftest.py
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+# Every case finishes in about a second; one that runs this long did not stop.
+CASE_TIMEOUT_SECONDS = 60
+
+WATCH_26 = {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.watchOS-26-2",
+    "version": "26.2",
+    "buildversion": "23S303",
+    "platform": "watchOS",
+    "isAvailable": True,
+}
+WATCH_27_0 = {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.watchOS-27-0",
+    "version": "27.0",
+    "buildversion": "24R100",
+    "platform": "watchOS",
+    "isAvailable": True,
+}
+WATCH_27_2 = {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.watchOS-27-2",
+    "version": "27.2",
+    "buildversion": "24R300",
+    "platform": "watchOS",
+    "isAvailable": True,
+}
+SERIES_11 = {
+    "name": "Apple Watch Series 11 (46mm)",
+    "identifier": "com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-11-46mm",
+}
+SERIES_12 = {
+    "name": "Apple Watch Series 12 (46mm)",
+    "identifier": "com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm",
+}
+
+# The fake xcrun: answers `simctl` from the state file and records created devices.
+FAKE_XCRUN = r"""#!/usr/bin/env python3
+import json, os, sys
+path = os.environ["FAKE_STATE"]
+with open(path, encoding="utf-8") as handle:
+    state = json.load(handle)
+args = sys.argv[1:]
+if args[:1] != ["simctl"]:
+    sys.exit(f"fake xcrun: unexpected {args}")
+args = args[1:]
+if args == ["list", "-j", "runtimes"]:
+    print(json.dumps({"runtimes": state["runtimes"]}))
+elif args == ["list", "-j", "devicetypes"]:
+    print(json.dumps({"devicetypes": state["devicetypes"]}))
+elif args == ["list", "-j", "devices", "available"]:
+    print(json.dumps({"devices": state["devices"]}))
+elif args == ["list", "runtimes"]:
+    print("== Runtimes ==")
+    for runtime in state["runtimes"]:
+        print(f'{runtime["platform"]} {runtime["version"]} ({runtime["buildversion"]})')
+elif args[:1] == ["create"]:
+    name, device_type, runtime = args[1:4]
+    state["devices"].setdefault(runtime, []).append({"name": name})
+    state["created"].append({"name": name, "type": device_type, "runtime": runtime})
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(state, handle)
+    print(f"FAKE-DEVICE-{len(state['created'])}")
+else:
+    sys.exit(f"fake xcrun: unexpected simctl {args}")
+"""
+
+# The fake xcodebuild: logs its arguments; a download adds the runtime the case names.
+FAKE_XCODEBUILD = r"""#!/usr/bin/env python3
+import json, os, sys
+path = os.environ["FAKE_STATE"]
+with open(path, encoding="utf-8") as handle:
+    state = json.load(handle)
+args = sys.argv[1:]
+state["xcodebuild"].append(args)
+if "-downloadPlatform" in args and state.get("download_adds"):
+    state["runtimes"].append(state["download_adds"])
+with open(path, "w", encoding="utf-8") as handle:
+    json.dump(state, handle)
+if args == ["-version"]:
+    print("Xcode 27.2")
+    sys.exit(0)
+sys.exit(state.get("xcodebuild_status", 0))
+"""
+
+FAKE_UNAME = "#!/bin/sh\necho Darwin\n"
+
+FAKE_VM_STAT = """#!/bin/sh
+echo 'Mach Virtual Memory Statistics: (page size of 16384 bytes)'
+echo 'Pages free:                              1000000.'
+echo 'Pages inactive:                          1000000.'
+echo 'Pages speculative:                             0.'
+"""
+
+
+@dataclass
+class Result:
+    """What a script did: its exit status, its output, and the final fake state."""
+
+    status: int
+    output: str
+    state: dict[str, Any]
+
+
+@dataclass
+class Case:
+    """One scenario: the fake world, the command, and what must hold afterwards."""
+
+    name: str
+    command: list[str]
+    check: Callable[[Result], list[str]]
+    runtimes: list[dict[str, Any]] = field(default_factory=list)
+    devicetypes: list[dict[str, str]] = field(default_factory=lambda: [SERIES_11, SERIES_12])
+    extra_state: dict[str, Any] = field(default_factory=dict)
+    env: dict[str, str] = field(default_factory=dict)
+
+
+def write_executable(path: Path, text: str) -> None:
+    """Write a script and make it executable."""
+    path.write_text(text, encoding="utf-8")
+    path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+
+def run(case: Case) -> Result:
+    """Run one case's command inside its fake world."""
+    script = ROOT / case.command[0]
+    if not script.is_file():
+        return Result(127, f"{case.command[0]} does not exist", {"created": [], "xcodebuild": []})
+    with tempfile.TemporaryDirectory() as scratch:
+        bin_dir = Path(scratch) / "bin"
+        bin_dir.mkdir()
+        write_executable(bin_dir / "xcrun", FAKE_XCRUN)
+        write_executable(bin_dir / "xcodebuild", FAKE_XCODEBUILD)
+        write_executable(bin_dir / "uname", FAKE_UNAME)
+        write_executable(bin_dir / "vm_stat", FAKE_VM_STAT)
+        state_path = Path(scratch) / "state.json"
+        state = {
+            "runtimes": case.runtimes,
+            "devicetypes": case.devicetypes,
+            "devices": {},
+            "created": [],
+            "xcodebuild": [],
+            **case.extra_state,
+        }
+        state_path.write_text(json.dumps(state), encoding="utf-8")
+        env = {
+            **os.environ,
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "FAKE_STATE": str(state_path),
+            "WATCH_SIM_MIN_FREE_MB": "0",
+            **case.env,
+        }
+        env.pop("DEVELOPER_DIR", None)
+        # Its own process group, so a script that runs on when it should have
+        # stopped (check-all running the whole gate, which runs this self-test
+        # again) is ended with everything it started.
+        with subprocess.Popen(
+            [str(script), *case.command[1:]],
+            cwd=ROOT,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,
+        ) as process:
+            try:
+                output, _ = process.communicate(timeout=CASE_TIMEOUT_SECONDS)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                output, _ = process.communicate()
+                output += f"\n[still running after {CASE_TIMEOUT_SECONDS} s; stopped]"
+        final = json.loads(state_path.read_text(encoding="utf-8"))
+    return Result(process.returncode, output, final)
+
+
+def tests_run(result: Result) -> list[list[str]]:
+    """The xcodebuild calls that ran tests."""
+    return [args for args in result.state["xcodebuild"] if args[:1] == ["test"]]
+
+
+def downloads(result: Result) -> list[list[str]]:
+    """The xcodebuild calls that downloaded a platform."""
+    return [args for args in result.state["xcodebuild"] if "-downloadPlatform" in args]
+
+
+def expect(*, status: str, contains: tuple[str, ...] = (), tests: int | None = None) -> Callable[[Result], list[str]]:
+    """Build a check: exit status ("zero", "nonzero" or a number), output text, and test runs."""
+
+    def check(result: Result) -> list[str]:
+        problems: list[str] = []
+        if status == "zero" and result.status != 0:
+            problems.append(f"exited {result.status}, expected 0")
+        elif status == "nonzero" and result.status == 0:
+            problems.append("exited 0, expected a failure")
+        elif status not in {"zero", "nonzero"} and str(result.status) != status:
+            problems.append(f"exited {result.status}, expected {status}")
+        problems += [f"output lacks {text!r}" for text in contains if text not in result.output]
+        if re.search(r"(?i)\bskip", result.output):
+            problems.append("output reports a skip")
+        if tests is not None and len(tests_run(result)) != tests:
+            problems.append(f"ran xcodebuild test {len(tests_run(result))} times, expected {tests}")
+        return problems
+
+    return check
+
+
+def all_of(*checks: Callable[[Result], list[str]]) -> Callable[[Result], list[str]]:
+    """Combine checks."""
+    return lambda result: [problem for check in checks for problem in check(result)]
+
+
+def created_on(name: str, device_type: str, runtime: dict[str, Any]) -> Callable[[Result], list[str]]:
+    """Check that the script created exactly this simulator and tested on it."""
+
+    def check(result: Result) -> list[str]:
+        wanted = {"name": name, "type": device_type, "runtime": runtime["identifier"]}
+        if result.state["created"] != [wanted]:
+            return [f"created {result.state['created']}, expected [{wanted}]"]
+        destinations = [args[args.index("-destination") + 1] for args in tests_run(result) if "-destination" in args]
+        expected = f"platform=watchOS Simulator,OS={runtime['version']},name={name}"
+        if destinations != [expected]:
+            return [f"tested on {destinations}, expected [{expected!r}]"]
+        return []
+
+    return check
+
+
+def download_args(result: Result) -> list[str]:
+    """Check that the download pins the platform, version and architecture."""
+    wanted = [["-downloadPlatform", "watchOS", "-buildVersion", "26.2", "-architectureVariant", "arm64"]]
+    if downloads(result) != wanted:
+        return [f"downloaded with {downloads(result)}, expected {wanted}"]
+    return []
+
+
+def no_download(result: Result) -> list[str]:
+    """Check that nothing was downloaded."""
+    return [f"downloaded {downloads(result)} when the runtime was installed"] if downloads(result) else []
+
+
+CASES = [
+    Case(
+        "watchOS 26 requested, only watchOS 27 installed",
+        ["scripts/test-watch.sh", "26"],
+        expect(
+            status="nonzero",
+            contains=("no watchOS 26 simulator runtime", "scripts/install-watch-runtime.sh 26"),
+            tests=0,
+        ),
+        runtimes=[WATCH_27_2],
+    ),
+    Case(
+        "watchOS 27 requested, only watchOS 26 installed",
+        ["scripts/test-watch.sh", "27"],
+        expect(
+            status="nonzero", contains=("no watchOS 27 simulator runtime", "Install the watchOS 27 runtime"), tests=0
+        ),
+        runtimes=[WATCH_26],
+    ),
+    Case(
+        "watchOS 27 requested, no Series 12 device type",
+        ["scripts/test-watch.sh", "27"],
+        expect(status="nonzero", contains=("Apple Watch Series 12 (46mm)",), tests=0),
+        runtimes=[WATCH_27_2],
+        devicetypes=[SERIES_11],
+    ),
+    Case(
+        "watchOS 27 tests run on a Series 12 on the newest watchOS 27",
+        ["scripts/test-watch.sh", "27"],
+        all_of(
+            expect(status="zero", contains=("Xcode 27.2", "watchOS 27.2"), tests=1),
+            created_on("ChronoTarot Watch 27", SERIES_12["identifier"], WATCH_27_2),
+        ),
+        runtimes=[WATCH_26, WATCH_27_2, WATCH_27_0],
+    ),
+    Case(
+        "watchOS 26 tests run on a Series 11 on watchOS 26",
+        ["scripts/test-watch.sh", "26"],
+        all_of(
+            expect(status="zero", tests=1),
+            created_on("ChronoTarot Watch 26", SERIES_11["identifier"], WATCH_26),
+        ),
+        runtimes=[WATCH_26, WATCH_27_2],
+    ),
+    Case(
+        "a failing test run fails the script with xcodebuild's status",
+        ["scripts/test-watch.sh", "27"],
+        expect(status="65", tests=1),
+        runtimes=[WATCH_27_2],
+        extra_state={"xcodebuild_status": 65},
+    ),
+    Case(
+        "no runtime argument",
+        ["scripts/test-watch.sh"],
+        expect(status="2", contains=("Usage",), tests=0),
+        runtimes=[WATCH_26, WATCH_27_2],
+    ),
+    Case(
+        "an unsupported runtime argument",
+        ["scripts/test-watch.sh", "25"],
+        expect(status="2", contains=("Usage",), tests=0),
+        runtimes=[WATCH_26, WATCH_27_2],
+    ),
+    Case(
+        "the pinned watchOS 26 runtime is already installed",
+        ["scripts/install-watch-runtime.sh", "26"],
+        all_of(expect(status="zero", contains=("already installed",)), no_download),
+        runtimes=[WATCH_26],
+    ),
+    Case(
+        "the pinned watchOS 26 runtime is downloaded when missing",
+        ["scripts/install-watch-runtime.sh", "26"],
+        all_of(expect(status="zero", contains=("23S303",)), download_args),
+        runtimes=[WATCH_27_2],
+        extra_state={"download_adds": WATCH_26},
+    ),
+    Case(
+        "a download that brings a different build fails",
+        ["scripts/install-watch-runtime.sh", "26"],
+        expect(status="nonzero", contains=("23S303",)),
+        runtimes=[WATCH_27_2],
+        extra_state={"download_adds": {**WATCH_26, "buildversion": "23S999"}},
+    ),
+    Case(
+        "a failed download fails",
+        ["scripts/install-watch-runtime.sh", "26"],
+        expect(status="nonzero"),
+        runtimes=[WATCH_27_2],
+        extra_state={"xcodebuild_status": 70},
+    ),
+    Case(
+        "the installer takes only 26",
+        ["scripts/install-watch-runtime.sh", "27"],
+        all_of(expect(status="2", contains=("Usage",)), no_download),
+        runtimes=[WATCH_27_2],
+    ),
+    Case(
+        "check-all rejects a watchOS leg it does not know",
+        ["scripts/check-all.sh"],
+        expect(status="2", contains=("CHECK_ALL_WATCH_OS",), tests=0),
+        env={"CHECK_ALL_WATCH_OS": "26 25"},
+    ),
+    Case(
+        "check-all rejects an empty list of watchOS legs",
+        ["scripts/check-all.sh"],
+        expect(status="2", contains=("CHECK_ALL_WATCH_OS",), tests=0),
+        env={"CHECK_ALL_WATCH_OS": " "},
+    ),
+]
+
+
+def job_block(text: str, job: str) -> str:
+    """The lines of one job in the workflow, from its key to the next job's key."""
+    match = re.search(rf"(?ms)^  {re.escape(job)}:\n(.*?)(?=^  \S|\Z)", text)
+    return match.group(1) if match else ""
+
+
+def check_workflow() -> list[str]:
+    """Check the CI workflow's shape and its bans (QE-11)."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    problems: list[str] = []
+    if not re.search(r"(?m)^permissions: \{\}$", text):
+        problems.append("ci.yml: the workflow-level default must be `permissions: {}`")
+    domain = job_block(text, "domain-tests")
+    build = job_block(text, "build-and-test")
+    required = {
+        "domain-tests": (domain, ["name: Domain tests", "runs-on: ubuntu-latest", "scripts/test-package.sh"]),
+        "build-and-test": (
+            build,
+            [
+                "name: Build and test (watchOS ${{ matrix.watchos }})",
+                "runs-on: xcode-27",
+                "fail-fast: false",
+                'watchos: ["26", "27"]',
+                "scripts/install-watch-runtime.sh 26",
+                "scripts/generate-project.sh --check",
+                "scripts/test-package.sh",
+                "scripts/test-watch.sh",
+            ],
+        ),
+    }
+    for job, (block, needles) in required.items():
+        if not block:
+            problems.append(f"ci.yml: job {job} is missing")
+            continue
+        problems += [f"ci.yml: job {job} lacks {needle!r}" for needle in needles if needle not in block]
+        if "timeout-minutes:" not in block:
+            problems.append(f"ci.yml: job {job} has no timeout-minutes")
+    if not re.search(r"DEVELOPER_DIR: /Applications/Xcode_27\.\d+\.app\n", build):
+        problems.append("ci.yml: build-and-test must pin DEVELOPER_DIR to /Applications/Xcode_27.<n>.app")
+    banned = r"(?i)continue-on-error|retry|retries|\bsleep\b|-test-iterations|nick-fields|wretry"
+    problems += [
+        f"ci.yml:{number}: {line.strip()!r} retries, sleeps or continues on error (QE-11)"
+        for number, line in enumerate(text.splitlines(), start=1)
+        if re.search(banned, line) and not line.lstrip().startswith("#")
+    ]
+    return problems
+
+
+def main() -> int:
+    """Entry point: print the outcome and return the process exit code."""
+    problems: list[str] = []
+    for case in CASES:
+        result = run(case)
+        problems += [f"{case.name}: {problem}\n    output: {result.output.strip()!r}" for problem in case.check(result)]
+    problems += check_workflow()
+    if problems:
+        print(f"CI script self-test failed ({len(problems)}):", file=sys.stderr)
+        for problem in problems:
+            print(f"  {problem}", file=sys.stderr)
+        return 1
+    print(f"CI script self-test passed: all {len(CASES)} script cases and the workflow checks hold.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

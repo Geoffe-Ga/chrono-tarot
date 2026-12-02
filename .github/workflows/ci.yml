@@ -15,14 +15,19 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
+# Nothing by default; each job grants itself what it needs.
+permissions: {}
 
+# No retries, sleeps or continue-on-error anywhere in this workflow (QE-11). A
+# check that only passes on the second attempt is a defect to fix, not a flake
+# to absorb. scripts/ci/scripts_selftest.py checks this file for them.
 jobs:
   static:
     name: Static checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read # check out the repository
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,7 +42,74 @@ jobs:
       - name: Install pre-commit
         run: python -m pip install --requirement requirements-dev.txt
 
-      # No retries anywhere in this workflow. A check that only passes on the
-      # second attempt is a defect to fix, not a flake to absorb.
       - name: Run the gate
         run: scripts/check-all.sh
+
+  # TarotCore's tests on Linux, in the pinned Swift image (docs/SPEC.md 12.3).
+  domain-tests:
+    name: Domain tests
+    runs-on: ubuntu-latest
+    # Measured on run 46926752436: under 1 minute, most of it the image pull.
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the domain tests
+        run: scripts/test-package.sh
+
+  # The app on both supported watchOS versions, built with the watchOS 27 SDK
+  # (ADR-0001). The xcode-27 image ships watchOS 27 simulators only, so the
+  # watchOS 26 leg downloads its runtime first (ADR-0011).
+  build-and-test:
+    name: Build and test (watchOS ${{ matrix.watchos }})
+    runs-on: xcode-27
+    # Measured on run 46926752436: 6 min (watchOS 27) and 8 min (watchOS 26,
+    # 80 s of it the runtime download). About three times that, so a slow
+    # download still finishes and a hung simulator does not hold a runner.
+    timeout-minutes: 25
+    permissions:
+      contents: read # check out the repository
+    strategy:
+      # Each leg is its own verdict: a failure on one runtime must not cancel
+      # the other and hide whether it passes.
+      fail-fast: false
+      matrix:
+        watchos: ["26", "27"]
+    env:
+      # Pinned, not the image's moving default: a new default Xcode would change
+      # the SDK and the simulators under every build.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+      WATCH_OS: ${{ matrix.watchos }}
+      # scripts/watch-sim.sh refuses to build below 3 GB of available memory,
+      # to protect a development Mac running other work. The runner is a
+      # dedicated 7 GB VM that reported 2.6 to 2.8 GB available before the build
+      # (run 46923635734); there is nothing else on it to protect.
+      WATCH_SIM_MIN_RAM_MB: "0"
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show the toolchain and simulator runtimes
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Install the watchOS 26 runtime
+        if: matrix.watchos == '26'
+        run: scripts/install-watch-runtime.sh 26
+
+      - name: Check the Xcode project matches App/project.yml
+        run: scripts/generate-project.sh --check
+
+      - name: Run the package tests
+        run: scripts/test-package.sh
+
+      - name: Build and run the watch app's tests
+        run: scripts/test-watch.sh "${WATCH_OS}"

@@ -6,6 +6,11 @@
 //
 // - Features never depend on each other; AppShell connects them (ARCH-1).
 // - TarotCore depends on nothing, so its tests can run on Linux (ARCH-3).
+//   Where SwiftUI cannot be imported (Linux), the manifest declares only the
+//   Domain layer, so `swift test` builds nothing that needs SwiftUI, SwiftData
+//   or StoreKit. CI's "Domain tests" job runs it that way
+//   (scripts/test-package.sh). SwiftPM builds every declared test target into
+//   one bundle, so `--filter` alone could not keep the other modules out.
 // - No third-party packages (ARCH-4).
 //
 // swift-tools-version stays at 6.2, the oldest toolchain that builds the
@@ -26,6 +31,17 @@ let modules: [(name: String, dependencies: [String])] = [
   ("AppShell", ["TarotCore", "DeckLibrary", "Journal", "DeckStore", "DrawService", "DesignSystem"] + features),
 ]
 
+/// The modules that build with Foundation alone: the Domain layer (docs/SPEC.md 12.3).
+let portable: Set = ["TarotCore"]
+
+#if canImport(SwiftUI)
+let declared = modules
+let products: [Product] = [.library(name: "AppShell", targets: ["AppShell"])]
+#else
+let declared = modules.filter { portable.contains($0.name) }
+let products: [Product] = []
+#endif
+
 let package = Package(
   name: "ChronoTarotKit",
   platforms: [
@@ -34,10 +50,8 @@ let package = Package(
     // Macs run, or the test bundles cannot load.
     .macOS(.v15),
   ],
-  products: [
-    .library(name: "AppShell", targets: ["AppShell"]),
-  ],
-  targets: modules.flatMap { module in
+  products: products,
+  targets: declared.flatMap { module in
     [
       .target(
         name: module.name,

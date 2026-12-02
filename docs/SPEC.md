@@ -467,7 +467,7 @@ Tests use a deterministic generator and assert exact outcomes. One test feeds th
 
 ### 12.1 The gate
 
-`scripts/check-all.sh` is the single gate, run by the pre-push hook and by CI. It exists today for static checks ([`docs/linting.md`](linting.md)). Epic 1 extends it with build and tests.
+`scripts/check-all.sh` is the single gate, run by the pre-push hook and by CI. It runs the static checks everywhere and, on a Mac, the package tests and the watch app's tests on watchOS 26 and 27 ([`docs/linting.md`](linting.md#tests-in-the-gate-and-in-ci)). On Linux it runs the static checks only and says so.
 
 ### 12.2 Compiler
 
@@ -499,11 +499,11 @@ Tests use a deterministic generator and assert exact outcomes. One test feeds th
 | --- | --- | --- |
 | Static (exists) | `ubuntu-latest` | `scripts/check-all.sh` |
 | Domain tests | `ubuntu-latest`, pinned Swift image | `swift test` for `TarotCore` |
-| Build and test | `xcode-27` (GitHub's macOS 27 image: Xcode 27.1 by default, watchOS 27 simulators) | package tests; `xcodebuild test` on a watchOS 27 simulator ("Apple Watch Series 12 (46mm)") and on a watchOS 26 simulator; `swiftlint analyze`; coverage thresholds |
+| Build and test | `xcode-27` (GitHub's macOS 27 image: Xcode 27.1 by default, watchOS 27 simulators), with Xcode 27.2 pinned through `DEVELOPER_DIR` | one leg per runtime: package tests; `xcodebuild test` on a watchOS 27 simulator ("Apple Watch Series 12 (46mm)") and on a watchOS 26 simulator ("Apple Watch Series 11 (46mm)", runtime 26.2 downloaded by `scripts/install-watch-runtime.sh`, [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md)); `swiftlint analyze`; coverage thresholds |
 | Archive guard | `xcode-27` | archives the container scheme unsigned and checks that the watch app is embedded and under the size budget |
 
 - **QE-11.** No job retries, sleeps, or continues on error.
-- **QE-12.** The runner label and simulator names are confirmed against GitHub's runner-images README when Epic 1 adds the macOS jobs. That image ships watchOS 27 simulators only, so Epic 1 also settles how the watchOS 26 runtime reaches the runner (ADR-0001).
+- **QE-12.** The runner label and simulator names were confirmed against GitHub's runner-images README and the `xcode-27` image readme (image 20261123.0387.2) when #14 added the macOS jobs. That image ships watchOS 27 simulators only, so the watchOS 26 runtime is downloaded on the runner ([ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md)).
 
 ### 12.5 Other requirements
 
@@ -592,6 +592,7 @@ The eight scoping decisions were made by the owner on 2026-12-02 and are recorde
 | [ADR-0008](adr/0008-add-claude-review-workflows.md) | Add the Claude review workflows | repository, not product |
 | [ADR-0009](adr/0009-adapt-the-claude-workflows-to-the-workflow-audit.md) | Adapt the Claude workflows to the workflow audit (amends ADR-0008) | repository, not product |
 | [ADR-0010](adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md) | Generate the Xcode project with a pinned XcodeGen | 9.1, 12.1 |
+| [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md) | Download the watchOS 26 simulator runtime in CI | 12.4 |
 
 Two calls were not questions on the sheet. Both follow from the brief and were stated in the sheet's introduction, and neither was changed. They remain defaults, not recorded decisions:
 
