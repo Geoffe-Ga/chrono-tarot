@@ -1,0 +1,10 @@
+# Configuration for actionlint.
+#
+# `xcode-27` is a GitHub-hosted runner label (actions/runner-images README:
+# "Xcode 27 ... `xcode-27` or `xcode-27-xlarge`"), and it is the only hosted
+# image with Xcode 27 and the watchOS 27 simulator (#14). The pinned
+# actionlint predates the label, and this key is the only way to tell it
+# about one, even though the runner is not self-hosted.
+self-hosted-runner:
+  labels:
+    - xcode-27
