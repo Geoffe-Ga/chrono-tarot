@@ -81,6 +81,11 @@ jobs:
       # the SDK and the simulators under every build.
       DEVELOPER_DIR: /Applications/Xcode_27.2.app
       WATCH_OS: ${{ matrix.watchos }}
+      # scripts/watch-sim.sh refuses to build below 3 GB of available memory,
+      # to protect a development Mac running other work. The runner is a
+      # dedicated 7 GB VM that reported 2.6 to 2.8 GB available before the build
+      # (run 46923635734); there is nothing else on it to protect.
+      WATCH_SIM_MIN_RAM_MB: "0"
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
