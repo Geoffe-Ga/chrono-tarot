@@ -44,7 +44,41 @@ scripts/bootstrap.sh    # once per clone: virtualenv, git hooks, pinned lint too
 scripts/check-all.sh    # every check, exactly as CI runs it
 ```
 
-Requirements today: Python 3.12 or newer, and either macOS or Linux with Docker (SwiftLint needs a Swift toolchain, and on Linux the scripts get it from a pinned container image). Building the app will need a Mac with Xcode 27.
+Requirements today: Python 3.12 or newer, and either macOS or Linux with Docker (SwiftLint needs a Swift toolchain, and on Linux the scripts get it from a pinned container image). Building the app needs a Mac with Xcode.
+
+### Opening and building
+
+The app is a thin target over a local Swift package:
+
+| What | Where |
+| --- | --- |
+| The Xcode project (generated; do not edit by hand) | `App/ChronoTarot.xcodeproj` |
+| What it is generated from | `App/project.yml` |
+| The app's entry point and assets | `App/ChronoTarot Watch App/` |
+| Everything else: the modules and their tests | `Packages/ChronoTarotKit/` |
+| The bundle identifiers, set once | `App/Config/Identity.xcconfig` |
+
+Open `App/ChronoTarot.xcodeproj` and use the **ChronoTarot Watch App** scheme. It is the only scheme, and it never builds the iOS container target, which exists only because the App Store requires one for a watch-only app.
+
+From the terminal:
+
+```bash
+swift test --package-path Packages/ChronoTarotKit   # the package's tests, on the Mac, no simulator
+scripts/watch-sim.sh device build launch            # build, install and launch on a watchOS 26 simulator
+scripts/watch-sim.sh test                           # the UI tests on that simulator
+scripts/watch-sim.sh clean                          # delete what the build left in .build/
+```
+
+To build with `xcodebuild` directly, name the scheme and a simulator destination, for example:
+
+```bash
+xcodebuild build -project App/ChronoTarot.xcodeproj -scheme "ChronoTarot Watch App" \
+  -destination "platform=watchOS Simulator,OS=26.2,name=ChronoTarot Watch 26"
+```
+
+To change a target, a build setting or the scheme, edit `App/project.yml` and run `scripts/generate-project.sh`, which regenerates the project with a pinned XcodeGen ([ADR-0010](docs/adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md)). Commit both files. `scripts/check-all.sh` regenerates the project and fails if the committed one differs. Adding or removing a source file needs no regeneration: the app's folders are synchronized folders.
+
+Toolchains: the package declares `swift-tools-version: 6.2`, so Xcode 26.3 (Swift 6.2) builds it today. Xcode 27, which the App Store will require from April 2027, includes Swift 6.4 and SDKs for watchOS 27 ([Xcode 27 release notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-27-release-notes)); it needs macOS Tahoe 26.6 or later.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/); a hook checks the message.
 

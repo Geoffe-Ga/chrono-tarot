@@ -111,7 +111,7 @@ Both expect the watch to work with no phone nearby and no signal.
 | Topic | Requirement |
 | --- | --- |
 | Operating system | watchOS 26.0 minimum, built with the watchOS 27 SDK. Every change is tested on both watchOS 26 and watchOS 27 (ADR-0001) |
-| Tools | Xcode 27, Swift 6 language mode. Swift 6.4 is the current toolchain; confirm the version Xcode 27 bundles in Epic 1 (*verify*) |
+| Tools | Xcode 27, Swift 6 language mode. Xcode 27 includes Swift 6.4 ([Appendix B](#appendix-b-platform-facts-and-their-sources)). The package declares `swift-tools-version: 6.2`, so Xcode 26.3 also builds it |
 | UI | SwiftUI only. No WatchKit interface controllers; `WKExtension` and `WKExtensionDelegate` are deprecated in watchOS 27 |
 | App structure | One watch app target, one widget extension, and the empty iOS container target the App Store requires for watch-only apps ([13.5](#135-distribution)) |
 | Third-party code | None at runtime. Apple frameworks only |
@@ -353,7 +353,7 @@ One SwiftData model, versioned from the first release.
 
 ### 9.1 Shape
 
-A thin app target over a local Swift package. Logic lives in the package, where it builds and tests without a simulator; the app target holds the entry point, the asset catalog, and configuration.
+A thin app target over a local Swift package. The Xcode project is generated from `App/project.yml` by a pinned XcodeGen and committed (ADR-0010). Logic lives in the package, where it builds and tests without a simulator; the app target holds the entry point, the asset catalog, and configuration.
 
 ```text
 App/
@@ -655,11 +655,12 @@ Checked on 2026-12-02.
 | Guidelines 4.3(b), 4.2, and 3.1.1 | [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) |
 | GitHub hosts an `xcode-27` runner (macOS 27, Xcode 27.0 to 27.2 with 27.1 the default, watchOS 27.0 and 27.2 simulators, "Apple Watch Series 12 (46mm)") | [actions/runner-images](https://github.com/actions/runner-images) |
 | Swift 6.4.3 is the current release | the official `swift` container image |
+| Xcode 27 and Xcode 27.1 include Swift 6.4 and the watchOS 27 SDK, and require macOS Tahoe 26.6 or later. The release notes do not give the patch level | [Xcode 27 release notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-27-release-notes); [Xcode 27.1 release notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-27_1-release-notes) |
 | The 1909 Waite–Smith artwork is in the public domain in the United States, and in the UK and EU since 2022 (Pamela Colman Smith died in 1951). U.S. Games Systems claims copyright in its 1971 edition and trademarks in "Rider-Waite" and "Rider" | [Wikipedia](https://en.wikipedia.org/wiki/Rider%E2%80%93Waite_Tarot); [sacred-texts copyright FAQ](https://sacred-texts.com/tarot/faq.htm); [Global Spiritual Studies](https://globalspiritualstudies.com/is-rider-waite-smith-public-domain/) |
 | The Thoth deck's paintings are by Frieda Harris, who died in 1962, so they stay in copyright in the UK and EU until the end of 2032. Ordo Templi Orientis and AGM-Urania are credited as the rights holders | [Wikipedia](https://en.wikipedia.org/wiki/Thoth_Tarot); [Collection of Cards](https://www.collectionofcards.com/2019/03/13/tarot-copyright-essentials/); [In Search of Frieda Harris](https://research-information.bris.ac.uk/ws/portalfiles/portal/223752956/In_Search_of_Frieda_Harris_Final_Submission.pdf) |
 | Scans of a Conver-model Tarot de Marseille held by the Bibliothèque nationale de France are on Wikimedia Commons, marked public domain. The library dates its copy 1809 to 1833; 1760 is the date of the engraved model | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Jeu_de_tarot_%C3%A0_enseignes_italiennes_de_Marseille,_dit_%22tarot_Conver%22_-_jeu_de_cartes,_estampe_-_btv1b10520316w_%28038_of_132%29.jpg) |
 
-Not confirmed, and assigned above: the Swift version inside Xcode 27; which watch models run watchOS 27; whether the zoom navigation transition, controls, and the accessibility audit are available on watchOS; StoreKit's entitlement behaviour offline; whether 75 MB is measured compressed or installed; whether the iOS container is still required under Xcode 27; and the terms on which Gallica's scans may be reused commercially. The three rights positions above rest on secondary sources and are not legal advice: a lawyer should confirm them before launch.
+Not confirmed, and assigned above: which watch models run watchOS 27; whether the zoom navigation transition, controls, and the accessibility audit are available on watchOS; StoreKit's entitlement behaviour offline; whether 75 MB is measured compressed or installed; whether the iOS container is still required under Xcode 27; and the terms on which Gallica's scans may be reused commercially. The three rights positions above rest on secondary sources and are not legal advice: a lawyer should confirm them before launch.
 
 ## Appendix C: Glossary
 
