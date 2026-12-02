@@ -80,7 +80,9 @@ Three of these are what make the product claims true and testable: `no_networkin
 
 ### SourceKit on Linux
 
-SwiftLint's custom rules need SourceKit. A Mac has it. On Linux, `scripts/tools/swiftlint.sh` uses a local Swift toolchain if there is one, and otherwise runs the same pinned binary inside the pinned Swift image. With neither, it fails and says why; it never skips.
+SwiftLint's custom rules need SourceKit. A Mac has it, so there the pinned binary runs directly. On Linux, `scripts/tools/swiftlint.sh` always runs the same binary inside the pinned Swift image. With no Docker daemon it fails and says why; it never skips.
+
+It ignores any Swift toolchain on the Linux host, deliberately. The first CI run failed because GitHub's `ubuntu-26.04` runner has Swift installed but lacks a library the SwiftLint release binary links against. The self-test now puts a decoy `swift` on the `PATH` to prove the host's toolchain cannot change the result.
 
 ## Still to come with the Xcode project
 

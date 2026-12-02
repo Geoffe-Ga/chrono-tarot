@@ -11,16 +11,22 @@ pinned SwiftLint and SwiftFormat over that tree, and checks three things:
 3. A fixture with no ``expect`` tags is clean under both tools, which shows
    that SwiftFormat's output never trips SwiftLint.
 
+SwiftLint runs with a decoy ``swift`` first on ``PATH``. The runner must not
+care what Swift the host has: the first CI run failed because the runner image
+had a toolchain the pinned binary could not link against.
+
 Usage: scripts/lint/selftest.py
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -85,21 +91,31 @@ def expected_findings(swift_files: list[Path]) -> set[Finding]:
     return expected
 
 
+def path_with_decoy_swift(directory: Path) -> str:
+    """Return a ``PATH`` whose first entry holds a ``swift`` that always fails."""
+    decoy = directory / "swift"
+    decoy.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    decoy.chmod(0o755)
+    return f"{directory}{os.pathsep}{os.environ['PATH']}"
+
+
 def run_swiftlint() -> set[Finding]:
     """Lint the scratch tree and return every finding SwiftLint reports."""
-    result = subprocess.run(
-        [
-            str(ROOT / "scripts" / "tools" / "swiftlint.sh"),
-            "lint",
-            "--quiet",
-            "--reporter",
-            "json",
-            str(SCRATCH),
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    with tempfile.TemporaryDirectory() as decoy_directory:
+        result = subprocess.run(
+            [
+                str(ROOT / "scripts" / "tools" / "swiftlint.sh"),
+                "lint",
+                "--quiet",
+                "--reporter",
+                "json",
+                str(SCRATCH),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, "PATH": path_with_decoy_swift(Path(decoy_directory))},
+        )
     try:
         violations = json.loads(result.stdout)
     except json.JSONDecodeError:
