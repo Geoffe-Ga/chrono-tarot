@@ -1,0 +1,23 @@
+// The strict compiler settings for every target of the app (docs/SPEC.md
+// 12.2). Packages/ChronoTarotKit/Package.swift sets the same ones for every
+// package target, because a local package takes its settings from its
+// manifest, not from here.
+//
+// scripts/xcodeproj/check.py fails unless this file sets each of these, and
+// scripts/strict-build.sh fails unless every Swift module the build compiles
+// was given the matching compiler flags.
+
+// QE-1: Swift 6 language mode.
+SWIFT_VERSION = 6
+
+// QE-2: warnings are errors. Swift, and C for completeness (there is no C
+// yet). The asset and string catalog compilers have no such setting, so
+// scripts/strict-build.sh fails a build that reports any warning at all.
+SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
+GCC_TREAT_WARNINGS_AS_ERRORS = YES
+
+// QE-3: the stricter upcoming features. Swift 6 language mode does not turn
+// these on by itself.
+SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES
+SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT = YES
+SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES

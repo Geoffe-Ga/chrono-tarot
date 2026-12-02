@@ -1,4 +1,4 @@
-import SwiftUI
+public import SwiftUI
 
 /// The app's root: the three areas as pages, side by side, opening on Draw.
 ///

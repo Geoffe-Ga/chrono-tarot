@@ -1,4 +1,4 @@
-import Observation
+public import Observation
 
 /// The app's root navigation state: which of the three areas is showing.
 ///
