@@ -135,9 +135,10 @@ unused_declaration:
 trailing_closure:
   only_single_muted_parameter: true
 # Flags availability checks the deployment target already satisfies.
+# The app supports watchOS 26 and 27 (docs/adr/0001-support-watchos-26-and-27.md).
 deployment_target:
-  watchOS_deployment_target: "27.0"
-  watchOSApplicationExtension_deployment_target: "27.0"
+  watchOS_deployment_target: "26.0"
+  watchOSApplicationExtension_deployment_target: "26.0"
 
 # --- Project rules ----------------------------------------------------------------
 # Each one bans something Wrist Arcana did and names the replacement.

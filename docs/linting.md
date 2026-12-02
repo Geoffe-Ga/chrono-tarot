@@ -86,7 +86,7 @@ It ignores any Swift toolchain on the Linux host, deliberately. The first CI run
 
 ## Still to come with the Xcode project
 
-These need the project that the first epic creates, so they are requirements in [the spec](spec/chrono-tarot-spec.md#12-quality-engineering) for now:
+These need the project that the first epic creates, so they are requirements in [the spec](SPEC.md#12-quality-engineering) for now:
 
 - Swift 6 language mode, warnings as errors, and the stricter upcoming-feature flags.
 - `swiftlint analyze` for the four analyzer rules (unused imports and declarations), which need a compiler log.

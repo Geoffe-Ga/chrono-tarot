@@ -1,0 +1,25 @@
+# Architecture and product decisions
+
+Each file records one decision: what was decided, why, what else was considered, and what follows from it. The [specification](../SPEC.md) cites these by number.
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-support-watchos-26-and-27.md) | Support watchOS 26 and 27 | Accepted |
+| [0002](0002-card-of-the-day-with-moon-phase.md) | Version 1 adds a card of the day, with a moon-phase stamp on that card only | Accepted |
+| [0003](0003-independent-draws-upright-by-default.md) | Draws are independent, and upright unless reversals are turned on | Accepted |
+| [0004](0004-card-text-drafted-then-owner-edited.md) | Card text is drafted for the project and approved by the owner | Accepted |
+| [0005](0005-remaster-the-base-deck-art.md) | The base deck's art is re-sourced from a 1909 printing and re-mastered | Accepted |
+| [0006](0006-bundle-decks-and-unlock-on-purchase.md) | Decks ship inside the app and are unlocked by purchase | Accepted |
+| [0007](0007-launch-with-public-domain-decks-only.md) | Launch with public-domain decks only | Accepted |
+| [0008](0008-add-claude-review-workflows.md) | Add the Claude review workflows | Accepted; amended by ADR-0009 |
+| [0009](0009-adapt-the-claude-workflows-to-the-workflow-audit.md) | Adapt the Claude workflows to the workflow audit | Accepted; the owner may reverse it |
+
+ADRs 0001 to 0008 were decided by the owner on 2026-12-02, on a decision sheet that laid out the options, trade-offs, costs, and risks for each. Its source is [`../decisions/2026-12-02-chronotarot-scope.json`](../decisions/2026-12-02-chronotarot-scope.json); `.claude/skills/decide/scripts/build.py` turns it back into the page.
+
+## Adding one
+
+1. Copy the shape of an existing ADR: status, context, decision, options considered, consequences.
+2. Number it next in sequence and name the file after the decision, not the question.
+3. Add a row to the table above, and cite the ADR from the spec wherever it changes a requirement.
+
+An accepted ADR is not edited to say something different. A new ADR supersedes it, and the old one's status says which.
