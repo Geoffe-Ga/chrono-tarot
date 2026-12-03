@@ -111,7 +111,7 @@ Three hooks check deck packs (docs/SPEC.md 8.3, 8.4 and 8.5):
 
 - `check-jsonschema` checks each committed `deck.json` against `schemas/deck.schema.json`, and `check-metaschema` checks the schema itself.
 - `deck-validate` runs `scripts/deck validate --all`: every pack under `Decks/` and every fixture pack not named `invalid-*`, against the schema and every rule of section 8.5. It runs when anything under `Decks/`, the fixtures, the schema or the tool changes, and checks whole packs, so an added or deleted image is caught as surely as a changed `deck.json`. It fails if it finds no pack, so it cannot pass by checking nothing. It rejects a key repeated in one JSON object: Swift's decoder keeps the first value and Python's the last, so neither may decide.
-- `deck-budget` runs `scripts/deck budget --all` over the same packs: card images average at most 60 KB, thumbnails at most 6 KB, a pack at most 5.2 MB, in decimal bytes (DATA-2). It also fails if it finds no pack.
+- `deck-budget` runs `scripts/deck budget --all` over the same packs: card images average at most 60 KB, thumbnails at most 6 KB, a pack at most 5.2 MB, in decimal bytes (DATA-2). It also fails if it finds no pack. Until Epic 2 commits real art (#25), `Decks/` holds no pack, so it measures only the fixture packs, whose images are empty placeholders: it passes trivially until then. Neither deck hook installs Pillow or pillow-heif: only `build` imports them, and it is not run by any hook. Hidden directories, such as the `.<pack>.build-*` staging copy a killed build leaves, are skipped.
 
 TarotCore and the tool read text by one definition, scalar by scalar, so neither depends on the other language's string semantics:
 
@@ -122,7 +122,7 @@ TarotCore and the tool read text by one definition, scalar by scalar, so neither
 - **Object keys** are sorted, and compared for duplicates, by their NFC form, as Swift sorts and compares strings. A position key is checked before its body.
 - **JSON text** may begin with a UTF-8 byte order mark, which is skipped. A `\uD800`-style escape that leaves a surrogate unpaired is malformed, and so is nesting too deep to read.
 
-The tool names each failure by the rule identifier TarotCore uses (`DeckDecodingError.rule`, `DeckViolation.rule`). `Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/expectations.json` lists the identifiers each fixture breaks, and the Swift tests and `scripts/deck_tool/tests` both check against it, so the app and the tool cannot disagree about a fixture without a test failing. The hooks' `jsonschema`, `pillow` and `pillow-heif` pins match `requirements-dev.txt`, and so do the `mypy` hook's `pillow` and `pillow-heif`; a test fails if they differ, because Dependabot bumps the requirements file but not the hooks ([ADR-0015](adr/0015-encode-deck-images-with-pinned-pillow-heif.md)).
+The tool names each failure by the rule identifier TarotCore uses (`DeckDecodingError.rule`, `DeckViolation.rule`). `Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/expectations.json` lists the identifiers each fixture breaks, and the Swift tests and `scripts/deck_tool/tests` both check against it, so the app and the tool cannot disagree about a fixture without a test failing. The deck hooks' `jsonschema` pin matches `requirements-dev.txt`, and so do the `mypy` hook's `pillow` and `pillow-heif`; a test fails if they differ, because Dependabot bumps the requirements file but not the hooks ([ADR-0015](adr/0015-encode-deck-images-with-pinned-pillow-heif.md)).
 
 ## Tests in the gate and in CI
 

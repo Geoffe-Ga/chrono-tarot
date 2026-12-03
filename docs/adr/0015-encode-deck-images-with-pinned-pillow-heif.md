@@ -12,7 +12,7 @@
 
 ## Decision
 
-- **The encoder** is [pillow-heif](https://github.com/bigcat88/pillow_heif), with [Pillow](https://python-pillow.github.io/) for decoding scans, colour management (LittleCMS), cropping and resizing. Both are pinned to exact versions in `requirements-dev.txt` and in the `additional_dependencies` of the `mypy`, `deck-validate` and `deck-budget` hooks. A test fails if the pins differ, because Dependabot bumps the requirements file but not the hooks.
+- **The encoder** is [pillow-heif](https://github.com/bigcat88/pillow_heif), with [Pillow](https://python-pillow.github.io/) for decoding scans, colour management (LittleCMS), cropping and resizing. Both are pinned to exact versions in `requirements-dev.txt` and in the `mypy` hook's `additional_dependencies`. Only `build` imports them, so the `deck-validate` and `deck-budget` hooks do not install them. A test fails if the pins differ, because Dependabot bumps the requirements file but not the hooks.
 - **The settings** are fixed in `scripts/deck_tool/build.py`: quality 60, 8-bit 4:2:0, an sRGB NCLX colour tag, no alpha, no EXIF, XMP or ICC data, and x265 run single-threaded (no thread pool, no frame threads, no wavefront parallelism) so the same scans and the same pins give the same bytes.
 - **Not tested**: byte-identical output across platforms or library versions. The tests check dimensions, pixels, sizes and the HEIC structure, and that one machine encodes one scan to the same bytes twice.
 

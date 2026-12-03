@@ -2,10 +2,12 @@
 
 ``SCANS`` holds one scan per position, named ``<position>.<png|jpg|jpeg|tif|tiff>``.
 Each is turned upright by its EXIF orientation, converted to sRGB by its ICC
-profile, centre-cropped to the manifest's ``aspectRatio``, scaled down (never
-up) with a Lanczos filter, and encoded as 8-bit 4:2:0 HEIC with no alpha and no
-metadata. The encoder is pillow-heif, pinned (docs/adr/0015). It runs single-
-threaded, so the same scans and the same pins give the same bytes.
+profile (16-bit gray scaled to 8 bits first), flattened onto white where it is
+transparent, centre-cropped to the manifest's ``aspectRatio``, scaled down
+(never up) with a Lanczos filter, and encoded as 8-bit 4:2:0 HEIC with no alpha
+and no metadata. 32-bit integer and floating-point scans are refused. The
+encoder is pillow-heif, pinned (docs/adr/0015). It runs single-threaded, so the
+same scans and the same pins give the same bytes.
 
 The images are made in a staging copy of the pack beside it and swapped in only
 when every DATA-2 budget holds, so a failed build leaves the pack as it was.
@@ -15,6 +17,7 @@ Nothing is downloaded: scans are local files.
 from __future__ import annotations
 
 import io
+import math
 import shutil
 import tempfile
 from pathlib import Path
@@ -43,6 +46,8 @@ SCAN_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".tif", ".tiff"})
 # x265 without its thread pool, frame threads or wavefront parallelism: the
 # encode is then one deterministic pass.
 _X265_SINGLE_THREADED = {"x265:pools": "none", "x265:frame-threads": "1", "x265:wpp": "0"}
+# The background a transparent pixel is flattened onto: white, as card stock.
+PAPER = (255, 255, 255)
 _SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
 # The Pillow mode an ICC profile's colour space describes.
 _PROFILE_MODES = {"RGB": "RGB", "GRAY": "L", "CMYK": "CMYK"}
@@ -72,6 +77,10 @@ class ScanTooSmallError(BuildError):
     """A scan, cropped to the aspect ratio, is smaller than the image it must make."""
 
 
+class SwapError(BuildError):
+    """Moving the built images into the pack failed; the old images were put back."""
+
+
 class OverBudgetError(BuildError):
     """The built images break a DATA-2 budget; the pack was not changed."""
 
@@ -84,7 +93,8 @@ class OverBudgetError(BuildError):
 
 def _size_for(aspect_ratio: tuple[int, int], box: tuple[int, int]) -> tuple[int, int]:
     """The smallest exact multiple of ``aspect_ratio`` that fills ``box`` along its binding side."""
-    (width, height), (box_width, box_height) = aspect_ratio, box
+    divisor = math.gcd(*aspect_ratio)
+    (width, height), (box_width, box_height) = (aspect_ratio[0] // divisor, aspect_ratio[1] // divisor), box
     # Height binds when the image is relatively narrower than the box. -(-a // b) rounds a / b up.
     height_binds = box_width * height >= box_height * width
     scale = -(-box_height // height) if height_binds else -(-box_width // width)
@@ -135,9 +145,21 @@ def find_scans(scans: Path) -> dict[str, Path]:
     return {position: found[position] for position in ALL}
 
 
-def _to_srgb(image: Image.Image) -> Image.Image:
-    """``image`` as 8-bit RGB in sRGB: its ICC profile applied, its alpha and palette dropped."""
-    icc = image.info.get("icc_profile")
+def _eight_bit(image: Image.Image) -> Image.Image:
+    """``image`` with 16-bit gray scaled to 8 bits (65 535 to 255), not clipped at 255.
+
+    32-bit integer and floating-point images have no defined range, so they are refused.
+    """
+    if image.mode.startswith("I;16"):
+        return image.convert("I").point(lambda value: value / 257 + 0.5).convert("L")
+    if image.mode in {"I", "F"}:
+        message = f"its {image.mode} pixels (32-bit) have no defined range: export it as 8- or 16-bit"
+        raise ValueError(message)
+    return image
+
+
+def _to_srgb(image: Image.Image, icc: object) -> Image.Image:
+    """``image`` as 8-bit RGB in sRGB, with the ICC profile ``icc`` applied and any alpha dropped."""
     if not isinstance(icc, bytes) or not icc:
         return image.convert("RGB")
     source = ImageCms.ImageCmsProfile(io.BytesIO(icc))
@@ -153,13 +175,25 @@ def _one_line(error: BaseException) -> str:
     return " ".join(str(error).split()) or type(error).__name__
 
 
+def _flatten(colour: Image.Image, upright: Image.Image) -> Image.Image:
+    """``colour`` over white paper, through ``upright``'s alpha, if it has any.
+
+    A transparent pixel's stored RGB is arbitrary, so it is replaced by white, the colour of card stock.
+    """
+    if not upright.has_transparency_data:
+        return colour
+    alpha = upright.convert("RGBA").getchannel("A")
+    return Image.composite(colour, Image.new("RGB", colour.size, PAPER), alpha)
+
+
 def _open(scan: Path, position: str) -> Image.Image:
-    """The scan, decoded, upright and in sRGB."""
+    """The scan, decoded, upright, in 8-bit sRGB, and flattened onto white."""
     try:
         with Image.open(scan) as opened:
             opened.load()
-            upright = ImageOps.exif_transpose(opened)
-            return _to_srgb(upright)
+            icc = opened.info.get("icc_profile")
+            upright = _eight_bit(ImageOps.exif_transpose(opened))
+            return _flatten(_to_srgb(upright, icc), upright)
     except (OSError, ValueError, Image.DecompressionBombError, ImageCms.PyCMSError) as error:
         message = f"{position}: {scan.name} cannot be read as an image: {_one_line(error)}"
         raise UnreadableScanError(message) from error
@@ -215,11 +249,34 @@ def _make_images(scans: dict[str, Path], staging: Path, aspect_ratio: tuple[int,
             encode(prepare(scan, position, size), staging / folder / f"{position}{budget.IMAGE_SUFFIX}")
 
 
-def _swap_in(staging: Path, pack: Path) -> None:
-    for folder in (budget.CARDS_DIR, budget.THUMBS_DIR):
-        if (pack / folder).exists():
-            (pack / folder).rename(staging / f"replaced-{folder}")
-        (staging / folder).rename(pack / folder)
+def _rename(source: Path, target: Path) -> object:
+    return source.rename(target)
+
+
+def swap_in(staging: Path, pack: Path, rename: Callable[[Path, Path], object] = _rename) -> None:
+    """Move the staged ``cards/`` and ``thumbs/`` into ``pack``, keeping the old ones in ``staging``.
+
+    If any move fails, the moves already made are undone, so the pack keeps its
+    old images, and a ``SwapError`` is raised. ``rename`` is the seam the tests
+    use to make a move fail.
+    """
+    replaced: list[tuple[Path, Path]] = []
+    placed: list[Path] = []
+    try:
+        for folder in (budget.CARDS_DIR, budget.THUMBS_DIR):
+            target = pack / folder
+            if target.exists():
+                rename(target, staging / f"replaced-{folder}")
+                replaced.append((staging / f"replaced-{folder}", target))
+            rename(staging / folder, target)
+            placed.append(target)
+    except OSError as error:
+        for target in placed:
+            rename(target, staging / target.name)
+        for backup, target in replaced:
+            rename(backup, target)
+        message = f"{pack}: the new images could not be moved in, and the old ones were put back: {_one_line(error)}"
+        raise SwapError(message) from error
 
 
 def build_pack(scans: Path, pack: Path, limits: budget.Budget = budget.DATA_2) -> budget.BudgetReport:
@@ -238,7 +295,7 @@ def build_pack(scans: Path, pack: Path, limits: budget.Budget = budget.DATA_2) -
         problems = budget.problems(report, limits)
         if problems:
             raise OverBudgetError(report, problems)
-        _swap_in(staging, pack)
+        swap_in(staging, pack)
     finally:
         shutil.rmtree(staging)
     return report

@@ -19,12 +19,13 @@ when one breaks or a build fails, and 2 on a usage error.
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from deck_tool import budget, build, validate
+from deck_tool import budget, validate
 from deck_tool.schema import SchemaUnusableError
 
 if TYPE_CHECKING:
@@ -63,13 +64,22 @@ def _parser() -> argparse.ArgumentParser:
 
 def discover(root: Path) -> list[Pack]:
     """Every real pack, with the real base text, then every valid fixture pack."""
-    real = [(manifest.parent, root / DECKS_BASE_TEXT) for manifest in sorted((root / DECKS).glob("*/deck.json"))]
+    real = [
+        (manifest.parent, root / DECKS_BASE_TEXT)
+        for manifest in sorted((root / DECKS).glob("*/deck.json"))
+        if not _hidden(manifest.parent)
+    ]
     fixtures = [
         (manifest.parent, root / FIXTURE_BASE_TEXT)
         for manifest in sorted((root / FIXTURE_DECKS).glob("*/deck.json"))
-        if not manifest.parent.name.startswith(INVALID_PREFIX)
+        if not manifest.parent.name.startswith(INVALID_PREFIX) and not _hidden(manifest.parent)
     ]
     return real + fixtures
+
+
+def _hidden(directory: Path) -> bool:
+    """A dot-directory, such as the staging copy ``.<pack>.build-*`` a killed build leaves behind."""
+    return directory.name.startswith(".")
 
 
 def strays(root: Path) -> list[Path]:
@@ -77,7 +87,9 @@ def strays(root: Path) -> list[Path]:
     decks = root / DECKS
     if not decks.is_dir():
         return []
-    return sorted(path for path in decks.iterdir() if path.is_dir() and not (path / "deck.json").is_file())
+    return sorted(
+        path for path in decks.iterdir() if path.is_dir() and not _hidden(path) and not (path / "deck.json").is_file()
+    )
 
 
 def _all_packs(root: Path) -> list[Pack] | None:
@@ -121,32 +133,12 @@ def _budget(packs: list[Path], *, as_json: bool) -> int:
     return VIOLATIONS if failed else CLEAN
 
 
-def _build(parser: argparse.ArgumentParser, scans: Path, pack: Path, *, as_json: bool) -> int:
-    if not scans.is_dir():
-        parser.error(f"{scans} is not a directory of scans")
-    if not (pack / "deck.json").is_file():
-        parser.error(f"{pack} is not a deck pack: it has no deck.json")
-    try:
-        report = build.build_pack(scans, pack)
-    except build.OverBudgetError as error:
-        _print_report(pack, error.report, as_json=as_json)
-        for problem in error.problems:
-            print(f"scripts/deck: {problem}; {pack} was not changed", file=sys.stderr)
-        return VIOLATIONS
-    except build.BuildError as error:
-        print(f"scripts/deck: {error}", file=sys.stderr)
-        return VIOLATIONS
-    _print_report(pack, report, as_json=as_json)
-    return CLEAN
-
-
-def _print_report(pack: Path, report: budget.BudgetReport, *, as_json: bool) -> None:
-    """The size report of one built pack: three lines, or one JSON document."""
-    if as_json:
-        print(json.dumps({"pack": pack.name, **budget.as_json(report)}, indent=2))
-        return
-    for line in budget.render(report):
-        print(line)
+def _build(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+    # Imported here, by name, because only build needs Pillow and pillow-heif:
+    # validate and budget, and the hooks that run them, work without either.
+    command = importlib.import_module("deck_tool.build_command")
+    code: int = command.run(parser, args.scans, args.pack, as_json=args.as_json)
+    return code
 
 
 def _packs(parser: argparse.ArgumentParser, args: argparse.Namespace, root: Path) -> list[Pack] | None:
@@ -169,7 +161,7 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
     if args.command == "build":
-        return _build(parser, args.scans, args.pack, as_json=args.as_json)
+        return _build(parser, args)
     found = _packs(parser, args, root)
     if found is None:
         return VIOLATIONS

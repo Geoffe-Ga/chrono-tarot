@@ -7,9 +7,10 @@ with plain numbers and files of exact lengths, not with encoded images.
 from __future__ import annotations
 
 import json
+import shutil
 from typing import TYPE_CHECKING
 
-from deck_tool import budget
+from deck_tool import budget, cli
 from deck_tool.positions import ALL
 from deck_tool.tests.support import VALID_PACK, copy_pack, expect, make_root, run
 
@@ -120,8 +121,14 @@ def test_the_report_has_the_three_line_shape_of_the_issue() -> None:
     )
 
 
+def test_the_summary_says_over_when_any_budget_is_broken() -> None:
+    """The third line is the pack's verdict: a card average over the budget makes it OVER, too."""
+    lines = budget.render(report(card=CARD_AVERAGE + 1))
+    expect(lines[2].endswith("budget  OVER"), f"got {lines[2]}")
+
+
 def test_the_deck_line_says_over_when_the_deck_is_over() -> None:
-    """The verdict on the third line is the deck total's."""
+    """The deck total alone over its budget makes the verdict OVER."""
     lines = budget.render(report(deck=DECK_TOTAL + 1))
     expect(lines[2].endswith("budget  OVER"), f"got {lines[2]}")
 
@@ -192,3 +199,13 @@ def test_the_repository_packs_are_within_the_budget() -> None:
     """What the deck-budget hook runs: every committed pack."""
     code, lines, err = run("budget", "--all")
     expect(code == OK, f"exit {code}: {lines} {err}")
+
+
+def test_discovery_skips_hidden_directories_such_as_a_killed_build(tmp_path: Path) -> None:
+    """A staging copy left by a killed build, ``Decks/.<name>.build-*``, holds a deck.json but is no pack."""
+    root = make_root(tmp_path)
+    real = copy_pack(VALID_PACK, root / "Decks")
+    staging = root / "Decks" / f".{real.name}.build-abc123"
+    shutil.copytree(real, staging)
+    expect([pack for pack, _ in cli.discover(root)] == [real], f"found {cli.discover(root)}")
+    expect(cli.strays(root) == [], f"strays {cli.strays(root)}")

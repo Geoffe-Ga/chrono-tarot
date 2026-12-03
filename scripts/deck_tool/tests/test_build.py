@@ -12,6 +12,8 @@ import functools
 import json
 import re
 import shutil
+import subprocess
+import sys
 from typing import TYPE_CHECKING
 
 import pillow_heif
@@ -35,9 +37,10 @@ SCAN = (440, 760)  # 11:19, larger than the card.
 OK, FAILED, USAGE_ERROR = 0, 1, 2
 RED, GREEN, BLUE = (255, 0, 0), (0, 255, 0), (0, 0, 255)
 FAINT, STRONG = 60, 200
+SIXTEEN_BIT_GRAY, GRAY_TOLERANCE = 30_000, 2
 EIGHT_BIT, CHROMA_420 = 8, 420
-# mypy, deck-validate and deck-budget each install the image libraries.
-HOOKS_WITH_PILLOW = 3
+# Only mypy installs the image libraries: validate and budget never import them.
+HOOKS_WITH_PILLOW = 1
 
 
 def gradient(size: tuple[int, int]) -> Image.Image:
@@ -93,6 +96,8 @@ def test_the_sizes_derive_from_the_largest_display_and_the_aspect_ratio() -> Non
     """11:19 gives the recorded sizes; another ratio gives its own exact multiple."""
     expect(build.card_size((11, 19)) == CARD, f"card {build.card_size((11, 19))}")
     expect(build.thumb_size((11, 19)) == THUMB, f"thumbnail {build.thumb_size((11, 19))}")
+    expect(build.card_size((22, 38)) == CARD, f"22:38 is 11:19: {build.card_size((22, 38))}")
+    expect(build.thumb_size((22, 38)) == THUMB, f"22:38 is 11:19: {build.thumb_size((22, 38))}")
     wide = build.card_size((19, 11))  # Width-bound on a 422 x 514 display: 19 x 23 = 437 covers 422.
     expect(wide == (437, 253), f"a 19:11 card is {wide}")
 
@@ -182,13 +187,60 @@ def test_colour_is_converted_to_srgb(tmp_path: Path) -> None:
     )
 
 
-def test_a_scan_with_alpha_has_its_alpha_dropped(tmp_path: Path) -> None:
-    """The output never has an alpha plane, whatever the scan has."""
+def test_a_transparent_scan_is_flattened_onto_white(tmp_path: Path) -> None:
+    """Transparent pixels become white paper, whatever RGB they store; opaque ones keep their colour."""
     scan = tmp_path / "major.04.png"
-    Image.new("RGBA", SCAN, (*GREEN, 0)).save(scan)
+    image = Image.new("RGBA", SCAN, (*GREEN, 0))
+    image.paste((*BLUE, 255), (SCAN[0] // 2, 0, SCAN[0], SCAN[1]))
+    image.save(scan)
     output = tmp_path / "major.04.heic"
     build.encode(build.prepare(scan, "major.04", CARD), output)
     expect(not pillow_heif.open_heif(output).has_alpha, "an alpha plane in the output")
+    left = pixel(decoded(output), (CARD[0] // 4, CARD[1] // 2))
+    right = pixel(decoded(output), (CARD[0] * 3 // 4, CARD[1] // 2))
+    expect(min(left) > STRONG, f"a transparent pixel came out {left}, not white")
+    expect(right[0] < FAINT and right[2] > STRONG, f"an opaque blue pixel came out {right}")
+
+
+def test_an_upright_scan_is_made_from_its_exif_orientation(tmp_path: Path) -> None:
+    """Orientation 6 (rotate 90 degrees clockwise to view): the stored left edge becomes the top."""
+    stored = Image.new("RGB", (SCAN[1], SCAN[0]), BLUE)  # Landscape as stored.
+    stored.paste(RED, (0, 0, SCAN[1] // 2, SCAN[0]))  # Left half red, so the top half once upright.
+    exif = Image.Exif()
+    exif[0x0112] = 6  # Orientation
+    scan = tmp_path / "major.07.png"
+    stored.save(scan, exif=exif)
+    output = tmp_path / "major.07.heic"
+    build.encode(build.prepare(scan, "major.07", CARD), output)
+    image = decoded(output)
+    top = pixel(image, (CARD[0] * 3 // 4, CARD[1] // 8))
+    bottom = pixel(image, (CARD[0] // 4, CARD[1] * 7 // 8))
+    expect(top[0] > STRONG and top[2] < FAINT, f"the top is {top}, not red")
+    expect(bottom[2] > STRONG and bottom[0] < FAINT, f"the bottom is {bottom}, not blue")
+
+
+def test_a_16_bit_gray_scan_is_scaled_to_8_bits_not_clipped(tmp_path: Path) -> None:
+    """16-bit gray PNG and TIFF, with and without an ICC profile: 30 000 of 65 535 is 117 of 255, not white."""
+    srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    for suffix in (".png", ".tif"):
+        for icc in (None, srgb):
+            scan = tmp_path / f"cups.0{len(suffix)}{'-icc' if icc else ''}{suffix}"
+            Image.new("I;16", SCAN, SIXTEEN_BIT_GRAY).save(scan, icc_profile=icc)
+            output = tmp_path / f"{scan.name}.heic"
+            build.encode(build.prepare(scan, "cups.05", CARD), output)
+            value = pixel(decoded(output), (CARD[0] // 2, CARD[1] // 2))
+            expected = round(SIXTEEN_BIT_GRAY / 257)
+            close = all(abs(channel - expected) <= GRAY_TOLERANCE for channel in value)
+            expect(close, f"{scan.name}: {value}, expected about {expected}")
+
+
+def test_32_bit_integer_and_floating_point_scans_are_rejected(tmp_path: Path) -> None:
+    """Their range is not defined, so they cannot be scaled faithfully."""
+    for mode in ("I", "F"):
+        scan = tmp_path / f"cups.06-{mode}.tif"
+        Image.new(mode, SCAN, SIXTEEN_BIT_GRAY).save(scan)
+        error = failure(build.UnreadableScanError, functools.partial(build.prepare, scan, "cups.06", CARD))
+        expect(str(error).startswith("cups.06: ") and "8- or 16-bit" in str(error), f"{mode}: message {error}")
 
 
 def test_the_same_scan_encodes_to_the_same_bytes(tmp_path: Path) -> None:
@@ -326,3 +378,39 @@ def test_the_tool_pins_pillow_and_pillow_heif_where_mypy_and_the_hooks_see_them(
         hooked = re.findall(rf'"{package}==([\d.]+)"', config)
         expect(len(pin) == 1, f"requirements-dev.txt pins {package} {pin}")
         expect(hooked == pin * HOOKS_WITH_PILLOW, f"the hooks pin {package} {hooked}, requirements-dev.txt {pin}")
+
+
+def test_a_failed_swap_puts_the_old_images_back(tmp_path: Path) -> None:
+    """If moving the new thumbnails in fails, the old cards and thumbnails are restored and the error is typed."""
+    pack, staging = tmp_path / "pack", tmp_path / "staging"
+    for root, label in ((pack, b"old"), (staging, b"new")):
+        for folder in ("cards", "thumbs"):
+            (root / folder).mkdir(parents=True)
+            (root / folder / "major.00.heic").write_bytes(label)
+
+    def rename(source: Path, target: Path) -> object:
+        if source == staging / "thumbs":
+            message = "injected failure"
+            raise OSError(message)
+        return source.rename(target)
+
+    error = failure(build.BuildError, functools.partial(build.swap_in, staging, pack, rename=rename))
+    expect("injected failure" in str(error), f"message {error}")
+    for folder in ("cards", "thumbs"):
+        content = (pack / folder / "major.00.heic").read_bytes()
+        expect(content == b"old", f"{folder} holds {content!r} after a failed swap")
+
+
+def test_validate_and_budget_never_import_the_image_libraries() -> None:
+    """The deck-validate and deck-budget hooks install neither Pillow nor pillow-heif."""
+    program = (
+        "import sys\n"
+        f"sys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
+        "from deck_tool import cli\n"
+        "codes = [cli.main(['validate', '--all']), cli.main(['budget', '--all'])]\n"
+        "loaded = sorted({name.split('.')[0] for name in sys.modules} & {'PIL', 'pillow_heif'})\n"
+        "print('RESULT', codes, loaded, file=sys.stderr)\n"
+    )
+    result = subprocess.run([sys.executable, "-c", program], capture_output=True, text=True, check=False, cwd=ROOT)
+    verdict = [line for line in result.stderr.splitlines() if line.startswith("RESULT")]
+    expect(verdict == ["RESULT [0, 0] []"], f"got {verdict}: {result.stderr[-500:]}")

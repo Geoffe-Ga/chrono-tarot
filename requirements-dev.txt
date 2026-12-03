@@ -9,8 +9,7 @@ pytest==9.2.0
 jsonschema==4.26.0
 # Encode deck images as HEIC for scripts/deck build (docs/adr/0015). The wheels
 # bundle libheif and x265, which run on the developer's machine and in CI and
-# never ship in the app. The mypy, deck-validate and deck-budget hooks in
-# .pre-commit-config.yaml pin the same versions, and scripts/deck_tool/tests
-# checks that the pins agree.
+# never ship in the app. The mypy hook in .pre-commit-config.yaml pins the
+# same versions, and scripts/deck_tool/tests checks that the pins agree.
 pillow==13.0.0
 pillow-heif==1.8.1

@@ -109,8 +109,11 @@ def _line(name: str, sizes: Sizes) -> str:
 
 
 def render(report: BudgetReport, budget: Budget = DATA_2) -> list[str]:
-    """The three-line report: cards, thumbnails, then the deck against its budget."""
-    verdict = "OVER" if report.deck > budget.deck_total else "OK"
+    """The three-line report: cards, thumbnails, then the deck against its budget and the pack's verdict.
+
+    The verdict is OVER when any budget breaks, not only the deck's.
+    """
+    verdict = "OVER" if problems(report, budget) else "OK"
     deck = f"{'deck':<6}{report.deck / MEGABYTE:>6.2f} MB / {budget.deck_total / MEGABYTE:.2f} MB budget  {verdict}"
     return [_line("cards", report.cards), _line("thumbs", report.thumbs), deck]
 

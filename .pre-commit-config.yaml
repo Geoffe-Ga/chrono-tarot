@@ -165,10 +165,10 @@ repos:
           Checks every pack under Decks/ and every fixture pack not named
           invalid-*, as a whole: an added or deleted image matters as much as
           deck.json. Fails if it finds no pack, so it cannot pass by checking
-          nothing. The pins match requirements-dev.txt.
+          nothing. The jsonschema pin matches requirements-dev.txt.
         entry: scripts/deck validate --all
         language: python
-        additional_dependencies: ["jsonschema==4.26.0", "pillow==13.0.0", "pillow-heif==1.8.1"]
+        additional_dependencies: ["jsonschema==4.26.0"]
         files: ^(Decks/|schemas/deck\.schema\.json$|scripts/deck|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/)
         pass_filenames: false
       - id: deck-budget
@@ -177,10 +177,11 @@ repos:
           Measures every pack the deck-validate hook checks against docs/SPEC.md
           DATA-2: card images average at most 60 KB, thumbnails at most 6 KB, a
           whole pack at most 5.2 MB, in decimal bytes. Fails if it finds no pack.
-          The pins match requirements-dev.txt.
+          It measures file sizes and decodes no image, so it needs no image
+          library. The jsonschema pin matches requirements-dev.txt.
         entry: scripts/deck budget --all
         language: python
-        additional_dependencies: ["jsonschema==4.26.0", "pillow==13.0.0", "pillow-heif==1.8.1"]
+        additional_dependencies: ["jsonschema==4.26.0"]
         files: ^(Decks/|scripts/deck|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/decks/)
         pass_filenames: false
       - id: no-suppressions
