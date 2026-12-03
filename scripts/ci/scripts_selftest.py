@@ -48,6 +48,22 @@ WATCH_26 = {
     "platform": "watchOS",
     "isAvailable": True,
 }
+# Newer watchOS 26 runtimes the macos-26 image also ships. The leg must not
+# drift onto them: watchOS 26 is pinned to 26.2 (23S303) in versions.env.
+WATCH_26_4 = {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.watchOS-26-4",
+    "version": "26.4",
+    "buildversion": "23T240b",
+    "platform": "watchOS",
+    "isAvailable": True,
+}
+WATCH_26_5 = {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.watchOS-26-5",
+    "version": "26.5",
+    "buildversion": "23T570",
+    "platform": "watchOS",
+    "isAvailable": True,
+}
 WATCH_27_0 = {
     "identifier": "com.apple.CoreSimulator.SimRuntime.watchOS-27-0",
     "version": "27.0",
@@ -502,7 +518,7 @@ CASES = [
         ["scripts/test-watch.sh", "26"],
         expect(
             status="nonzero",
-            contains=("no watchOS 26 simulator runtime", "Install a watchOS 26 runtime"),
+            contains=("watchOS 26.2 (23S303)", "is not installed", "-downloadPlatform watchOS -buildVersion 26.2"),
             tests=0,
         ),
         runtimes=[WATCH_27_2],
@@ -646,6 +662,23 @@ CASES = [
         xctestruns=[XCTESTRUN],
     ),
     Case(
+        "watchOS 26 tests run on the pinned 26.2 (23S303), not the newest watchOS 26",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(
+            expect(status="zero", tests=1),
+            created_on("ChronoTarot Watch 26", SERIES_11["identifier"], WATCH_26),
+        ),
+        runtimes=[WATCH_26_5, WATCH_26, WATCH_26_4],
+        xctestruns=[XCTESTRUN],
+    ),
+    Case(
+        "watchOS 26 fails, and never falls back, when the pinned build is not installed",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        expect(status="nonzero", contains=("watchOS 26.2 (23S303)", "is not installed"), tests=0),
+        runtimes=[WATCH_26_5, WATCH_26_4],
+        xctestruns=[XCTESTRUN],
+    ),
+    Case(
         "testing without building fails when there are no built products",
         ["scripts/test-watch.sh", "26", "--without-building"],
         expect(status="nonzero", contains=("no .xctestrun file", "build-for-testing"), tests=0),
@@ -661,7 +694,7 @@ CASES = [
     Case(
         "testing without building fails when no watchOS 26 runtime is installed",
         ["scripts/test-watch.sh", "26", "--without-building"],
-        expect(status="nonzero", contains=("no watchOS 26 simulator runtime",), tests=0),
+        expect(status="nonzero", contains=("watchOS 26.2 (23S303)", "is not installed"), tests=0),
         runtimes=[WATCH_27_2],
         xctestruns=[XCTESTRUN],
     ),

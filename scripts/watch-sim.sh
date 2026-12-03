@@ -4,7 +4,7 @@
 #
 # Usage: scripts/watch-sim.sh [--os 26|27] <step>...
 #   --os     the watchOS major version to run on (default 26)
-#   device   find or create the simulator "ChronoTarot Watch <os>" (newest watchOS <os> runtime)
+#   device   find or create the simulator "ChronoTarot Watch <os>" (pinned 26.2, or newest 27)
 #   build    build the "ChronoTarot Watch App" scheme for that simulator
 #   launch   boot it, install the app, launch it, and save a screenshot
 #   test     boot it, then run the scheme's UI tests on it
@@ -50,6 +50,10 @@ readonly PRODUCT="${PRODUCTS}/Debug-watchsimulator/${SCHEME}.app"
 readonly MIN_FREE_MB="${WATCH_SIM_MIN_FREE_MB:-4096}"
 readonly MIN_RAM_MB="${WATCH_SIM_MIN_RAM_MB:-3072}"
 
+# The pinned watchOS 26 runtime: WATCHOS_26_RUNTIME_VERSION and _BUILD.
+# shellcheck source=scripts/tools/versions.env
+source "${ROOT}/scripts/tools/versions.env"
+
 die() {
   echo "watch-sim.sh: $*" >&2
   exit 1
@@ -82,7 +86,7 @@ select_os() {
 # How to get a runtime this script did not find.
 install_hint() {
   if [[ ${WATCH_OS} == "26" ]]; then
-    echo "Install a watchOS 26 runtime: in Xcode's Settings > Components, or with 'xcodebuild -downloadPlatform watchOS -buildVersion 26.2'"
+    echo "Install it with 'xcodebuild -downloadPlatform watchOS -buildVersion ${WATCHOS_26_RUNTIME_VERSION}'"
   else
     echo "Install the watchOS 27 runtime: it ships with Xcode 27, so select Xcode 27 (xcode-select -s, or DEVELOPER_DIR), or run 'xcodebuild -downloadPlatform watchOS' with Xcode 27 selected"
   fi
@@ -120,22 +124,30 @@ require_resources() {
   ((ram >= MIN_RAM_MB)) || die "not enough available memory to build; stop other builds and try again"
 }
 
-# The newest installed watchOS <os> runtime, as "<identifier> <version>".
+# The watchOS <os> runtime to use, as "<identifier> <version>": for watchOS 26
+# the build pinned in versions.env and no other, so a newer 26.x on the machine
+# never changes what is tested; for watchOS 27 the newest installed, the one
+# that ships with the pinned Xcode 27.
 runtime() {
-  local found
+  local found build=""
+  [[ ${WATCH_OS} == "26" ]] && build="${WATCHOS_26_RUNTIME_BUILD}"
   found="$(xcrun simctl list -j runtimes | python3 -c '
 import json, sys
-major = sys.argv[1]
+major, build = sys.argv[1], sys.argv[2]
 runtimes = [
     r for r in json.load(sys.stdin)["runtimes"]
     if r.get("platform") == "watchOS" and r.get("isAvailable") and r["version"].split(".")[0] == major
+    and (not build or r.get("buildversion") == build)
 ]
 runtimes.sort(key=lambda r: [int(part) for part in r["version"].split(".")])
 print(runtimes[-1]["identifier"] + " " + runtimes[-1]["version"] if runtimes else "")
-' "${WATCH_OS}")"
+' "${WATCH_OS}" "${build}")"
   if [[ -z ${found} ]]; then
     local hint
     hint="$(install_hint)"
+    if [[ -n ${build} ]]; then
+      die "watchOS ${WATCHOS_26_RUNTIME_VERSION} (${build}), the pinned watchOS 26 runtime, is not installed; no other runtime is used instead. ${hint}"
+    fi
     die "no watchOS ${WATCH_OS} simulator runtime is installed. ${hint}"
   fi
   echo "${found}"

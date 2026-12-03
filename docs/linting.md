@@ -132,10 +132,10 @@ The watchOS 26 and 27 legs are separate jobs, so one leg's failure never hides t
 
 ### The simulator runtimes
 
-`scripts/test-watch.sh` uses the newest installed runtime of the version it is given, on an "Apple Watch Series 11 (46mm)" for watchOS 26 and an "Apple Watch Series 12 (46mm)" for watchOS 27. A missing runtime or device type fails with the command that installs it; it never skips.
+`scripts/test-watch.sh` uses the pinned runtime for watchOS 26 and the newest installed one for watchOS 27, on an "Apple Watch Series 11 (46mm)" for watchOS 26 and an "Apple Watch Series 12 (46mm)" for watchOS 27. A missing runtime or device type fails with the command that installs it; it never skips.
 
 - **watchOS 27** ships with Xcode 27.
-- **watchOS 26** is preinstalled on CI's `macos-26` image, which has 26.2, 26.4 and 26.5; the newest, 26.5, is the one the tests run on. Nothing is downloaded in CI: a runtime downloaded onto the `xcode-27` image was ejected mid-test (#88), so the leg moved ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), superseding [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md)). On a Mac, install one in Xcode's Settings > Components, or with `xcodebuild -downloadPlatform watchOS -buildVersion 26.2`.
+- **watchOS 26** is pinned to 26.2 (23S303) in `scripts/tools/versions.env`. CI's `macos-26` image has it preinstalled, beside 26.4 and 26.5; `scripts/test-watch.sh 26` uses the pinned build only, and fails if it is missing rather than fall back to another 26.x. Nothing is downloaded in CI: a runtime downloaded onto the `xcode-27` image was ejected mid-test (#88), so the leg moved ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), superseding [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md)). On a Mac, install one in Xcode's Settings > Components, or with `xcodebuild -downloadPlatform watchOS -buildVersion 26.2`.
 
 ### Running fewer watchOS legs locally
 

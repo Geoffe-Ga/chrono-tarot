@@ -4,7 +4,7 @@
 | --- | --- |
 | **Status** | Accepted; the owner may reverse it |
 | **Date** | 2026-12-03 |
-| **Decided by** | The owner, who chose the `macos-26` image on 2026-12-03 (#88); the spike and the details are the implementer's |
+| **Decided by** | The owner, who chose the `macos-26` image on 2026-12-03 ([#88, decision comment](https://github.com/Geoffe-Ga/chrono-tarot/issues/88#issuecomment-7386524963)); the spike and the details are the implementer's |
 | **Supersedes** | [ADR-0011](0011-download-the-watchos-26-runtime-in-ci.md) |
 
 ## Context
@@ -20,9 +20,11 @@ The `macos-26` image has watchOS 26 simulators preinstalled and Xcode up to 26.6
 The watchOS 26 leg is two jobs:
 
 - **Build for testing (watchOS 26)** runs on `xcode-27` with Xcode 27.2 pinned through `DEVELOPER_DIR`, the same toolchain and SDK as the watchOS 27 leg. `scripts/watch-sim.sh build-for-testing` builds the app, its UI tests and the `.xctestrun` file for `generic/platform=watchOS Simulator`. The job packs the build products in a tar, which keeps the executable bits an artifact's zip would drop, and uploads it with a SHA-pinned `actions/upload-artifact`, kept for one day.
-- **Test (watchOS 26)** runs on `macos-26` with Xcode 26.6 pinned through `DEVELOPER_DIR`. It downloads and unpacks the tar and runs `scripts/test-watch.sh 26 --without-building`, which boots an "Apple Watch Series 11 (46mm)" on the newest installed watchOS 26 runtime and runs `xcodebuild test-without-building` against the one `.xctestrun` file.
+- **Test (watchOS 26)** runs on `macos-26` with Xcode 26.6 pinned through `DEVELOPER_DIR`. It downloads and unpacks the tar and runs `scripts/test-watch.sh 26 --without-building`, which boots an "Apple Watch Series 11 (46mm)" on watchOS 26.2 (23S303) and runs `xcodebuild test-without-building` against the one `.xctestrun` file.
 
-`scripts/install-watch-runtime.sh` and the runtime pins in `scripts/tools/versions.env` are removed. No job downloads or imports a simulator runtime; `scripts/ci/scripts_selftest.py` fails if one does.
+The watchOS 26 runtime stays pinned to 26.2 (23S303), the build ADR-0011 chose, through `WATCHOS_26_RUNTIME_VERSION` and `WATCHOS_26_RUNTIME_BUILD` in `scripts/tools/versions.env`. The `macos-26` image ships it preinstalled beside 26.4 and 26.5. `scripts/watch-sim.sh` uses that build and no other: if it is not installed, the leg fails with the command that installs it, and never falls back to another 26.x runtime. A new image that adds a newer 26.x therefore cannot change what is tested; one that drops 26.2 fails loudly.
+
+`scripts/install-watch-runtime.sh` is removed. No job downloads or imports a simulator runtime; `scripts/ci/scripts_selftest.py` fails if one does.
 
 The watchOS 27 leg is unchanged: one job on `xcode-27` that builds and tests.
 
@@ -37,8 +39,8 @@ The watchOS 27 leg is unchanged: one job on `xcode-27` that builds and tests.
 
 ## Consequences
 
-- `macos-26` runs the newest watchOS 26 runtime its image has, which today is 26.5, not 26.2. ADR-0011 pinned 26.2 (23S303), the build on the development Mac; CI and a local run may now use different 26.x builds. `scripts/test-watch.sh` prints the runtimes and Xcode first, so each log shows which one a result belongs to. A new image can move the runtime without a change here.
+- The tested runtime is 26.2 (23S303) in CI and on the development Mac alike. Left unpinned, `macos-26` would have run its newest 26.x, 26.5, and moved with every image update; the spike run 47141772258 did run on 26.5, before the pin. `scripts/test-watch.sh` prints the Xcode and the runtimes first, so each log shows which one a result belongs to. Moving to a newer 26.x means changing the two lines in `scripts/tools/versions.env`.
 - The check names changed. "Build and test (watchOS 26)" is gone; "Build for testing (watchOS 26)" and "Test (watchOS 26)" replace it, and "Build and test (watchOS 27)" is unchanged. No check name is required by branch protection today, so nothing has to be renamed there; if one is made required later, it must be the new names.
-- Xcode 26.6 running Xcode 27.2's test products is not something Apple documents. If a later Xcode 27 produces products Xcode 26 cannot run, the leg fails loudly, and the fallback is to build and test on `macos-26` with the 26 SDK, with the `#available` cost above, chosen by the owner in a new ADR.
+- Xcode 26.6 running Xcode 27.2's test products is not something Apple documents. The UI tests compile against Xcode 27.2's XCTest, but at run time they load Xcode 26.6's XCTest and XCUIAutomation from the `macos-26` image. A test that called an XCTest or XCUIAutomation API new in Xcode 27 would therefore fail loudly at launch with a missing symbol, not pass quietly; keep the UI tests to APIs Xcode 26 has. If a later Xcode 27 produces products Xcode 26 cannot run, the leg fails loudly, and the fallback is to build and test on `macos-26` with the 26 SDK, with the `#available` cost above, chosen by the owner in a new ADR.
 - When runner-images#14946 is fixed, this decision can be revisited; going back to one image would mean restoring a runtime download.
 - The leg needs two runners, and the test job waits for the build. The hand-off artifact is kept for one day.

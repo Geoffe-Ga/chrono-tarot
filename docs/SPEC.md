@@ -506,7 +506,7 @@ Tests use a deterministic generator and assert exact outcomes. One test feeds th
 | Domain tests | `ubuntu-latest`, pinned Swift image | `swift test` for `TarotCore` |
 | Build and test (watchOS 27) | `xcode-27` (GitHub's macOS 27 image: Xcode 27.1 by default, watchOS 27 simulators), with Xcode 27.2 pinned through `DEVELOPER_DIR` | package tests; `xcodebuild test` on a watchOS 27 simulator ("Apple Watch Series 12 (46mm)"); `swiftlint analyze`; coverage thresholds |
 | Build for testing (watchOS 26) | `xcode-27`, Xcode 27.2 pinned | `xcodebuild build-for-testing` with the watchOS 27 SDK for any watchOS simulator; hands the test products to the next job ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md)) |
-| Test (watchOS 26) | `macos-26` (preinstalled watchOS 26 simulators), Xcode 26.6 pinned | `xcodebuild test-without-building` on those products, on a watchOS 26 simulator ("Apple Watch Series 11 (46mm)", the image's newest 26.x runtime, 26.5 today) ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md)) |
+| Test (watchOS 26) | `macos-26` (preinstalled watchOS 26 simulators), Xcode 26.6 pinned | `xcodebuild test-without-building` on those products, on a watchOS 26 simulator ("Apple Watch Series 11 (46mm)", runtime 26.2 (23S303), preinstalled on the image and pinned in `scripts/tools/versions.env`; no fallback to another 26.x) ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md)) |
 | Archive guard | `xcode-27` | archives the container scheme unsigned and checks that the watch app is embedded and under the size budget |
 
 - **QE-11.** No job retries, sleeps, or continues on error.
