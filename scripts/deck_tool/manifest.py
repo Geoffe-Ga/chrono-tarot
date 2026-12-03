@@ -89,6 +89,7 @@ class Manifest:
     """What the rules of docs/SPEC.md 8.5 read from a decoded ``deck.json``."""
 
     product_id: str | None
+    aspect_ratio: tuple[int, int]
     accent: Color
     gradient: tuple[Color, ...]
     preview_cards: tuple[str, ...]
@@ -108,13 +109,13 @@ def decode_manifest(document: object) -> Manifest:
     top.value("id", as_str)
     top.value("name", as_str)
     product_id = _decode_access(top.object("access"))
-    _decode_aspect_ratio(top.value("aspectRatio", as_ints))
+    aspect_ratio = _decode_aspect_ratio(top.value("aspectRatio", as_ints))
     accent, gradient = _decode_theme(top.object("theme"))
     _decode_groups(top.object("groups"))
     previews = tuple(position(card) for card in preview_cards)
     provenance = _decode_provenance(top.object("provenance"))
     cards = _decode_overrides(top.object("cards")) if top.contains("cards") else {}
-    return Manifest(product_id, accent, gradient, previews, provenance, cards)
+    return Manifest(product_id, aspect_ratio, accent, gradient, previews, provenance, cards)
 
 
 def decode_base_text(document: object) -> dict[str, BaseEntry]:
@@ -152,9 +153,12 @@ def _decode_access(access: StrictObject) -> str | None:
     raise DecodeError(Rule.UNKNOWN_ACCESS_KIND, kind)
 
 
-def _decode_aspect_ratio(values: tuple[int, ...]) -> None:
+def _decode_aspect_ratio(values: tuple[int, ...]) -> tuple[int, int]:
+    """Width and height of the card art, both positive."""
     if len(values) != _ASPECT_LENGTH or any(value <= 0 for value in values):
         raise DecodeError(Rule.INVALID_ASPECT_RATIO, str(list(values)))
+    width, height = values
+    return width, height
 
 
 def _decode_theme(theme: StrictObject) -> tuple[Color, tuple[Color, ...]]:
