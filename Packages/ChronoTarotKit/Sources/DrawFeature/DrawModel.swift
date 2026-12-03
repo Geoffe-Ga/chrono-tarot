@@ -48,15 +48,26 @@ public final class DrawModel {
     revealed.map(Self.title)
   }
 
-  /// Loads the deck, if it has not loaded, so its name or its failure shows
-  /// before the first draw. The view calls it when it appears.
+  /// Whether a draw can be asked for: always, unless the deck failed to load
+  /// (FR-DRAW-8). While the deck is still loading a draw waits for it.
+  public var canDraw: Bool {
+    deckStatus != .failed
+  }
+
+  /// Loads the deck, if it has not loaded or failed, so its name or its
+  /// failure shows before the first draw. The view calls it when it appears.
   public func loadDeck() async {
     _ = await currentDeck()
   }
 
   /// Asks for a draw. A request while a draw is in progress is ignored
-  /// (FR-DRAW-7). The view answers it with `completeRequestedDraw()`.
+  /// (FR-DRAW-7), and so is one after the deck failed to load (FR-DRAW-8).
+  /// The view answers it with `completeRequestedDraw()`.
   public func requestDraw() {
+    guard canDraw else {
+      return
+    }
+
     isDrawing = true
   }
 
@@ -115,9 +126,16 @@ public final class DrawModel {
   @ObservationIgnored private var deck: ResolvedDeck?
 
   /// The deck, fetched the first time it is needed and kept.
+  ///
+  /// A fetch that failed is not repeated: neither a tap nor the view
+  /// reappearing reloads the deck behind the wearer's back. Trying again is
+  /// an explicit retry, which #31 adds.
   private func currentDeck() async -> ResolvedDeck? {
     if let deck {
       return deck
+    }
+    guard deckStatus != .failed else {
+      return nil
     }
 
     do {
