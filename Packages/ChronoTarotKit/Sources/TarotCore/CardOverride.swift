@@ -35,6 +35,18 @@ extension CardOverride {
     "title", "numeral", "order", "upright", "reversed", "uprightKeywords", "reversedKeywords", "summary",
   ]
 
+  /// No override: the card inherits everything.
+  static let inheritAll = Self(
+    title: .inherit,
+    numeral: .inherit,
+    order: .inherit,
+    upright: .inherit,
+    reversed: .inherit,
+    uprightKeywords: .inherit,
+    reversedKeywords: .inherit,
+    summary: .inherit,
+  )
+
   init(_ object: StrictObject, at position: CardPosition) throws {
     try object.rejectUnknownKeys(allowing: Self.keys)
     let order: FieldOverride<Int> = try object.field("order")

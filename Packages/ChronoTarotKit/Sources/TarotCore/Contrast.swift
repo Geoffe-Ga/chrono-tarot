@@ -1,0 +1,34 @@
+import Foundation
+
+/// WCAG 2 contrast between two theme colours, and the minimum a deck's
+/// accent must reach against its gradient (ADR-0014).
+public enum Contrast {
+  // MARK: Public
+
+  /// The accent must reach 3:1 against each gradient stop it sits on: the
+  /// WCAG 2 minimum for graphical objects and interface components (1.4.11).
+  public static let minimumAccentRatio = 3.0
+
+  /// The contrast ratio of two colours, from 1 (identical) to 21 (black and
+  /// white), whichever is lighter.
+  public static func ratio(_ first: ThemeColor, _ second: ThemeColor) -> Double {
+    let lighter = max(relativeLuminance(first), relativeLuminance(second))
+    let darker = min(relativeLuminance(first), relativeLuminance(second))
+    return (lighter + 0.05) / (darker + 0.05)
+  }
+
+  // MARK: Internal
+
+  /// A colour's WCAG 2 relative luminance, from 0 (black) to 1 (white).
+  static func relativeLuminance(_ color: ThemeColor) -> Double {
+    0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue)
+  }
+
+  // MARK: Private
+
+  /// An sRGB channel, decoded from its 8-bit value to linear light.
+  private static func linear(_ channel: UInt8) -> Double {
+    let value = Double(channel) / 255
+    return value <= 0.040_45 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+  }
+}

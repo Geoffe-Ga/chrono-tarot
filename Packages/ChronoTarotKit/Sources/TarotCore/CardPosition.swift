@@ -1,3 +1,5 @@
+// MARK: - CardPosition
+
 /// One of the 78 positions every deck has, such as `major.08` (docs/SPEC.md 8.1).
 ///
 /// A position names a slot, not the number printed on a card: `major.08` is
@@ -59,5 +61,16 @@ public struct CardPosition: Hashable, Sendable, CaseIterable, RawRepresentable {
   public var index: Int {
     let before = CardGroup.allCases.prefix { $0 != group }.reduce(0) { $0 + $1.numbers.count }
     return before + number - group.numbers.lowerBound
+  }
+}
+
+extension CardPosition {
+  /// The position a deck file names, or a typed error if it names none.
+  init(identifier: String) throws(DeckDecodingError) {
+    guard let position = Self(rawValue: identifier) else {
+      throw .unknownPosition(identifier)
+    }
+
+    self = position
   }
 }

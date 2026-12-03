@@ -11,6 +11,18 @@ enum Fixture {
     try Data(contentsOf: url(path))
   }
 
+  /// The regular files under a fixture directory, as paths relative to it:
+  /// the listing a deck pack is validated against.
+  static func files(in path: String) throws -> Set<String> {
+    let root = try url(path).path
+    let manager = FileManager.default
+    let entries = try #require(manager.enumerator(atPath: root)).compactMap { $0 as? String }
+    return Set(entries.filter { entry in
+      var isDirectory: ObjCBool = false
+      return manager.fileExists(atPath: "\(root)/\(entry)", isDirectory: &isDirectory) && !isDirectory.boolValue
+    })
+  }
+
   /// The location of a fixture file or directory, by its path under `Fixtures/`.
   static func url(_ path: String) throws -> URL {
     let resources = try #require(Bundle.module.resourceURL)

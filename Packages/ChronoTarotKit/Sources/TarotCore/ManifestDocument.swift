@@ -23,7 +23,7 @@ struct ManifestDocument: Decodable {
       aspectRatio: AspectRatio(object.value("aspectRatio")),
       theme: DeckTheme(object.object("theme")),
       groups: GroupNames(object.object("groups")),
-      previewCards: previewCards.map(Self.position),
+      previewCards: previewCards.map(CardPosition.init(identifier:)),
       provenance: DeckProvenance(object.object("provenance")),
       cards: object.contains("cards") ? Self.overrides(object.object("cards")) : [:],
     )
@@ -40,18 +40,10 @@ struct ManifestDocument: Decodable {
     "provenance", "cards",
   ]
 
-  private static func position(_ identifier: String) throws(DeckDecodingError) -> CardPosition {
-    guard let position = CardPosition(rawValue: identifier) else {
-      throw .unknownPosition(identifier)
-    }
-
-    return position
-  }
-
   private static func overrides(_ cards: StrictObject) throws -> [CardPosition: CardOverride] {
     var overrides: [CardPosition: CardOverride] = [:]
     for key in cards.keys {
-      let position = try position(key)
+      let position = try CardPosition(identifier: key)
       overrides[position] = try CardOverride(cards.object(key), at: position)
     }
     return overrides
