@@ -108,7 +108,9 @@ jobs:
                   continue
               with open(kind["bundlePath"] + "/Contents/Resources/profile.plist", "rb") as handle:
                   profile = plistlib.load(handle)
-              print(f'DISPLAY-PROBE {kind["name"]}: {profile["mainScreenWidth"]}x{profile["mainScreenHeight"]} @{profile["mainScreenScale"]}')
+              screen = {key: value for key, value in profile.items() if any(word in key.lower() for word in ("screen", "width", "height", "scale", "display", "resolution"))}
+              print(f'DISPLAY-PROBE {kind["name"]} {kind.get("identifier")}: {screen}')
+          print("DISPLAY-PROBE keys:", sorted(profile))
           PROBE
 
       - name: Install the watchOS 26 runtime
