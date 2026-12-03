@@ -31,6 +31,13 @@ if TYPE_CHECKING:
 PBXPROJ = Path(check.PROJECT_NAME) / "project.pbxproj"
 SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.SCHEME_NAME}.xcscheme"
 CONTAINER_SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.CONTAINER_SCHEME_NAME}.xcscheme"
+# One test target's TestableReference in the scheme, whole; and the same with
+# its `skipped` value split out. A BuildableReference's attributes hold no '>'.
+TESTABLE = (
+    r'<TestableReference[^>]*>\s*<BuildableReference[^>]*BlueprintName = "{name}"[^>]*>\s*'
+    r"</BuildableReference>\s*</TestableReference>\s*"
+)
+SKIPPABLE = r'(<TestableReference\s+skipped = )"NO"([^>]*>\s*<BuildableReference[^>]*BlueprintName = "{name}")'
 
 
 class SelfTestError(Exception):
@@ -222,6 +229,22 @@ CASES = [
         "the scheme is missing",
         delete(SCHEME),
         f"shared scheme '{check.SCHEME_NAME}.xcscheme' not found",
+    ),
+    # The package's unit tests run on each watchOS leg, not only on the Mac host (#73).
+    Case(
+        "the scheme does not test one of the package's test targets",
+        substitute(SCHEME, TESTABLE.format(name="TarotCoreTests"), ""),
+        f"the scheme '{check.SCHEME_NAME}' does not run TarotCoreTests",
+    ),
+    Case(
+        "the scheme skips one of the package's test targets",
+        substitute(SCHEME, SKIPPABLE.format(name="JournalTests"), r'\1"YES"\2'),
+        f"the scheme '{check.SCHEME_NAME}' does not run JournalTests",
+    ),
+    Case(
+        "the scheme does not test the UI tests",
+        substitute(SCHEME, TESTABLE.format(name="ChronoTarotUITests"), ""),
+        f"the scheme '{check.SCHEME_NAME}' does not run ChronoTarotUITests",
     ),
     # The container's scheme, which scripts/archive-guard.sh archives (#17).
     Case(

@@ -109,10 +109,28 @@ schemes:
         ChronoTarot Watch App: all
     run:
       config: Debug
+    # The UI tests and every ChronoTarotKit test target, so `xcodebuild test`
+    # runs the package's unit tests on each watchOS simulator leg and not only
+    # on the Mac host (ADR-0001, #73), and build-for-testing puts them in the
+    # .xctestrun file the watchOS 26 leg runs (ADR-0013).
+    # scripts/xcodeproj/check.py fails if a directory under
+    # Packages/ChronoTarotKit/Tests is missing here.
     test:
       config: Debug
       targets:
         - ChronoTarotUITests
+        - package: ChronoTarotKit/AppShellTests
+        - package: ChronoTarotKit/DeckLibraryTests
+        - package: ChronoTarotKit/DeckStoreTests
+        - package: ChronoTarotKit/DecksFeatureTests
+        - package: ChronoTarotKit/DesignSystemTests
+        - package: ChronoTarotKit/DrawFeatureTests
+        - package: ChronoTarotKit/DrawServiceTests
+        - package: ChronoTarotKit/JournalFeatureTests
+        - package: ChronoTarotKit/JournalTests
+        - package: ChronoTarotKit/ReferenceFeatureTests
+        - package: ChronoTarotKit/TarotCoreTests
+        - package: ChronoTarotKit/TestSupportTests
     profile:
       config: Release
     analyze:

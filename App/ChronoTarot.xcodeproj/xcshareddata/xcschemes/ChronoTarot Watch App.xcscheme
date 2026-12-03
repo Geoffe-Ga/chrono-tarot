@@ -51,6 +51,138 @@
                ReferencedContainer = "container:ChronoTarot.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "AppShellTests"
+               BuildableName = "AppShellTests"
+               BlueprintName = "AppShellTests"
+               ReferencedContainer = "container:../Packages/ChronoTarotKit">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "DeckLibraryTests"
+               BuildableName = "DeckLibraryTests"
+               BlueprintName = "DeckLibraryTests"
+               ReferencedContainer = "container:../Packages/ChronoTarotKit">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "DeckStoreTests"
+               BuildableName = "DeckStoreTests"
+               BlueprintName = "DeckStoreTests"
+               ReferencedContainer = "container:../Packages/ChronoTarotKit">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "DecksFeatureTests"
+               BuildableName = "DecksFeatureTests"
+               BlueprintName = "DecksFeatureTests"
+               ReferencedContainer = "container:../Packages/ChronoTarotKit">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "DesignSystemTests"
+               BuildableName = "DesignSystemTests"
+               BlueprintName = "DesignSystemTests"
+               ReferencedContainer = "container:../Packages/ChronoTarotKit">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "DrawFeatureTests"
+               BuildableName = "DrawFeatureTests"
+               BlueprintName = "DrawFeatureTests"
+               ReferencedContainer = "container:../Packages/ChronoTarotKit">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "DrawServiceTests"
+               BuildableName = "DrawServiceTests"
+               BlueprintName = "DrawServiceTests"
+               ReferencedContainer = "container:../Packages/ChronoTarotKit">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "JournalFeatureTests"
+               BuildableName = "JournalFeatureTests"
+               BlueprintName = "JournalFeatureTests"
+               ReferencedContainer = "container:../Packages/ChronoTarotKit">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "JournalTests"
+               BuildableName = "JournalTests"
+               BlueprintName = "JournalTests"
+               ReferencedContainer = "container:../Packages/ChronoTarotKit">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "ReferenceFeatureTests"
+               BuildableName = "ReferenceFeatureTests"
+               BlueprintName = "ReferenceFeatureTests"
+               ReferencedContainer = "container:../Packages/ChronoTarotKit">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "TarotCoreTests"
+               BuildableName = "TarotCoreTests"
+               BlueprintName = "TarotCoreTests"
+               ReferencedContainer = "container:../Packages/ChronoTarotKit">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "TestSupportTests"
+               BuildableName = "TestSupportTests"
+               BlueprintName = "TestSupportTests"
+               ReferencedContainer = "container:../Packages/ChronoTarotKit">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>

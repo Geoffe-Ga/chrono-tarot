@@ -24,6 +24,11 @@ What it checks (docs/SPEC.md sections 5, 9.1 and 13.5):
   (QE-3). Neither may set ``OTHER_SWIFT_FLAGS`` or the other settings that
   could undo them.
 * The shared watch scheme never names the container (REL-11).
+* The shared watch scheme's test action runs the UI tests and every test
+  target of ChronoTarotKit, none of them skipped, so ``xcodebuild test`` runs
+  the package's unit tests on each watchOS simulator leg, not only on the Mac
+  host (ADR-0001, #73). The package's test targets are the directories under
+  Packages/ChronoTarotKit/Tests.
 * A shared ``ChronoTarot`` scheme archives the container, and only archives it:
   it never builds the container for testing or running (REL-11). Xcode makes
   no scheme for a ``watchapp2-container`` on its own, and
@@ -65,6 +70,8 @@ WATCH_DEPLOYMENT_TARGET = "26.0"
 WATCH_CONTENT_PATH = "$(CONTENTS_FOLDER_PATH)/Watch"
 PRODUCTS_DIRECTORY_SPEC = "16"
 PACKAGE_PATH = "../Packages/ChronoTarotKit"
+PACKAGE_TESTS = ROOT / "Packages" / "ChronoTarotKit" / "Tests"
+UI_TESTS_NAME = "ChronoTarotUITests"
 PACKAGE_PRODUCT = "AppShell"
 MAX_OBJECT_VERSION = 77
 MAX_FILE_BYTES = 250 * 1024
@@ -561,6 +568,50 @@ def check_scheme(scheme: Path, targets: Targets) -> list[str]:
     return failures
 
 
+def testables(scheme: Path) -> set[str]:
+    """Return the BlueprintName of each test target the scheme's test action runs, the skipped ones left out.
+
+    Raises:
+        expat.ExpatError: the scheme is not well-formed XML.
+    """
+    found: set[str] = set()
+    # Whether the TestableReference being read is skipped; empty outside one.
+    current: list[bool] = []
+
+    def start(name: str, attributes: dict[str, str]) -> None:
+        if name == "TestableReference":
+            current.append(attributes.get("skipped") == "YES")
+        elif name == "BuildableReference" and current and not current[-1]:
+            found.add(attributes.get("BlueprintName", ""))
+
+    def end(name: str) -> None:
+        if name == "TestableReference":
+            current.pop()
+
+    parser = expat.ParserCreate()
+    parser.StartElementHandler = start
+    parser.EndElementHandler = end
+    with scheme.open("rb") as stream:
+        parser.ParseFile(stream)
+    return found
+
+
+def check_scheme_tests(scheme: Path, package_tests: Path) -> list[str]:
+    """The watch scheme's test action runs the UI tests and every one of the package's test targets."""
+    if not scheme.is_file():
+        return []  # check_scheme reports the missing scheme.
+    try:
+        tested = testables(scheme)
+    except expat.ExpatError:
+        return []  # check_scheme reports the malformed scheme.
+    wanted = [UI_TESTS_NAME, *sorted(path.name for path in package_tests.iterdir() if path.is_dir())]
+    return [
+        f"the scheme {SCHEME_NAME!r} does not run {name}; add it to the scheme's test targets in App/project.yml"
+        for name in wanted
+        if name not in tested
+    ]
+
+
 def build_action_entries(scheme: Path) -> list[tuple[dict[str, str], set[str | None]]]:
     """Return each BuildActionEntry's attributes and the BlueprintIdentifiers it references.
 
@@ -623,8 +674,12 @@ def check_sizes(project_dir: Path) -> list[str]:
     ]
 
 
-def check(app_dir: Path) -> list[str]:
-    """Run every check against the project in ``app_dir``; return the failures."""
+def check(app_dir: Path, package_tests: Path = PACKAGE_TESTS) -> list[str]:
+    """Run every check against the project in ``app_dir``; return the failures.
+
+    ``package_tests`` is the package's Tests directory, whose subdirectories are
+    the test targets the watch scheme must run.
+    """
     project_dir = app_dir / PROJECT_NAME
     pbxproj = project_dir / "project.pbxproj"
     identity = app_dir / IDENTITY_CONFIG
@@ -645,6 +700,7 @@ def check(app_dir: Path) -> list[str]:
         failures += check_container(project, targets)
         scheme = project_dir / "xcshareddata" / "xcschemes" / f"{SCHEME_NAME}.xcscheme"
         failures += check_scheme(scheme, targets)
+        failures += check_scheme_tests(scheme, package_tests)
         container_scheme = project_dir / "xcshareddata" / "xcschemes" / f"{CONTAINER_SCHEME_NAME}.xcscheme"
         failures += check_container_scheme(container_scheme, targets)
     return failures
@@ -662,7 +718,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {failure}", file=sys.stderr)
         return 1
     print(
-        "Xcode project check passed: three targets, an empty container, a watch scheme that never builds it, "
+        "Xcode project check passed: three targets, an empty container, a watch scheme that never builds it "
+        "and tests the UI tests and every package test target, "
         "a container scheme that only archives it, "
         "and the strict compiler settings set in the xcconfig files only.",
     )
