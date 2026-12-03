@@ -321,7 +321,8 @@ CASES = [
             "INFOPLIST_KEY_WKWatchOnly = YES;",
             "INFOPLIST_KEY_WKWatchOnly = YES;\n\t\t\t\tASSETCATALOG_WARNINGS = NO;",
         ),
-        "target 'ChronoTarot Watch App' (Debug) sets ASSETCATALOG_WARNINGS in the project file",
+        "target 'ChronoTarot Watch App' (Debug) sets ASSETCATALOG_WARNINGS in the project file; "
+        "it could undo the strict compiler settings, so it may not be set anywhere",
     ),
     Case(
         "Compiler.xcconfig inhibits all C warnings",
@@ -335,7 +336,18 @@ CASES = [
             "CURRENT_PROJECT_VERSION = 1;",
             "CURRENT_PROJECT_VERSION = 1;\n\t\t\t\tGCC_WARN_INHIBIT_ALL_WARNINGS = YES;",
         ),
-        "the project (Debug) sets GCC_WARN_INHIBIT_ALL_WARNINGS in the project file",
+        "the project (Debug) sets GCC_WARN_INHIBIT_ALL_WARNINGS in the project file; "
+        "it could undo the strict compiler settings, so it may not be set anywhere",
+    ),
+    # A strict setting in the project file is sent to the xcconfig that owns it (#77).
+    Case(
+        "the project sets the language mode in the project file",
+        replace(
+            PBXPROJ,
+            "CURRENT_PROJECT_VERSION = 1;",
+            "CURRENT_PROJECT_VERSION = 1;\n\t\t\t\tSWIFT_VERSION = 6;",
+        ),
+        f"the project (Debug) sets SWIFT_VERSION in the project file; it belongs in App/{check.COMPILER_CONFIG}",
     ),
     Case(
         "the watch app sets its language mode in the project file",
