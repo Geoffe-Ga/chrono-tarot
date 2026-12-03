@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 # scripts/ci/archive_guard.py use.
 CARD_AVERAGE = 60_000
 THUMB_AVERAGE = 6_000
-DECK_TOTAL = 5_000_000
+DECK_TOTAL = 5_200_000
 CARDS = len(ALL)
 OK, FAILED = 0, 1
 SMALL, LARGE, TINY = 1_000, 3_000, 100
@@ -44,7 +44,7 @@ def fill(pack: Path, card: int, thumb: int) -> None:
 
 
 def test_the_budgets_are_the_ones_data_2_states() -> None:
-    """60 KB average per card, 6 KB average per thumbnail, 5 MB per deck, in decimal bytes."""
+    """60 KB average per card, 6 KB average per thumbnail, 5.2 MB per deck, in decimal bytes."""
     expect(budget.DATA_2.card_average == CARD_AVERAGE, f"card average {budget.DATA_2.card_average}")
     expect(budget.DATA_2.thumb_average == THUMB_AVERAGE, f"thumbnail average {budget.DATA_2.thumb_average}")
     expect(budget.DATA_2.deck_total == DECK_TOTAL, f"deck total {budget.DATA_2.deck_total}")
@@ -73,12 +73,12 @@ def test_an_average_is_over_only_when_the_total_is() -> None:
     expect(budget.problems(mixed) == [], f"an average of exactly 60 000 passes: {budget.problems(mixed)}")
 
 
-def test_a_deck_at_exactly_five_megabytes_passes_and_one_byte_more_fails() -> None:
+def test_a_deck_at_exactly_5_2_megabytes_passes_and_one_byte_more_fails() -> None:
     """The deck total is the whole pack, compared exactly."""
-    expect(budget.problems(report(deck=DECK_TOTAL)) == [], "5 000 000 bytes is within the deck budget")
+    expect(budget.problems(report(deck=DECK_TOTAL)) == [], "5 200 000 bytes is within the deck budget")
     over = budget.problems(report(deck=DECK_TOTAL + 1))
     expect(len(over) == 1, f"one problem expected, got {over}")
-    expect(over[0].startswith("deck 5000001 bytes"), f"the message names the deck: {over}")
+    expect(over[0].startswith("deck 5200001 bytes"), f"the message names the deck: {over}")
 
 
 def test_every_budget_broken_is_its_own_problem() -> None:
@@ -114,7 +114,7 @@ def test_the_report_has_the_three_line_shape_of_the_issue() -> None:
         == [
             "cards   78  avg 54.2 KB  max 54.2 KB",
             "thumbs  78  avg  5.1 KB  max  6.0 KB",
-            "deck    4.62 MB / 5.00 MB budget  OK",
+            "deck    4.62 MB / 5.20 MB budget  OK",
         ],
         f"got {budget.render(sizes)}",
     )
@@ -147,7 +147,7 @@ def test_the_json_report_carries_the_same_numbers() -> None:
 def test_budget_passes_a_pack_within_the_budget(tmp_path: Path) -> None:
     """``scripts/deck budget PACK`` prints the report and exits 0."""
     pack = copy_pack(VALID_PACK, tmp_path)
-    fill(pack, card=CARD_AVERAGE, thumb=THUMB_AVERAGE // 2)  # 78 x (60 + 6) KB is over 5 MB.
+    fill(pack, card=CARD_AVERAGE, thumb=THUMB_AVERAGE)  # 78 x 66 KB, plus deck.json, is within 5.2 MB.
     code, lines, err = run("budget", str(pack))
     expect(code == OK, f"exit {code}: {lines} {err}")
     expect(lines[0] == f"{pack.name}: cards   78  avg 60.0 KB  max 60.0 KB", f"got {lines}")
@@ -156,7 +156,7 @@ def test_budget_passes_a_pack_within_the_budget(tmp_path: Path) -> None:
 def test_budget_fails_a_pack_over_the_budget_naming_the_budget(tmp_path: Path) -> None:
     """One byte over the card average fails, on stderr, with the pack's name."""
     pack = copy_pack(VALID_PACK, tmp_path)
-    fill(pack, card=CARD_AVERAGE, thumb=THUMB_AVERAGE // 2)  # 78 x (60 + 6) KB is over 5 MB.
+    fill(pack, card=CARD_AVERAGE, thumb=THUMB_AVERAGE)  # 78 x 66 KB, plus deck.json, is within 5.2 MB.
     (pack / "cards" / "major.00.heic").write_bytes(b"c" * (CARD_AVERAGE + CARDS))
     code, lines, err = run("budget", str(pack))
     expect(code == FAILED, f"exit {code}: {lines} {err}")

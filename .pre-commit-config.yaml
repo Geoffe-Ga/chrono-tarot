@@ -176,7 +176,7 @@ repos:
         description: >-
           Measures every pack the deck-validate hook checks against docs/SPEC.md
           DATA-2: card images average at most 60 KB, thumbnails at most 6 KB, a
-          whole pack at most 5 MB, in decimal bytes. Fails if it finds no pack.
+          whole pack at most 5.2 MB, in decimal bytes. Fails if it finds no pack.
           The pins match requirements-dev.txt.
         entry: scripts/deck budget --all
         language: python

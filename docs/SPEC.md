@@ -309,12 +309,12 @@ A premium deck differs in `"access": { "kind": "premium", "productID": "…" }`.
 `cards` holds overrides only, and may be left out. An override may hold `title`, `numeral`, `order`, `upright`, `reversed`, `uprightKeywords`, `reversedKeywords`, and `summary`. A field left out is inherited. `"numeral": null` leaves a card unnumbered (the Marseille Fool), and `"title": null` marks it intentionally untitled (the Marseille Death); no other field may be `null`. A key the contract does not define is an error, so a misspelt field cannot be silently ignored.
 
 - **DATA-1.** Art is committed to the repository with its deck. A clean clone builds the shipping app.
-- **DATA-2.** Images are HEIC at one resolution sized for the largest supported display. Budgets, to confirm with real art in Epic 2: card images average at most 60 KB, thumbnails average at most 6 KB, a whole deck at most 5 MB.
+- **DATA-2.** Images are HEIC at one resolution sized for the largest supported display. Budgets, to confirm with real art in Epic 2: card images average at most 60 KB, thumbnails average at most 6 KB, a whole deck at most 5.2 MB.
   - **The largest display** is 422 × 514 pixels, on Apple Watch Ultra 3 and Ultra 4 (49mm); Series 12 (46mm) is 416 × 496 (Appendix B).
   - **Sizes.** A card image is the smallest exact multiple of the deck's `aspectRatio` that fills the largest display along its binding side: for 11:19, height binds and 19 × 28 = 532 ≥ 514, so a card is **308 × 532**. A thumbnail is the smallest exact multiple that fills an 88-pixel square, a 44 pt list row at @2x: for 11:19, **55 × 95**. `build` never enlarges a scan.
   - **Encoding.** 8-bit 4:2:0 HEIC at a fixed quality, in sRGB, with no alpha and no metadata ([ADR-0015](adr/0015-encode-deck-images-with-pinned-pillow-heif.md)).
   - **Units and measures.** Decimal bytes: 1 KB is 1 000 bytes and 1 MB is 1 000 000, as in NFR-4. The card and thumbnail budgets are averages over a pack's 78 images, not per-image maxima. The deck budget is the apparent size of every file in the pack, `deck.json` included.
-  - **The budgets overlap.** 78 × (60 + 6) KB is 5.15 MB, over the 5 MB deck budget, so a deck at both averages fails on its total. Epic 2 (#25) settles the numbers with the real art.
+  - **The deck budget fits the averages.** 78 × (60 + 6) KB is 5.148 MB, so the owner set the deck budget at 5.2 MB (ruling on #21, 2026-12-03): a deck at both averages, with its `deck.json`, fits. Epic 2 (#25) confirms the numbers with the real art.
   - The `deck-budget` pre-commit hook (`scripts/deck budget --all`) checks every committed pack against these budgets, so CI enforces them.
 - **DATA-3.** Views decode images at display size and off the main actor.
 - **DATA-6.** Every manifest records the deck's provenance: the work, the exact source of the scans, and the basis on which they may be sold. Only public-domain art ships (ADR-0005, ADR-0007).
@@ -444,7 +444,7 @@ Decided (ADR-0006): **every deck ships inside the app, and a purchase unlocks it
 
 Why not download on purchase: Apple's hosted asset delivery does not cover watchOS. Background Assets lists no watchOS support, and on-demand resources are deprecated in watchOS 27 with no watchOS replacement named. Downloading would mean running a file host and writing resumable, verified downloads on a watch.
 
-The cost is size: decks share the 75 MB ceiling. At 5 MB a deck, that is room for roughly ten.
+The cost is size: decks share the 75 MB ceiling. At 5.2 MB a deck, that is room for roughly ten.
 
 The seam that keeps the other door open: decks are read through a `DeckSource`. Version 1 has one implementation that reads the bundle. A downloaded-deck source could be added later without touching features.
 

@@ -111,7 +111,7 @@ Three hooks check deck packs (docs/SPEC.md 8.3, 8.4 and 8.5):
 
 - `check-jsonschema` checks each committed `deck.json` against `schemas/deck.schema.json`, and `check-metaschema` checks the schema itself.
 - `deck-validate` runs `scripts/deck validate --all`: every pack under `Decks/` and every fixture pack not named `invalid-*`, against the schema and every rule of section 8.5. It runs when anything under `Decks/`, the fixtures, the schema or the tool changes, and checks whole packs, so an added or deleted image is caught as surely as a changed `deck.json`. It fails if it finds no pack, so it cannot pass by checking nothing. It rejects a key repeated in one JSON object: Swift's decoder keeps the first value and Python's the last, so neither may decide.
-- `deck-budget` runs `scripts/deck budget --all` over the same packs: card images average at most 60 KB, thumbnails at most 6 KB, a pack at most 5 MB, in decimal bytes (DATA-2). It also fails if it finds no pack.
+- `deck-budget` runs `scripts/deck budget --all` over the same packs: card images average at most 60 KB, thumbnails at most 6 KB, a pack at most 5.2 MB, in decimal bytes (DATA-2). It also fails if it finds no pack.
 
 TarotCore and the tool read text by one definition, scalar by scalar, so neither depends on the other language's string semantics:
 

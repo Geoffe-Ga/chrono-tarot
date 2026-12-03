@@ -33,8 +33,9 @@ class Budget:
 
 
 # DATA-2: card images average at most 60 KB, thumbnails average at most 6 KB,
-# and the whole pack, deck.json included, at most 5 MB.
-DATA_2 = Budget(card_average=60 * KILOBYTE, thumb_average=6 * KILOBYTE, deck_total=5 * MEGABYTE)
+# and the whole pack, deck.json included, at most 5.2 MB (the owner's ruling on
+# #21, so a deck at both averages, 78 x 66 KB = 5.148 MB, fits).
+DATA_2 = Budget(card_average=60 * KILOBYTE, thumb_average=6 * KILOBYTE, deck_total=5_200 * KILOBYTE)
 
 
 @dataclass(frozen=True)
