@@ -558,7 +558,7 @@ The store listing avoids the words "fortune" and "prediction" and describes a re
 
 Wrist Arcana learned that App Store Connect accepts a watch-only app only inside an iOS container target (product type `watchapp2-container`) that holds no code. Removing it broke uploads with a misleading export error.
 
-- **REL-9.** The project has that container target from Epic 1, with no sources, and a shared `ChronoTarot` scheme that archives it, since Xcode makes no scheme for a container on its own. The requirement still holds under Xcode 26 (Appendix B). Confirming it under Xcode 27 takes a signed export to App Store Connect, which only the owner can run; CI archives unsigned and cannot.
+- **REL-9.** The project has that container target from Epic 1, with no sources, and a shared `ChronoTarot` scheme that archives it, since Xcode makes no scheme for a container on its own. The requirement holds under Xcode 26 (Appendix B). Before the first upload, the owner confirms it still holds under Xcode 27 by a signed export of the `ChronoTarot` archive ([#82](https://github.com/Geoffe-Ga/chrono-tarot/issues/82)); CI archives unsigned and cannot.
 - **REL-10.** The archive guard job (12.4) fails if the container or the embedded watch app goes missing.
 - **REL-11.** Tests and day-to-day builds use the watch app scheme and never build the container.
 
@@ -664,7 +664,7 @@ Checked on 2026-12-02.
 | The Thoth deck's paintings are by Frieda Harris, who died in 1962, so they stay in copyright in the UK and EU until the end of 2032. Ordo Templi Orientis and AGM-Urania are credited as the rights holders | [Wikipedia](https://en.wikipedia.org/wiki/Thoth_Tarot); [Collection of Cards](https://www.collectionofcards.com/2019/03/13/tarot-copyright-essentials/); [In Search of Frieda Harris](https://research-information.bris.ac.uk/ws/portalfiles/portal/223752956/In_Search_of_Frieda_Harris_Final_Submission.pdf) |
 | Scans of a Conver-model Tarot de Marseille held by the Bibliothèque nationale de France are on Wikimedia Commons, marked public domain. The library dates its copy 1809 to 1833; 1760 is the date of the engraved model | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Jeu_de_tarot_%C3%A0_enseignes_italiennes_de_Marseille,_dit_%22tarot_Conver%22_-_jeu_de_cartes,_estampe_-_btv1b10520316w_%28038_of_132%29.jpg) |
 
-Not confirmed, and assigned above: which watch models run watchOS 27; whether the zoom navigation transition, controls, and the accessibility audit are available on watchOS; StoreKit's entitlement behaviour offline; whether the iOS container is still required under Xcode 27, which needs the owner's signed export (REL-9); and the terms on which Gallica's scans may be reused commercially. The three rights positions above rest on secondary sources and are not legal advice: a lawyer should confirm them before launch.
+Not confirmed, and assigned above: which watch models run watchOS 27; whether the zoom navigation transition, controls, and the accessibility audit are available on watchOS; StoreKit's entitlement behaviour offline; whether the iOS container is still required under Xcode 27, which the owner confirms by a signed export before the first upload (REL-9, [#82](https://github.com/Geoffe-Ga/chrono-tarot/issues/82)); and the terms on which Gallica's scans may be reused commercially. The three rights positions above rest on secondary sources and are not legal advice: a lawyer should confirm them before launch.
 
 ## Appendix C: Glossary
 
