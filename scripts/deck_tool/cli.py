@@ -1,8 +1,10 @@
 """The ``scripts/deck`` command line (docs/SPEC.md 8.4).
 
 ``scripts/deck validate [--base FILE] PACK...`` checks the named packs;
-``scripts/deck validate --all`` checks every real pack under ``Decks/`` and
-every fixture pack not named ``invalid-*``, and is what the ``deck-validate``
+``scripts/deck validate --all`` checks every real pack under ``Decks/``, the
+development pack under ``DevelopmentDecks/`` (on its own placeholder base
+text, docs/adr/0016), and every fixture pack not named ``invalid-*``, and is
+what the ``deck-validate``
 pre-commit hook runs. Each violation is one stdout line,
 ``<pack>: <rule>: <location>: <message>``. The exit code is 0 when every pack
 passes, 1 on any violation or when ``--all`` finds no pack, and 2 on a usage
@@ -36,6 +38,8 @@ CLEAN, VIOLATIONS, USAGE_ERROR = 0, 1, 2
 # Where the base text for the real packs lives (Epic 2's base-text issues).
 DECKS = Path("Decks")
 DECKS_BASE_TEXT = DECKS / "base-text.json"
+# The placeholder pack only Debug builds bundle, on its own base text (docs/adr/0016).
+DEVELOPMENT_DECKS = Path("DevelopmentDecks")
 FIXTURES = Path("Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures")
 FIXTURE_DECKS = FIXTURES / "decks"
 FIXTURE_BASE_TEXT = FIXTURES / "base-text" / "base-text.json"
@@ -62,13 +66,18 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def discover(root: Path) -> list[Pack]:
-    """Every real pack, with the real base text, then every valid fixture pack."""
-    real = [
-        (manifest.parent, root / DECKS_BASE_TEXT)
-        for manifest in sorted((root / DECKS).glob("*/deck.json"))
+def _packs_in(root: Path, decks: Path) -> list[Pack]:
+    """The packs directly under ``decks``, each with the base text beside them."""
+    return [
+        (manifest.parent, root / decks / "base-text.json")
+        for manifest in sorted((root / decks).glob("*/deck.json"))
         if not _hidden(manifest.parent)
     ]
+
+
+def discover(root: Path) -> list[Pack]:
+    """Every real pack, then the development pack, each on its own base text, then every valid fixture pack."""
+    real = _packs_in(root, DECKS) + _packs_in(root, DEVELOPMENT_DECKS)
     fixtures = [
         (manifest.parent, root / FIXTURE_BASE_TEXT)
         for manifest in sorted((root / FIXTURE_DECKS).glob("*/deck.json"))
@@ -83,13 +92,16 @@ def _hidden(directory: Path) -> bool:
 
 
 def strays(root: Path) -> list[Path]:
-    """Directories under ``Decks/`` that hold no ``deck.json``, which ``--all`` would otherwise skip."""
-    decks = root / DECKS
-    if not decks.is_dir():
-        return []
-    return sorted(
-        path for path in decks.iterdir() if path.is_dir() and not _hidden(path) and not (path / "deck.json").is_file()
-    )
+    """Directories under ``Decks/`` or ``DevelopmentDecks/`` with no ``deck.json``, which ``--all`` would skip."""
+    found: list[Path] = []
+    for decks in (root / DECKS, root / DEVELOPMENT_DECKS):
+        if decks.is_dir():
+            found += [
+                path
+                for path in decks.iterdir()
+                if path.is_dir() and not _hidden(path) and not (path / "deck.json").is_file()
+            ]
+    return sorted(found)
 
 
 def _all_packs(root: Path) -> list[Pack] | None:
@@ -99,7 +111,10 @@ def _all_packs(root: Path) -> list[Pack] | None:
         print(f"scripts/deck: {path} is not a deck pack: it has no deck.json", file=sys.stderr)
     found = discover(root)
     if not found:
-        print(f"scripts/deck: no deck packs found under {DECKS}/ or {FIXTURE_DECKS}/", file=sys.stderr)
+        print(
+            f"scripts/deck: no deck packs found under {DECKS}/, {DEVELOPMENT_DECKS}/ or {FIXTURE_DECKS}/",
+            file=sys.stderr,
+        )
     return None if stray or not found else found
 
 

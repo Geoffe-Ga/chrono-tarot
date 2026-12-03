@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Write DevelopmentDecks/, the placeholder pack Debug builds bundle (docs/adr/0016).
+
+Usage: scripts/development-deck
+
+The code is deck_tool/development.py. It needs Pillow and pillow-heif, which
+scripts/bootstrap.sh installs into .venv.
+"""
+
+import importlib
+import sys
+from pathlib import Path
+
+if __name__ == "__main__":
+    scripts = Path(__file__).resolve().parent
+    sys.path.insert(0, str(scripts))
+    development = importlib.import_module("deck_tool.development")
+    root = scripts.parent / development.ROOT_NAME
+    report = development.generate(root)
+    print(f"scripts/development-deck: wrote {root.relative_to(scripts.parent)}/ ({report.deck:,} bytes of images)")

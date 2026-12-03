@@ -1,0 +1,1253 @@
+{
+  "schemaVersion": 1,
+  "cards": {
+    "major.00": {
+      "title": "Placeholder major.00",
+      "upright": "Placeholder upright meaning for major.00, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.00, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.00"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.00"
+      ],
+      "summary": "Placeholder summary for major.00."
+    },
+    "major.01": {
+      "title": "Placeholder major.01",
+      "upright": "Placeholder upright meaning for major.01, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.01, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.01"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.01"
+      ],
+      "summary": "Placeholder summary for major.01."
+    },
+    "major.02": {
+      "title": "Placeholder major.02",
+      "upright": "Placeholder upright meaning for major.02, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.02, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.02"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.02"
+      ],
+      "summary": "Placeholder summary for major.02."
+    },
+    "major.03": {
+      "title": "Placeholder major.03",
+      "upright": "Placeholder upright meaning for major.03, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.03, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.03"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.03"
+      ],
+      "summary": "Placeholder summary for major.03."
+    },
+    "major.04": {
+      "title": "Placeholder major.04",
+      "upright": "Placeholder upright meaning for major.04, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.04, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.04"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.04"
+      ],
+      "summary": "Placeholder summary for major.04."
+    },
+    "major.05": {
+      "title": "Placeholder major.05",
+      "upright": "Placeholder upright meaning for major.05, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.05, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.05"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.05"
+      ],
+      "summary": "Placeholder summary for major.05."
+    },
+    "major.06": {
+      "title": "Placeholder major.06",
+      "upright": "Placeholder upright meaning for major.06, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.06, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.06"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.06"
+      ],
+      "summary": "Placeholder summary for major.06."
+    },
+    "major.07": {
+      "title": "Placeholder major.07",
+      "upright": "Placeholder upright meaning for major.07, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.07, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.07"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.07"
+      ],
+      "summary": "Placeholder summary for major.07."
+    },
+    "major.08": {
+      "title": "Placeholder major.08",
+      "upright": "Placeholder upright meaning for major.08, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.08, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.08"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.08"
+      ],
+      "summary": "Placeholder summary for major.08."
+    },
+    "major.09": {
+      "title": "Placeholder major.09",
+      "upright": "Placeholder upright meaning for major.09, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.09, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.09"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.09"
+      ],
+      "summary": "Placeholder summary for major.09."
+    },
+    "major.10": {
+      "title": "Placeholder major.10",
+      "upright": "Placeholder upright meaning for major.10, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.10, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.10"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.10"
+      ],
+      "summary": "Placeholder summary for major.10."
+    },
+    "major.11": {
+      "title": "Placeholder major.11",
+      "upright": "Placeholder upright meaning for major.11, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.11, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.11"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.11"
+      ],
+      "summary": "Placeholder summary for major.11."
+    },
+    "major.12": {
+      "title": "Placeholder major.12",
+      "upright": "Placeholder upright meaning for major.12, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.12, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.12"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.12"
+      ],
+      "summary": "Placeholder summary for major.12."
+    },
+    "major.13": {
+      "title": "Placeholder major.13",
+      "upright": "Placeholder upright meaning for major.13, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.13, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.13"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.13"
+      ],
+      "summary": "Placeholder summary for major.13."
+    },
+    "major.14": {
+      "title": "Placeholder major.14",
+      "upright": "Placeholder upright meaning for major.14, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.14, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.14"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.14"
+      ],
+      "summary": "Placeholder summary for major.14."
+    },
+    "major.15": {
+      "title": "Placeholder major.15",
+      "upright": "Placeholder upright meaning for major.15, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.15, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.15"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.15"
+      ],
+      "summary": "Placeholder summary for major.15."
+    },
+    "major.16": {
+      "title": "Placeholder major.16",
+      "upright": "Placeholder upright meaning for major.16, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.16, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.16"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.16"
+      ],
+      "summary": "Placeholder summary for major.16."
+    },
+    "major.17": {
+      "title": "Placeholder major.17",
+      "upright": "Placeholder upright meaning for major.17, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.17, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.17"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.17"
+      ],
+      "summary": "Placeholder summary for major.17."
+    },
+    "major.18": {
+      "title": "Placeholder major.18",
+      "upright": "Placeholder upright meaning for major.18, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.18, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.18"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.18"
+      ],
+      "summary": "Placeholder summary for major.18."
+    },
+    "major.19": {
+      "title": "Placeholder major.19",
+      "upright": "Placeholder upright meaning for major.19, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.19, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.19"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.19"
+      ],
+      "summary": "Placeholder summary for major.19."
+    },
+    "major.20": {
+      "title": "Placeholder major.20",
+      "upright": "Placeholder upright meaning for major.20, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.20, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.20"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.20"
+      ],
+      "summary": "Placeholder summary for major.20."
+    },
+    "major.21": {
+      "title": "Placeholder major.21",
+      "upright": "Placeholder upright meaning for major.21, for development builds only.",
+      "reversed": "Placeholder reversed meaning for major.21, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright major.21"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed major.21"
+      ],
+      "summary": "Placeholder summary for major.21."
+    },
+    "wands.01": {
+      "title": "Placeholder wands.01",
+      "upright": "Placeholder upright meaning for wands.01, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.01, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.01"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.01"
+      ],
+      "summary": "Placeholder summary for wands.01."
+    },
+    "wands.02": {
+      "title": "Placeholder wands.02",
+      "upright": "Placeholder upright meaning for wands.02, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.02, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.02"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.02"
+      ],
+      "summary": "Placeholder summary for wands.02."
+    },
+    "wands.03": {
+      "title": "Placeholder wands.03",
+      "upright": "Placeholder upright meaning for wands.03, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.03, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.03"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.03"
+      ],
+      "summary": "Placeholder summary for wands.03."
+    },
+    "wands.04": {
+      "title": "Placeholder wands.04",
+      "upright": "Placeholder upright meaning for wands.04, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.04, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.04"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.04"
+      ],
+      "summary": "Placeholder summary for wands.04."
+    },
+    "wands.05": {
+      "title": "Placeholder wands.05",
+      "upright": "Placeholder upright meaning for wands.05, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.05, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.05"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.05"
+      ],
+      "summary": "Placeholder summary for wands.05."
+    },
+    "wands.06": {
+      "title": "Placeholder wands.06",
+      "upright": "Placeholder upright meaning for wands.06, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.06, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.06"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.06"
+      ],
+      "summary": "Placeholder summary for wands.06."
+    },
+    "wands.07": {
+      "title": "Placeholder wands.07",
+      "upright": "Placeholder upright meaning for wands.07, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.07, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.07"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.07"
+      ],
+      "summary": "Placeholder summary for wands.07."
+    },
+    "wands.08": {
+      "title": "Placeholder wands.08",
+      "upright": "Placeholder upright meaning for wands.08, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.08, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.08"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.08"
+      ],
+      "summary": "Placeholder summary for wands.08."
+    },
+    "wands.09": {
+      "title": "Placeholder wands.09",
+      "upright": "Placeholder upright meaning for wands.09, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.09, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.09"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.09"
+      ],
+      "summary": "Placeholder summary for wands.09."
+    },
+    "wands.10": {
+      "title": "Placeholder wands.10",
+      "upright": "Placeholder upright meaning for wands.10, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.10, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.10"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.10"
+      ],
+      "summary": "Placeholder summary for wands.10."
+    },
+    "wands.11": {
+      "title": "Placeholder wands.11",
+      "upright": "Placeholder upright meaning for wands.11, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.11, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.11"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.11"
+      ],
+      "summary": "Placeholder summary for wands.11."
+    },
+    "wands.12": {
+      "title": "Placeholder wands.12",
+      "upright": "Placeholder upright meaning for wands.12, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.12, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.12"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.12"
+      ],
+      "summary": "Placeholder summary for wands.12."
+    },
+    "wands.13": {
+      "title": "Placeholder wands.13",
+      "upright": "Placeholder upright meaning for wands.13, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.13, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.13"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.13"
+      ],
+      "summary": "Placeholder summary for wands.13."
+    },
+    "wands.14": {
+      "title": "Placeholder wands.14",
+      "upright": "Placeholder upright meaning for wands.14, for development builds only.",
+      "reversed": "Placeholder reversed meaning for wands.14, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright wands.14"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed wands.14"
+      ],
+      "summary": "Placeholder summary for wands.14."
+    },
+    "cups.01": {
+      "title": "Placeholder cups.01",
+      "upright": "Placeholder upright meaning for cups.01, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.01, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.01"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.01"
+      ],
+      "summary": "Placeholder summary for cups.01."
+    },
+    "cups.02": {
+      "title": "Placeholder cups.02",
+      "upright": "Placeholder upright meaning for cups.02, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.02, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.02"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.02"
+      ],
+      "summary": "Placeholder summary for cups.02."
+    },
+    "cups.03": {
+      "title": "Placeholder cups.03",
+      "upright": "Placeholder upright meaning for cups.03, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.03, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.03"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.03"
+      ],
+      "summary": "Placeholder summary for cups.03."
+    },
+    "cups.04": {
+      "title": "Placeholder cups.04",
+      "upright": "Placeholder upright meaning for cups.04, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.04, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.04"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.04"
+      ],
+      "summary": "Placeholder summary for cups.04."
+    },
+    "cups.05": {
+      "title": "Placeholder cups.05",
+      "upright": "Placeholder upright meaning for cups.05, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.05, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.05"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.05"
+      ],
+      "summary": "Placeholder summary for cups.05."
+    },
+    "cups.06": {
+      "title": "Placeholder cups.06",
+      "upright": "Placeholder upright meaning for cups.06, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.06, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.06"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.06"
+      ],
+      "summary": "Placeholder summary for cups.06."
+    },
+    "cups.07": {
+      "title": "Placeholder cups.07",
+      "upright": "Placeholder upright meaning for cups.07, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.07, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.07"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.07"
+      ],
+      "summary": "Placeholder summary for cups.07."
+    },
+    "cups.08": {
+      "title": "Placeholder cups.08",
+      "upright": "Placeholder upright meaning for cups.08, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.08, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.08"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.08"
+      ],
+      "summary": "Placeholder summary for cups.08."
+    },
+    "cups.09": {
+      "title": "Placeholder cups.09",
+      "upright": "Placeholder upright meaning for cups.09, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.09, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.09"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.09"
+      ],
+      "summary": "Placeholder summary for cups.09."
+    },
+    "cups.10": {
+      "title": "Placeholder cups.10",
+      "upright": "Placeholder upright meaning for cups.10, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.10, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.10"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.10"
+      ],
+      "summary": "Placeholder summary for cups.10."
+    },
+    "cups.11": {
+      "title": "Placeholder cups.11",
+      "upright": "Placeholder upright meaning for cups.11, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.11, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.11"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.11"
+      ],
+      "summary": "Placeholder summary for cups.11."
+    },
+    "cups.12": {
+      "title": "Placeholder cups.12",
+      "upright": "Placeholder upright meaning for cups.12, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.12, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.12"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.12"
+      ],
+      "summary": "Placeholder summary for cups.12."
+    },
+    "cups.13": {
+      "title": "Placeholder cups.13",
+      "upright": "Placeholder upright meaning for cups.13, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.13, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.13"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.13"
+      ],
+      "summary": "Placeholder summary for cups.13."
+    },
+    "cups.14": {
+      "title": "Placeholder cups.14",
+      "upright": "Placeholder upright meaning for cups.14, for development builds only.",
+      "reversed": "Placeholder reversed meaning for cups.14, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright cups.14"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed cups.14"
+      ],
+      "summary": "Placeholder summary for cups.14."
+    },
+    "swords.01": {
+      "title": "Placeholder swords.01",
+      "upright": "Placeholder upright meaning for swords.01, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.01, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.01"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.01"
+      ],
+      "summary": "Placeholder summary for swords.01."
+    },
+    "swords.02": {
+      "title": "Placeholder swords.02",
+      "upright": "Placeholder upright meaning for swords.02, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.02, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.02"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.02"
+      ],
+      "summary": "Placeholder summary for swords.02."
+    },
+    "swords.03": {
+      "title": "Placeholder swords.03",
+      "upright": "Placeholder upright meaning for swords.03, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.03, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.03"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.03"
+      ],
+      "summary": "Placeholder summary for swords.03."
+    },
+    "swords.04": {
+      "title": "Placeholder swords.04",
+      "upright": "Placeholder upright meaning for swords.04, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.04, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.04"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.04"
+      ],
+      "summary": "Placeholder summary for swords.04."
+    },
+    "swords.05": {
+      "title": "Placeholder swords.05",
+      "upright": "Placeholder upright meaning for swords.05, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.05, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.05"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.05"
+      ],
+      "summary": "Placeholder summary for swords.05."
+    },
+    "swords.06": {
+      "title": "Placeholder swords.06",
+      "upright": "Placeholder upright meaning for swords.06, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.06, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.06"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.06"
+      ],
+      "summary": "Placeholder summary for swords.06."
+    },
+    "swords.07": {
+      "title": "Placeholder swords.07",
+      "upright": "Placeholder upright meaning for swords.07, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.07, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.07"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.07"
+      ],
+      "summary": "Placeholder summary for swords.07."
+    },
+    "swords.08": {
+      "title": "Placeholder swords.08",
+      "upright": "Placeholder upright meaning for swords.08, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.08, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.08"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.08"
+      ],
+      "summary": "Placeholder summary for swords.08."
+    },
+    "swords.09": {
+      "title": "Placeholder swords.09",
+      "upright": "Placeholder upright meaning for swords.09, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.09, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.09"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.09"
+      ],
+      "summary": "Placeholder summary for swords.09."
+    },
+    "swords.10": {
+      "title": "Placeholder swords.10",
+      "upright": "Placeholder upright meaning for swords.10, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.10, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.10"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.10"
+      ],
+      "summary": "Placeholder summary for swords.10."
+    },
+    "swords.11": {
+      "title": "Placeholder swords.11",
+      "upright": "Placeholder upright meaning for swords.11, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.11, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.11"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.11"
+      ],
+      "summary": "Placeholder summary for swords.11."
+    },
+    "swords.12": {
+      "title": "Placeholder swords.12",
+      "upright": "Placeholder upright meaning for swords.12, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.12, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.12"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.12"
+      ],
+      "summary": "Placeholder summary for swords.12."
+    },
+    "swords.13": {
+      "title": "Placeholder swords.13",
+      "upright": "Placeholder upright meaning for swords.13, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.13, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.13"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.13"
+      ],
+      "summary": "Placeholder summary for swords.13."
+    },
+    "swords.14": {
+      "title": "Placeholder swords.14",
+      "upright": "Placeholder upright meaning for swords.14, for development builds only.",
+      "reversed": "Placeholder reversed meaning for swords.14, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright swords.14"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed swords.14"
+      ],
+      "summary": "Placeholder summary for swords.14."
+    },
+    "pentacles.01": {
+      "title": "Placeholder pentacles.01",
+      "upright": "Placeholder upright meaning for pentacles.01, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.01, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.01"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.01"
+      ],
+      "summary": "Placeholder summary for pentacles.01."
+    },
+    "pentacles.02": {
+      "title": "Placeholder pentacles.02",
+      "upright": "Placeholder upright meaning for pentacles.02, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.02, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.02"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.02"
+      ],
+      "summary": "Placeholder summary for pentacles.02."
+    },
+    "pentacles.03": {
+      "title": "Placeholder pentacles.03",
+      "upright": "Placeholder upright meaning for pentacles.03, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.03, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.03"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.03"
+      ],
+      "summary": "Placeholder summary for pentacles.03."
+    },
+    "pentacles.04": {
+      "title": "Placeholder pentacles.04",
+      "upright": "Placeholder upright meaning for pentacles.04, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.04, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.04"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.04"
+      ],
+      "summary": "Placeholder summary for pentacles.04."
+    },
+    "pentacles.05": {
+      "title": "Placeholder pentacles.05",
+      "upright": "Placeholder upright meaning for pentacles.05, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.05, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.05"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.05"
+      ],
+      "summary": "Placeholder summary for pentacles.05."
+    },
+    "pentacles.06": {
+      "title": "Placeholder pentacles.06",
+      "upright": "Placeholder upright meaning for pentacles.06, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.06, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.06"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.06"
+      ],
+      "summary": "Placeholder summary for pentacles.06."
+    },
+    "pentacles.07": {
+      "title": "Placeholder pentacles.07",
+      "upright": "Placeholder upright meaning for pentacles.07, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.07, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.07"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.07"
+      ],
+      "summary": "Placeholder summary for pentacles.07."
+    },
+    "pentacles.08": {
+      "title": "Placeholder pentacles.08",
+      "upright": "Placeholder upright meaning for pentacles.08, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.08, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.08"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.08"
+      ],
+      "summary": "Placeholder summary for pentacles.08."
+    },
+    "pentacles.09": {
+      "title": "Placeholder pentacles.09",
+      "upright": "Placeholder upright meaning for pentacles.09, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.09, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.09"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.09"
+      ],
+      "summary": "Placeholder summary for pentacles.09."
+    },
+    "pentacles.10": {
+      "title": "Placeholder pentacles.10",
+      "upright": "Placeholder upright meaning for pentacles.10, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.10, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.10"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.10"
+      ],
+      "summary": "Placeholder summary for pentacles.10."
+    },
+    "pentacles.11": {
+      "title": "Placeholder pentacles.11",
+      "upright": "Placeholder upright meaning for pentacles.11, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.11, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.11"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.11"
+      ],
+      "summary": "Placeholder summary for pentacles.11."
+    },
+    "pentacles.12": {
+      "title": "Placeholder pentacles.12",
+      "upright": "Placeholder upright meaning for pentacles.12, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.12, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.12"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.12"
+      ],
+      "summary": "Placeholder summary for pentacles.12."
+    },
+    "pentacles.13": {
+      "title": "Placeholder pentacles.13",
+      "upright": "Placeholder upright meaning for pentacles.13, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.13, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.13"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.13"
+      ],
+      "summary": "Placeholder summary for pentacles.13."
+    },
+    "pentacles.14": {
+      "title": "Placeholder pentacles.14",
+      "upright": "Placeholder upright meaning for pentacles.14, for development builds only.",
+      "reversed": "Placeholder reversed meaning for pentacles.14, for development builds only.",
+      "uprightKeywords": [
+        "placeholder",
+        "development only",
+        "upright pentacles.14"
+      ],
+      "reversedKeywords": [
+        "stand-in",
+        "not for release",
+        "reversed pentacles.14"
+      ],
+      "summary": "Placeholder summary for pentacles.14."
+    }
+  }
+}
