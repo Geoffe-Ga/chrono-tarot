@@ -44,7 +44,9 @@ repos:
       - id: end-of-file-fixer
         exclude: *vendored
       - id: fix-byte-order-marker
-        exclude: *vendored
+        # The byte-order-mark fixture proves the deck tool reads past a BOM as
+        # Swift's JSONDecoder does; stripping it would make that test vacuous.
+        exclude: ^(\.claude/skills/|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/base-text/byte-order-mark/)
       - id: mixed-line-ending
         args: ["--fix=lf"]
         exclude: *vendored
@@ -132,6 +134,10 @@ repos:
       - id: mypy
         files: ^scripts/.*\.py$
         args: ["--config-file", "pyproject.toml"]
+        # jsonschema ships no type hints; the stubs bring referencing with them.
+        # Their version tracks the jsonschema pin in requirements-dev.txt, which
+        # scripts/deck_tool/tests/test_rules.py checks.
+        additional_dependencies: ["types-jsonschema==4.26.0.20261006"]
 
   # --- Commit messages ---------------------------------------------------------------
   - repo: https://github.com/compilerla/conventional-pre-commit
@@ -149,6 +155,18 @@ repos:
         entry: scripts/lint-swift.sh
         language: script
         files: (\.swift$|^\.swiftlint\.yml$|^\.swiftformat$)
+        pass_filenames: false
+      - id: deck-validate
+        name: deck packs pass scripts/deck validate (schema and docs/SPEC.md 8.5)
+        description: >-
+          Checks every pack under Decks/ and every fixture pack not named
+          invalid-*, as a whole: an added or deleted image matters as much as
+          deck.json. Fails if it finds no pack, so it cannot pass by checking
+          nothing. The jsonschema pin matches requirements-dev.txt.
+        entry: scripts/deck validate --all
+        language: python
+        additional_dependencies: ["jsonschema==4.26.0"]
+        files: ^(Decks/|schemas/deck\.schema\.json$|scripts/deck|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/)
         pass_filenames: false
       - id: no-suppressions
         name: no lint suppressions

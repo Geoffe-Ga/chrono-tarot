@@ -111,15 +111,8 @@ struct DeckValidationTests {
     try ResolvedDeck(
       manifest: DeckManifest.decode(from: Fixture.data("decks/\(deck)/deck.json")),
       base: BaseText.decode(from: Fixture.data(base)),
-      files: packFiles(deck),
+      files: Fixture.packFiles(deck),
     )
-  }
-
-  /// The files of a pack. A fixture that breaks a rule other than the image
-  /// rule holds only its `deck.json`, so it borrows the valid pack's images.
-  private func packFiles(_ deck: String) throws -> Set<String> {
-    let own = try Fixture.files(in: "decks/\(deck)")
-    return own == ["deck.json"] ? try Fixture.files(in: "decks/fixture-deck") : own
   }
 
   private func expect(
@@ -129,7 +122,7 @@ struct DeckValidationTests {
   ) throws {
     let manifest = try DeckManifest.decode(from: Fixture.data("decks/\(deck)/deck.json"))
     let baseText = try BaseText.decode(from: Fixture.data(base))
-    let files = try packFiles(deck)
+    let files = try Fixture.packFiles(deck)
     #expect(throws: DeckValidationError(violations: violations)) {
       try ResolvedDeck(manifest: manifest, base: baseText, files: files)
     }

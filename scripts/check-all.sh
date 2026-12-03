@@ -68,10 +68,13 @@ step "Xcode project matches App/project.yml"
 step "CI script self-test (the test scripts fail loudly; CI runs them as the spec says)"
 python3 "${ROOT}/scripts/ci/scripts_selftest.py"
 
-step "CI script tests (pytest: the coverage gate, the strict build checks and the archive guard)"
+step "Python tooling tests (pytest: the coverage gate, the strict build checks, the archive guard and the deck tool)"
 # No cache directory: the tests write nothing into the tree. pytest exits
-# non-zero when it collects no tests, so an empty run cannot pass.
-python3 -m pytest -p no:cacheprovider -q "${ROOT}/scripts/ci/tests"
+# non-zero when it collects no tests, so an empty run cannot pass; one run per
+# directory, so neither can be empty behind the other's tests.
+for tests in scripts/ci/tests scripts/deck_tool/tests; do
+  python3 -m pytest -p no:cacheprovider -q "${ROOT}/${tests}"
+done
 
 os="$(uname -s)"
 if [[ ${os} != "Darwin" ]]; then

@@ -23,6 +23,16 @@ enum Fixture {
     })
   }
 
+  /// The files of a fixture pack, by its directory under `Fixtures/decks/`.
+  ///
+  /// A fixture that breaks a rule other than the image rule holds only its
+  /// `deck.json`, so it borrows the valid pack's images. The deck tool's
+  /// tests list a pack the same way (`scripts/deck_tool/tests`).
+  static func packFiles(_ deck: String) throws -> Set<String> {
+    let own = try files(in: "decks/\(deck)")
+    return own == ["deck.json"] ? try files(in: "decks/fixture-deck") : own
+  }
+
   /// The location of a fixture file or directory, by its path under `Fixtures/`.
   static func url(_ path: String) throws -> URL {
     let resources = try #require(Bundle.module.resourceURL)
