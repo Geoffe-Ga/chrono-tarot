@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
-import io
 import os
 import re
 import shutil
@@ -11,37 +9,16 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING
 
-from deck_tool import cli
-from deck_tool.tests.support import BASE_TEXT, DECKS, ROOT, VALID_PACK, copy_pack, expect
+from deck_tool.tests.support import BASE_TEXT, DECKS, ROOT, USAGE_ERROR, VALID_PACK, copy_pack, expect, make_root, run
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 CLEAN = 0
 VIOLATIONS = 1
-USAGE_ERROR = 2
 # Far deeper than Python's recursion limit and Foundation's nesting limit of 512.
 DEEP = 100_000
 LINE = re.compile(r"^(?P<pack>[^:]+): (?P<rule>[a-z-]+): (?P<location>[^:]+): (?P<message>.+)$")
-
-
-def run(*argv: str, root: Path = ROOT) -> tuple[int, list[str], str]:
-    """Run the command in-process: its exit code, stdout lines and stderr."""
-    out, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        try:
-            code = cli.main(list(argv), root=root)
-        except SystemExit as exit_:
-            code = exit_.code if isinstance(exit_.code, int) else USAGE_ERROR
-    return code, out.getvalue().splitlines(), err.getvalue()
-
-
-def make_root(tmp_path: Path) -> Path:
-    """An empty repository root with the fixture base text and the schema."""
-    root = tmp_path / "repo"
-    (root / "schemas").mkdir(parents=True)
-    shutil.copy(ROOT / "schemas" / "deck.schema.json", root / "schemas")
-    return root
 
 
 def test_the_valid_pack_is_clean() -> None:
