@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1E218A2AE7F9DE9E0361AF54 /* DevelopmentDecks in Resources */ = {isa = PBXBuildFile; fileRef = B908B5AB42B1CCA3CD7AFD99 /* DevelopmentDecks */; };
 		528972884BCFD479B2AF7A8D /* AppShell in Frameworks */ = {isa = PBXBuildFile; productRef = 2EAE3B4452E1C7E25FFA127C /* AppShell */; };
 		C961B48922E883F322154AC3 /* ChronoTarot Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = CA0B6F7FFEAB6103F58851CC /* ChronoTarot Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -45,6 +46,7 @@
 /* Begin PBXFileReference section */
 		76947E59C0F74A13362B5871 /* ChronoTarotKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ChronoTarotKit; path = ../Packages/ChronoTarotKit; sourceTree = SOURCE_ROOT; };
 		95D9781C807D63103C672D3B /* ChronoTarot.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ChronoTarot.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B908B5AB42B1CCA3CD7AFD99 /* DevelopmentDecks */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DevelopmentDecks; path = ../DevelopmentDecks; sourceTree = SOURCE_ROOT; };
 		CA0B6F7FFEAB6103F58851CC /* ChronoTarot Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "ChronoTarot Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F2D56507EC5128058C01ADC1 /* Project.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Project.xcconfig; sourceTree = "<group>"; };
 		FA801376B6D8CE7402706D32 /* ChronoTarotUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChronoTarotUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -104,6 +106,7 @@
 		943B098C8F9A157A64A8A26D = {
 			isa = PBXGroup;
 			children = (
+				B908B5AB42B1CCA3CD7AFD99 /* DevelopmentDecks */,
 				616D93F8A217ECA722E75BA4 /* ChronoTarot Watch App */,
 				5905C37AA1145D4BD7ADF476 /* ChronoTarotUITests */,
 				4D252D56A295946149D32641 /* Config */,
@@ -237,6 +240,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1E218A2AE7F9DE9E0361AF54 /* DevelopmentDecks in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -380,6 +384,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ENABLE_PREVIEWS = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = DevelopmentDecks;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = ChronoTarot;
 				INFOPLIST_KEY_WKWatchOnly = YES;

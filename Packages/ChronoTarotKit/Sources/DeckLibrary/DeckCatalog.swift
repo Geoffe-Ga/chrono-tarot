@@ -1,0 +1,71 @@
+import Foundation
+import TarotCore
+
+/// Every deck a source holds, decoded, layered and checked: what the library
+/// loads once and serves from then on.
+struct DeckCatalog {
+  // MARK: Lifecycle
+
+  /// Decodes and resolves every pack, in the source's order.
+  ///
+  /// - Throws: the first pack's failure, naming it: a manifest or base text
+  ///   that does not decode, a broken rule, or an identifier already taken.
+  init(packs: [DeckPack]) throws(DeckLibraryError) {
+    var resolved: [Entry] = []
+    for pack in packs {
+      let entry = try Entry(pack)
+      guard !resolved.contains(where: { $0.deck.manifest.id == entry.deck.manifest.id }) else {
+        throw .duplicateDeck(entry.deck.manifest.id)
+      }
+
+      resolved.append(entry)
+    }
+    self.entries = resolved
+  }
+
+  // MARK: Internal
+
+  /// A resolved deck and the directory its images are in.
+  struct Entry {
+    // MARK: Lifecycle
+
+    init(_ pack: DeckPack) throws(DeckLibraryError) {
+      let name = pack.directory.lastPathComponent
+      let manifest: DeckManifest
+      do {
+        manifest = try DeckManifest.decode(from: pack.manifest)
+      } catch {
+        throw .malformed(deck: name, error)
+      }
+      let base: BaseText
+      do {
+        base = try BaseText.decode(from: pack.baseText)
+      } catch {
+        throw .malformedBaseText(deck: name, error)
+      }
+      do {
+        self.deck = try ResolvedDeck(manifest: manifest, base: base, files: pack.files)
+      } catch {
+        throw .invalid(deck: name, error)
+      }
+      self.directory = pack.directory
+    }
+
+    // MARK: Internal
+
+    let deck: ResolvedDeck
+    let directory: URL
+  }
+
+  /// The decks, in the source's order.
+  let entries: [Entry]
+
+  /// The deck with this identifier.
+  func entry(id: String) throws(DeckLibraryError) -> Entry {
+    guard let entry = entries.first(where: { $0.deck.manifest.id == id }) else {
+      throw .deckNotFound(id)
+    }
+
+    return entry
+  }
+}

@@ -13,9 +13,13 @@ struct InMemoryJournalStoreTests {
   @Test
   func `entries come back in the order they were appended`() async throws {
     let store: any JournalStore = InMemoryJournalStore()
-    let first = JournalEntry(cardID: CardID("major.00"), cardTitle: "The Fool", drawnAt: Date(timeIntervalSince1970: 0))
+    let first = JournalEntry(
+      position: CardPosition.allCases[0],
+      cardTitle: "The Fool",
+      drawnAt: Date(timeIntervalSince1970: 0),
+    )
     let second = JournalEntry(
-      cardID: CardID("major.01"),
+      position: CardPosition.allCases[1],
       cardTitle: "The Magician",
       drawnAt: Date(timeIntervalSince1970: 60),
     )
