@@ -4,6 +4,7 @@
 ///
 /// A position names a slot, not the number printed on a card: `major.08` is
 /// always Strength, whatever numeral and place in the order a deck gives it.
+/// It is the same in every deck, so journal entries key on it.
 public struct CardPosition: Hashable, Sendable, CaseIterable, RawRepresentable {
   // MARK: Lifecycle
 

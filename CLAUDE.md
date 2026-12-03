@@ -6,7 +6,7 @@ The product source of truth is [`docs/SPEC.md`](docs/SPEC.md). Read it before de
 
 Decisions and the reasons for them are in [`docs/adr/`](docs/adr/README.md). A new architectural choice gets a new ADR; a settled one is not reopened without the owner. Section 15 of the spec lists two defaults and the assumptions still to confirm; when work depends on one of those, flag it instead of picking an answer.
 
-**Status:** the walking skeleton (epic 1) is in place. `App/project.yml` generates the Xcode project with a pinned XcodeGen; the watch app threads a tracer draw from a stub deck into an in-memory journal; the iOS container is empty, as it must stay; and the app's logic lives in the twelve modules of the `ChronoTarotKit` package. CI runs the gate, TarotCore's tests on Linux, the archive guard, and builds and tests on watchOS 26 and 27. The ADRs run to 0012.
+**Status:** the walking skeleton (epic 1) is in place. `App/project.yml` generates the Xcode project with a pinned XcodeGen; the watch app threads a tracer draw from the deck library (in Debug builds, the generated development pack, ADR-0016) into an in-memory journal; the iOS container is empty, as it must stay; and the app's logic lives in the twelve modules of the `ChronoTarotKit` package. CI runs the gate, TarotCore's tests on Linux, the archive guard, and builds and tests on watchOS 26 and 27. The ADRs run to 0012.
 
 ## Non-negotiables
 

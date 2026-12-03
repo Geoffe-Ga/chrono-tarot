@@ -162,14 +162,14 @@ repos:
       - id: deck-validate
         name: deck packs pass scripts/deck validate (schema and docs/SPEC.md 8.5)
         description: >-
-          Checks every pack under Decks/ and every fixture pack not named
+          Checks every pack under Decks/ and DevelopmentDecks/, and every fixture pack not named
           invalid-*, as a whole: an added or deleted image matters as much as
           deck.json. Fails if it finds no pack, so it cannot pass by checking
           nothing. The jsonschema pin matches requirements-dev.txt.
         entry: scripts/deck validate --all
         language: python
         additional_dependencies: ["jsonschema==4.26.0"]
-        files: ^(Decks/|schemas/deck\.schema\.json$|scripts/deck|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/)
+        files: ^(Decks/|DevelopmentDecks/|schemas/deck\.schema\.json$|scripts/deck|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/)
         pass_filenames: false
       - id: deck-budget
         name: deck packs keep the DATA-2 size budget (scripts/deck budget)
@@ -182,7 +182,7 @@ repos:
         entry: scripts/deck budget --all
         language: python
         additional_dependencies: ["jsonschema==4.26.0"]
-        files: ^(Decks/|scripts/deck|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/decks/)
+        files: ^(Decks/|DevelopmentDecks/|scripts/deck|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/decks/)
         pass_filenames: false
       - id: no-suppressions
         name: no lint suppressions
