@@ -17,6 +17,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0011](0011-download-the-watchos-26-runtime-in-ci.md) | Download the watchOS 26 simulator runtime in CI | Accepted; the owner may reverse it |
 | [0012](0012-features-save-through-journal-and-tests-share-a-support-target.md) | Features reach the journal through Journal's protocol, and tests share a TestSupport target | Accepted; the owner may reverse it |
 | [0014](0014-check-the-deck-accent-against-its-gradient-in-tarotcore.md) | Check a deck's accent against its gradient, at 3:1, in TarotCore | Accepted |
+| [0015](0015-encode-deck-images-with-pinned-pillow-heif.md) | Encode deck images with pinned Pillow and pillow-heif | Accepted; the owner may reverse it |
 
 ADRs 0001 to 0008 were decided by the owner on 2026-12-02, on a decision sheet that laid out the options, trade-offs, costs, and risks for each. Its source is [`../decisions/2026-12-02-chronotarot-scope.json`](../decisions/2026-12-02-chronotarot-scope.json); `.claude/skills/decide/scripts/build.py` turns it back into the page.
 
