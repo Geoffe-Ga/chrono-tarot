@@ -99,6 +99,9 @@ struct ResolvedDeckTests {
     #expect(majors[7 ... 11] == ["major.07", "major.11", "major.09", "major.10", "major.08"])
   }
 
+  /// Fails if the index tie-break is reversed. Sorting by `order` alone is an
+  /// equivalent mutant this test cannot catch: Swift's sort is stable and the
+  /// cards arrive in position order, so the explicit tie-break only documents intent.
   @Test
   func `cards that share an order keep their position order`() throws {
     let text = try #require(String(bytes: Fixture.data("decks/plain-deck/deck.json"), encoding: .utf8))

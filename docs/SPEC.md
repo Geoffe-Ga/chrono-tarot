@@ -330,7 +330,7 @@ A small, typed Python command-line tool under `scripts/` prepares decks. Python 
 
 ### 8.5 Validation
 
-A deck that breaks any rule fails `validate`, fails CI, and is rejected by the app at load time with a typed error. Decoding rejects a manifest that breaks the schema; validation then reports every rule the pack breaks, not only the first. Text is read scalar by scalar, the same way in the app and the deck tool: text is blank when every scalar has Unicode's White_Space property, a keyword's words are its runs of scalars without it, and two keywords repeat when their words match after each scalar is lowercased by its context-free Unicode mapping and the result is put in NFC ([docs/linting.md, "Deck packs"](linting.md#deck-packs)).
+A deck that breaks any rule fails `validate`, fails CI, and is rejected by the app at load time with a typed error. Decoding rejects a manifest that breaks the schema; validation then reports every rule the pack breaks, not only the first. Text is read scalar by scalar, the same way in the app and the deck tool within the Unicode version both share: text is blank when every scalar has Unicode's White_Space property, a keyword's words are its runs of scalars without it, and two keywords repeat when their words match after each scalar is lowercased by its full context-free Unicode mapping and the result is put in NFC ([docs/linting.md, "Deck packs"](linting.md#deck-packs)).
 
 - Exactly 78 cards, one for each position identifier: the base text has an entry for every position, and `cards` and `previewCards` name only positions.
 - Every card image and thumbnail exists, `cards/<position>.heic` and `thumbs/<position>.heic`; no orphan files, so the pack holds nothing else but `deck.json`.

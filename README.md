@@ -44,7 +44,7 @@ scripts/bootstrap.sh    # once per clone: virtualenv, git hooks, pinned lint too
 scripts/check-all.sh    # every check, exactly as CI runs it
 ```
 
-Requirements today: Python 3.12 or newer, and either macOS or Linux with Docker (SwiftLint needs a Swift toolchain, and on Linux the scripts get it from a pinned container image). Building the app needs a Mac with Xcode.
+Requirements today: Python 3.13 exactly (the deck tool pins its Unicode version; see docs/linting.md, "Deck packs"), and either macOS or Linux with Docker (SwiftLint needs a Swift toolchain, and on Linux the scripts get it from a pinned container image). Building the app needs a Mac with Xcode.
 
 ### Opening and building
 

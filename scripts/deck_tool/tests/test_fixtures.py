@@ -130,7 +130,9 @@ def test_python_reads_text_by_the_unicode_version_the_fixtures_assume() -> None:
 def test_every_fixture_scalar_is_assigned_in_the_pinned_unicode_version() -> None:
     """A fixture that used a newer character would test a case both languages may read differently."""
     for path in sorted(FIXTURES.rglob("*.json")):
-        unassigned = {f"U+{ord(scalar):04X}" for scalar in path.read_text(encoding="utf-8") if _unassigned(scalar)}
+        text = path.read_text(encoding="utf-8")
+        escaped = (chr(int(code, 16)) for code in re.findall(r"\\u([0-9A-Fa-f]{4})", text))
+        unassigned = {f"U+{ord(scalar):04X}" for scalar in (*text, *escaped) if _unassigned(scalar)}
         expect(
             not unassigned,
             f"{path.relative_to(FIXTURES)}: {sorted(unassigned)} unassigned in Unicode {unicode_version()}",
