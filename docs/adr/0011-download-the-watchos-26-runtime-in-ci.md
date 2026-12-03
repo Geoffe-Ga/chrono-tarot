@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted; the owner may reverse it |
+| **Status** | Superseded by [ADR-0013](0013-test-watchos-26-on-the-macos-26-image.md) |
 | **Date** | 2026-12-02 |
 | **Decided by** | The implementer of #14, recorded for the owner |
 

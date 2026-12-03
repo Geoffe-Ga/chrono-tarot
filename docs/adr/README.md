@@ -14,8 +14,9 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0008](0008-add-claude-review-workflows.md) | Add the Claude review workflows | Accepted; amended by ADR-0009 |
 | [0009](0009-adapt-the-claude-workflows-to-the-workflow-audit.md) | Adapt the Claude workflows to the workflow audit | Accepted; the owner may reverse it |
 | [0010](0010-generate-the-xcode-project-with-pinned-xcodegen.md) | Generate the Xcode project with a pinned XcodeGen | Accepted; the owner may reverse it |
-| [0011](0011-download-the-watchos-26-runtime-in-ci.md) | Download the watchOS 26 simulator runtime in CI | Accepted; the owner may reverse it |
+| [0011](0011-download-the-watchos-26-runtime-in-ci.md) | Download the watchOS 26 simulator runtime in CI | Superseded by ADR-0013 |
 | [0012](0012-features-save-through-journal-and-tests-share-a-support-target.md) | Features reach the journal through Journal's protocol, and tests share a TestSupport target | Accepted; the owner may reverse it |
+| [0013](0013-test-watchos-26-on-the-macos-26-image.md) | Build the watchOS 26 leg on `xcode-27` and test it on `macos-26` | Accepted; the owner may reverse it |
 | [0014](0014-check-the-deck-accent-against-its-gradient-in-tarotcore.md) | Check a deck's accent against its gradient, at 3:1, in TarotCore | Accepted |
 | [0015](0015-encode-deck-images-with-pinned-pillow-heif.md) | Encode deck images with pinned Pillow and pillow-heif | Accepted; the owner may reverse it |
 
