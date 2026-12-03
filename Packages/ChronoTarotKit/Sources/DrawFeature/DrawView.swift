@@ -1,6 +1,5 @@
 import DesignSystem
 public import SwiftUI
-import TarotCore
 
 /// The Draw area: the deck's name, the card on show, and the draw control.
 ///

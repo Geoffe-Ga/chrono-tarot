@@ -3,7 +3,6 @@ public import DrawFeature
 public import Foundation
 import Journal
 public import JournalFeature
-import TarotCore
 
 /// Builds every long-lived object once and hands each to what needs it (ARCH-5).
 ///

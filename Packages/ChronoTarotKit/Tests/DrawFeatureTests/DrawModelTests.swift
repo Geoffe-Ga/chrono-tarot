@@ -30,7 +30,7 @@ struct DrawModelTests {
 
   @Test
   func `the deck is fetched once, however often the model loads or draws`() async {
-    let fetches = Counter()
+    let fetches = FetchCounter()
     let model = DrawModel(
       deck: {
         await fetches.increment()
@@ -142,18 +142,6 @@ struct DrawModelTests {
   }
 
   // MARK: Private
-
-  /// The error a deck loader that always fails throws.
-  private struct DeckUnavailable: Error {}
-
-  /// Counts how often the model fetches its deck.
-  private actor Counter {
-    private(set) var count = 0
-
-    func increment() {
-      count += 1
-    }
-  }
 
   /// What seed 7 draws from the 78-card fixture pack, five times in a row.
   private static let seedSevenDraws = ["wands.09", "major.01", "pentacles.07", "cups.10", "wands.14"]
