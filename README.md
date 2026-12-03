@@ -67,10 +67,11 @@ From the terminal:
 swift test --package-path Packages/ChronoTarotKit   # the package's tests, on the Mac, no simulator
 scripts/watch-sim.sh device build launch            # build, install and launch on a watchOS 26 simulator
 scripts/watch-sim.sh --os 27 device build launch    # the same on watchOS 27 (needs Xcode 27)
-scripts/test-watch.sh 26                            # build and run the app's tests on watchOS 26, as CI does
+scripts/test-watch.sh 26                            # build and run the app's tests on watchOS 26
+scripts/watch-sim.sh build-for-testing              # build the tests once, for any watchOS simulator
+scripts/test-watch.sh 26 --without-building         # run those built tests on watchOS 26, as CI does
 scripts/test-package.sh                             # the package's tests, then the per-module coverage thresholds
 scripts/strict-build.sh                             # clean build: no warnings, strict flags, swiftlint analyze
-scripts/install-watch-runtime.sh 26                 # install the pinned watchOS 26 simulator runtime
 scripts/watch-sim.sh clean                          # delete what the build left in .build/
 ```
 
