@@ -317,7 +317,7 @@ A premium deck differs in `"access": { "kind": "premium", "productID": "…" }`.
   - **Units and measures.** Decimal bytes: 1 KB is 1 000 bytes and 1 MB is 1 000 000, as in NFR-4. The card and thumbnail budgets are averages over a pack's 78 images, not per-image maxima. The deck budget is the apparent size of every file in the pack, `deck.json` included.
   - **The deck budget fits the averages.** 78 × (60 + 6) KB is 5.148 MB, so the owner set the deck budget at 5.2 MB (ruling on #21, 2026-12-03): a deck at both averages, with its `deck.json`, fits. Epic 2 (#25) confirms the numbers with the real art.
   - The `deck-budget` pre-commit hook (`scripts/deck budget --all`) checks every committed pack against these budgets, so CI enforces them.
-- **DATA-3.** Views decode images at display size and off the main actor.
+- **DATA-3.** Views decode images at display size and off the main actor. `DeckLibrary` only finds an image's file; the decoder is built with its first consumer, the card view in `DesignSystem` (#27).
 - **DATA-6.** Every manifest records the deck's provenance: the work, the exact source of the scans, and the basis on which they may be sold. Only public-domain art ships (ADR-0005, ADR-0007).
 
 ### 8.4 The deck tool
@@ -375,6 +375,7 @@ Packages/ChronoTarotKit/
 ├── Sources/<Module>/
 └── Tests/<Module>Tests/
 Decks/                          deck packs (8.3)
+DevelopmentDecks/               the placeholder pack Debug builds bundle (ADR-0016)
 schemas/                        JSON Schemas for deck files (8.4)
 ```
 
@@ -390,7 +391,7 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `DesignSystem` | Tokens, glass components, the card view, motion, haptics | SwiftUI |
 | `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols |
 | `AppShell` | Root navigation, the composition root, and `Live/` implementations | everything |
-| `TestSupport` | The doubles the test targets share, such as the seeded generator. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `Journal` |
+| `TestSupport` | The doubles the test targets share, such as the seeded generator and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckLibrary`, `Journal` |
 
 - **ARCH-1.** Features never import each other. `AppShell` connects them.
 - **ARCH-2.** Features depend on protocols for services, never on SwiftData or StoreKit types.

@@ -37,15 +37,15 @@ let modules: [(name: String, dependencies: [String])] = [
   ("DesignSystem", []),
 ] + features.map { ($0, ["TarotCore", "DesignSystem"] + services[$0, default: []]) } + [
   ("AppShell", ["TarotCore", "DeckLibrary", "Journal", "DeckStore", "DrawService", "DesignSystem"] + features),
-  // Test doubles the test targets share: the seeded generator and a journal
-  // that fails (docs/SPEC.md 9.3). No product and no other module depends on
+  // Test doubles the test targets share: the seeded generator, a journal that
+  // fails, and the fixture and counting deck sources (docs/SPEC.md 9.3). No product and no other module depends on
   // it, so it never reaches the app (RNG-1). Only the test targets in
   // `testSupported` link it (docs/adr/0012).
-  ("TestSupport", ["Journal"]),
+  ("TestSupport", ["TarotCore", "DeckLibrary", "Journal"]),
 ]
 
 /// The modules whose test targets link TestSupport.
-let testSupported: Set = ["DrawFeature", "JournalFeature", "AppShell"]
+let testSupported: Set = ["DeckLibrary", "DrawFeature", "JournalFeature", "AppShell"]
 
 /// The test targets that read fixture files through `Bundle.module`. TarotCore's
 /// fixture deck packs are shared with the deck tool (docs/SPEC.md 8.4, TOOL-3).

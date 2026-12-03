@@ -1,10 +1,20 @@
+import DeckLibrary
 import Foundation
 
 /// The real world, read here and nowhere else (ARCH-6).
 public extension CompositionRoot {
+  /// The directories in the app bundle that hold deck packs, in the order the
+  /// library reads them: the real packs first, so the first free one is the
+  /// default deck, then the development pack, which only Debug builds bundle
+  /// (docs/adr/0016). A directory the bundle lacks is left out.
+  private static let deckDirectories = ["Decks", "DevelopmentDecks"]
+
   /// The composition root the app runs on: the operating system's secure
-  /// generator (RNG-1) and the real clock.
+  /// generator (RNG-1), the deck packs in the app bundle, and the real clock.
   static func live() -> CompositionRoot {
-    CompositionRoot(generator: SystemRandomNumberGenerator()) { Date.now }
+    let roots = deckDirectories.compactMap { Bundle.main.url(forResource: $0, withExtension: nil) }
+    return CompositionRoot(generator: SystemRandomNumberGenerator(), deckSource: BundleDeckSource(roots: roots)) {
+      Date.now
+    }
   }
 }

@@ -18,6 +18,15 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
   watch app: bundle identifier ``<id>.watchkitapp``, ``WKWatchOnly`` true, and
   no ``WKCompanionAppBundleIdentifier``.
 * The watch app is at most 60 MB.
+* The watch app holds no placeholder content (docs/adr/0016): no
+  ``DevelopmentDecks/``, the development pack only Debug builds bundle, and no
+  ``deck.json`` anywhere but ``Decks/<pack>/``, where the real packs go. Once
+  armed, it must also hold at least one real pack in ``Decks/``. The owner
+  ruled that a Release with zero real decks fails; until #25 adds the first
+  real pack there is none to require, so the check is armed by
+  ``REAL_DECK_REQUIRED`` (or ``--require-real-deck``), and a tripwire refuses
+  to run unarmed once the repository's ``Decks/`` holds a pack, so #25 cannot
+  forget to arm it.
 
 How size is measured: the sum of the apparent sizes, in bytes, of every file in
 the embedded watch app, before app thinning. App Store Connect's watchOS limit
@@ -29,7 +38,7 @@ megabytes, 60,000,000 bytes, the unit Apple's limit is written in.
 It needs only the Python standard library and no Xcode, so the tests run it on
 fixture archives on Linux as well as on a Mac.
 
-Usage: scripts/ci/archive_guard.py ARCHIVE [--bundle-id ID] [--budget BYTES]
+Usage: scripts/ci/archive_guard.py ARCHIVE [--bundle-id ID] [--budget BYTES] [--require-real-deck]
 """
 
 from __future__ import annotations
@@ -45,6 +54,16 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 IDENTITY_CONFIG = ROOT / "App" / "Config" / "Identity.xcconfig"
+# The real deck packs, in the repository and in the watch app alike.
+REAL_DECKS = "Decks"
+REPO_DECKS = ROOT / REAL_DECKS
+# The placeholder pack only Debug builds bundle (docs/adr/0016).
+DEVELOPMENT_DECKS = "DevelopmentDecks"
+MANIFEST = "deck.json"
+# Whether a Release must hold at least one real deck. #25, which adds the first
+# real pack, sets it to True; arming_problem() fails the guard if Decks/ holds
+# a pack while it is still False (docs/adr/0016).
+REAL_DECK_REQUIRED = False
 
 CONTAINER = "ChronoTarot.app"
 APPLICATION_PATH = f"Applications/{CONTAINER}"
@@ -201,6 +220,47 @@ def check_watch_app(watch: Path, bundle_id: str) -> list[str]:
     return failures
 
 
+def packs_in(decks: Path) -> list[str]:
+    """The names of the packs directly under ``decks``: directories holding a deck.json."""
+    return sorted(manifest.parent.name for manifest in decks.glob(f"*/{MANIFEST}"))
+
+
+def check_decks(watch: Path, *, require_real_deck: bool) -> list[str]:
+    """The watch app holds no placeholder pack, and, once armed, at least one real pack."""
+    failures: list[str] = []
+    if (watch / DEVELOPMENT_DECKS).exists():
+        failures.append(
+            f"archive-guard: the watch app holds {DEVELOPMENT_DECKS}/, the placeholder pack only Debug builds "
+            "may bundle (docs/adr/0016)",
+        )
+    real = {f"{REAL_DECKS}/{name}/{MANIFEST}" for name in packs_in(watch / REAL_DECKS)}
+    stray = sorted(
+        manifest.parent.relative_to(watch).as_posix()
+        for manifest in watch.rglob(MANIFEST)
+        if manifest.relative_to(watch).as_posix() not in real
+        and manifest.relative_to(watch).parts[0] != DEVELOPMENT_DECKS
+    )
+    if stray:
+        failures.append(f"archive-guard: the watch app holds a deck pack outside {REAL_DECKS}/: {stray}")
+    if require_real_deck and not real:
+        failures.append(
+            f"archive-guard: the watch app holds no real deck pack in {REAL_DECKS}/; a Release needs at least "
+            "one (docs/adr/0016)",
+        )
+    return failures
+
+
+def arming_problem(repo_decks: Path, *, armed: bool) -> str | None:
+    """Why the guard must not run unarmed: the repository has real packs it would not require."""
+    packs = packs_in(repo_decks)
+    if armed or not packs:
+        return None
+    return (
+        f"archive-guard: {REAL_DECKS}/ holds real deck packs ({packs}) but the real-deck check is not armed; "
+        "set REAL_DECK_REQUIRED = True in scripts/ci/archive_guard.py (docs/adr/0016)"
+    )
+
+
 def find_container(archive: Path) -> Path:
     """The container app in the archive.
 
@@ -217,7 +277,13 @@ def find_container(archive: Path) -> Path:
     return container
 
 
-def inspect(archive: Path, *, bundle_id: str, budget: int = BUDGET_BYTES) -> Report:
+def inspect(
+    archive: Path,
+    *,
+    bundle_id: str,
+    budget: int = BUDGET_BYTES,
+    require_real_deck: bool = REAL_DECK_REQUIRED,
+) -> Report:
     """Run every check on ``archive``; return the failures and the watch app's size."""
     report = Report()
     try:
@@ -227,6 +293,7 @@ def inspect(archive: Path, *, bundle_id: str, budget: int = BUDGET_BYTES) -> Rep
         report.failures += check_container(container, bundle_id)
         watch = find_watch_app(container)
         report.failures += check_watch_app(watch, bundle_id)
+        report.failures += check_decks(watch, require_real_deck=require_real_deck)
     except GuardError as error:
         report.failures.append(str(error))
         return report
@@ -239,19 +306,29 @@ def inspect(archive: Path, *, bundle_id: str, budget: int = BUDGET_BYTES) -> Rep
     return report
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, repo_decks: Path = REPO_DECKS) -> int:
     """Entry point: print the outcome and return the process exit code."""
     arguments = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     arguments.add_argument("archive", type=Path, help="the .xcarchive to inspect")
     arguments.add_argument("--bundle-id", help="the container's bundle identifier (default: Identity.xcconfig)")
     arguments.add_argument("--budget", type=int, default=BUDGET_BYTES, help="the size budget in bytes")
+    arguments.add_argument(
+        "--require-real-deck",
+        action="store_true",
+        help=f"require a real deck pack even while REAL_DECK_REQUIRED is {REAL_DECK_REQUIRED}",
+    )
     options = arguments.parse_args(argv)
+    armed = REAL_DECK_REQUIRED or options.require_real_deck
+    problem = arming_problem(repo_decks, armed=armed)
+    if problem is not None:
+        print(problem, file=sys.stderr)
+        return 1
     try:
         bundle_id = options.bundle_id or configured_bundle_id()
     except GuardError as error:
         print(error, file=sys.stderr)
         return 1
-    report = inspect(options.archive, bundle_id=bundle_id, budget=options.budget)
+    report = inspect(options.archive, bundle_id=bundle_id, budget=options.budget, require_real_deck=armed)
     if report.container_entries:
         print(f"archive-guard: {CONTAINER} holds {report.container_entries}")
     if report.watch_bytes is not None:
@@ -265,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(
         f"archive-guard: passed: {CONTAINER} is the watch-only stub, the watch app is embedded in "
-        f"{CONTAINER}/{WATCH_DIR}/, and it is within budget.",
+        f"{CONTAINER}/{WATCH_DIR}/, it is within budget, and it holds no development pack.",
     )
     return 0
 

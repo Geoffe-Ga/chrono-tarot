@@ -9,7 +9,18 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING
 
-from deck_tool.tests.support import BASE_TEXT, DECKS, ROOT, USAGE_ERROR, VALID_PACK, copy_pack, expect, make_root, run
+from deck_tool.tests.support import (
+    BASE_TEXT,
+    BASE_TEXTS,
+    DECKS,
+    ROOT,
+    USAGE_ERROR,
+    VALID_PACK,
+    copy_pack,
+    expect,
+    make_root,
+    run,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -166,6 +177,33 @@ def test_all_checks_the_real_packs_and_the_valid_fixtures_but_never_an_invalid_o
         f"{lines}",
     )
     expect("2 packs" in err, f"the summary should count two packs: {err}")
+
+
+def test_all_checks_the_development_packs_against_their_own_base_text(tmp_path: Path) -> None:
+    """--all finds DevelopmentDecks/*/ and layers it on DevelopmentDecks/base-text.json, not Decks/'s."""
+    root = make_root(tmp_path)
+    development = root / "DevelopmentDecks"
+    development.mkdir()
+    shutil.copy(BASE_TEXTS / "invalid-missing-entry" / "base-text.json", development / "base-text.json")
+    copy_pack(VALID_PACK, development).rename(development / "development")
+    code, lines, err = run("validate", "--all", root=root)
+    expect(code == VIOLATIONS, f"exit {code}")
+    expect(
+        lines == ["development: missing-base-text: major.05: the base text has no entry for this position"], f"{lines}"
+    )
+    expect("1 packs checked (development)" in err, err)
+
+
+def test_all_fails_on_a_directory_in_development_decks_that_is_not_a_pack(tmp_path: Path) -> None:
+    """A stray directory under DevelopmentDecks/ is reported, as one under Decks/ is."""
+    root = make_root(tmp_path)
+    development = root / "DevelopmentDecks"
+    copy_pack(VALID_PACK, development)
+    shutil.copy(BASE_TEXT, development / "base-text.json")
+    (development / "half-made").mkdir()
+    code, lines, err = run("validate", "--all", root=root)
+    expect(code == VIOLATIONS, f"exit {code}: {lines}")
+    expect("half-made" in err and "no deck.json" in err, err)
 
 
 def test_all_fails_on_a_directory_in_decks_that_is_not_a_pack(tmp_path: Path) -> None:

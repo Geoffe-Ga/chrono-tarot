@@ -9,9 +9,9 @@ public import TarotCore
 public struct JournalEntry: Hashable, Sendable {
   // MARK: Lifecycle
 
-  /// Creates an entry for `cardID`, drawn at `drawnAt`.
-  public init(cardID: CardID, cardTitle: String, drawnAt: Date) {
-    self.cardID = cardID
+  /// Creates an entry for the card at `position`, drawn at `drawnAt`.
+  public init(position: CardPosition, cardTitle: String, drawnAt: Date) {
+    self.position = position
     self.cardTitle = cardTitle
     self.drawnAt = drawnAt
   }
@@ -19,7 +19,7 @@ public struct JournalEntry: Hashable, Sendable {
   // MARK: Public
 
   /// The position that was drawn.
-  public let cardID: CardID
+  public let position: CardPosition
 
   /// The card's title at the time of the draw.
   public let cardTitle: String

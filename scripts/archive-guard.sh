@@ -9,7 +9,8 @@
 # It fails, with a message starting "archive-guard:", unless the archive holds
 # the empty iOS container ChronoTarot.app, the watch app is embedded in
 # ChronoTarot.app/Watch/ and is watch-only, and the watch app is at most 60 MB
-# (60,000,000 bytes, uncompressed, before thinning). scripts/ci/archive_guard.py
+# (60,000,000 bytes, uncompressed, before thinning), and the watch app holds
+# no development pack (docs/adr/0016). scripts/ci/archive_guard.py
 # does the inspection and documents each check; it needs no Xcode, so its tests
 # run in the gate on any machine.
 #
@@ -17,8 +18,10 @@
 # and no identity, certificate or App Store Connect key is used.
 #
 # Once the archive passes, the guard proves it is not vacuous on that same
-# archive: a copy with the watch app taken out of ChronoTarot.app/Watch/, and a
-# copy with the container taken out, must each fail with their own message.
+# archive: a copy with the watch app taken out of ChronoTarot.app/Watch/, a
+# copy with the container taken out, a copy with the development pack added
+# to the watch app, and, with the real-deck check armed, a copy without
+# Decks/, must each fail with their own message (docs/adr/0016).
 #
 # The archive and its log stay in .build/archive. ARCHIVE_GUARD_OUT moves them
 # to another directory below .build/ or $TMPDIR, and anywhere else is refused.
@@ -127,4 +130,39 @@ expect_failure() {
 echo "==> Proving the guard on this archive"
 expect_failure "${CONTAINER_PATH}/Watch" "archive-guard: watch app not embedded in ChronoTarot.app/Watch/"
 expect_failure "${CONTAINER_PATH}" "archive-guard: container ChronoTarot.app missing from archive"
-echo "archive-guard: the archive passes, and fails without the watch app or the container."
+
+# Changes a copy of the archive's watch app and requires the inspection, given
+# any further arguments, to fail with the given message (docs/adr/0016).
+expect_deck_failure() {
+  local change="$1" message="$2"
+  shift 2
+  local copy="${OUT}/without.xcarchive" output watch
+  rm -rf "${copy}"
+  cp -R "${ARCHIVE}" "${copy}"
+  watch="$(find "${copy}/${CONTAINER_PATH}/Watch" -maxdepth 1 -name '*.app' -print -quit)"
+  case "${change}" in
+    "with the development pack added")
+      mkdir -p "${watch}/DevelopmentDecks/development"
+      printf '{}\n' >"${watch}/DevelopmentDecks/development/deck.json"
+      ;;
+    "armed, with Decks/ taken out")
+      rm -rf "${watch:?}/Decks"
+      ;;
+    *) die "unknown change: ${change}" ;;
+  esac
+  if output="$(python3 "${INSPECT}" "${copy}" "$@" 2>&1)"; then
+    die "the guard passed this archive ${change}; its check is vacuous"
+  fi
+  [[ ${output} == *"${message}"* ]] || die "the archive ${change} failed with the wrong message: ${output}"
+  echo "    ${change}: ${message}"
+  rm -rf "${copy}"
+}
+
+expect_deck_failure "with the development pack added" \
+  "archive-guard: the watch app holds DevelopmentDecks/, the placeholder pack only Debug builds may bundle (docs/adr/0016)"
+# The real-deck check is armed by #25 (REAL_DECK_REQUIRED); armed by hand
+# here, it must already fail an archive without real decks.
+expect_deck_failure "armed, with Decks/ taken out" \
+  "archive-guard: the watch app holds no real deck pack in Decks/; a Release needs at least one (docs/adr/0016)" \
+  --require-real-deck
+echo "archive-guard: the archive passes, and fails without the watch app or the container, with the development pack, or, armed, without a real deck."

@@ -29,6 +29,13 @@ WATCH_ID = f"{BUNDLE_ID}.watchkitapp"
 WATCH_APP = "ChronoTarot Watch App.app"
 NOT_EMBEDDED = "archive-guard: watch app not embedded in ChronoTarot.app/Watch/"
 MISSING_CONTAINER = "archive-guard: container ChronoTarot.app missing from archive"
+DEVELOPMENT_PACK = (
+    "archive-guard: the watch app holds DevelopmentDecks/, the placeholder pack only Debug builds may bundle "
+    "(docs/adr/0016)"
+)
+NO_REAL_DECK = (
+    "archive-guard: the watch app holds no real deck pack in Decks/; a Release needs at least one (docs/adr/0016)"
+)
 # 60 MB in decimal megabytes, written out here so the test does not take the
 # budget from the code it checks.
 SIXTY_MB = 60_000_000
@@ -344,6 +351,117 @@ def test_an_unreadable_watch_info_plist_fails(tmp_path: Path) -> None:
     expect(len(problems) == 1 and "cannot read" in problems[0], f"got {problems}")
 
 
+# --- The deck packs (docs/adr/0016) ----------------------------------------------------------
+
+
+def add_pack(watch: Path, folder: str, pack: str) -> Path:
+    """A pack directory holding a deck.json, under ``folder`` in the watch app."""
+    directory = watch / folder / pack
+    directory.mkdir(parents=True)
+    (directory / "deck.json").write_text("{}", encoding="utf-8")
+    return directory
+
+
+def test_a_release_archive_with_the_development_pack_fails(tmp_path: Path) -> None:
+    """Placeholder art and text never reach TestFlight or the App Store."""
+    archive = make_archive(tmp_path)
+    add_pack(watch_of(archive), "DevelopmentDecks", "development")
+    problems = failures(archive)
+    expect(problems == [DEVELOPMENT_PACK], f"got {problems}")
+
+
+def test_the_development_folder_fails_even_when_it_holds_no_pack(tmp_path: Path) -> None:
+    """Its base text alone is placeholder content too."""
+    archive = make_archive(tmp_path)
+    (watch_of(archive) / "DevelopmentDecks").mkdir()
+    (watch_of(archive) / "DevelopmentDecks" / "base-text.json").write_text("{}", encoding="utf-8")
+    expect(failures(archive) == [DEVELOPMENT_PACK], f"got {failures(archive)}")
+
+
+def test_a_pack_outside_decks_fails(tmp_path: Path) -> None:
+    """A deck.json anywhere but Decks/<pack>/ is not a real pack, whatever its folder is called."""
+    archive = make_archive(tmp_path)
+    add_pack(watch_of(archive), "Placeholder", "development")
+    problems = failures(archive)
+    expect(
+        problems == ["archive-guard: the watch app holds a deck pack outside Decks/: ['Placeholder/development']"],
+        f"got {problems}",
+    )
+
+
+def test_an_armed_guard_fails_an_archive_with_no_real_deck(tmp_path: Path) -> None:
+    """Once armed (#25), a Release with zero real decks fails, as the owner ruled."""
+    archive = make_archive(tmp_path)
+    problems = archive_guard.inspect(archive, bundle_id=BUNDLE_ID, require_real_deck=True).failures
+    expect(problems == [NO_REAL_DECK], f"got {problems}")
+    (watch_of(archive) / "Decks").mkdir()
+    (watch_of(archive) / "Decks" / "base-text.json").write_text("{}", encoding="utf-8")
+    problems = archive_guard.inspect(archive, bundle_id=BUNDLE_ID, require_real_deck=True).failures
+    expect(problems == [NO_REAL_DECK], f"base text alone is not a deck: got {problems}")
+
+
+def test_an_armed_guard_passes_an_archive_with_a_real_deck(tmp_path: Path) -> None:
+    """A pack under Decks/ is a real deck."""
+    archive = make_archive(tmp_path)
+    add_pack(watch_of(archive), "Decks", "waite-smith-1909")
+    problems = archive_guard.inspect(archive, bundle_id=BUNDLE_ID, require_real_deck=True).failures
+    expect(problems == [], f"got {problems}")
+
+
+def test_an_armed_guard_fails_a_release_with_both_problems_and_names_both(tmp_path: Path) -> None:
+    """No real deck and the development pack are two failures, reported together."""
+    archive = make_archive(tmp_path)
+    add_pack(watch_of(archive), "DevelopmentDecks", "development")
+    problems = archive_guard.inspect(archive, bundle_id=BUNDLE_ID, require_real_deck=True).failures
+    expect(problems == [DEVELOPMENT_PACK, NO_REAL_DECK], f"got {problems}")
+
+
+def test_the_real_deck_check_is_not_armed_until_25(tmp_path: Path) -> None:
+    """Until the first real pack exists, the default is unarmed (docs/adr/0016 option a)."""
+    expect(archive_guard.REAL_DECK_REQUIRED is False, "armed: update this test and the ADR together")
+    expect(failures(make_archive(tmp_path)) == [], "an archive with no deck passes while unarmed")
+
+
+def test_real_packs_in_the_repository_demand_the_armed_check(tmp_path: Path) -> None:
+    """The tripwire: once Decks/ holds a pack, the guard refuses to run unarmed, so #25 cannot forget."""
+    decks = tmp_path / "Decks"
+    expect(archive_guard.arming_problem(decks, armed=False) is None, "no Decks/ directory: nothing to arm")
+    (decks / "waite-smith-1909").mkdir(parents=True)
+    (decks / "base-text.json").write_text("{}", encoding="utf-8")
+    expect(archive_guard.arming_problem(decks, armed=False) is None, "a directory without deck.json is no pack")
+    (decks / "waite-smith-1909" / "deck.json").write_text("{}", encoding="utf-8")
+    problem = archive_guard.arming_problem(decks, armed=False)
+    expect(
+        problem == "archive-guard: Decks/ holds real deck packs (['waite-smith-1909']) but the real-deck check "
+        "is not armed; set REAL_DECK_REQUIRED = True in scripts/ci/archive_guard.py (docs/adr/0016)",
+        f"got {problem!r}",
+    )
+    expect(archive_guard.arming_problem(decks, armed=True) is None, "armed: nothing to report")
+
+
+def test_the_repository_today_needs_no_arming() -> None:
+    """The committed tree is consistent: no real pack yet, so the unarmed default is allowed."""
+    problem = archive_guard.arming_problem(ROOT / "Decks", armed=archive_guard.REAL_DECK_REQUIRED)
+    expect(problem is None, f"{problem}")
+
+
+def test_the_script_arms_the_real_deck_check_on_request(tmp_path: Path) -> None:
+    """``--require-real-deck`` arms the check from the command line, as the archive mode's proof does."""
+    archive = make_archive(tmp_path)
+    result = run_script("--inspect", str(archive), "--bundle-id", BUNDLE_ID, "--require-real-deck")
+    expect(result.returncode == 1, f"exit {result.returncode}: {result.stdout}")
+    expect(NO_REAL_DECK in result.stderr, f"stderr: {result.stderr!r}")
+
+
+def test_the_script_refuses_to_run_unarmed_once_real_packs_exist(tmp_path: Path) -> None:
+    """main() applies the tripwire before inspecting anything."""
+    decks = tmp_path / "repo" / "Decks"
+    (decks / "waite-smith-1909").mkdir(parents=True)
+    (decks / "waite-smith-1909" / "deck.json").write_text("{}", encoding="utf-8")
+    code = archive_guard.main([str(make_archive(tmp_path)), "--bundle-id", BUNDLE_ID], repo_decks=decks)
+    expect(code == 1, f"exit {code}")
+
+
 # --- The size budget (NFR-4, S7) ------------------------------------------------------------
 
 
@@ -507,12 +625,14 @@ def test_archive_mode_archives_the_container_unsigned(tmp_path: Path) -> None:
 
 
 def test_archive_mode_proves_the_guard_on_the_real_archive(tmp_path: Path) -> None:
-    """After passing, the guard shows it fails on copies with the watch app or the container taken out."""
+    """After passing, the guard shows each check fails on a copy of the archive made to break it."""
     fixture = make_archive(tmp_path / "fixture", bundle_id=archive_guard.configured_bundle_id())
     result, _ = run_archive_mode(tmp_path, fixture)
     expect(result.returncode == 0, f"exit {result.returncode}: {result.stdout}{result.stderr}")
     expect(NOT_EMBEDDED in result.stdout, f"stdout: {result.stdout!r}")
     expect(MISSING_CONTAINER in result.stdout, f"stdout: {result.stdout!r}")
+    expect(DEVELOPMENT_PACK in result.stdout, f"stdout: {result.stdout!r}")
+    expect(NO_REAL_DECK in result.stdout, f"stdout: {result.stdout!r}")
 
 
 def test_archive_mode_fails_when_xcodebuild_fails(tmp_path: Path) -> None:

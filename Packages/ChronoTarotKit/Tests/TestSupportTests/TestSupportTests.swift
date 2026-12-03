@@ -31,7 +31,11 @@ struct TestSupportTests {
   @Test
   func `the failing journal fails every write`() async {
     let store: any JournalStore = FailingJournalStore()
-    let entry = JournalEntry(cardID: CardID("major.00"), cardTitle: "The Fool", drawnAt: Date(timeIntervalSince1970: 0))
+    let entry = JournalEntry(
+      position: CardPosition.allCases[0],
+      cardTitle: "The Fool",
+      drawnAt: Date(timeIntervalSince1970: 0),
+    )
     await #expect(throws: JournalError.unavailable) {
       try await store.append(entry)
     }

@@ -50,10 +50,21 @@ targets:
     sources:
       - path: ChronoTarot Watch App
         type: syncedFolder
+      # The development pack, copied whole as a folder reference: placeholder
+      # art and text so a Debug build has a deck to draw from (docs/adr/0016).
+      # Release leaves it out (EXCLUDED_SOURCE_FILE_NAMES below), and the
+      # archive guard fails a Release archive that holds it. #25 adds Decks/,
+      # the real packs, here for every configuration.
+      - path: ../DevelopmentDecks
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: ChronoTarotKit
         product: AppShell
     settings:
+      configs:
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: DevelopmentDecks
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(CHRONOTAROT_BUNDLE_ID).watchkitapp
         GENERATE_INFOPLIST_FILE: YES
