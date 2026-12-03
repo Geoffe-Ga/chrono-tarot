@@ -3,7 +3,7 @@
 # (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7). CI's "Archive guard" job runs it.
 #
 # Usage:
-#   scripts/archive-guard.sh                         archive the ChronoTarot scheme, then inspect it
+#   scripts/archive-guard.sh                                      archive the ChronoTarot scheme, then inspect it
 #   scripts/archive-guard.sh --inspect ARCHIVE [--bundle-id ID]   inspect an existing .xcarchive only
 #
 # It fails, with a message starting "archive-guard:", unless the archive holds

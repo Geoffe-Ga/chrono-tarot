@@ -34,6 +34,8 @@ MISSING_CONTAINER = "archive-guard: container ChronoTarot.app missing from archi
 SIXTY_MB = 60_000_000
 SPARSE_BYTES = 10_000_000
 USAGE_ERROR = 2
+# "Usage:" and one line per mode.
+USAGE_LINES = 3
 
 
 def expect(condition: object, message: str) -> None:
@@ -348,6 +350,15 @@ def test_the_script_rejects_unknown_arguments() -> None:
     """A typo is a usage error, not an archive run."""
     result = run_script("--inspekt")
     expect(result.returncode == USAGE_ERROR, f"exit {result.returncode}: {result.stderr}")
+
+
+def test_the_help_is_the_usage_block() -> None:
+    """--help prints exactly the header's usage lines, so an edit to the header cannot cut them off."""
+    result = run_script("--help")
+    lines = result.stdout.splitlines()
+    expect(result.returncode == 0, f"exit {result.returncode}: {result.stderr}")
+    expect(len(lines) == USAGE_LINES and lines[0] == "Usage:", f"stdout: {result.stdout!r}")
+    expect("scripts/archive-guard.sh " in lines[1] and "--inspect ARCHIVE" in lines[2], f"stdout: {result.stdout!r}")
 
 
 def test_a_missing_archive_fails(tmp_path: Path) -> None:
