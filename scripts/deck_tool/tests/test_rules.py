@@ -1,0 +1,81 @@
+"""The pieces the rules are built from: positions, contrast, rule names, and the pins."""
+
+from __future__ import annotations
+
+import re
+
+from deck_tool import contrast, positions
+from deck_tool.rules import DESCRIPTIONS, Rule
+from deck_tool.tests.support import ROOT, expect
+
+POSITION_COUNT = 78
+ACCENT_MINIMUM = 3.0
+BLACK_ON_WHITE = 21.0
+VIOLET_ON_WHITE = 4.83
+GOLD_ON_WHITE = 2.42
+
+
+def test_there_are_78_positions_in_tarot_order() -> None:
+    """The Major Arcana, then wands, cups, swords and pentacles (docs/SPEC.md 8.1)."""
+    expect(len(positions.ALL) == POSITION_COUNT, f"{len(positions.ALL)} positions")
+    expect(len(set(positions.ALL)) == POSITION_COUNT, "a position repeats")
+    expect(positions.ALL[0] == "major.00" and positions.ALL[-1] == "pentacles.14", f"{positions.ALL[::77]}")
+    expect(positions.ALL[22] == "wands.01", positions.ALL[22])
+
+
+def test_a_position_is_a_group_and_two_digits_in_range() -> None:
+    """``major.8``, ``major.22``, ``wands.00`` and ``coins.01`` are not positions."""
+    for valid in ["major.00", "major.21", "wands.01", "pentacles.14"]:
+        expect(positions.is_position(valid), valid)
+    for invalid in ["major.8", "major.22", "wands.00", "cups.15", "coins.01", "major.08.1", "major.\uff108", ""]:
+        expect(not positions.is_position(invalid), invalid)
+
+
+def test_contrast_matches_wcag_2() -> None:
+    """Black on white is 21:1, a colour against itself 1:1, and the spec's examples hold."""
+    expect(round(contrast.ratio((0, 0, 0), (255, 255, 255)), 2) == BLACK_ON_WHITE, "black on white")
+    expect(contrast.ratio((0x7B, 0x5C, 0xD6), (0x7B, 0x5C, 0xD6)) == 1.0, "identity")
+    expect(round(contrast.ratio((0x7B, 0x5C, 0xD6), (255, 255, 255)), 2) == VIOLET_ON_WHITE, "#7B5CD6 on white")
+    expect(round(contrast.ratio((0xC9, 0xA2, 0x27), (255, 255, 255)), 2) == GOLD_ON_WHITE, "#C9A227 on white")
+
+
+def test_the_minimum_is_3_to_1_inclusive() -> None:
+    """ADR-0014: the accent must reach 3:1, and exactly 3:1 passes."""
+    expect(contrast.MINIMUM_ACCENT_RATIO == ACCENT_MINIMUM, f"{contrast.MINIMUM_ACCENT_RATIO}")
+    expect(not contrast.too_low(ACCENT_MINIMUM), "3:1 must pass")
+    expect(contrast.too_low(2.999), "below 3:1 must fail")
+
+
+def test_every_rule_is_described_and_named_in_kebab_case() -> None:
+    """Each identifier reads well in a violation line."""
+    expect(set(DESCRIPTIONS) == set(Rule), f"undescribed {set(Rule) - set(DESCRIPTIONS)}")
+    for rule in Rule:
+        expect(re.fullmatch(r"[a-z]+(-[a-z]+)*", rule.value), rule.value)
+
+
+def test_every_swift_rule_identifier_is_a_python_rule() -> None:
+    """The ``rule`` strings in TarotCore are exactly the shared ones.
+
+    Python adds two of its own: ``duplicate-key``, which Swift's JSONDecoder
+    cannot see, and ``schema``, for a manifest the decoder accepts but the
+    schema rejects.
+    """
+    sources = ROOT / "Packages" / "ChronoTarotKit" / "Sources" / "TarotCore"
+    text = "".join(
+        (sources / name).read_text(encoding="utf-8") for name in ["DeckDecodingError.swift", "DeckViolation.swift"]
+    )
+    swift = set(re.findall(r'case \.\w+(?:\([^)]*\))?: "([a-z-]+)"', text))
+    python = {rule.value for rule in Rule} - {Rule.DUPLICATE_KEY.value, Rule.SCHEMA.value}
+    expect(swift == python, f"on one side only: {sorted(swift ^ python)}")
+
+
+def test_the_hook_and_the_tooling_pin_the_same_jsonschema() -> None:
+    """Dependabot bumps requirements-dev.txt but not a hook's additional_dependencies."""
+    requirements = (ROOT / "requirements-dev.txt").read_text(encoding="utf-8")
+    config = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    pin = re.findall(r"^jsonschema==([\d.]+)$", requirements, re.MULTILINE)
+    hooked = re.findall(r'"jsonschema==([\d.]+)"', config)
+    stubs = re.findall(r'"types-jsonschema==([\d.]+)"', config)
+    expect(len(pin) == 1, f"requirements-dev.txt pins jsonschema {pin}")
+    expect(hooked == pin, f"the deck-validate hook pins {hooked}, requirements-dev.txt {pin}")
+    expect(len(stubs) == 1 and stubs[0].startswith(f"{pin[0]}."), f"types-jsonschema {stubs} for jsonschema {pin}")

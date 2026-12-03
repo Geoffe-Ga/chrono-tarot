@@ -1,3 +1,5 @@
+// MARK: - DeckViolation
+
 /// One way a deck pack breaks a rule of docs/SPEC.md 8.5. Each case names the
 /// rule and, where the rule is about a card, the card's position.
 public enum DeckViolation: Hashable, Sendable {
@@ -51,4 +53,27 @@ public enum DeckViolation: Hashable, Sendable {
   /// The accent falls below ``Contrast/minimumAccentRatio`` against the
   /// gradient stop at this index.
   case lowAccentContrast(gradientStop: Int)
+}
+
+public extension DeckViolation {
+  /// The rule's stable identifier, such as `missing-file`.
+  ///
+  /// The deck tool (`scripts/deck validate`) names each violation by the same
+  /// identifier, and `Fixtures/expectations.json` holds both to it.
+  var rule: String {
+    switch self {
+    case .missingBaseText: "missing-base-text"
+    case .missingFile: "missing-file"
+    case .orphanFile: "orphan-file"
+    case .blankTitle: "blank-title"
+    case .blankMeaning: "blank-meaning"
+    case .keywordCount: "keyword-count"
+    case .keywordLength: "keyword-length"
+    case .duplicateKeyword: "duplicate-keyword"
+    case .noPreviewCards: "no-preview-cards"
+    case .blankProductID: "blank-product-id"
+    case .blankProvenance: "blank-provenance"
+    case .lowAccentContrast: "low-accent-contrast"
+    }
+  }
 }

@@ -3,3 +3,7 @@
 pre-commit==4.7.0
 # Runs the tests of the Python tooling (scripts/ci/test_*.py) in check-all.
 pytest==9.2.0
+# Validates deck manifests against schemas/deck.schema.json (scripts/deck_tool).
+# The deck-validate hook in .pre-commit-config.yaml pins the same version, and
+# scripts/deck_tool/tests checks that the two pins agree.
+jsonschema==4.26.0

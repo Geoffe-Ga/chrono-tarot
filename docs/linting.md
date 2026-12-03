@@ -105,6 +105,15 @@ Swift 6 language mode, warnings as errors and the three stricter upcoming featur
 
 The strict build runs in `scripts/check-all.sh` on a Mac and on CI's watchOS 27 leg, where it runs on Xcode 27.
 
+## Deck packs
+
+Two hooks check deck packs (docs/SPEC.md 8.4 and 8.5):
+
+- `check-jsonschema` checks each committed `deck.json` against `schemas/deck.schema.json`, and `check-metaschema` checks the schema itself.
+- `deck-validate` runs `scripts/deck validate --all`: every pack under `Decks/` and every fixture pack not named `invalid-*`, against the schema and every rule of section 8.5. It runs when anything under `Decks/`, the fixtures, the schema or the tool changes, and checks whole packs, so an added or deleted image is caught as surely as a changed `deck.json`. It fails if it finds no pack, so it cannot pass by checking nothing. It rejects a key repeated in one JSON object: Swift's decoder keeps the first value and Python's the last, so neither may decide.
+
+The tool names each failure by the rule identifier TarotCore uses (`DeckDecodingError.rule`, `DeckViolation.rule`). `Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/expectations.json` lists the identifiers each fixture breaks, and the Swift tests and `scripts/deck_tool/tests` both check against it, so the app and the tool cannot disagree about a fixture without a test failing. The hook's `jsonschema` pin matches `requirements-dev.txt`, and a test fails if they differ: Dependabot bumps one but not the other.
+
 ## Tests in the gate and in CI
 
 `scripts/check-all.sh` runs the static checks everywhere, and on a Mac it also builds and tests the app:
@@ -113,7 +122,8 @@ The strict build runs in `scripts/check-all.sh` on a Mac and on CI's watchOS 27 
 | --- | --- | --- |
 | Static checks and the self-tests (lint rules, Xcode project checker, `scripts/ci/scripts_selftest.py`) | yes | yes |
 | `scripts/generate-project.sh --check` | prints `SKIPPED` | yes |
-| `pytest scripts/ci/tests`: the coverage gate and the strict build checks, against committed fixtures | yes | yes |
+| `pytest scripts/ci/tests`: the coverage gate, the strict build checks and the archive guard, against committed fixtures | yes | yes |
+| `pytest scripts/deck_tool/tests`: `scripts/deck validate` against every deck and base-text fixture, its output and exit codes | yes | yes |
 | `scripts/test-package.sh`: `swift test` for ChronoTarotKit, then the coverage thresholds of the spec's section 12.3, per module (`scripts/ci/coverage_gate.py`) | not run, and says so | yes |
 | `scripts/strict-build.sh`: a clean build with no warnings, the strict compiler flags on every module, and `swiftlint analyze` | not run, and says so | yes |
 | `scripts/test-watch.sh 26` and `scripts/test-watch.sh 27`: build the watch app and run its tests on a watchOS 26 and a watchOS 27 simulator | not run, and says so | yes |

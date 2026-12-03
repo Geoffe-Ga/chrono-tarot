@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""The deck tool (docs/SPEC.md 8.4): ``scripts/deck validate PACK...`` or ``scripts/deck validate --all``.
+
+The code is the ``deck_tool`` package beside this file; see deck_tool/cli.py.
+"""
+
+import importlib
+import sys
+from pathlib import Path
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    sys.exit(importlib.import_module("deck_tool.cli").main())
