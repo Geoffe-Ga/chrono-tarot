@@ -129,20 +129,24 @@ def _build(parser: argparse.ArgumentParser, scans: Path, pack: Path, *, as_json:
     try:
         report = build.build_pack(scans, pack)
     except build.OverBudgetError as error:
-        for line in budget.render(error.report):
-            print(line)
+        _print_report(pack, error.report, as_json=as_json)
         for problem in error.problems:
             print(f"scripts/deck: {problem}; {pack} was not changed", file=sys.stderr)
         return VIOLATIONS
     except build.BuildError as error:
         print(f"scripts/deck: {error}", file=sys.stderr)
         return VIOLATIONS
+    _print_report(pack, report, as_json=as_json)
+    return CLEAN
+
+
+def _print_report(pack: Path, report: budget.BudgetReport, *, as_json: bool) -> None:
+    """The size report of one built pack: three lines, or one JSON document."""
     if as_json:
         print(json.dumps({"pack": pack.name, **budget.as_json(report)}, indent=2))
-    else:
-        for line in budget.render(report):
-            print(line)
-    return CLEAN
+        return
+    for line in budget.render(report):
+        print(line)
 
 
 def _packs(parser: argparse.ArgumentParser, args: argparse.Namespace, root: Path) -> list[Pack] | None:
