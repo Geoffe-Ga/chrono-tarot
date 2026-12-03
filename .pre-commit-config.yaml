@@ -136,8 +136,11 @@ repos:
         args: ["--config-file", "pyproject.toml"]
         # jsonschema ships no type hints; the stubs bring referencing with them.
         # Their version tracks the jsonschema pin in requirements-dev.txt, which
-        # scripts/deck_tool/tests/test_rules.py checks.
-        additional_dependencies: ["types-jsonschema==4.26.0.20261006"]
+        # scripts/deck_tool/tests/test_rules.py checks. Pillow and pillow-heif
+        # ship their own (py.typed) and match requirements-dev.txt too
+        # (scripts/deck_tool/tests/test_build.py).
+        additional_dependencies:
+          ["types-jsonschema==4.26.0.20261006", "pillow==13.0.0", "pillow-heif==1.8.1"]
 
   # --- Commit messages ---------------------------------------------------------------
   - repo: https://github.com/compilerla/conventional-pre-commit
@@ -162,11 +165,23 @@ repos:
           Checks every pack under Decks/ and every fixture pack not named
           invalid-*, as a whole: an added or deleted image matters as much as
           deck.json. Fails if it finds no pack, so it cannot pass by checking
-          nothing. The jsonschema pin matches requirements-dev.txt.
+          nothing. The pins match requirements-dev.txt.
         entry: scripts/deck validate --all
         language: python
-        additional_dependencies: ["jsonschema==4.26.0"]
+        additional_dependencies: ["jsonschema==4.26.0", "pillow==13.0.0", "pillow-heif==1.8.1"]
         files: ^(Decks/|schemas/deck\.schema\.json$|scripts/deck|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/)
+        pass_filenames: false
+      - id: deck-budget
+        name: deck packs keep the DATA-2 size budget (scripts/deck budget)
+        description: >-
+          Measures every pack the deck-validate hook checks against docs/SPEC.md
+          DATA-2: card images average at most 60 KB, thumbnails at most 6 KB, a
+          whole pack at most 5 MB, in decimal bytes. Fails if it finds no pack.
+          The pins match requirements-dev.txt.
+        entry: scripts/deck budget --all
+        language: python
+        additional_dependencies: ["jsonschema==4.26.0", "pillow==13.0.0", "pillow-heif==1.8.1"]
+        files: ^(Decks/|scripts/deck|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/decks/)
         pass_filenames: false
       - id: no-suppressions
         name: no lint suppressions

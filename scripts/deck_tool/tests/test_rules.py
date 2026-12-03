@@ -13,6 +13,8 @@ ACCENT_MINIMUM = 3.0
 BLACK_ON_WHITE = 21.0
 VIOLET_ON_WHITE = 4.83
 GOLD_ON_WHITE = 2.42
+# deck-validate and deck-budget each install jsonschema.
+DECK_HOOKS = 2
 
 
 def test_there_are_78_positions_in_tarot_order() -> None:
@@ -100,5 +102,5 @@ def test_the_hook_and_the_tooling_pin_the_same_jsonschema() -> None:
     hooked = re.findall(r'"jsonschema==([\d.]+)"', config)
     stubs = re.findall(r'"types-jsonschema==([\d.]+)"', config)
     expect(len(pin) == 1, f"requirements-dev.txt pins jsonschema {pin}")
-    expect(hooked == pin, f"the deck-validate hook pins {hooked}, requirements-dev.txt {pin}")
+    expect(hooked == pin * DECK_HOOKS, f"the deck hooks pin {hooked}, requirements-dev.txt {pin}")
     expect(len(stubs) == 1 and stubs[0].startswith(f"{pin[0]}."), f"types-jsonschema {stubs} for jsonschema {pin}")
