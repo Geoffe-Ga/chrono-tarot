@@ -91,11 +91,13 @@ trap 'rm -rf "${DERIVED_DATA}"' EXIT
 xcodebuild -version
 echo "==> Archiving the ChronoTarot scheme, unsigned (log: ${OUT#"${ROOT}/"}/archive.log)"
 # The container is an iOS target, so the destination is a generic iOS device;
-# the watch app builds for watchOS as its dependency.
+# the watch app builds for watchOS as its dependency. No -configuration: the
+# scheme's Archive action chooses it, as it does for an Organizer archive, so
+# the guard inspects what would ship (#100). scripts/xcodeproj/check.py pins
+# that action to Release.
 if ! xcodebuild archive \
   -project "${ROOT}/App/ChronoTarot.xcodeproj" \
   -scheme ChronoTarot \
-  -configuration Release \
   -destination "generic/platform=iOS" \
   -archivePath "${ARCHIVE}" \
   -derivedDataPath "${DERIVED_DATA}" \

@@ -262,6 +262,22 @@ CASES = [
         replace(CONTAINER_SCHEME, 'buildForTesting = "NO"', 'buildForTesting = "YES"'),
         f"the scheme '{check.CONTAINER_SCHEME_NAME}' builds the iOS container for testing",
     ),
+    # scripts/archive-guard.sh archives whatever the Archive action names, so
+    # the pin is what keeps DevelopmentDecks/ out of a shipped archive (#100).
+    Case(
+        "the container scheme archives in Debug",
+        replace(
+            CONTAINER_SCHEME,
+            '<ArchiveAction\n      buildConfiguration = "Release"',
+            '<ArchiveAction\n      buildConfiguration = "Debug"',
+        ),
+        f"the scheme '{check.CONTAINER_SCHEME_NAME}' archives in 'Debug', expected 'Release'",
+    ),
+    Case(
+        "the container scheme has no Archive action",
+        substitute(CONTAINER_SCHEME, r"(?s)\s*<ArchiveAction.*?</ArchiveAction>", ""),
+        f"the scheme '{check.CONTAINER_SCHEME_NAME}' archives in None, expected 'Release'",
+    ),
     Case(
         "the container scheme archives another target",
         substitute(CONTAINER_SCHEME, r'BlueprintIdentifier = "[0-9A-F]+"', f'BlueprintIdentifier = "{EXTRA_ID}"'),

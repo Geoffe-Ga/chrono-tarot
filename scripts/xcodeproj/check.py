@@ -32,7 +32,10 @@ What it checks (docs/SPEC.md sections 5, 9.1 and 13.5):
 * A shared ``ChronoTarot`` scheme archives the container, and only archives it:
   it never builds the container for testing or running (REL-11). Xcode makes
   no scheme for a ``watchapp2-container`` on its own, and
-  scripts/archive-guard.sh archives this one (REL-10).
+  scripts/archive-guard.sh archives this one (REL-10). Its Archive action is
+  Release: the guard archives in whatever configuration that action names, as
+  an Organizer archive does, so this pin is what keeps Debug-only content such
+  as ``DevelopmentDecks/`` out of a shipped archive (docs/adr/0016, #100).
 * The project format is one Xcode 16 and later can read, and no file in the
   project is over the 250 KB limit of check-added-large-files.
 
@@ -53,6 +56,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PROJECT_NAME = "ChronoTarot.xcodeproj"
 SCHEME_NAME = "ChronoTarot Watch App"
 CONTAINER_SCHEME_NAME = "ChronoTarot"
+ARCHIVE_CONFIGURATION = "Release"
 CONFIG_DIR = Path("Config")
 IDENTITY_CONFIG = CONFIG_DIR / "Identity.xcconfig"
 PROJECT_CONFIG = CONFIG_DIR / "Project.xcconfig"
@@ -643,6 +647,25 @@ def build_action_entries(scheme: Path) -> list[tuple[dict[str, str], set[str | N
     return entries
 
 
+def archive_configuration(scheme: Path) -> str | None:
+    """Return the configuration the scheme's Archive action builds, or None if it names none.
+
+    Raises:
+        expat.ExpatError: the scheme is not well-formed XML.
+    """
+    found: list[str | None] = []
+
+    def start(name: str, attributes: dict[str, str]) -> None:
+        if name == "ArchiveAction":
+            found.append(attributes.get("buildConfiguration"))
+
+    parser = expat.ParserCreate()
+    parser.StartElementHandler = start
+    with scheme.open("rb") as stream:
+        parser.ParseFile(stream)
+    return found[0] if found else None
+
+
 def check_container_scheme(scheme: Path, targets: Targets) -> list[str]:
     """The shared container scheme archives the container and never builds it for testing or running."""
     if not scheme.is_file():
@@ -662,6 +685,12 @@ def check_container_scheme(scheme: Path, targets: Targets) -> list[str]:
         for action in ("Testing", "Running")
         if any(attributes.get(f"buildFor{action}") == "YES" for attributes in container_entries)
     ]
+    configuration = archive_configuration(scheme)
+    if configuration != ARCHIVE_CONFIGURATION:
+        failures.append(
+            f"the scheme {CONTAINER_SCHEME_NAME!r} archives in {configuration!r}, expected "
+            f"{ARCHIVE_CONFIGURATION!r}; scripts/archive-guard.sh archives what the scheme archives (#100)",
+        )
     return failures
 
 

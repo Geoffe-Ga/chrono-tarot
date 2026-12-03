@@ -617,11 +617,14 @@ def test_archive_mode_archives_the_container_unsigned(tmp_path: Path) -> None:
     expect(len(archives) == 1, f"calls: {calls}")
     for needle in (
         "-scheme ChronoTarot ",
-        "-configuration Release",
         "-destination generic/platform=iOS",
         "CODE_SIGNING_ALLOWED=NO",
     ):
         expect(needle in archives[0], f"{needle!r} not in {archives[0]!r}")
+    # The scheme's Archive action chooses the configuration, as it does for an
+    # Organizer archive, so the guard checks what would ship (#100).
+    # scripts/xcodeproj/check.py pins that action to Release.
+    expect("-configuration" not in archives[0], f"the configuration should be the scheme's: {archives[0]!r}")
 
 
 def test_archive_mode_proves_the_guard_on_the_real_archive(tmp_path: Path) -> None:
