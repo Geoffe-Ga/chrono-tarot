@@ -1,0 +1,562 @@
+"""Tests for the archive guard, run by pytest from scripts/check-all.sh.
+
+The guard's inspection runs on any directory shaped like an ``.xcarchive``, so
+these tests build one in a temporary directory: property lists written with
+plistlib, and a stand-in watch binary made as a sparse file, so a 60 MB app
+costs no disk and nothing large is committed. Every failure the guard exists
+to catch is built here and must fail with its own message (REL-10, NFR-4).
+
+The checks raise AssertionError through ``expect`` rather than using bare
+``assert``: the repository's lint forbids ``assert`` statements in Python.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import plistlib
+import subprocess
+import sys
+from pathlib import Path
+
+# pytest puts scripts/ci, the directory above this test package, on sys.path.
+import archive_guard
+
+ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = ROOT / "scripts" / "archive-guard.sh"
+BUNDLE_ID = "com.example.ChronoTarot"
+WATCH_ID = f"{BUNDLE_ID}.watchkitapp"
+WATCH_APP = "ChronoTarot Watch App.app"
+NOT_EMBEDDED = "archive-guard: watch app not embedded in ChronoTarot.app/Watch/"
+MISSING_CONTAINER = "archive-guard: container ChronoTarot.app missing from archive"
+# 60 MB in decimal megabytes, written out here so the test does not take the
+# budget from the code it checks.
+SIXTY_MB = 60_000_000
+SPARSE_BYTES = 10_000_000
+USAGE_ERROR = 2
+# "Usage:" and one line per mode.
+USAGE_LINES = 3
+
+
+def expect(condition: object, message: str) -> None:
+    """Fail the test with ``message`` unless ``condition`` holds."""
+    if not condition:
+        raise AssertionError(message)
+
+
+def write_plist(path: Path, values: dict[str, object]) -> None:
+    """Write a binary property list, the format Xcode puts in a built bundle."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as stream:
+        plistlib.dump(values, stream, fmt=plistlib.FMT_BINARY)
+
+
+def make_archive(tmp_path: Path, *, watch_bytes: int = 4096, bundle_id: str = BUNDLE_ID) -> Path:
+    """A well-formed archive: the stub container with the watch app embedded.
+
+    The watch app's binary is sparse and sized so that the whole watch app is
+    exactly ``watch_bytes`` apparent bytes.
+    """
+    archive = tmp_path / "ChronoTarot.xcarchive"
+    write_plist(
+        archive / "Info.plist",
+        {"ApplicationProperties": {"ApplicationPath": "Applications/ChronoTarot.app"}, "ArchiveVersion": 2},
+    )
+    container = archive / "Products" / "Applications" / "ChronoTarot.app"
+    write_plist(
+        container / "Info.plist",
+        {
+            "CFBundleIdentifier": bundle_id,
+            "CFBundleExecutable": "ChronoTarot",
+            "ITSWatchOnlyContainer": True,
+            "LSApplicationLaunchProhibited": True,
+        },
+    )
+    # What Xcode puts in the stub besides Info.plist and Watch/: the stub
+    # executable it copies from the SDK, PkgInfo, and the stub's asset catalog.
+    (container / "ChronoTarot").write_bytes(b"stub")
+    (container / "PkgInfo").write_bytes(b"APPL????")
+    (container / "Assets.car").write_bytes(b"car")
+    watch = container / "Watch" / WATCH_APP
+    write_plist(
+        watch / "Info.plist",
+        {"CFBundleIdentifier": f"{bundle_id}.watchkitapp", "WKWatchOnly": True, "WKApplication": True},
+    )
+    binary = watch / "ChronoTarot Watch App"
+    binary.touch()
+    rest = archive_guard.apparent_size(watch)
+    with binary.open("r+b") as stream:
+        stream.truncate(watch_bytes - rest)
+    return archive
+
+
+def container_of(archive: Path) -> Path:
+    """The container app inside an archive."""
+    return archive / "Products" / "Applications" / "ChronoTarot.app"
+
+
+def watch_of(archive: Path) -> Path:
+    """The embedded watch app inside an archive."""
+    return container_of(archive) / "Watch" / WATCH_APP
+
+
+def edit_plist(path: Path, **changes: object) -> None:
+    """Change keys in a property list; a value of None removes the key."""
+    with path.open("rb") as stream:
+        values = plistlib.load(stream)
+    for key, value in changes.items():
+        if value is None:
+            values.pop(key, None)
+        else:
+            values[key] = value
+    write_plist(path, values)
+
+
+def failures(archive: Path, budget: int = archive_guard.BUDGET_BYTES) -> list[str]:
+    """Run the inspection and return its failures."""
+    return archive_guard.inspect(archive, bundle_id=BUNDLE_ID, budget=budget).failures
+
+
+def run_script(*args: str) -> subprocess.CompletedProcess[str]:
+    """Run scripts/archive-guard.sh as CI does, but on an archive built here."""
+    return subprocess.run([str(SCRIPT), *args], capture_output=True, text=True, check=False, timeout=60)
+
+
+# --- The well-formed archive -----------------------------------------------------------
+
+
+def test_a_well_formed_archive_passes(tmp_path: Path) -> None:
+    """The stub container with a small, watch-only app embedded passes."""
+    problems = failures(make_archive(tmp_path))
+    expect(problems == [], f"expected none, got {problems}")
+
+
+def test_the_script_inspects_an_archive_without_xcode(tmp_path: Path) -> None:
+    """``--inspect`` runs the checks on a given archive, and prints the size beside the budget."""
+    result = run_script("--inspect", str(make_archive(tmp_path)), "--bundle-id", BUNDLE_ID)
+    expect(result.returncode == 0, f"exit {result.returncode}: {result.stderr}")
+    expect("0.00 MB (4,096 bytes) of the 60 MB budget" in result.stdout, f"stdout: {result.stdout!r}")
+
+
+def test_the_bundle_id_defaults_to_the_identity_xcconfig() -> None:
+    """Without --bundle-id the guard expects the identifier App/Config/Identity.xcconfig sets."""
+    text = (ROOT / "App" / "Config" / "Identity.xcconfig").read_text(encoding="utf-8")
+    expected = archive_guard.configured_bundle_id()
+    expect(f"CHRONOTAROT_BUNDLE_ID = {expected}\n" in text, f"read {expected!r}")
+
+
+# --- The container (REL-9, REL-10) -------------------------------------------------------
+
+
+def test_a_missing_container_fails(tmp_path: Path) -> None:
+    """An archive without ChronoTarot.app fails: the container is gone."""
+    archive = make_archive(tmp_path)
+    container = container_of(archive)
+    container.rename(container.with_name("Other.app"))
+    expect(failures(archive) == [MISSING_CONTAINER], f"got {failures(archive)}")
+
+
+def test_the_script_fails_on_a_missing_container(tmp_path: Path) -> None:
+    """The script exits non-zero and says why."""
+    archive = make_archive(tmp_path)
+    container = container_of(archive)
+    container.rename(container.with_name("Other.app"))
+    result = run_script("--inspect", str(archive), "--bundle-id", BUNDLE_ID)
+    expect(result.returncode == 1, f"exit {result.returncode}")
+    expect(MISSING_CONTAINER in result.stderr, f"stderr: {result.stderr!r}")
+
+
+def test_an_archive_of_another_main_app_fails(tmp_path: Path) -> None:
+    """The archive's main application must be the container, not the watch app."""
+    archive = make_archive(tmp_path)
+    edit_plist(archive / "Info.plist", ApplicationProperties={"ApplicationPath": "Applications/Other.app"})
+    problems = failures(archive)
+    expect(
+        problems
+        == [
+            (
+                "archive-guard: the archive's application is 'Applications/Other.app', "
+                "expected 'Applications/ChronoTarot.app'"
+            )
+        ],
+        f"got {problems}",
+    )
+
+
+def test_a_container_that_is_not_the_stub_fails(tmp_path: Path) -> None:
+    """A container without the stub's Info.plist keys is a real iOS app, not the watch-only stub."""
+    archive = make_archive(tmp_path)
+    edit_plist(container_of(archive) / "Info.plist", ITSWatchOnlyContainer=None)
+    problems = failures(archive)
+    expect(
+        problems == ["archive-guard: ChronoTarot.app is not the watch-only stub: ITSWatchOnlyContainer is not true"],
+        f"got {problems}",
+    )
+
+
+def test_a_container_with_the_wrong_bundle_id_fails(tmp_path: Path) -> None:
+    """The container carries the app's bundle identifier."""
+    archive = make_archive(tmp_path)
+    edit_plist(container_of(archive) / "Info.plist", CFBundleIdentifier="com.example.Other")
+    problems = failures(archive)
+    expect(
+        problems
+        == [f"archive-guard: ChronoTarot.app has CFBundleIdentifier 'com.example.Other', expected '{BUNDLE_ID}'"],
+        f"got {problems}",
+    )
+
+
+def not_stub(*names: str) -> list[str]:
+    """The failure for a container holding entries the stub does not."""
+    message = (
+        f"archive-guard: ChronoTarot.app holds {sorted(names)}, which the stub does not; "
+        "it may hold only the stub and the watch app (REL-9)"
+    )
+    return [message]
+
+
+def test_a_container_with_frameworks_fails(tmp_path: Path) -> None:
+    """Frameworks in the container mean code was added to it (REL-9: no sources)."""
+    archive = make_archive(tmp_path)
+    (container_of(archive) / "Frameworks").mkdir()
+    (container_of(archive) / "Frameworks" / "libswiftCore.dylib").write_bytes(b"code")
+    expect(failures(archive) == not_stub("Frameworks"), f"got {failures(archive)}")
+
+
+def test_a_container_with_a_resource_fails(tmp_path: Path) -> None:
+    """A resource at the top of the container is not part of the stub."""
+    archive = make_archive(tmp_path)
+    (container_of(archive) / "Cards.json").write_text("{}", encoding="utf-8")
+    expect(failures(archive) == not_stub("Cards.json"), f"got {failures(archive)}")
+
+
+def test_a_container_with_a_second_executable_fails(tmp_path: Path) -> None:
+    """Only the executable Info.plist names may sit beside it."""
+    archive = make_archive(tmp_path)
+    (container_of(archive) / "Helper").write_bytes(b"code")
+    expect(failures(archive) == not_stub("Helper"), f"got {failures(archive)}")
+
+
+def test_the_executable_is_the_one_info_plist_names(tmp_path: Path) -> None:
+    """An executable whose name Info.plist does not give is not the stub's."""
+    archive = make_archive(tmp_path)
+    edit_plist(container_of(archive) / "Info.plist", CFBundleExecutable="Other")
+    expect(failures(archive) == not_stub("ChronoTarot"), f"got {failures(archive)}")
+
+
+def test_a_signed_container_passes(tmp_path: Path) -> None:
+    """A signature, as a signed export adds, is part of the stub."""
+    archive = make_archive(tmp_path)
+    (container_of(archive) / "_CodeSignature").mkdir()
+    (container_of(archive) / "_CodeSignature" / "CodeResources").write_bytes(b"sig")
+    expect(failures(archive) == [], f"got {failures(archive)}")
+
+
+def test_the_container_contents_are_reported(tmp_path: Path) -> None:
+    """The inspection reports what the container holds, so a CI log shows the real stub."""
+    report = archive_guard.inspect(make_archive(tmp_path), bundle_id=BUNDLE_ID)
+    expected = ["Assets.car", "ChronoTarot", "Info.plist", "PkgInfo", "Watch"]
+    expect(report.container_entries == expected, f"got {report.container_entries}")
+
+
+# --- The embedded watch app (REL-10) ------------------------------------------------------
+
+
+def test_a_missing_watch_directory_fails(tmp_path: Path) -> None:
+    """No Watch/ directory: the embed phase is gone."""
+    archive = make_archive(tmp_path)
+    watch_dir = container_of(archive) / "Watch"
+    watch_dir.rename(tmp_path / "Watch")
+    expect(failures(archive) == [NOT_EMBEDDED], f"got {failures(archive)}")
+
+
+def test_an_empty_watch_directory_fails(tmp_path: Path) -> None:
+    """Watch/ with no app in it: the watch app was taken out of the embed phase."""
+    archive = make_archive(tmp_path)
+    watch = watch_of(archive)
+    watch.rename(tmp_path / WATCH_APP)
+    expect(failures(archive) == [NOT_EMBEDDED], f"got {failures(archive)}")
+
+
+def test_the_script_fails_on_an_empty_watch_directory(tmp_path: Path) -> None:
+    """The issue's example: the exact message, and a non-zero exit."""
+    archive = make_archive(tmp_path)
+    watch_of(archive).rename(tmp_path / WATCH_APP)
+    result = run_script("--inspect", str(archive), "--bundle-id", BUNDLE_ID)
+    expect(result.returncode == 1, f"exit {result.returncode}")
+    expect(f"{NOT_EMBEDDED}\n" in result.stderr, f"stderr: {result.stderr!r}")
+
+
+def test_two_watch_apps_fail(tmp_path: Path) -> None:
+    """Only one watch app may be embedded."""
+    archive = make_archive(tmp_path)
+    write_plist(container_of(archive) / "Watch" / "Second.app" / "Info.plist", {"CFBundleIdentifier": WATCH_ID})
+    problems = failures(archive)
+    expect(
+        problems
+        == [f"archive-guard: ChronoTarot.app/Watch/ holds 2 apps, expected one: ['{WATCH_APP}', 'Second.app']"],
+        f"got {problems}",
+    )
+
+
+def test_the_wrong_watch_bundle_id_fails(tmp_path: Path) -> None:
+    """The embedded app must be ChronoTarot's watch app."""
+    archive = make_archive(tmp_path)
+    edit_plist(watch_of(archive) / "Info.plist", CFBundleIdentifier="com.example.Other.watchkitapp")
+    problems = failures(archive)
+    expect(
+        problems
+        == [
+            (
+                "archive-guard: the watch app has CFBundleIdentifier 'com.example.Other.watchkitapp', "
+                f"expected '{WATCH_ID}'"
+            )
+        ],
+        f"got {problems}",
+    )
+
+
+def test_a_watch_app_that_is_not_watch_only_fails(tmp_path: Path) -> None:
+    """Without WKWatchOnly the watch app would need an iOS companion."""
+    archive = make_archive(tmp_path)
+    edit_plist(watch_of(archive) / "Info.plist", WKWatchOnly=None)
+    expect(
+        failures(archive) == ["archive-guard: the watch app is not watch-only: WKWatchOnly is not true"],
+        f"got {failures(archive)}",
+    )
+
+
+def test_a_watch_app_with_a_companion_fails(tmp_path: Path) -> None:
+    """A companion bundle identifier contradicts watch-only (CLAUDE.md non-negotiable 1)."""
+    archive = make_archive(tmp_path)
+    edit_plist(watch_of(archive) / "Info.plist", WKCompanionAppBundleIdentifier=BUNDLE_ID)
+    expect(
+        failures(archive) == ["archive-guard: the watch app names a companion (WKCompanionAppBundleIdentifier)"],
+        f"got {failures(archive)}",
+    )
+
+
+def test_an_unreadable_watch_info_plist_fails(tmp_path: Path) -> None:
+    """A missing or corrupt Info.plist is a failure, not a pass."""
+    archive = make_archive(tmp_path)
+    (watch_of(archive) / "Info.plist").write_bytes(b"not a plist")
+    problems = failures(archive)
+    expect(len(problems) == 1 and "cannot read" in problems[0], f"got {problems}")
+
+
+# --- The size budget (NFR-4, S7) ------------------------------------------------------------
+
+
+def test_the_budget_is_60_decimal_megabytes() -> None:
+    """60 MB, in the decimal megabytes App Store Connect's limit is stated in."""
+    expect(archive_guard.BUDGET_BYTES == SIXTY_MB, f"budget {archive_guard.BUDGET_BYTES}")
+
+
+def test_a_watch_app_exactly_at_the_budget_passes(tmp_path: Path) -> None:
+    """At exactly 60,000,000 bytes the app is within budget."""
+    archive = make_archive(tmp_path, watch_bytes=archive_guard.BUDGET_BYTES)
+    report = archive_guard.inspect(archive, bundle_id=BUNDLE_ID, budget=archive_guard.BUDGET_BYTES)
+    expect(report.failures == [], f"got {report.failures}")
+    expect(report.watch_bytes == archive_guard.BUDGET_BYTES, f"measured {report.watch_bytes}")
+
+
+def test_a_watch_app_one_byte_over_the_budget_fails(tmp_path: Path) -> None:
+    """One byte over the budget fails, naming the size and the budget."""
+    archive = make_archive(tmp_path, watch_bytes=archive_guard.BUDGET_BYTES + 1)
+    problems = failures(archive)
+    expect(
+        problems
+        == [
+            (
+                "archive-guard: the watch app is 60.00 MB (60,000,001 bytes), over the 60 MB budget "
+                "(60,000,000 bytes, NFR-4)"
+            )
+        ],
+        f"got {problems}",
+    )
+
+
+def test_the_script_fails_over_the_budget(tmp_path: Path) -> None:
+    """The script exits non-zero over budget."""
+    archive = make_archive(tmp_path, watch_bytes=archive_guard.BUDGET_BYTES + 1)
+    result = run_script("--inspect", str(archive), "--bundle-id", BUNDLE_ID)
+    expect(result.returncode == 1, f"exit {result.returncode}")
+    expect("over the 60 MB budget" in result.stderr, f"stderr: {result.stderr!r}")
+
+
+def test_size_is_apparent_bytes_not_blocks(tmp_path: Path) -> None:
+    """A sparse file counts at its full length, and a small file at its length, not its block."""
+    (tmp_path / "sparse").touch()
+    with (tmp_path / "sparse").open("r+b") as stream:
+        stream.truncate(SPARSE_BYTES)
+    (tmp_path / "small").write_bytes(b"x")
+    expect(archive_guard.apparent_size(tmp_path) == SPARSE_BYTES + 1, f"got {archive_guard.apparent_size(tmp_path)}")
+
+
+# --- The script's own interface ------------------------------------------------------------
+
+
+def test_the_script_rejects_unknown_arguments() -> None:
+    """A typo is a usage error, not an archive run."""
+    result = run_script("--inspekt")
+    expect(result.returncode == USAGE_ERROR, f"exit {result.returncode}: {result.stderr}")
+
+
+def test_the_help_is_the_usage_block() -> None:
+    """--help prints exactly the header's usage lines, so an edit to the header cannot cut them off."""
+    result = run_script("--help")
+    lines = result.stdout.splitlines()
+    expect(result.returncode == 0, f"exit {result.returncode}: {result.stderr}")
+    expect(len(lines) == USAGE_LINES and lines[0] == "Usage:", f"stdout: {result.stdout!r}")
+    expect("scripts/archive-guard.sh " in lines[1] and "--inspect ARCHIVE" in lines[2], f"stdout: {result.stdout!r}")
+
+
+def test_a_missing_archive_fails(tmp_path: Path) -> None:
+    """Inspecting a path with no archive fails."""
+    result = run_script("--inspect", str(tmp_path / "none.xcarchive"), "--bundle-id", BUNDLE_ID)
+    expect(result.returncode == 1, f"exit {result.returncode}")
+    expect("archive-guard: no archive at" in result.stderr, f"stderr: {result.stderr!r}")
+
+
+def test_the_module_runs_as_a_script(tmp_path: Path) -> None:
+    """The Python half runs on its own, as the shell script calls it."""
+    module = ROOT / "scripts" / "ci" / "archive_guard.py"
+    archive = make_archive(tmp_path)
+    result = subprocess.run(
+        [sys.executable, str(module), str(archive), "--bundle-id", BUNDLE_ID],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    expect(result.returncode == 0, f"exit {result.returncode}: {result.stderr}")
+
+
+# --- Archive mode, against a fake xcodebuild ---------------------------------------------------
+
+# Answers `-version`, logs every call, and for `archive` copies the fixture
+# archive named by FAKE_ARCHIVE to -archivePath, or fails when that is empty.
+FAKE_XCODEBUILD = """#!/usr/bin/env python3
+import json, os, shutil, sys
+args = sys.argv[1:]
+with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as log:
+    log.write(json.dumps(args) + "\\n")
+if args[:1] == ["-version"]:
+    print("Xcode 27.2")
+    sys.exit(0)
+if args[:1] == ["archive"]:
+    if not os.environ["FAKE_ARCHIVE"]:
+        print("error: the build failed")
+        sys.exit(65)
+    shutil.copytree(os.environ["FAKE_ARCHIVE"], args[args.index("-archivePath") + 1])
+    sys.exit(0)
+sys.exit(64)
+"""
+FAKE_UNAME = "#!/bin/sh\necho Darwin\n"
+EXECUTABLE = 0o755
+
+
+def run_archive_mode(
+    tmp_path: Path,
+    fixture: Path | None,
+    *,
+    out: Path | None = None,
+    temp_root: Path | None = None,
+) -> tuple[subprocess.CompletedProcess[str], list[list[str]]]:
+    """Run scripts/archive-guard.sh with no arguments, with fakes first on the PATH.
+
+    ``out`` is ARCHIVE_GUARD_OUT (default: a directory under ``tmp_path``), and
+    ``temp_root`` replaces TMPDIR, so a case can stand for a directory outside
+    every place the script may write without pointing it at a real one.
+    """
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, text in (("xcodebuild", FAKE_XCODEBUILD), ("uname", FAKE_UNAME)):
+        (bin_dir / name).write_text(text, encoding="utf-8")
+        (bin_dir / name).chmod(EXECUTABLE)
+    log = tmp_path / "xcodebuild.log"
+    log.touch()
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        "FAKE_LOG": str(log),
+        "FAKE_ARCHIVE": str(fixture) if fixture is not None else "",
+        "ARCHIVE_GUARD_OUT": str(out if out is not None else tmp_path / "out"),
+    }
+    if temp_root is not None:
+        env["TMPDIR"] = str(temp_root)
+    result = subprocess.run([str(SCRIPT)], capture_output=True, text=True, check=False, timeout=60, env=env)
+    calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    return result, calls
+
+
+def test_archive_mode_archives_the_container_unsigned(tmp_path: Path) -> None:
+    """The archive is of the ChronoTarot scheme, for a generic iOS device, with signing off, and it passes."""
+    fixture = make_archive(tmp_path / "fixture", bundle_id=archive_guard.configured_bundle_id())
+    result, calls = run_archive_mode(tmp_path, fixture)
+    expect(result.returncode == 0, f"exit {result.returncode}: {result.stdout}{result.stderr}")
+    archives = [" ".join(call) for call in calls if call[:1] == ["archive"]]
+    expect(len(archives) == 1, f"calls: {calls}")
+    for needle in (
+        "-scheme ChronoTarot ",
+        "-configuration Release",
+        "-destination generic/platform=iOS",
+        "CODE_SIGNING_ALLOWED=NO",
+    ):
+        expect(needle in archives[0], f"{needle!r} not in {archives[0]!r}")
+
+
+def test_archive_mode_proves_the_guard_on_the_real_archive(tmp_path: Path) -> None:
+    """After passing, the guard shows it fails on copies with the watch app or the container taken out."""
+    fixture = make_archive(tmp_path / "fixture", bundle_id=archive_guard.configured_bundle_id())
+    result, _ = run_archive_mode(tmp_path, fixture)
+    expect(result.returncode == 0, f"exit {result.returncode}: {result.stdout}{result.stderr}")
+    expect(NOT_EMBEDDED in result.stdout, f"stdout: {result.stdout!r}")
+    expect(MISSING_CONTAINER in result.stdout, f"stdout: {result.stdout!r}")
+
+
+def test_archive_mode_fails_when_xcodebuild_fails(tmp_path: Path) -> None:
+    """A failed archive fails the guard, with the reason."""
+    result, _ = run_archive_mode(tmp_path, None)
+    expect(result.returncode == 1, f"exit {result.returncode}")
+    expect("archive-guard: the archive failed" in result.stderr, f"stderr: {result.stderr!r}")
+
+
+def test_archive_mode_fails_on_an_archive_without_the_watch_app(tmp_path: Path) -> None:
+    """An archive whose container lost the watch app fails the guard."""
+    fixture = make_archive(tmp_path / "fixture", bundle_id=archive_guard.configured_bundle_id())
+    watch_of(fixture).rename(tmp_path / WATCH_APP)
+    result, _ = run_archive_mode(tmp_path, fixture)
+    expect(result.returncode == 1, f"exit {result.returncode}")
+    expect(f"{NOT_EMBEDDED}\n" in result.stderr, f"stderr: {result.stderr!r}")
+
+
+def test_archive_mode_refuses_an_output_directory_outside_build_and_tmp(tmp_path: Path) -> None:
+    """ARCHIVE_GUARD_OUT outside .build/ and TMPDIR is refused, and nothing in it is touched.
+
+    The script clears its output directory, so ARCHIVE_GUARD_OUT=. or $HOME
+    must not reach that. Here TMPDIR is a scratch directory, and the output
+    directory is a sibling of it standing in for $HOME, holding a file that
+    must survive.
+    """
+    temp_root = tmp_path / "tmp"
+    temp_root.mkdir()
+    precious = tmp_path / "home"
+    precious.mkdir()
+    (precious / "keep.txt").write_text("user data", encoding="utf-8")
+    fixture = make_archive(temp_root / "fixture", bundle_id=archive_guard.configured_bundle_id())
+    result, calls = run_archive_mode(temp_root, fixture, out=precious, temp_root=temp_root)
+    expect(result.returncode == USAGE_ERROR, f"exit {result.returncode}: {result.stdout}{result.stderr}")
+    expect("archive-guard: ARCHIVE_GUARD_OUT" in result.stderr, f"stderr: {result.stderr!r}")
+    expect((precious / "keep.txt").is_file(), "the file in the refused directory was deleted")
+    expect(not any(call[:1] == ["archive"] for call in calls), f"it archived anyway: {calls}")
+
+
+def test_archive_mode_refuses_the_temp_directory_itself(tmp_path: Path) -> None:
+    """ARCHIVE_GUARD_OUT must be below TMPDIR, not TMPDIR itself."""
+    temp_root = tmp_path / "tmp"
+    temp_root.mkdir()
+    (temp_root / "keep.txt").write_text("someone else's file", encoding="utf-8")
+    result, _ = run_archive_mode(temp_root, None, out=temp_root, temp_root=temp_root)
+    expect(result.returncode == USAGE_ERROR, f"exit {result.returncode}: {result.stdout}{result.stderr}")
+    expect((temp_root / "keep.txt").is_file(), "the file in TMPDIR was deleted")

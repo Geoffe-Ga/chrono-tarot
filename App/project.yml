@@ -97,8 +97,11 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: ChronoTarot Watch App
 
-# The only scheme. It builds, tests, runs and analyzes the watch app and never
-# names the container (REL-11).
+# Two schemes. "ChronoTarot Watch App" builds, tests, runs and analyzes the
+# watch app and never names the container (REL-11): every day-to-day build and
+# every test uses it. "ChronoTarot" exists only to archive the container with
+# the watch app embedded, for scripts/archive-guard.sh and for submission.
+# Xcode never makes a scheme for a watchapp2-container on its own.
 schemes:
   ChronoTarot Watch App:
     build:
@@ -114,5 +117,12 @@ schemes:
       config: Release
     analyze:
       config: Debug
+    archive:
+      config: Release
+
+  ChronoTarot:
+    build:
+      targets:
+        ChronoTarot: [archiving]
     archive:
       config: Release

@@ -68,7 +68,7 @@ step "Xcode project matches App/project.yml"
 step "CI script self-test (the test scripts fail loudly; CI runs them as the spec says)"
 python3 "${ROOT}/scripts/ci/scripts_selftest.py"
 
-step "CI script tests (pytest: the coverage gate and the strict build checks)"
+step "CI script tests (pytest: the coverage gate, the strict build checks and the archive guard)"
 # No cache directory: the tests write nothing into the tree. pytest exits
 # non-zero when it collects no tests, so an empty run cannot pass.
 python3 -m pytest -p no:cacheprovider -q "${ROOT}/scripts/ci/tests"
@@ -98,6 +98,9 @@ for leg in 26 27; do
 done
 
 printf '\nAll checks passed.\n'
+# The archive guard's checks ran above on fixture archives; the archive itself
+# needs the iOS platform, which a development Mac may not have.
+echo 'NOT RUN: the archive itself (scripts/archive-guard.sh). CI runs it in the "Archive guard" job.'
 for leg in ${not_run[@]+"${not_run[@]}"}; do
   echo "NOT RUN: the watch tests on watchOS ${leg}, left out by CHECK_ALL_WATCH_OS=\"${CHECK_ALL_WATCH_OS-}\". CI runs them."
 done

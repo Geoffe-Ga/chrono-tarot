@@ -59,7 +59,7 @@ The app is a thin target over a local Swift package:
 | The bundle identifiers, set once | `App/Config/Identity.xcconfig` |
 | The strict compiler settings (the package sets them in `Package.swift`) | `App/Config/Compiler.xcconfig` |
 
-Open `App/ChronoTarot.xcodeproj` and use the **ChronoTarot Watch App** scheme. It is the only scheme, and it never builds the iOS container target, which exists only because the App Store requires one for a watch-only app.
+Open `App/ChronoTarot.xcodeproj` and use the **ChronoTarot Watch App** scheme. It never builds the iOS container target, which exists only because the App Store requires one for a watch-only app. The other scheme, **ChronoTarot**, only archives that container with the watch app embedded: `scripts/archive-guard.sh` archives it unsigned and checks the result, and it is the scheme to archive for submission.
 
 From the terminal:
 

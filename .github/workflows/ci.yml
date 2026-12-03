@@ -135,3 +135,32 @@ jobs:
           path: .build/DerivedData/Logs/Test/*.xcresult
           retention-days: 14
           if-no-files-found: ignore
+
+  # Archives the iOS container scheme unsigned and checks the result: the
+  # container is there and is the empty stub, the watch app is embedded in
+  # ChronoTarot.app/Watch/ and is watch-only, and it is within the 60 MB budget
+  # (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4). Nothing is signed or uploaded.
+  archive-guard:
+    name: Archive guard
+    runs-on: xcode-27
+    # A Release build of the package, the watch app and the container, with no
+    # simulator; about twice the strict build's time on the same runner.
+    timeout-minutes: 20
+    permissions:
+      contents: read # check out the repository
+    env:
+      # The same pinned Xcode as "Build and test" (docs/SPEC.md 12.4).
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show the toolchain and SDKs
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Archive the container and check it
+        run: scripts/archive-guard.sh
