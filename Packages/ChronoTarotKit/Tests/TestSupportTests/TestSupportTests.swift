@@ -1,0 +1,47 @@
+import Foundation
+import Journal
+import TarotCore
+import Testing
+@testable import TestSupport
+
+struct TestSupportTests {
+  @Test
+  func `the same seed gives the same sequence`() {
+    var first = SeededGenerator(seed: 7)
+    var second = SeededGenerator(seed: 7)
+    let firstValues = (0 ..< 4).map { _ in first.next() }
+    let secondValues = (0 ..< 4).map { _ in second.next() }
+    #expect(firstValues == secondValues)
+  }
+
+  @Test
+  func `different seeds give different sequences`() {
+    var first = SeededGenerator(seed: 7)
+    var second = SeededGenerator(seed: 8)
+    #expect(first.next() != second.next())
+  }
+
+  @Test
+  func `seed zero gives the published SplitMix64 sequence`() {
+    var generator = SeededGenerator(seed: 0)
+    let values = (0 ..< 3).map { _ in generator.next() }
+    #expect(values == [0xE220_A839_7B1D_CDAF, 0x6E78_9E6A_A1B9_65F4, 0x06C4_5D18_8009_454F])
+  }
+
+  @Test
+  func `the failing journal fails every write`() async {
+    let store: any JournalStore = FailingJournalStore()
+    let entry = JournalEntry(cardID: CardID("major.00"), cardTitle: "The Fool", drawnAt: Date(timeIntervalSince1970: 0))
+    await #expect(throws: JournalError.unavailable) {
+      try await store.append(entry)
+    }
+  }
+
+  @Test
+  func `the failing journal fails every read`() async {
+    let store: any JournalStore = FailingJournalStore()
+    await #expect(throws: JournalError.unavailable) {
+      try await store.entries()
+    }
+  }
+}

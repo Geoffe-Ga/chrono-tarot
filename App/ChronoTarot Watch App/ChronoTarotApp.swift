@@ -2,18 +2,18 @@ import AppShell
 import SwiftUI
 
 /// The entry point. Everything the app does lives in ChronoTarotKit; this type
-/// only hands the window to AppShell's root view.
+/// builds the composition root once and hands the window to AppShell's root view.
 @main
 struct ChronoTarotApp: App {
   // MARK: Internal
 
   var body: some Scene {
     WindowGroup {
-      RootView(model: model)
+      RootView(root: root)
     }
   }
 
   // MARK: Private
 
-  @State private var model = RootModel()
+  @State private var root = CompositionRoot.live()
 }

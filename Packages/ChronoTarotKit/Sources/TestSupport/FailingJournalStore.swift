@@ -1,0 +1,22 @@
+public import Journal
+
+/// A journal whose every read and write fails, for testing how a feature
+/// reports a journal it cannot use (ARCH-9, FR-DRAW-4).
+public struct FailingJournalStore: JournalStore {
+  // MARK: Lifecycle
+
+  /// Creates a journal that always fails.
+  public init() {
+    // It has no state.
+  }
+
+  // MARK: Public
+
+  public func append(_: JournalEntry) throws(JournalError) {
+    throw .unavailable
+  }
+
+  public func entries() throws(JournalError) -> [JournalEntry] {
+    throw .unavailable
+  }
+}

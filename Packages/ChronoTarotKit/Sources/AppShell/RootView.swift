@@ -1,37 +1,61 @@
+import DesignSystem
+import DrawFeature
+import JournalFeature
 public import SwiftUI
 
 /// The app's root: the three areas as pages, side by side, opening on Draw.
 ///
-/// Each page is a placeholder until the epic that builds its area replaces it.
+/// Reference is a placeholder until its epic replaces it.
 public struct RootView: View {
   // MARK: Lifecycle
 
-  /// Creates the root view over the model that holds its selection.
-  public init(model: RootModel) {
-    self.model = model
+  /// Creates the root view over the objects the composition root built.
+  public init(root: CompositionRoot) {
+    self.navigation = root.navigation
+    self.draw = root.draw
+    self.journal = root.journal
   }
 
   // MARK: Public
 
   public var body: some View {
-    TabView(selection: $model.selectedArea) {
-      ForEach(Area.allCases, id: \.self) { area in
-        Text(area.title)
-          .font(.headline)
-          .tag(area)
-      }
+    TabView(selection: $navigation.selectedArea) {
+      ForEach(Area.allCases, id: \.self) { page(for: $0).tag($0) }
     }
     // Paged style exists on watchOS but not on macOS, where `swift test` runs.
     #if os(watchOS)
     .tabViewStyle(.page)
     #endif
+    // Reload the journal on every change of page, whenever the platform
+    // reports it (docs/SPEC.md 6.1): a draw is saved before the wearer can
+    // swipe away from it, so any reload after the swipe begins sees it, and
+    // the Journal page never shows a list built before the draw.
+    .task(id: navigation.selectedArea) { await journal.load() }
   }
 
   // MARK: Private
 
-  @Bindable private var model: RootModel
+  @Bindable private var navigation: RootModel
+
+  private let draw: DrawModel
+  private let journal: JournalModel
+
+  @ViewBuilder
+  private func page(for area: Area) -> some View {
+    switch area {
+    case .reference:
+      Text(area.title)
+        .font(Typography.placeholder)
+
+    case .draw:
+      DrawView(model: draw)
+
+    case .journal:
+      JournalView(model: journal)
+    }
+  }
 }
 
 #Preview {
-  RootView(model: RootModel())
+  RootView(root: CompositionRoot.live())
 }

@@ -20,6 +20,14 @@ import PackageDescription
 
 let features = ["DrawFeature", "ReferenceFeature", "JournalFeature", "DecksFeature"]
 
+/// The service modules whose protocols a feature uses: the table's "service
+/// protocols". Until DrawService (#26) becomes the one draw-then-save path,
+/// Draw saves through Journal's `JournalStore` protocol (docs/adr/0012).
+let services: [String: [String]] = [
+  "DrawFeature": ["Journal"],
+  "JournalFeature": ["Journal"],
+]
+
 let modules: [(name: String, dependencies: [String])] = [
   ("TarotCore", []),
   ("DeckLibrary", ["TarotCore"]),
@@ -27,9 +35,17 @@ let modules: [(name: String, dependencies: [String])] = [
   ("DeckStore", ["TarotCore"]),
   ("DrawService", ["TarotCore", "DeckLibrary", "Journal"]),
   ("DesignSystem", []),
-] + features.map { ($0, ["TarotCore", "DesignSystem"]) } + [
+] + features.map { ($0, ["TarotCore", "DesignSystem"] + services[$0, default: []]) } + [
   ("AppShell", ["TarotCore", "DeckLibrary", "Journal", "DeckStore", "DrawService", "DesignSystem"] + features),
+  // Test doubles the test targets share: the seeded generator and a journal
+  // that fails (docs/SPEC.md 9.3). No product and no other module depends on
+  // it, so it never reaches the app (RNG-1). Only the test targets in
+  // `testSupported` link it (docs/adr/0012).
+  ("TestSupport", ["Journal"]),
 ]
+
+/// The modules whose test targets link TestSupport.
+let testSupported: Set = ["DrawFeature", "JournalFeature", "AppShell"]
 
 /// The strict compiler settings, given to every target, test targets included
 /// (docs/SPEC.md 12.2). They match App/Config/Compiler.xcconfig: a local
@@ -73,7 +89,8 @@ let package = Package(
       ),
       .testTarget(
         name: "\(module.name)Tests",
-        dependencies: [.target(name: module.name)],
+        dependencies: [.target(name: module.name)]
+          + (testSupported.contains(module.name) ? [.target(name: "TestSupport")] : []),
         swiftSettings: strict,
       ),
     ]
