@@ -504,11 +504,13 @@ Tests use a deterministic generator and assert exact outcomes. One test feeds th
 | --- | --- | --- |
 | Static (exists) | `ubuntu-latest` | `scripts/check-all.sh` |
 | Domain tests | `ubuntu-latest`, pinned Swift image | `swift test` for `TarotCore` |
-| Build and test | `xcode-27` (GitHub's macOS 27 image: Xcode 27.1 by default, watchOS 27 simulators), with Xcode 27.2 pinned through `DEVELOPER_DIR` | one leg per runtime: package tests; `xcodebuild test` on a watchOS 27 simulator ("Apple Watch Series 12 (46mm)") and on a watchOS 26 simulator ("Apple Watch Series 11 (46mm)", runtime 26.2 downloaded by `scripts/install-watch-runtime.sh`, [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md)); `swiftlint analyze`; coverage thresholds |
+| Build and test (watchOS 27) | `xcode-27` (GitHub's macOS 27 image: Xcode 27.1 by default, watchOS 27 simulators), with Xcode 27.2 pinned through `DEVELOPER_DIR` | package tests; `xcodebuild test` on a watchOS 27 simulator ("Apple Watch Series 12 (46mm)"); `swiftlint analyze`; coverage thresholds |
+| Build for testing (watchOS 26) | `xcode-27`, Xcode 27.2 pinned | `xcodebuild build-for-testing` with the watchOS 27 SDK for any watchOS simulator; hands the test products to the next job ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md)) |
+| Test (watchOS 26) | `macos-26` (preinstalled watchOS 26 simulators), Xcode 26.6 pinned | `xcodebuild test-without-building` on those products, on a watchOS 26 simulator ("Apple Watch Series 11 (46mm)", runtime 26.2 (23S303), preinstalled on the image and pinned in `scripts/tools/versions.env`; no fallback to another 26.x) ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md)) |
 | Archive guard | `xcode-27` | archives the container scheme unsigned and checks that the watch app is embedded and under the size budget |
 
 - **QE-11.** No job retries, sleeps, or continues on error.
-- **QE-12.** The runner label and simulator names were confirmed against GitHub's runner-images README and the `xcode-27` image readme (image 20261123.0387.2) when #14 added the macOS jobs. That image ships watchOS 27 simulators only, so the watchOS 26 runtime is downloaded on the runner ([ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md)).
+- **QE-12.** The runner label and simulator names were confirmed against GitHub's runner-images README and the `xcode-27` image readme (image 20261123.0387.2) when #14 added the macOS jobs. That image ships watchOS 27 simulators only, and a watchOS 26 runtime downloaded onto it was ejected mid-test by the image (#88), so the watchOS 26 leg is built there and tested on `macos-26`, whose watchOS 26 simulators are preinstalled ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), superseding [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md)).
 
 ### 12.5 Other requirements
 
@@ -597,7 +599,7 @@ The eight scoping decisions were made by the owner on 2026-12-02 and are recorde
 | [ADR-0008](adr/0008-add-claude-review-workflows.md) | Add the Claude review workflows | repository, not product |
 | [ADR-0009](adr/0009-adapt-the-claude-workflows-to-the-workflow-audit.md) | Adapt the Claude workflows to the workflow audit (amends ADR-0008) | repository, not product |
 | [ADR-0010](adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md) | Generate the Xcode project with a pinned XcodeGen | 9.1, 12.1 |
-| [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md) | Download the watchOS 26 simulator runtime in CI | 12.4 |
+| [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md) | Download the watchOS 26 simulator runtime in CI (superseded by ADR-0013) | 12.4 |
 
 Two calls were not questions on the sheet. Both follow from the brief and were stated in the sheet's introduction, and neither was changed. They remain defaults, not recorded decisions:
 

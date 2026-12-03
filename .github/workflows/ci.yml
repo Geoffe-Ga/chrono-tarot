@@ -62,29 +62,20 @@ jobs:
       - name: Run the domain tests
         run: scripts/test-package.sh
 
-  # The app on both supported watchOS versions, built with the watchOS 27 SDK
-  # (ADR-0001). The xcode-27 image ships watchOS 27 simulators only, so the
-  # watchOS 26 leg downloads its runtime first (ADR-0011).
+  # The app on watchOS 27, built with the watchOS 27 SDK (ADR-0001) on the
+  # xcode-27 image, whose watchOS 27 simulators are preinstalled.
   build-and-test:
-    name: Build and test (watchOS ${{ matrix.watchos }})
+    name: Build and test (watchOS 27)
     runs-on: xcode-27
-    # Measured on run 46926752436: 6 min (watchOS 27) and 8 min (watchOS 26,
-    # 80 s of it the runtime download). About three times that, so a slow
-    # download still finishes and a hung simulator does not hold a runner.
+    # Measured on run 46926752436: 6 min. About three times that, so a hung
+    # simulator does not hold a runner.
     timeout-minutes: 25
     permissions:
       contents: read # check out the repository
-    strategy:
-      # Each leg is its own verdict: a failure on one runtime must not cancel
-      # the other and hide whether it passes.
-      fail-fast: false
-      matrix:
-        watchos: ["26", "27"]
     env:
       # Pinned, not the image's moving default: a new default Xcode would change
       # the SDK and the simulators under every build.
       DEVELOPER_DIR: /Applications/Xcode_27.2.app
-      WATCH_OS: ${{ matrix.watchos }}
       # scripts/watch-sim.sh refuses to build below 3 GB of available memory,
       # to protect a development Mac running other work. The runner is a
       # dedicated 7 GB VM that reported 2.6 to 2.8 GB available before the build
@@ -101,10 +92,6 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes
 
-      - name: Install the watchOS 26 runtime
-        if: matrix.watchos == '26'
-        run: scripts/install-watch-runtime.sh 26
-
       - name: Check the Xcode project matches App/project.yml
         run: scripts/generate-project.sh --check
 
@@ -114,14 +101,12 @@ jobs:
 
       # A clean build of every Swift file: no warnings from any tool (QE-2),
       # the strict compiler flags on every module, which confirms the setting
-      # names on Xcode 27 (QE-1 to QE-3), and swiftlint analyze (QE-5). One leg
-      # is enough: the build is the same on both and needs no simulator.
+      # names on Xcode 27 (QE-1 to QE-3), and swiftlint analyze (QE-5).
       - name: Strict build and swiftlint analyze
-        if: matrix.watchos == '27'
         run: scripts/strict-build.sh
 
       - name: Build and run the watch app's tests
-        run: scripts/test-watch.sh "${WATCH_OS}"
+        run: scripts/test-watch.sh 27
 
       # A failed UI test is diagnosed from its result bundle: the screenshots,
       # the accessibility hierarchy the test attaches and the app's log (#87).
@@ -131,7 +116,94 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results-watchos-${{ matrix.watchos }}
+          name: test-results-watchos-27
+          path: .build/DerivedData/Logs/Test/*.xcresult
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # The watchOS 26 leg, in two jobs (ADR-0013). This one builds the app and its
+  # UI tests with the watchOS 27 SDK, as the watchOS 27 leg does, and hands the
+  # test products to test-watchos-26. The xcode-27 image has no watchOS 26
+  # simulator, and one downloaded onto it was ejected mid-test by the image
+  # (#88, actions/runner-images#14946).
+  build-for-testing-watchos-26:
+    name: Build for testing (watchOS 26)
+    runs-on: xcode-27
+    # The watch build alone; the watchOS 27 leg's measured 6 min includes it.
+    timeout-minutes: 25
+    permissions:
+      contents: read # check out the repository
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+      WATCH_SIM_MIN_RAM_MB: "0"
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show the toolchain
+        run: xcodebuild -version
+
+      - name: Build the watch app and its UI tests
+        run: scripts/watch-sim.sh build-for-testing
+
+      # A tar keeps the executable bits that an artifact's zip drops; the app
+      # and the test runner do not launch without them.
+      - name: Pack the test products
+        run: tar -C .build/DerivedData/Build -cf .build/watchos-26-test-products.tar Products
+
+      - name: Hand the test products to the test job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: watchos-26-test-products
+          path: .build/watchos-26-test-products.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  # Runs the products built above on the macos-26 image, whose watchOS 26
+  # simulators are preinstalled, with that image's Xcode 26 (ADR-0013).
+  test-watchos-26:
+    name: Test (watchOS 26)
+    needs: build-for-testing-watchos-26
+    runs-on: macos-26
+    # Boot, install and the UI tests. Generous, so a slow first boot still
+    # finishes and a hung simulator does not hold a runner.
+    timeout-minutes: 25
+    permissions:
+      contents: read # check out the repository
+    env:
+      # Pinned, not the image's moving default: the newest Xcode on the image,
+      # which runs the test products Xcode 27.2 built (ADR-0013).
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app
+      WATCH_SIM_MIN_RAM_MB: "0"
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the test products
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: watchos-26-test-products
+          path: .build
+
+      - name: Unpack the test products
+        run: |
+          mkdir -p .build/DerivedData/Build
+          tar -C .build/DerivedData/Build -xf .build/watchos-26-test-products.tar
+
+      - name: Run the watch app's tests on watchOS 26
+        run: scripts/test-watch.sh 26 --without-building
+
+      # As on the watchOS 27 leg (#87): the result bundle of a failed run, kept
+      # only on failure. This uploads evidence and does not change the verdict.
+      - name: Keep the test results of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-watchos-26
           path: .build/DerivedData/Logs/Test/*.xcresult
           retention-days: 14
           if-no-files-found: ignore
