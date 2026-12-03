@@ -380,6 +380,7 @@ Decks/                          deck packs (8.3)
 | `DesignSystem` | Tokens, glass components, the card view, motion, haptics | SwiftUI |
 | `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols |
 | `AppShell` | Root navigation, the composition root, and `Live/` implementations | everything |
+| `TestSupport` | The doubles the test targets share, such as the seeded generator. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `Journal` |
 
 - **ARCH-1.** Features never import each other. `AppShell` connects them.
 - **ARCH-2.** Features depend on protocols for services, never on SwiftData or StoreKit types.
@@ -490,7 +491,7 @@ Tests use a deterministic generator and assert exact outcomes. One test feeds th
 
 - **QE-6.** Unit tests use Swift Testing. Suites are structs, names are sentences, and a missing value fails through `#require`, not a force unwrap.
 - **QE-7.** Tests are deterministic: seeded randomness, an instant clock, a fixed date and calendar, an in-memory store. No sleeps and no dependence on test order.
-- **QE-8.** UI tests are few. Launch arguments select the in-memory store, a fixed seed, and reduced motion. A UI test that fails intermittently is fixed or deleted, never retried.
+- **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed: the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. A UI test that fails intermittently is fixed or deleted, never retried.
 - **QE-9.** Coverage thresholds are enforced per module in CI and are never lowered to merge. `scripts/test-package.sh` enforces them through `scripts/ci/coverage_gate.py`, which counts lines by source path (`Sources/<Module>/`). A module with a threshold that is missing from the report or has no executable lines fails, and so does a report with no file under `Sources`, which is what a path mismatch looks like. Every module `Package.swift` declares must have a threshold or be listed as unmeasured (`AppShell`, `DesignSystem`), and on macOS every thresholded module must be declared, so a new, renamed or removed module cannot go unmeasured. For now each feature module is measured as a whole, views included. How a feature module keeps its views out of the count is still open (#76).
 - **QE-10.** Mutation testing on `TarotCore` runs before each release, aiming for at least 80% of mutants killed. It is not a merge gate.
 
