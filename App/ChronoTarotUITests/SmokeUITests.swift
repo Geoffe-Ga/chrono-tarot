@@ -18,9 +18,13 @@ final class SmokeUITests: XCTestCase {
     let drawButton = app.buttons["draw.button"]
     XCTAssertTrue(drawButton.waitForExistence(timeout: Self.timeout), "the app should open on Draw")
 
+    // `exists` stays true while Draw is on a neighbouring page, so the spent
+    // tap is checked with `isHittable`: Draw must be on screen and tappable
+    // before it and still after it, or a regression could hide behind it (#89).
     let revealed = app.staticTexts["draw.revealed"]
+    XCTAssertTrue(drawButton.isHittable, "Draw should be on screen and hittable before the first-touch tap")
     app.spendFirstTouch()
-    XCTAssertTrue(drawButton.exists, "the first-touch tap should leave the app on Draw")
+    XCTAssertTrue(drawButton.isHittable, "the first-touch tap should leave Draw on screen and hittable")
     XCTAssertFalse(revealed.exists, "the first-touch tap should not draw")
 
     drawButton.tap()
@@ -45,16 +49,17 @@ final class SmokeUITests: XCTestCase {
 
   private static let timeout: TimeInterval = 10
 
-  /// Fails the test because a tap on Draw revealed no card, and records which
-  /// of the two possible causes it was (#87).
+  /// Fails the test because a tap on Draw revealed no card, and records what
+  /// a second tap shows about the cause (#87).
   ///
   /// It keeps a screenshot and the whole accessibility hierarchy, then taps
   /// Draw once more. The test has already failed whatever happens next, so
-  /// this second tap only tells the causes apart:
+  /// this second tap only narrows the cause:
   /// - If a card appears now, the first tap never reached the button's action.
-  /// - If none does, `requestDraw()` ran but the draw itself never did: the
-  ///   model was left drawing, so the second tap changed nothing that
-  ///   `.task(id:)` watches.
+  /// - If none does, either the draw is stuck (`requestDraw()` ran but the
+  ///   draw itself never did, so the second tap changed nothing that
+  ///   `.task(id:)` watches) or neither tap was delivered, for example because
+  ///   Draw was not hittable. The hierarchy and screenshots tell those apart.
   @MainActor
   private func failWithoutReveal(app: XCUIApplication, drawButton: XCUIElement, revealed: XCUIElement) {
     keepScreenshot(of: app, named: "Draw, no card after the first tap")
@@ -67,7 +72,7 @@ final class SmokeUITests: XCTestCase {
     drawButton.tap()
     let cause = revealed.waitForExistence(timeout: Self.timeout)
       ? "A second tap revealed a card, so the first tap never reached the Draw button's action."
-      : "A second tap revealed no card either, so requestDraw() ran but the draw task never completed."
+      : "No card after two taps: draw stuck, or taps not delivered. Check the hierarchy for a hittable Draw button."
     keepScreenshot(of: app, named: "Draw, after the second tap")
     XCTFail("a draw should reveal a card. \(cause)\nAccessibility hierarchy after the first tap:\n\(hierarchy)")
   }
