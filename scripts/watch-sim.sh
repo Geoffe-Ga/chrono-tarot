@@ -7,7 +7,7 @@
 #   device   find or create the simulator "ChronoTarot Watch <os>" (newest watchOS <os> runtime)
 #   build    build the "ChronoTarot Watch App" scheme for that simulator
 #   launch   boot it, install the app, launch it, and save a screenshot
-#   test     run the scheme's UI tests on it
+#   test     boot it, then run the scheme's UI tests on it
 #   clean    delete the build products this script made (.build/DerivedData)
 #
 # Steps run in the order given: scripts/watch-sim.sh --os 27 device build launch
@@ -15,6 +15,12 @@
 # The simulator is an "Apple Watch Series 12 (46mm)" on watchOS 27, as GitHub's
 # runner image names it, and an "Apple Watch Series 11 (46mm)" on watchOS 26.
 # A missing runtime or device type is an error, never a skip.
+#
+# launch and test wait for the simulator to finish booting (simctl bootstatus
+# -b) before they install anything. Left to boot a new simulator itself,
+# xcodebuild launched the UI-test runner before its first boot on a freshly
+# downloaded runtime had finished, and the launch failed with "Unknown
+# application display identifier" (#85).
 #
 # Before building it checks free disk and available memory, and stops with a
 # message rather than filling the disk. WATCH_SIM_MIN_FREE_MB and
@@ -158,6 +164,17 @@ print("yes" if any(d["name"] == name for d in devices) else "no")
   DESTINATION="platform=watchOS Simulator,OS=${found#* },name=${DEVICE_NAME}"
 }
 
+# Boots the simulator if it is not booted, and returns once it has finished
+# booting, first-boot data migration included. simctl bootstatus waits for
+# the simulator's own boot-finished signal, not for a set time, so this waits
+# on a state, never on a sleep.
+boot_device() {
+  local started="${SECONDS}"
+  xcrun simctl bootstatus "${DEVICE_NAME}" -b >/dev/null ||
+    die "simulator ${DEVICE_NAME} did not finish booting"
+  echo "Simulator booted: ${DESTINATION}, in $((SECONDS - started)) s"
+}
+
 step_device() {
   ensure_device
   echo "Simulator ready: ${DESTINATION}"
@@ -179,9 +196,8 @@ step_launch() {
   [[ -d ${PRODUCT} ]] || die "no build at ${PRODUCT#"${ROOT}/"}; run the build step first"
   local id
   ensure_device
-  echo "Simulator: ${DESTINATION}"
   id="$(bundle_id)"
-  xcrun simctl bootstatus "${DEVICE_NAME}" -b
+  boot_device
   xcrun simctl install "${DEVICE_NAME}" "${PRODUCT}"
   xcrun simctl launch "${DEVICE_NAME}" "${id}"
   mkdir -p "$(dirname "${SCREENSHOT}")"
@@ -191,8 +207,9 @@ step_launch() {
 
 step_test() {
   ensure_device
-  echo "Testing on ${DESTINATION}"
   require_resources
+  boot_device
+  echo "Testing on ${DESTINATION}"
   xcodebuild test \
     -project "${PROJECT}" \
     -scheme "${SCHEME}" \

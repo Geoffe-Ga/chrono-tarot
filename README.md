@@ -81,6 +81,8 @@ xcodebuild build -project App/ChronoTarot.xcodeproj -scheme "ChronoTarot Watch A
   -destination "platform=watchOS Simulator,OS=26.2,name=ChronoTarot Watch 26"
 ```
 
+Before `xcodebuild test`, boot the simulator and wait for it to finish booting with `xcrun simctl bootstatus "ChronoTarot Watch 26" -b`, as `scripts/watch-sim.sh` does. If xcodebuild boots a new simulator itself, it can launch the test runner before the boot has finished, and the launch fails with "Unknown application display identifier" (#85).
+
 To change a compiler setting, edit `App/Config/Compiler.xcconfig` and the `strict` settings in `Package.swift` together; the project file holds none (`scripts/xcodeproj/check.py` fails if it does). To change a target, another build setting or the scheme, edit `App/project.yml` and run `scripts/generate-project.sh`, which regenerates the project with a pinned XcodeGen ([ADR-0010](docs/adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md)). Commit both files. `scripts/check-all.sh` regenerates the project and fails if the committed one differs. Adding or removing a source file needs no regeneration: the app's folders are synchronized folders.
 
 Toolchains: the package declares `swift-tools-version: 6.2`, so Xcode 26.3 (Swift 6.2) builds it today. Xcode 27, which the App Store will require from April 2027, includes Swift 6.4 and SDKs for watchOS 27 ([Xcode 27 release notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-27-release-notes)); it needs macOS Tahoe 26.6 or later.
