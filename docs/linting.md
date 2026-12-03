@@ -134,32 +134,32 @@ The tool names each failure by the rule identifier TarotCore uses (`DeckDecoding
 | `scripts/generate-project.sh --check` | prints `SKIPPED` | yes |
 | `pytest scripts/ci/tests`: the coverage gate, the strict build checks and the archive guard, against committed fixtures | yes | yes |
 | `pytest scripts/deck_tool/tests`: `scripts/deck validate` against every deck and base-text fixture; `build` and `budget` against scans and packs generated in a temporary directory; their output and exit codes | yes | yes |
-| `scripts/test-package.sh`: `swift test` for ChronoTarotKit, then the coverage thresholds of the spec's section 12.3, per module (`scripts/ci/coverage_gate.py`) | not run, and says so | yes |
+| `scripts/test-package.sh`: `swift test` for ChronoTarotKit on the Mac host, then the coverage thresholds of the spec's section 12.3, per module (`scripts/ci/coverage_gate.py`) | not run, and says so | yes |
 | `scripts/strict-build.sh`: a clean build with no warnings, the strict compiler flags on every module, and `swiftlint analyze` | not run, and says so | yes |
-| `scripts/test-watch.sh 26` and `scripts/test-watch.sh 27`: build the watch app and run its tests on a watchOS 26 and a watchOS 27 simulator | not run, and says so | yes |
+| `scripts/test-watch.sh 26` and `scripts/test-watch.sh 27`: build the watch app and run the watch scheme's tests, the UI tests and every ChronoTarotKit test target, on a watchOS 26 and a watchOS 27 simulator | not run, and says so | yes |
 
-On Linux the gate stays static and prints `NOT RUN` for the tests. CI runs them in its own jobs, and `scripts/test-package.sh` runs the domain tests on Linux in Docker if you want them there.
+On Linux the gate stays static and prints `NOT RUN` for the tests. The `NOT RUN` lines come before the verdict, and the verdict, the last line, names what did not run (`scripts/ci/gate-verdict.sh`). CI runs them in its own jobs, and `scripts/test-package.sh` runs the domain tests on Linux in Docker if you want them there.
 
 CI (`.github/workflows/ci.yml`) has five jobs, none of which retries, sleeps or continues on error (QE-11):
 
 - **Static checks** (`ubuntu-latest`): `scripts/check-all.sh`.
 - **Domain tests** (`ubuntu-latest`): `scripts/test-package.sh`, which runs `swift test` inside the pinned Swift image. Where SwiftUI cannot be imported, `Package.swift` declares only TarotCore, so nothing that needs SwiftUI, SwiftData or StoreKit is built. SwiftPM builds every declared test target into one bundle, which is why `--filter` alone would not do.
-- **Build and test (watchOS 27)** (`xcode-27`, Xcode 27.2 pinned with `DEVELOPER_DIR`): `scripts/generate-project.sh --check`, `scripts/test-package.sh`, `scripts/strict-build.sh` and `scripts/test-watch.sh 27`.
-- **Build for testing (watchOS 26)** (`xcode-27`, Xcode 27.2 pinned): `scripts/watch-sim.sh build-for-testing` builds the app and its UI tests with the watchOS 27 SDK, and the job hands the build products, packed in a tar, to the next job.
-- **Test (watchOS 26)** (`macos-26`, Xcode 26.6 pinned): `scripts/test-watch.sh 26 --without-building` runs those products on the image's preinstalled watchOS 26 simulator ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md)).
+- **Build and test (watchOS 27)** (`xcode-27`, Xcode 27.2 pinned with `DEVELOPER_DIR`): `scripts/generate-project.sh --check`, `scripts/test-package.sh`, `scripts/strict-build.sh` and `scripts/test-watch.sh 27`. `scripts/test-package.sh` runs the package's unit tests on the Mac host for one reason: `swift test --enable-code-coverage` writes the report the coverage gate reads. It runs on this leg only.
+- **Build for testing (watchOS 26)** (`xcode-27`, Xcode 27.2 pinned): `scripts/watch-sim.sh build-for-testing` builds the app and the watch scheme's tests with the watchOS 27 SDK, fails if the `.xctestrun` file leaves any of them out, and the job hands the build products, packed in a tar, to the next job.
+- **Test (watchOS 26)** (`macos-26`, Xcode 26.6 pinned): `scripts/test-watch.sh 26 --package-tests` builds the package's test targets with Xcode 26.6 and the watchOS 26 SDK, from the package's own scheme, checks the `.xctestrun` file names every one, and runs them. Then `scripts/test-watch.sh 26 --without-building` runs the UI test from the handed-over products. Both run on the image's preinstalled watchOS 26 simulator. Xcode 26.6 cannot load Swift Testing bundles that Xcode 27.2 built, which is why the unit tests are built here ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), [ADR-0017](adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md)). The package-test step fails unless the selected Xcode is Xcode 26.
 
-The watchOS 26 and 27 legs are separate jobs, so one leg's failure never hides the other's result.
+The watchOS 26 and 27 legs are separate jobs, so one leg's failure never hides the other's result. Both run the package's unit tests on the simulator, not only on the Mac host (#73). On watchOS 27 they run through the watch scheme, whose test action lists every ChronoTarotKit test target beside the UI tests; `scripts/xcodeproj/check.py` fails if a directory under `Packages/ChronoTarotKit/Tests` is missing from it. On watchOS 26 they run through the package's own scheme, built with Xcode 26.6 (ADR-0017). Package code must therefore compile with Xcode 26.6 as well as Xcode 27.2: guard a watchOS 27-only API with `#available`, and newer-compiler syntax with `#if compiler(>=6.4)`. A failed or timed-out watch job keeps its result bundle as an artifact.
 
 ### The simulator runtimes
 
-`scripts/test-watch.sh` uses the pinned runtime for watchOS 26 and the newest installed one for watchOS 27, on an "Apple Watch Series 11 (46mm)" for watchOS 26 and an "Apple Watch Series 12 (46mm)" for watchOS 27. A missing runtime or device type fails with the command that installs it; it never skips.
+`scripts/test-watch.sh` uses the pinned runtime for watchOS 26 and the newest installed one for watchOS 27, on an "Apple Watch Series 11 (46mm)" for watchOS 26 and an "Apple Watch Series 12 (46mm)" for watchOS 27. It addresses that simulator by its unique device id, never by its name, so a same-named simulator left on another runtime is never booted or tested on (#89), and it fails if the boot has not finished within `WATCH_SIM_BOOT_TIMEOUT_S` seconds (default 600). A missing runtime or device type fails with the command that installs it; it never skips.
 
 - **watchOS 27** ships with Xcode 27.
 - **watchOS 26** is pinned to 26.2 (23S303) in `scripts/tools/versions.env`. CI's `macos-26` image has it preinstalled, beside 26.4 and 26.5; `scripts/test-watch.sh 26` uses the pinned build only, and fails if it is missing rather than fall back to another 26.x. Nothing is downloaded in CI: a runtime downloaded onto the `xcode-27` image was ejected mid-test (#88), so the leg moved ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), superseding [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md)). On a Mac, install one in Xcode's Settings > Components, or with `xcodebuild -downloadPlatform watchOS -buildVersion 26.2`.
 
 ### Running fewer watchOS legs locally
 
-`CHECK_ALL_WATCH_OS` chooses which watchOS legs `scripts/check-all.sh` runs on a Mac. The default is `"26 27"`, the same as CI. It accepts only `26` and `27`; anything else, or an empty value, stops the gate before it runs anything. A leg you leave out is printed as `NOT RUN` at the end. A leg you ask for whose runtime is missing fails the gate.
+`CHECK_ALL_WATCH_OS` chooses which watchOS legs `scripts/check-all.sh` runs on a Mac. The default is `"26 27"`, the same as CI. It accepts only `26` and `27`; anything else, or an empty value, stops the gate before it runs anything. A leg you leave out is printed as `NOT RUN` just before the verdict, and the verdict names it. A leg you ask for whose runtime is missing fails the gate.
 
 A Mac without Xcode 27 cannot run the watchOS 27 leg (Xcode 27 needs macOS Tahoe 26.6 or later). On such a Mac, run `CHECK_ALL_WATCH_OS=26 scripts/check-all.sh`, and leave the watchOS 27 leg to CI. The pre-push hook passes the variable through from your environment.
 

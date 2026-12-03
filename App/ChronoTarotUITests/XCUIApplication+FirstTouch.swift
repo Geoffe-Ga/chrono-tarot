@@ -17,6 +17,9 @@ extension XCUIApplication {
   /// It taps the band between the status bar and the content. Each test then
   /// checks that the tap changed nothing, so a layout that puts a control there
   /// fails the test instead of passing by luck.
+  ///
+  /// Remove it once the pinned watchOS 26 runtime no longer registers the
+  /// first digitizer twice (#97).
   func spendFirstTouch() {
     coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
   }

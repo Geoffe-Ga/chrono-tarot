@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import plistlib
 import re
 import signal
 import stat
@@ -88,13 +89,47 @@ SERIES_12 = {
 }
 # The file build-for-testing leaves in the build products, named as Xcode 27.2 names it.
 XCTESTRUN = "ChronoTarot Watch App_watchsimulator27.2-arm64.xctestrun"
+# The test targets the watch scheme must run: the UI tests and every package
+# test target (#73). scripts/xcodeproj/check.py holds the scheme to this list.
+PACKAGE_TEST_TARGETS = sorted(path.name for path in (ROOT / "Packages" / "ChronoTarotKit" / "Tests").iterdir())
+SCHEME_TARGETS = ["ChronoTarotUITests", *PACKAGE_TEST_TARGETS]
+# The watchOS 26 package tests build with Xcode 26 on macos-26 (ADR-0017).
+XCODE_26 = {"xcode_version": "Xcode 26.6"}
+PACKAGE_SCHEME_DESTINATION = "generic/platform=watchOS Simulator"
+# Simulators a case starts with, by id, as simctl lists them.
+PINNED_26_ID = "26026026-0000-4000-8000-000000000262"
+STALE_26_ID = "26026026-0000-4000-8000-000000000265"
+
+
+def created_id(number: int) -> str:
+    """The id the fake simctl gives the ``number``th simulator it creates."""
+    return f"00000000-0000-4000-8000-{number:012d}"
+
+
+def simulator(name: str, device_id: str) -> dict[str, str]:
+    """A shut-down simulator as simctl lists it."""
+    return {"name": name, "state": "Shutdown", "id": device_id, "dataPath": f"/Devices/{device_id}/data"}
+
+
+def xctestrun(targets: list[str], *, configurations: bool = False) -> bytes:
+    """An .xctestrun file naming these test targets: format 1, as Xcode 26 writes it, or format 2's configurations."""
+    if configurations:
+        configuration = {"Name": "Test Scheme Action", "TestTargets": [{"BlueprintName": name} for name in targets]}
+        run: dict[str, Any] = {"__xctestrun_metadata__": {"FormatVersion": 2}, "TestConfigurations": [configuration]}
+    else:
+        run = {"__xctestrun_metadata__": {"FormatVersion": 1}, **{name: {"BlueprintName": name} for name in targets}}
+    return plistlib.dumps(run)
+
 
 # The fake xcrun: answers `simctl` from the state file, records created devices,
 # and logs each call in "calls" (shared with the fake xcodebuild), so a case can
-# check what ran in which order. `bootstatus <name> -b` boots a known device, or
-# fails with the case's "bootstatus_status".
+# check what ran in which order. Each device has a unique "id", as simctl's
+# devices do. `create` prints the new device's id. `bootstatus <device> -b`
+# boots a device given by id, or by name as simctl allows (the first of that
+# name, whatever its runtime); it fails with the case's "bootstatus_status", or
+# never returns when the case sets "bootstatus_hangs".
 FAKE_XCRUN = r"""#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, threading
 path = os.environ["FAKE_STATE"]
 with open(path, encoding="utf-8") as handle:
     state = json.load(handle)
@@ -106,8 +141,9 @@ state["calls"].append(["simctl", *args])
 def save():
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(state, handle)
-def device(name):
-    return next((d for devices in state["devices"].values() for d in devices if d["name"] == name), None)
+def device(ref):
+    every = [d for devices in state["devices"].values() for d in devices]
+    return next((d for d in every if d["id"] == ref), None) or next((d for d in every if d["name"] == ref), None)
 save()
 if args == ["list", "-j", "runtimes"]:
     print(json.dumps({"runtimes": state["runtimes"]}))
@@ -121,29 +157,43 @@ elif args == ["list", "runtimes"]:
         print(f'{runtime["platform"]} {runtime["version"]} ({runtime["buildversion"]})')
 elif args[:1] == ["create"]:
     name, device_type, runtime = args[1:4]
-    state["devices"].setdefault(runtime, []).append({"name": name, "state": "Shutdown"})
+    created = f"00000000-0000-4000-8000-{len(state['created']) + 1:012d}"
+    state["devices"].setdefault(runtime, []).append(
+        {"name": name, "state": "Shutdown", "id": created, "dataPath": f"/Devices/{created}/data"}
+    )
     state["created"].append({"name": name, "type": device_type, "runtime": runtime})
     save()
-    print(f"FAKE-DEVICE-{len(state['created'])}")
+    print(created)
 elif args[:1] == ["bootstatus"] and args[2:] == ["-b"]:
     found = device(args[1])
     if found is None:
         sys.exit(f"Invalid device: {args[1]}")
+    if state.get("bootstatus_hangs"):
+        threading.Event().wait()
     if state.get("bootstatus_status"):
         print("Failed to boot", file=sys.stderr)
         sys.exit(state["bootstatus_status"])
     found["state"] = "Booted"
+    state["booted"].append(found["id"])
     save()
     print("Device booted.")
 else:
     sys.exit(f"fake xcrun: unexpected simctl {args}")
 """
 
-# The fake xcodebuild: logs its arguments. A successful build-for-testing writes
-# the .xctestrun files the case names (one, as Xcode does, by default) into the
-# build products under -derivedDataPath.
+# The fake xcodebuild: logs its arguments. It runs the test targets a real run
+# would: `test` those the scheme's test action lists in the real project, and
+# `test-without-building` those the .xctestrun file names, narrowed by any
+# -only-testing, so a case's "failing_target" fails a run only if that run
+# includes it, as a failing unit test would. A successful build-for-testing
+# writes the .xctestrun files the case names (one, as Xcode does, by default)
+# into the build products under -derivedDataPath, naming the scheme's test
+# targets, or the case's "xctestrun_targets". Without -project it builds the
+# package's own scheme from the current directory, as Xcode does: every
+# directory under Tests, in format 2, or the case's "package_xctestrun_targets".
+# `-version` prints the case's "xcode_version" (default Xcode 27.2).
 FAKE_XCODEBUILD = r"""#!/usr/bin/env python3
-import json, os, sys
+import json, os, plistlib, re, sys
 from pathlib import Path
 path = os.environ["FAKE_STATE"]
 with open(path, encoding="utf-8") as handle:
@@ -151,17 +201,52 @@ with open(path, encoding="utf-8") as handle:
 args = sys.argv[1:]
 state["xcodebuild"].append(args)
 state["calls"].append(["xcodebuild", *args])
+def option(name):
+    return args[args.index(name) + 1] if name in args else None
+def scheme_targets():
+    if option("-project") is None:
+        return sorted(p.name for p in (Path.cwd() / "Tests").iterdir() if p.is_dir())
+    scheme = Path(option("-project")) / "xcshareddata" / "xcschemes" / f"{option('-scheme')}.xcscheme"
+    testable = r'<TestableReference\s+skipped = "NO"[^>]*>\s*<BuildableReference[^>]*BlueprintName = "([^"]+)"'
+    return re.findall(testable, scheme.read_text(encoding="utf-8"))
+def xctestrun_targets():
+    with open(option("-xctestrun"), "rb") as handle:
+        run = plistlib.load(handle)
+    if "TestConfigurations" in run:
+        return [t["BlueprintName"] for c in run["TestConfigurations"] for t in c["TestTargets"]]
+    return [v["BlueprintName"] for k, v in run.items() if k != "__xctestrun_metadata__"]
 if args[:1] == ["build-for-testing"] and not state.get("xcodebuild_status"):
-    products = Path(args[args.index("-derivedDataPath") + 1]) / "Build" / "Products"
+    products = Path(option("-derivedDataPath")) / "Build" / "Products"
     products.mkdir(parents=True, exist_ok=True)
-    for name in state.get("build_writes", ["ChronoTarot Watch App_watchsimulator27.2-arm64.xctestrun"]):
-        (products / name).write_text("<plist/>", encoding="utf-8")
+    if option("-project") is None:
+        targets = state.get("package_xctestrun_targets") or scheme_targets()
+        configuration = {"Name": "Test Scheme Action", "TestTargets": [{"BlueprintName": n} for n in targets]}
+        run = {"__xctestrun_metadata__": {"FormatVersion": 2}, "TestConfigurations": [configuration]}
+        written = ["ChronoTarotKit_ChronoTarotKit_watchsimulator26.2-arm64.xctestrun"]
+    else:
+        targets = state.get("xctestrun_targets") or scheme_targets()
+        run = {"__xctestrun_metadata__": {"FormatVersion": 1}, **{n: {"BlueprintName": n} for n in targets}}
+        written = state.get("build_writes", ["ChronoTarot Watch App_watchsimulator27.2-arm64.xctestrun"])
+    for name in written:
+        (products / name).write_bytes(plistlib.dumps(run))
+status = state.get("xcodebuild_status", 0)
+if args[:1] in (["test"], ["test-without-building"]):
+    ran = scheme_targets() if args[:1] == ["test"] else xctestrun_targets()
+    only = [arg.split(":", 1)[1] for arg in args if arg.startswith("-only-testing:")]
+    ran = [name for name in ran if not only or name in only]
+    state["tested_targets"].append(ran)
+    failing = state.get("failing_target")
+    if failing in ran:
+        print(f'✘ Test "a deliberately broken test" recorded an issue in {failing}: Expectation failed')
+        print("** TEST FAILED **")
+        status = status or 65
 with open(path, "w", encoding="utf-8") as handle:
     json.dump(state, handle)
 if args == ["-version"]:
-    print("Xcode 27.2")
+    print(state.get("xcode_version", "Xcode 27.2"))
+    print("Build version 00A000")
     sys.exit(0)
-sys.exit(state.get("xcodebuild_status", 0))
+sys.exit(status)
 """
 
 # The fake swift: `swift test` passes (or fails with the case's status), the
@@ -219,8 +304,10 @@ class Case:
     extra_state: dict[str, Any] = field(default_factory=dict)
     env: dict[str, str] = field(default_factory=dict)
     # .xctestrun files already in the build products, as a build on another
-    # machine would leave them.
+    # machine would leave them, the test targets they name, and their format.
     xctestruns: list[str] = field(default_factory=list)
+    xctestrun_targets: list[str] = field(default_factory=lambda: list(SCHEME_TARGETS))
+    xctestrun_configurations: bool = False
 
 
 def write_executable(path: Path, text: str) -> None:
@@ -233,7 +320,9 @@ def run(case: Case) -> Result:
     """Run one case's command inside its fake world."""
     script = ROOT / case.command[0]
     if not script.is_file():
-        return Result(127, f"{case.command[0]} does not exist", {"created": [], "xcodebuild": [], "calls": []})
+        return Result(
+            127, f"{case.command[0]} does not exist", {"created": [], "booted": [], "xcodebuild": [], "calls": []}
+        )
     with tempfile.TemporaryDirectory() as scratch:
         bin_dir = Path(scratch) / "bin"
         bin_dir.mkdir()
@@ -248,7 +337,9 @@ def run(case: Case) -> Result:
             "devicetypes": case.devicetypes,
             "devices": {},
             "created": [],
+            "booted": [],
             "xcodebuild": [],
+            "tested_targets": [],
             "calls": [],
             **case.extra_state,
         }
@@ -258,13 +349,16 @@ def run(case: Case) -> Result:
         products = derived_data / "Build" / "Products"
         products.mkdir(parents=True)
         for name in case.xctestruns:
-            (products / name).write_text("<plist/>", encoding="utf-8")
+            (products / name).write_bytes(
+                xctestrun(case.xctestrun_targets, configurations=case.xctestrun_configurations)
+            )
         env = {
             **os.environ,
             "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
             "FAKE_STATE": str(state_path),
             "WATCH_SIM_MIN_FREE_MB": "0",
             "WATCH_SIM_DERIVED_DATA": str(derived_data),
+            "WATCH_SIM_PACKAGE_DERIVED_DATA": str(Path(scratch) / "PackageDerivedData"),
             **case.env,
         }
         env.pop("DEVELOPER_DIR", None)
@@ -324,14 +418,35 @@ def expect(*, status: str, contains: tuple[str, ...] = (), tests: int | None = N
     return check
 
 
+def lacks(text: str) -> Callable[[Result], list[str]]:
+    """Check that the output does not contain ``text``."""
+    return lambda result: [f"output has {text!r}"] if text in result.output else []
+
+
+def verdict_after_not_run(*, not_run: tuple[str, ...], verdict: tuple[str, ...]) -> Callable[[Result], list[str]]:
+    """Check check-all's ending: each NOT RUN line, then a last line, the verdict, that names what did not run (#74).
+
+    A NOT RUN line printed after the verdict reads as an afterthought to a
+    result that has already claimed everything passed.
+    """
+
+    def check(result: Result) -> list[str]:
+        lines = [line for line in result.output.splitlines() if line.strip()]
+        if not lines:
+            return ["printed nothing"]
+        last = lines[-1]
+        problems = [f"output lacks the line {line!r}" for line in not_run if line not in lines]
+        problems += [f"the verdict {last!r} does not name {text!r}" for text in verdict if text not in last]
+        if any(line.startswith("NOT RUN") for line in lines[lines.index(last) :]):
+            problems.append(f"a NOT RUN line is the last line, after no verdict: {last!r}")
+        return problems
+
+    return check
+
+
 def all_of(*checks: Callable[[Result], list[str]]) -> Callable[[Result], list[str]]:
     """Combine checks."""
     return lambda result: [problem for check in checks for problem in check(result)]
-
-
-def destinations(result: Result) -> list[str]:
-    """The destinations xcodebuild ran tests on."""
-    return [args[args.index("-destination") + 1] for args in tests_run(result) if "-destination" in args]
 
 
 def created_on(name: str, device_type: str, runtime: dict[str, Any]) -> Callable[[Result], list[str]]:
@@ -341,13 +456,17 @@ def created_on(name: str, device_type: str, runtime: dict[str, Any]) -> Callable
         wanted = {"name": name, "type": device_type, "runtime": runtime["identifier"]}
         if result.state["created"] != [wanted]:
             return [f"created {result.state['created']}, expected [{wanted}]"]
-        return tested_on(f"platform=watchOS Simulator,OS={runtime['version']},name={name}")(result)
+        return tested_on(f"platform=watchOS Simulator,id={created_id(1)}")(result)
 
     return check
 
 
-def booted_before_test(name: str) -> Callable[[Result], list[str]]:
-    """Check that `simctl bootstatus <name> -b` finished before xcodebuild test started (#85).
+def booted_before_test(device_id: str) -> Callable[[Result], list[str]]:
+    """Check that `simctl bootstatus <id> -b`, and no other boot, finished before xcodebuild test started (#85).
+
+    The simulator is addressed by its id, never its name: a same-named
+    simulator left on another runtime would make the name ambiguous, and simctl
+    could boot one while xcodebuild boots the other (#89).
 
     Left to itself, xcodebuild boots a shut-down destination and installs and
     launches the test runner while that boot is still finishing. On a new
@@ -357,15 +476,19 @@ def booted_before_test(name: str) -> Callable[[Result], list[str]]:
 
     def check(result: Result) -> list[str]:
         calls = result.state["calls"]
-        boot = ["simctl", "bootstatus", name, "-b"]
+        boot = ["simctl", "bootstatus", device_id, "-b"]
         test = next(
             (index for index, call in enumerate(calls) if call[:1] == ["xcodebuild"] and call[1:2] in TEST_ACTIONS),
             None,
         )
         if boot not in calls:
-            return [f"never waited for {name!r} to finish booting (`simctl bootstatus {name!r} -b`); calls: {calls}"]
+            return [
+                f"never waited for {device_id} to finish booting (`simctl bootstatus {device_id} -b`); calls: {calls}"
+            ]
         if test is None or calls.index(boot) > test:
-            return [f"xcodebuild test did not come after `simctl bootstatus {name!r} -b`; calls: {calls}"]
+            return [f"xcodebuild test did not come after `simctl bootstatus {device_id} -b`; calls: {calls}"]
+        if result.state["booted"] != [device_id]:
+            return [f"booted {result.state['booted']}, expected only [{device_id!r}]"]
         return []
 
     return check
@@ -399,6 +522,44 @@ def ran_built_products(xctestrun: str) -> Callable[[Result], list[str]]:
         if given != xctestrun:
             problems.append(f"ran -xctestrun {given!r}, expected {xctestrun!r}")
         return problems
+
+    return check
+
+
+def ran_targets(targets: list[str]) -> Callable[[Result], list[str]]:
+    """Check that the one test run ran exactly these test targets."""
+
+    def check(result: Result) -> list[str]:
+        ran = result.state["tested_targets"]
+        return [] if [sorted(run) for run in ran] == [sorted(targets)] else [f"ran {ran}, expected [{targets}]"]
+
+    return check
+
+
+def built_package_tests_then_ran_them(device_id: str) -> Callable[[Result], list[str]]:
+    """Check the watchOS 26 package-test path (ADR-0017).
+
+    One build-for-testing of the package's own ChronoTarotKit scheme, from the
+    package directory, for any watchOS simulator; then one test-without-building
+    of the .xctestrun file it wrote, on this simulator, after its boot.
+    """
+
+    def check(result: Result) -> list[str]:
+        calls = result.state["xcodebuild"]
+        builds_ = [args for args in calls if args[:1] == ["build-for-testing"]]
+        runs = [args for args in calls if args[:1] == ["test-without-building"]]
+        problems: list[str] = []
+        wanted_build = ["build-for-testing", "-scheme", "ChronoTarotKit", "-destination", PACKAGE_SCHEME_DESTINATION]
+        if len(builds_) != 1 or builds_[0][:5] != wanted_build or "-project" in builds_[0]:
+            problems.append(f"built {builds_}, expected one {wanted_build} from the package directory")
+        if len(runs) != 1:
+            return [*problems, f"ran {runs}, expected one test-without-building"]
+        given = Path(runs[0][runs[0].index("-xctestrun") + 1]).name if "-xctestrun" in runs[0] else ""
+        if not given.startswith("ChronoTarotKit_"):
+            problems.append(f"ran -xctestrun {given!r}, expected the package scheme's .xctestrun file")
+        if calls.index(builds_[0]) > calls.index(runs[0]) if builds_ else False:
+            problems.append("ran the package tests before building them")
+        return problems + tested_on(f"platform=watchOS Simulator,id={device_id}")(result)
 
     return check
 
@@ -559,13 +720,13 @@ CASES = [
     Case(
         "the watchOS 26 simulator has finished booting before xcodebuild test starts",
         ["scripts/test-watch.sh", "26"],
-        all_of(expect(status="zero", tests=1), booted_before_test("ChronoTarot Watch 26")),
+        all_of(expect(status="zero", tests=1), booted_before_test(created_id(1))),
         runtimes=[WATCH_26, WATCH_27_2],
     ),
     Case(
         "the watchOS 27 simulator has finished booting before xcodebuild test starts",
         ["scripts/test-watch.sh", "27"],
-        all_of(expect(status="zero", tests=1), booted_before_test("ChronoTarot Watch 27")),
+        all_of(expect(status="zero", tests=1), booted_before_test(created_id(1))),
         runtimes=[WATCH_27_2],
     ),
     Case(
@@ -574,11 +735,43 @@ CASES = [
         all_of(
             expect(status="zero", tests=1),
             created_nothing,
-            booted_before_test("ChronoTarot Watch 26"),
-            tested_on("platform=watchOS Simulator,OS=26.2,name=ChronoTarot Watch 26"),
+            booted_before_test(PINNED_26_ID),
+            tested_on(f"platform=watchOS Simulator,id={PINNED_26_ID}"),
         ),
         runtimes=[WATCH_26],
-        extra_state={"devices": {WATCH_26["identifier"]: [{"name": "ChronoTarot Watch 26", "state": "Shutdown"}]}},
+        extra_state={"devices": {WATCH_26["identifier"]: [simulator("ChronoTarot Watch 26", PINNED_26_ID)]}},
+    ),
+    # A Mac that had "ChronoTarot Watch 26" on another runtime before the pin has
+    # two simulators of that name. Addressed by name, simctl could boot one and
+    # xcodebuild the other, which brings back the #85 race (#89).
+    Case(
+        "a same-named simulator on another watchOS 26 runtime is never booted or tested on",
+        ["scripts/test-watch.sh", "26"],
+        all_of(
+            expect(status="zero", tests=1),
+            created_nothing,
+            booted_before_test(PINNED_26_ID),
+            tested_on(f"platform=watchOS Simulator,id={PINNED_26_ID}"),
+        ),
+        runtimes=[WATCH_26_5, WATCH_26],
+        extra_state={
+            "devices": {
+                WATCH_26_5["identifier"]: [simulator("ChronoTarot Watch 26", STALE_26_ID)],
+                WATCH_26["identifier"]: [simulator("ChronoTarot Watch 26", PINNED_26_ID)],
+            }
+        },
+    ),
+    Case(
+        "with only a same-named simulator on another runtime, one is created on the pinned runtime and used",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(
+            expect(status="zero", tests=1),
+            created_on("ChronoTarot Watch 26", SERIES_11["identifier"], WATCH_26),
+            booted_before_test(created_id(1)),
+        ),
+        runtimes=[WATCH_26_5, WATCH_26],
+        extra_state={"devices": {WATCH_26_5["identifier"]: [simulator("ChronoTarot Watch 26", STALE_26_ID)]}},
+        xctestruns=[XCTESTRUN],
     ),
     Case(
         "a simulator that fails to boot fails the script before any test runs",
@@ -587,10 +780,27 @@ CASES = [
         runtimes=[WATCH_26],
         extra_state={"bootstatus_status": 149},
     ),
+    # simctl bootstatus -b has no timeout of its own, and a job that times out
+    # concludes as cancelled with no evidence kept (#89).
+    Case(
+        "a boot that never finishes fails the script, with a clear error, once the boot timeout passes",
+        ["scripts/test-watch.sh", "26"],
+        expect(status="nonzero", contains=("did not finish booting within 1 s",), tests=0),
+        runtimes=[WATCH_26],
+        extra_state={"bootstatus_hangs": True},
+        env={"WATCH_SIM_BOOT_TIMEOUT_S": "1"},
+    ),
+    Case(
+        "a boot timeout that is not a whole number of seconds is rejected before anything runs",
+        ["scripts/test-watch.sh", "26"],
+        expect(status="nonzero", contains=("WATCH_SIM_BOOT_TIMEOUT_S",), tests=0),
+        runtimes=[WATCH_26],
+        env={"WATCH_SIM_BOOT_TIMEOUT_S": "ten"},
+    ),
     Case(
         "a failing watchOS 26 test run fails the script with xcodebuild's status",
         ["scripts/test-watch.sh", "26"],
-        all_of(expect(status="65", tests=1), booted_before_test("ChronoTarot Watch 26")),
+        all_of(expect(status="65", tests=1), booted_before_test(created_id(1))),
         runtimes=[WATCH_26],
         extra_state={"xcodebuild_status": 65},
     ),
@@ -600,6 +810,115 @@ CASES = [
         expect(status="65", tests=1),
         runtimes=[WATCH_27_2],
         extra_state={"xcodebuild_status": 65},
+    ),
+    # The package's unit tests run under xcodebuild on each simulator leg, not
+    # only with swift test on the Mac host (#73). The fake xcodebuild runs the
+    # targets the real scheme lists, so these fail if the scheme drops them.
+    Case(
+        "a failing package unit test fails the watchOS 27 leg",
+        ["scripts/test-watch.sh", "27"],
+        expect(status="65", contains=("recorded an issue in TarotCoreTests", "TEST FAILED"), tests=1),
+        runtimes=[WATCH_27_2],
+        extra_state={"failing_target": "TarotCoreTests"},
+    ),
+    # On watchOS 26 the package tests build with Xcode 26 on macos-26 and run
+    # there: Swift Testing bundles built by Xcode 27.2 do not load under Xcode
+    # 26.6 (ADR-0017). The app and the UI test keep ADR-0013's split.
+    Case(
+        "a failing package unit test fails the watchOS 26 package tests",
+        ["scripts/test-watch.sh", "26", "--package-tests"],
+        expect(status="65", contains=("recorded an issue in AppShellTests", "TEST FAILED"), tests=1),
+        runtimes=[WATCH_26],
+        extra_state={**XCODE_26, "failing_target": "AppShellTests"},
+    ),
+    Case(
+        "the watchOS 26 package tests build with Xcode 26 from the package scheme and run every package target",
+        ["scripts/test-watch.sh", "26", "--package-tests"],
+        all_of(
+            expect(status="zero", contains=("Xcode 26.6", f"run {len(PACKAGE_TEST_TARGETS)} test targets"), tests=1),
+            built_package_tests_then_ran_them(created_id(1)),
+            booted_before_test(created_id(1)),
+            ran_targets(PACKAGE_TEST_TARGETS),
+            created_on("ChronoTarot Watch 26", SERIES_11["identifier"], WATCH_26),
+        ),
+        runtimes=[WATCH_26_5, WATCH_26],
+        extra_state=XCODE_26,
+    ),
+    Case(
+        "the watchOS 26 package tests refuse to build with an Xcode other than 26",
+        ["scripts/test-watch.sh", "26", "--package-tests"],
+        all_of(
+            expect(status="nonzero", contains=("with Xcode 26", "Xcode 27.2", "ADR-0017"), tests=0),
+            lambda result: [f"built {builds(result)}"] if builds(result) else [],
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"xcode_version": "Xcode 27.2"},
+    ),
+    Case(
+        "the watchOS 26 package tests fail, before testing, when the .xctestrun file leaves out a package target",
+        ["scripts/test-watch.sh", "26", "--package-tests"],
+        expect(status="nonzero", contains=("leave out DrawServiceTests",), tests=0),
+        runtimes=[WATCH_26],
+        extra_state={
+            **XCODE_26,
+            "package_xctestrun_targets": [name for name in PACKAGE_TEST_TARGETS if name != "DrawServiceTests"],
+        },
+    ),
+    Case(
+        "a failed build of the watchOS 26 package tests fails the script",
+        ["scripts/test-watch.sh", "26", "--package-tests"],
+        expect(status="65", tests=0),
+        runtimes=[WATCH_26],
+        extra_state={**XCODE_26, "xcodebuild_status": 65},
+    ),
+    Case(
+        "the watchOS 26 split runs only the UI test, never the package bundles Xcode 27.2 built",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(expect(status="zero", tests=1), ran_targets(["ChronoTarotUITests"])),
+        runtimes=[WATCH_26],
+        extra_state={"failing_target": "AppShellTests"},
+        xctestruns=[XCTESTRUN],
+    ),
+    Case(
+        "a failing UI test fails the watchOS 26 split",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        expect(status="65", contains=("recorded an issue in ChronoTarotUITests",), tests=1),
+        runtimes=[WATCH_26],
+        extra_state={"failing_target": "ChronoTarotUITests"},
+        xctestruns=[XCTESTRUN],
+    ),
+    Case(
+        "the watchOS 27 leg runs the UI tests and every package test target",
+        ["scripts/test-watch.sh", "27"],
+        all_of(expect(status="zero", tests=1), ran_targets(SCHEME_TARGETS)),
+        runtimes=[WATCH_27_2],
+    ),
+    Case(
+        "build-for-testing puts the UI tests and every package test target in the .xctestrun file",
+        ["scripts/watch-sim.sh", "build-for-testing"],
+        expect(status="zero", contains=(f"run {len(SCHEME_TARGETS)} test targets",), tests=0),
+    ),
+    Case(
+        "build-for-testing fails when the .xctestrun file leaves out a package test target",
+        ["scripts/watch-sim.sh", "build-for-testing"],
+        expect(status="nonzero", contains=("leave out TarotCoreTests", "App/project.yml"), tests=0),
+        extra_state={"xctestrun_targets": [name for name in SCHEME_TARGETS if name != "TarotCoreTests"]},
+    ),
+    Case(
+        "testing without building fails, before testing, when the products leave out the UI test",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        expect(status="nonzero", contains=("leave out ChronoTarotUITests",), tests=0),
+        runtimes=[WATCH_26],
+        xctestruns=[XCTESTRUN],
+        xctestrun_targets=PACKAGE_TEST_TARGETS,
+    ),
+    Case(
+        "testing without building reads an .xctestrun file in format 2",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(expect(status="zero", tests=1), ran_targets(["ChronoTarotUITests"])),
+        runtimes=[WATCH_26],
+        xctestruns=[XCTESTRUN],
+        xctestrun_configurations=True,
     ),
     Case(
         "no runtime argument",
@@ -648,7 +967,7 @@ CASES = [
             expect(status="zero", contains=("Test the built products on watchOS 26",), tests=1),
             ran_built_products(XCTESTRUN),
             created_on("ChronoTarot Watch 26", SERIES_11["identifier"], WATCH_26),
-            booted_before_test("ChronoTarot Watch 26"),
+            booted_before_test(created_id(1)),
         ),
         runtimes=[WATCH_26],
         xctestruns=[XCTESTRUN],
@@ -698,6 +1017,55 @@ CASES = [
         runtimes=[WATCH_27_2],
         xctestruns=[XCTESTRUN],
     ),
+    # check-all's last lines: what did not run, then the verdict, which names it (#74).
+    Case(
+        "check-all's verdict on macOS with watchOS 27 left out names it, after its NOT RUN line",
+        ["scripts/ci/gate-verdict.sh", "macos", "26"],
+        all_of(
+            expect(status="zero"),
+            verdict_after_not_run(
+                not_run=(
+                    'NOT RUN: the watch tests on watchOS 27, left out by CHECK_ALL_WATCH_OS="26". CI runs them.',
+                    'NOT RUN: the archive itself (scripts/archive-guard.sh). CI runs it in the "Archive guard" job.',
+                ),
+                verdict=("All checks that ran passed.", "the watch tests on watchOS 27"),
+            ),
+        ),
+    ),
+    Case(
+        "check-all's verdict on macOS with watchOS 26 left out names it, after its NOT RUN line",
+        ["scripts/ci/gate-verdict.sh", "macos", "27"],
+        verdict_after_not_run(
+            not_run=('NOT RUN: the watch tests on watchOS 26, left out by CHECK_ALL_WATCH_OS="27". CI runs them.',),
+            verdict=("All checks that ran passed.", "the watch tests on watchOS 26"),
+        ),
+    ),
+    Case(
+        "check-all's verdict on macOS with both legs run names only the archive",
+        ["scripts/ci/gate-verdict.sh", "macos", "26 27"],
+        all_of(
+            verdict_after_not_run(
+                not_run=(
+                    'NOT RUN: the archive itself (scripts/archive-guard.sh). CI runs it in the "Archive guard" job.',
+                ),
+                verdict=("All checks that ran passed.", "Not run here: the archive."),
+            ),
+            lacks("the watch tests on watchOS"),
+        ),
+    ),
+    Case(
+        "check-all's verdict on Linux names everything that needs macOS, after the NOT RUN line",
+        ["scripts/ci/gate-verdict.sh", "linux", "26 27"],
+        verdict_after_not_run(
+            not_run=("NOT RUN on Linux: the package tests, the strict build and the watch tests need macOS.",),
+            verdict=("All static checks passed.", "the package tests", "the watch tests on watchOS 26 and 27"),
+        ),
+    ),
+    Case(
+        "check-all's verdict rejects a platform it does not know",
+        ["scripts/ci/gate-verdict.sh", "windows", "26"],
+        expect(status="2", contains=("Usage",)),
+    ),
     Case(
         "check-all rejects a watchOS leg it does not know",
         ["scripts/check-all.sh"],
@@ -740,6 +1108,7 @@ REQUIRED_JOBS = {
         "needs: build-for-testing-watchos-26\n",
         "runs-on: macos-26\n",
         "run: scripts/test-watch.sh 26 --without-building\n",
+        "run: scripts/test-watch.sh 26 --package-tests\n",
     ],
     "archive-guard": ["name: Archive guard", "runs-on: xcode-27", "run: scripts/archive-guard.sh\n"],
 }
@@ -811,15 +1180,51 @@ def check_watch_jobs(blocks: dict[str, str]) -> list[str]:
             problems.append(f"ci.yml: {job} must pin DEVELOPER_DIR to /Applications/Xcode_{major}.<n>.app")
     # A failed watch leg keeps its result bundle, so a UI-test failure can be
     # diagnosed from its screenshots and hierarchy instead of guessed at (#87).
+    # A job that hits its timeout concludes as cancelled, not failed, and keeps
+    # its evidence too (#89).
     keeps_results = (
-        rf"(?m)^ +if: failure\(\)\n +{PINNED_UPLOAD}(?: +.*\n)*? +path: \.build/DerivedData/Logs/Test/\*\.xcresult$"
+        rf"(?m)^ +if: failure\(\) \|\| cancelled\(\)\n +{PINNED_UPLOAD}(?: +.*\n)*?"
+        r" +(?:path: \|\n +|path: )\.build/DerivedData/Logs/Test/\*\.xcresult$"
     )
     problems += [
-        f"ci.yml: {job} must upload .build/DerivedData/Logs/Test/*.xcresult on failure,"
+        f"ci.yml: {job} must upload .build/DerivedData/Logs/Test/*.xcresult on `failure() || cancelled()`,"
         " with actions/upload-artifact pinned to a commit SHA"
         for job in ("build-and-test", "test-watchos-26")
         if not re.search(keeps_results, blocks[job])
     ]
+    # The watchOS 26 package tests build with the job's Xcode 26 (ADR-0017):
+    # one DEVELOPER_DIR, the job's, that no step overrides with Xcode 27.
+    if blocks["test-watchos-26"].count("DEVELOPER_DIR:") != 1:
+        problems.append(
+            "ci.yml: test-watchos-26 must set DEVELOPER_DIR once, for the job, so its package tests use Xcode 26"
+        )
+    # The package tests' result bundle is kept as the UI test's is.
+    if not re.search(r"(?m)^ +\.build/PackageDerivedData/Logs/Test/\*\.xcresult$", blocks["test-watchos-26"]):
+        problems.append("ci.yml: test-watchos-26 must also keep .build/PackageDerivedData/Logs/Test/*.xcresult")
+    return problems
+
+
+CHECK_ALL = ROOT / "scripts" / "check-all.sh"
+
+
+def check_gate_ending() -> list[str]:
+    """Check that check-all.sh ends, on each platform, with gate-verdict.sh: NOT RUN lines, then the verdict (#74)."""
+    text = CHECK_ALL.read_text(encoding="utf-8")
+    calls = {
+        "linux": '"${ROOT}/scripts/ci/gate-verdict.sh" linux "${WATCH_LEGS[*]}"\n  exit 0\nfi\n',
+        "macos": '"${ROOT}/scripts/ci/gate-verdict.sh" macos "${WATCH_LEGS[*]}"\n',
+    }
+    problems = [
+        f"check-all.sh must end on {platform} with {call.splitlines()[0]!r}"
+        for platform, call in calls.items()
+        if call not in text
+    ]
+    if not text.endswith(calls["macos"]):
+        problems.append("check-all.sh must print nothing after gate-verdict.sh on macOS: the verdict is the last line")
+    if re.search(r"(?m)^\s*(?:echo|printf).*(?:NOT RUN|passed)", text):
+        problems.append(
+            "check-all.sh prints a NOT RUN line or a verdict itself; scripts/ci/gate-verdict.sh prints them"
+        )
     return problems
 
 
@@ -856,6 +1261,7 @@ def main() -> int:
         result = run(case)
         problems += [f"{case.name}: {problem}\n    output: {result.output.strip()!r}" for problem in case.check(result)]
     problems += check_workflow()
+    problems += check_gate_ending()
     if problems:
         print(f"CI script self-test failed ({len(problems)}):", file=sys.stderr)
         for problem in problems:
