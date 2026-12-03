@@ -29,6 +29,6 @@ public enum Contrast {
   /// An sRGB channel, decoded from its 8-bit value to linear light.
   private static func linear(_ channel: UInt8) -> Double {
     let value = Double(channel) / 255
-    return value <= 0.040_45 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+    return value <= 0.040_45 ? value / 12.92 : Foundation.pow((value + 0.055) / 1.055, 2.4)
   }
 }
