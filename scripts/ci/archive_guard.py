@@ -6,8 +6,14 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
 * The archive's application is ``Applications/ChronoTarot.app``, the iOS
   container, and it is the watch-only stub Xcode makes for a
   ``watchapp2-container`` target: its Info.plist has ``ITSWatchOnlyContainer``
-  and ``LSApplicationLaunchProhibited``, it carries the app's bundle
-  identifier, and it holds no frameworks, plug-ins or extensions (no code).
+  and ``LSApplicationLaunchProhibited``, and it carries the app's bundle
+  identifier. Its top level holds nothing but what Xcode puts in that stub:
+  Info.plist, PkgInfo, the executable Info.plist names, the stub's compiled
+  asset catalog, ``Watch/``, and a signature once signed. So no framework,
+  plug-in, resource or second executable can be added to it. That the
+  executable is the stub Xcode copies from the SDK, and not compiled code, is
+  checked on the project: scripts/xcodeproj/check.py fails if the container
+  target has any sources.
 * ``ChronoTarot.app/Watch/`` holds exactly one app, and it is ChronoTarot's
   watch app: bundle identifier ``<id>.watchkitapp``, ``WKWatchOnly`` true, and
   no ``WKCompanionAppBundleIdentifier``.
@@ -47,8 +53,11 @@ WATCH_DIR = "Watch"
 MEGABYTE = 1_000_000
 BUDGET_MB = 60
 BUDGET_BYTES = BUDGET_MB * MEGABYTE
-# Directories that would mean code in the container (REL-9: it has no sources).
-CODE_DIRECTORIES = ("Frameworks", "PlugIns", "Extensions")
+# What a watchapp2-container stub holds at its top level, besides the executable
+# its Info.plist names: Xcode's generated Info.plist and PkgInfo, the compiled
+# MessagesApplicationStub asset catalog (DarwinProductTypes.xcspec), the
+# embedded watch app, and the signature a signed export adds.
+STUB_ENTRIES = frozenset({"Info.plist", "PkgInfo", "Assets.car", WATCH_DIR, "_CodeSignature"})
 # The keys Xcode adds to a watchapp2-container's Info.plist (DarwinProductTypes.xcspec).
 STUB_KEYS = ("ITSWatchOnlyContainer", "LSApplicationLaunchProhibited")
 
@@ -65,6 +74,7 @@ class Report:
 
     failures: list[str] = field(default_factory=list)
     watch_bytes: int | None = None
+    container_entries: list[str] = field(default_factory=list)
 
 
 def configured_bundle_id(identity: Path = IDENTITY_CONFIG) -> str:
@@ -132,7 +142,7 @@ def check_archive_info(archive: Path) -> list[str]:
 
 
 def check_container(container: Path, bundle_id: str) -> list[str]:
-    """The container is the watch-only stub, with the app's identifier and no code."""
+    """The container is the watch-only stub: its Info.plist keys, the app's identifier, and only the stub's files."""
     info = read_plist(container / "Info.plist", CONTAINER)
     failures: list[str] = []
     if info.get("CFBundleIdentifier") != bundle_id:
@@ -145,11 +155,14 @@ def check_container(container: Path, bundle_id: str) -> list[str]:
         for key in STUB_KEYS
         if info.get(key) is not True
     ]
-    failures += [
-        f"archive-guard: {CONTAINER} holds {name}; the container must hold no code (REL-9)"
-        for name in CODE_DIRECTORIES
-        if (container / name).exists()
-    ]
+    executable = info.get("CFBundleExecutable")
+    allowed = STUB_ENTRIES | ({executable} if isinstance(executable, str) else set())
+    extra = sorted(entry.name for entry in container.iterdir() if entry.name not in allowed)
+    if extra:
+        failures.append(
+            f"archive-guard: {CONTAINER} holds {extra}, which the stub does not; "
+            "it may hold only the stub and the watch app (REL-9)",
+        )
     return failures
 
 
@@ -209,6 +222,7 @@ def inspect(archive: Path, *, bundle_id: str, budget: int = BUDGET_BYTES) -> Rep
     report = Report()
     try:
         container = find_container(archive)
+        report.container_entries = sorted(entry.name for entry in container.iterdir())
         report.failures += check_archive_info(archive)
         report.failures += check_container(container, bundle_id)
         watch = find_watch_app(container)
@@ -238,6 +252,8 @@ def main(argv: list[str] | None = None) -> int:
         print(error, file=sys.stderr)
         return 1
     report = inspect(options.archive, bundle_id=bundle_id, budget=options.budget)
+    if report.container_entries:
+        print(f"archive-guard: {CONTAINER} holds {report.container_entries}")
     if report.watch_bytes is not None:
         print(
             f"archive-guard: the watch app is {megabytes(report.watch_bytes)} of the "

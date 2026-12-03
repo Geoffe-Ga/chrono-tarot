@@ -65,9 +65,18 @@ def make_archive(tmp_path: Path, *, watch_bytes: int = 4096, bundle_id: str = BU
     container = archive / "Products" / "Applications" / "ChronoTarot.app"
     write_plist(
         container / "Info.plist",
-        {"CFBundleIdentifier": bundle_id, "ITSWatchOnlyContainer": True, "LSApplicationLaunchProhibited": True},
+        {
+            "CFBundleIdentifier": bundle_id,
+            "CFBundleExecutable": "ChronoTarot",
+            "ITSWatchOnlyContainer": True,
+            "LSApplicationLaunchProhibited": True,
+        },
     )
+    # What Xcode puts in the stub besides Info.plist and Watch/: the stub
+    # executable it copies from the SDK, PkgInfo, and the stub's asset catalog.
     (container / "ChronoTarot").write_bytes(b"stub")
+    (container / "PkgInfo").write_bytes(b"APPL????")
+    (container / "Assets.car").write_bytes(b"car")
     watch = container / "Watch" / WATCH_APP
     write_plist(
         watch / "Info.plist",
@@ -197,16 +206,57 @@ def test_a_container_with_the_wrong_bundle_id_fails(tmp_path: Path) -> None:
     )
 
 
-def test_a_container_with_code_fails(tmp_path: Path) -> None:
+def not_stub(*names: str) -> list[str]:
+    """The failure for a container holding entries the stub does not."""
+    message = (
+        f"archive-guard: ChronoTarot.app holds {sorted(names)}, which the stub does not; "
+        "it may hold only the stub and the watch app (REL-9)"
+    )
+    return [message]
+
+
+def test_a_container_with_frameworks_fails(tmp_path: Path) -> None:
     """Frameworks in the container mean code was added to it (REL-9: no sources)."""
     archive = make_archive(tmp_path)
-    (container_of(archive) / "Frameworks" / "libswiftCore.dylib").parent.mkdir()
+    (container_of(archive) / "Frameworks").mkdir()
     (container_of(archive) / "Frameworks" / "libswiftCore.dylib").write_bytes(b"code")
-    problems = failures(archive)
-    expect(
-        problems == ["archive-guard: ChronoTarot.app holds Frameworks; the container must hold no code (REL-9)"],
-        f"got {problems}",
-    )
+    expect(failures(archive) == not_stub("Frameworks"), f"got {failures(archive)}")
+
+
+def test_a_container_with_a_resource_fails(tmp_path: Path) -> None:
+    """A resource at the top of the container is not part of the stub."""
+    archive = make_archive(tmp_path)
+    (container_of(archive) / "Cards.json").write_text("{}", encoding="utf-8")
+    expect(failures(archive) == not_stub("Cards.json"), f"got {failures(archive)}")
+
+
+def test_a_container_with_a_second_executable_fails(tmp_path: Path) -> None:
+    """Only the executable Info.plist names may sit beside it."""
+    archive = make_archive(tmp_path)
+    (container_of(archive) / "Helper").write_bytes(b"code")
+    expect(failures(archive) == not_stub("Helper"), f"got {failures(archive)}")
+
+
+def test_the_executable_is_the_one_info_plist_names(tmp_path: Path) -> None:
+    """An executable whose name Info.plist does not give is not the stub's."""
+    archive = make_archive(tmp_path)
+    edit_plist(container_of(archive) / "Info.plist", CFBundleExecutable="Other")
+    expect(failures(archive) == not_stub("ChronoTarot"), f"got {failures(archive)}")
+
+
+def test_a_signed_container_passes(tmp_path: Path) -> None:
+    """A signature, as a signed export adds, is part of the stub."""
+    archive = make_archive(tmp_path)
+    (container_of(archive) / "_CodeSignature").mkdir()
+    (container_of(archive) / "_CodeSignature" / "CodeResources").write_bytes(b"sig")
+    expect(failures(archive) == [], f"got {failures(archive)}")
+
+
+def test_the_container_contents_are_reported(tmp_path: Path) -> None:
+    """The inspection reports what the container holds, so a CI log shows the real stub."""
+    report = archive_guard.inspect(make_archive(tmp_path), bundle_id=BUNDLE_ID)
+    expected = ["Assets.car", "ChronoTarot", "Info.plist", "PkgInfo", "Watch"]
+    expect(report.container_entries == expected, f"got {report.container_entries}")
 
 
 # --- The embedded watch app (REL-10) ------------------------------------------------------
@@ -216,7 +266,7 @@ def test_a_missing_watch_directory_fails(tmp_path: Path) -> None:
     """No Watch/ directory: the embed phase is gone."""
     archive = make_archive(tmp_path)
     watch_dir = container_of(archive) / "Watch"
-    watch_dir.rename(container_of(archive) / "Elsewhere")
+    watch_dir.rename(tmp_path / "Watch")
     expect(failures(archive) == [NOT_EMBEDDED], f"got {failures(archive)}")
 
 
