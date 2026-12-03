@@ -36,7 +36,11 @@
     "invalid-lone-surrogate": ["malformed"],
     "invalid-override-key-before-body": ["unknown-position"],
     "invalid-unnormalized-key-order": ["negative-order"],
-    "invalid-unit-separator-provenance": ["blank-provenance"]
+    "invalid-unit-separator-provenance": ["blank-provenance"],
+    "invalid-unknown-theme-key": ["unknown-key"],
+    "invalid-unknown-access-key": ["unknown-key"],
+    "invalid-unknown-provenance-key": ["unknown-key"],
+    "invalid-duplicate-preview-card": ["duplicate-preview-card"]
   },
   "baseText": {
     "base-text.json": [],
@@ -45,6 +49,7 @@
     "unit-separator-text/base-text.json": [],
     "invalid-missing-entry/base-text.json": ["missing-base-text"],
     "invalid-unknown-key/base-text.json": ["unknown-key"],
+    "invalid-unknown-top-level-key/base-text.json": ["unknown-key"],
     "invalid-unknown-position/base-text.json": ["unknown-position"],
     "invalid-unsupported-schema-version/base-text.json": ["unsupported-schema-version"],
     "invalid-key-before-entry/base-text.json": ["unknown-position"],

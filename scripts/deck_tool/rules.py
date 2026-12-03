@@ -25,6 +25,7 @@ class Rule(StrEnum):
     PREMIUM_WITHOUT_PRODUCT_ID = "premium-without-product-id"
     FREE_WITH_PRODUCT_ID = "free-with-product-id"
     UNKNOWN_POSITION = "unknown-position"
+    DUPLICATE_PREVIEW_CARD = "duplicate-preview-card"
     UNKNOWN_GROUP = "unknown-group"
     MISSING_GROUP = "missing-group"
     INVALID_COLOR = "invalid-color"
@@ -61,6 +62,7 @@ DESCRIPTIONS: dict[Rule, str] = {
     Rule.PREMIUM_WITHOUT_PRODUCT_ID: "a premium deck names no productID",
     Rule.FREE_WITH_PRODUCT_ID: "a free deck names a productID",
     Rule.UNKNOWN_POSITION: "not one of the 78 position identifiers",
+    Rule.DUPLICATE_PREVIEW_CARD: "previewCards names this position more than once",
     Rule.UNKNOWN_GROUP: "groups names a group that does not exist",
     Rule.MISSING_GROUP: "groups leaves out a group",
     Rule.INVALID_COLOR: "a theme colour is not # and six hexadecimal digits",

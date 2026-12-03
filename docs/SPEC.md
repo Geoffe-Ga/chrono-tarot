@@ -336,7 +336,7 @@ A deck that breaks any rule fails `validate`, fails CI, and is rejected by the a
 - Every card image and thumbnail exists, `cards/<position>.heic` and `thumbs/<position>.heic`; no orphan files, so the pack holds nothing else but `deck.json`.
 - Every card resolves to non-empty meanings and three to six keywords for each orientation after layering, and to a non-empty title unless the deck marks the card intentionally untitled with `"title": null`. An untitled card shows its number and art with no title, and VoiceOver reads the position's name.
 - Keywords are short (one to three words) and unique within a card, across both orientations, ignoring case and spacing.
-- Preview cards exist: at least one, each a position. A premium deck has a non-blank product identifier, and a free deck has none.
+- Preview cards exist: at least one, each a position, none named twice. A premium deck has a non-blank product identifier, and a free deck has none.
 - The provenance record is present and every field is filled in.
 - The theme's accent reaches a WCAG 2 contrast ratio of 3:1 against each stop of its gradient. Text tokens are not involved; text contrast is A11Y-3's ([ADR-0014](adr/0014-check-the-deck-accent-against-its-gradient-in-tarotcore.md)).
 

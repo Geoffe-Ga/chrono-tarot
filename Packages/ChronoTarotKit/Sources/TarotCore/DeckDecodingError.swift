@@ -34,6 +34,9 @@ public enum DeckDecodingError: Error, Hashable, Sendable {
   /// A card key or preview card is not one of the 78 position identifiers.
   case unknownPosition(String)
 
+  /// `previewCards` names a position more than once. It carries the position identifier.
+  case duplicatePreviewCard(String)
+
   /// `groups` names a group that does not exist.
   case unknownGroup(String)
 
@@ -69,6 +72,7 @@ public extension DeckDecodingError {
     case .premiumWithoutProductID: "premium-without-product-id"
     case .freeWithProductID: "free-with-product-id"
     case .unknownPosition: "unknown-position"
+    case .duplicatePreviewCard: "duplicate-preview-card"
     case .unknownGroup: "unknown-group"
     case .missingGroup: "missing-group"
     case .invalidColor: "invalid-color"

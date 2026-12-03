@@ -23,7 +23,7 @@ struct ManifestDocument: Decodable {
       aspectRatio: AspectRatio(object.value("aspectRatio")),
       theme: DeckTheme(object.object("theme")),
       groups: GroupNames(object.object("groups")),
-      previewCards: previewCards.map(CardPosition.init(identifier:)),
+      previewCards: Self.previewCards(previewCards),
       provenance: DeckProvenance(object.object("provenance")),
       cards: object.contains("cards") ? Self.overrides(object.object("cards")) : [:],
     )
@@ -39,6 +39,16 @@ struct ManifestDocument: Decodable {
     "schemaVersion", "id", "name", "structure", "access", "aspectRatio", "theme", "groups", "previewCards",
     "provenance", "cards",
   ]
+
+  /// The preview cards, each a position and none repeated (`uniqueItems` in the schema).
+  private static func previewCards(_ identifiers: [String]) throws -> [CardPosition] {
+    let positions = try identifiers.map(CardPosition.init(identifier:))
+    var seen: Set<CardPosition> = []
+    if let repeated = positions.first(where: { !seen.insert($0).inserted }) {
+      throw DeckDecodingError.duplicatePreviewCard(repeated.rawValue)
+    }
+    return positions
+  }
 
   private static func overrides(_ cards: StrictObject) throws -> [CardPosition: CardOverride] {
     var overrides: [CardPosition: CardOverride] = [:]
