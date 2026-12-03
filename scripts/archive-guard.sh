@@ -20,9 +20,10 @@
 # archive: a copy with the watch app taken out of ChronoTarot.app/Watch/, and a
 # copy with the container taken out, must each fail with their own message.
 #
-# The archive and its log stay in .build/archive (ARCHIVE_GUARD_OUT overrides
-# it); the DerivedData it builds into is removed at the end, so the disk does
-# not fill up.
+# The archive and its log stay in .build/archive. ARCHIVE_GUARD_OUT moves them
+# to another directory below .build/ or $TMPDIR, and anywhere else is refused.
+# The DerivedData it builds into is removed at the end, so the disk does not
+# fill up.
 set -euo pipefail
 
 # From the script's own path, not from git: in a linked worktree git exports
@@ -65,11 +66,23 @@ case "${1:-}" in
     ;;
 esac
 
+# The script deletes what it made in OUT, so OUT must be a directory of its own
+# below .build/ or the temporary directory: never ".", $HOME, the repository,
+# or the temporary directory itself.
+mkdir -p "${ROOT}/.build" "${OUT}"
+out_real="$(cd "${OUT}" && pwd -P)"
+build_real="$(cd "${ROOT}/.build" && pwd -P)"
+tmp_real="$(cd "${TMPDIR:-/tmp}" && pwd -P)"
+if [[ ${out_real} != "${build_real}"/* && ${out_real} != "${tmp_real}"/* ]]; then
+  echo "archive-guard: ARCHIVE_GUARD_OUT=${OUT} is not below ${build_real}/ or ${tmp_real}/; refusing to write there" >&2
+  exit 2
+fi
+
 os="$(uname -s)"
 [[ ${os} == "Darwin" ]] || die "archiving needs macOS and Xcode; --inspect runs anywhere"
 
-rm -rf "${OUT}"
-mkdir -p "${OUT}"
+# Only the paths this script makes, never OUT itself.
+rm -rf "${ARCHIVE}" "${DERIVED_DATA}" "${OUT}/without.xcarchive" "${OUT}/archive.log"
 trap 'rm -rf "${DERIVED_DATA}"' EXIT
 
 xcodebuild -version

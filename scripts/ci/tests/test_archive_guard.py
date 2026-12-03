@@ -406,8 +406,19 @@ FAKE_UNAME = "#!/bin/sh\necho Darwin\n"
 EXECUTABLE = 0o755
 
 
-def run_archive_mode(tmp_path: Path, fixture: Path | None) -> tuple[subprocess.CompletedProcess[str], list[list[str]]]:
-    """Run scripts/archive-guard.sh with no arguments, with fakes first on the PATH."""
+def run_archive_mode(
+    tmp_path: Path,
+    fixture: Path | None,
+    *,
+    out: Path | None = None,
+    temp_root: Path | None = None,
+) -> tuple[subprocess.CompletedProcess[str], list[list[str]]]:
+    """Run scripts/archive-guard.sh with no arguments, with fakes first on the PATH.
+
+    ``out`` is ARCHIVE_GUARD_OUT (default: a directory under ``tmp_path``), and
+    ``temp_root`` replaces TMPDIR, so a case can stand for a directory outside
+    every place the script may write without pointing it at a real one.
+    """
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for name, text in (("xcodebuild", FAKE_XCODEBUILD), ("uname", FAKE_UNAME)):
@@ -420,8 +431,10 @@ def run_archive_mode(tmp_path: Path, fixture: Path | None) -> tuple[subprocess.C
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
         "FAKE_LOG": str(log),
         "FAKE_ARCHIVE": str(fixture) if fixture is not None else "",
-        "ARCHIVE_GUARD_OUT": str(tmp_path / "out"),
+        "ARCHIVE_GUARD_OUT": str(out if out is not None else tmp_path / "out"),
     }
+    if temp_root is not None:
+        env["TMPDIR"] = str(temp_root)
     result = subprocess.run([str(SCRIPT)], capture_output=True, text=True, check=False, timeout=60, env=env)
     calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
     return result, calls
@@ -466,3 +479,34 @@ def test_archive_mode_fails_on_an_archive_without_the_watch_app(tmp_path: Path) 
     result, _ = run_archive_mode(tmp_path, fixture)
     expect(result.returncode == 1, f"exit {result.returncode}")
     expect(f"{NOT_EMBEDDED}\n" in result.stderr, f"stderr: {result.stderr!r}")
+
+
+def test_archive_mode_refuses_an_output_directory_outside_build_and_tmp(tmp_path: Path) -> None:
+    """ARCHIVE_GUARD_OUT outside .build/ and TMPDIR is refused, and nothing in it is touched.
+
+    The script clears its output directory, so ARCHIVE_GUARD_OUT=. or $HOME
+    must not reach that. Here TMPDIR is a scratch directory, and the output
+    directory is a sibling of it standing in for $HOME, holding a file that
+    must survive.
+    """
+    temp_root = tmp_path / "tmp"
+    temp_root.mkdir()
+    precious = tmp_path / "home"
+    precious.mkdir()
+    (precious / "keep.txt").write_text("user data", encoding="utf-8")
+    fixture = make_archive(temp_root / "fixture", bundle_id=archive_guard.configured_bundle_id())
+    result, calls = run_archive_mode(temp_root, fixture, out=precious, temp_root=temp_root)
+    expect(result.returncode == USAGE_ERROR, f"exit {result.returncode}: {result.stdout}{result.stderr}")
+    expect("archive-guard: ARCHIVE_GUARD_OUT" in result.stderr, f"stderr: {result.stderr!r}")
+    expect((precious / "keep.txt").is_file(), "the file in the refused directory was deleted")
+    expect(not any(call[:1] == ["archive"] for call in calls), f"it archived anyway: {calls}")
+
+
+def test_archive_mode_refuses_the_temp_directory_itself(tmp_path: Path) -> None:
+    """ARCHIVE_GUARD_OUT must be below TMPDIR, not TMPDIR itself."""
+    temp_root = tmp_path / "tmp"
+    temp_root.mkdir()
+    (temp_root / "keep.txt").write_text("someone else's file", encoding="utf-8")
+    result, _ = run_archive_mode(temp_root, None, out=temp_root, temp_root=temp_root)
+    expect(result.returncode == USAGE_ERROR, f"exit {result.returncode}: {result.stdout}{result.stderr}")
+    expect((temp_root / "keep.txt").is_file(), "the file in TMPDIR was deleted")
