@@ -100,30 +100,6 @@ jobs:
         run: |
           xcodebuild -version
           xcrun simctl list runtimes
-          python3 - <<'PROBE'
-          import json, pathlib, subprocess
-          kinds = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "devicetypes"]))["devicetypes"]
-          for kind in kinds:
-              if not any(name in kind["name"] for name in ("Ultra 4", "Series 12 (46mm)")):
-                  continue
-              bundle = pathlib.Path(kind["bundlePath"])
-              for path in sorted(bundle.rglob("*")):
-                  print("DISPLAY-PROBE file", kind["name"], path.relative_to(bundle))
-              for path in sorted(bundle.rglob("*.plist")):
-                  text = subprocess.run(["plutil", "-p", str(path)], capture_output=True, text=True, check=False).stdout
-                  for line in text.splitlines():
-                      if any(word in line.lower() for word in ("screen", "width", "height", "scale", "resolution", "display")):
-                          print("DISPLAY-PROBE", kind["name"], path.name, line.strip())
-          PROBE
-          for name in "Apple Watch Ultra 4 (49mm)" "Apple Watch Series 12 (46mm)" "Apple Watch Ultra 3 (49mm)"; do
-            id="$(xcrun simctl create probe "${name}" com.apple.CoreSimulator.SimRuntime.watchOS-27-2)"
-            xcrun simctl boot "${id}"
-            xcrun simctl bootstatus "${id}" -b >/dev/null
-            xcrun simctl io "${id}" screenshot "${RUNNER_TEMP}/probe.png"
-            echo "DISPLAY-PROBE screenshot ${name}: $(sips -g pixelWidth -g pixelHeight "${RUNNER_TEMP}/probe.png" | tail -2 | tr '\n' ' ')"
-            xcrun simctl shutdown "${id}"
-            xcrun simctl delete "${id}"
-          done
 
       - name: Install the watchOS 26 runtime
         if: matrix.watchos == '26'
