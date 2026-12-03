@@ -17,9 +17,13 @@ final class SmokeUITests: XCTestCase {
 
     let drawButton = app.buttons["draw.button"]
     XCTAssertTrue(drawButton.waitForExistence(timeout: Self.timeout), "the app should open on Draw")
-    drawButton.tap()
 
     let revealed = app.staticTexts["draw.revealed"]
+    app.spendFirstTouch()
+    XCTAssertTrue(drawButton.exists, "the first-touch tap should leave the app on Draw")
+    XCTAssertFalse(revealed.exists, "the first-touch tap should not draw")
+
+    drawButton.tap()
     guard revealed.waitForExistence(timeout: Self.timeout) else {
       failWithoutReveal(app: app, drawButton: drawButton, revealed: revealed)
       return
