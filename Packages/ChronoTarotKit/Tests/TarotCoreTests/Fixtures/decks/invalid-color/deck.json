@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "fixture-deck",
+  "name": "Fixture Deck",
+  "structure": "tarot78",
+  "access": {
+    "kind": "free"
+  },
+  "aspectRatio": [
+    11,
+    19
+  ],
+  "theme": {
+    "accent": "#C9A22",
+    "gradient": [
+      "#1B1030",
+      "#2A1B5E",
+      "#3B2A7A"
+    ]
+  },
+  "groups": {
+    "major": "Arcanes majeurs",
+    "wands": "Bâtons",
+    "cups": "Coupes",
+    "swords": "Épées",
+    "pentacles": "Deniers"
+  },
+  "previewCards": [
+    "major.00",
+    "major.01",
+    "major.17",
+    "cups.01"
+  ],
+  "provenance": {
+    "work": "A test fixture for the ChronoTarot deck decoder and validator. It is not a deck and ships in no build.",
+    "source": "Written by hand for the test suite; its images are empty placeholder files.",
+    "rights": "Original to this repository, which holds every right to it."
+  },
+  "cards": {}
+}

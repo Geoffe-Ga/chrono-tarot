@@ -47,6 +47,10 @@ let modules: [(name: String, dependencies: [String])] = [
 /// The modules whose test targets link TestSupport.
 let testSupported: Set = ["DrawFeature", "JournalFeature", "AppShell"]
 
+/// The test targets that read fixture files through `Bundle.module`. TarotCore's
+/// fixture deck packs are shared with the deck tool (docs/SPEC.md 8.4, TOOL-3).
+let testResources: [String: [Resource]] = ["TarotCore": [.copy("Fixtures")]]
+
 /// The strict compiler settings, given to every target, test targets included
 /// (docs/SPEC.md 12.2). They match App/Config/Compiler.xcconfig: a local
 /// package takes its settings from this manifest, not from the app's xcconfig.
@@ -91,6 +95,7 @@ let package = Package(
         name: "\(module.name)Tests",
         dependencies: [.target(name: module.name)]
           + (testSupported.contains(module.name) ? [.target(name: "TestSupport")] : []),
+        resources: testResources[module.name],
         swiftSettings: strict,
       ),
     ]

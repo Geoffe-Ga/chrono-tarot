@@ -118,7 +118,7 @@ Both expect the watch to work with no phone nearby and no signal.
 | Network | None from app code. StoreKit talks to Apple on the app's behalf |
 | Persistence | SwiftData for the journal, in an App Group container so the widget extension and intents can read it |
 | Purchases | StoreKit 2 |
-| Size | 75 MB is App Store Connect's limit for watchOS apps; see NFR-4 |
+| Size | 75 MB, uncompressed and after app thinning, is App Store Connect's limit for watchOS apps; see NFR-4 |
 | Bundle identifiers | `com.creekmasons.ChronoTarot` (container) and `com.creekmasons.ChronoTarot.watchkitapp` (watch app). *Assumed from Wrist Arcana's pattern; confirm before Epic 1 creates the project* |
 
 ## 6. Experience
@@ -269,14 +269,14 @@ The identifier names a position, not the number printed on a card. A deck gives 
 
 For each position: title, upright meaning, reversed meaning, three to six keywords for each orientation, and a one-line summary for small surfaces. The text is drafted for this project and then edited and approved, card by card, by the owner before it ships (ADR-0004).
 
-Content lives in two layers. A **base text** covers all 78 positions. A deck's manifest may override any field for any card. A deck with no overrides inherits everything, so a new art-only deck needs no writing. The Tarot de Marseille overrides a good deal: French titles, its own numbering, and the meanings of its pip and court cards, which that tradition reads differently (ADR-0007).
+Content lives in two layers. A **base text** covers all 78 positions. A deck's manifest may override any field for any card. A deck with no overrides inherits everything, so a new art-only deck needs no writing. The base text is one JSON file, `{ "schemaVersion": 1, "cards": { "major.00": { … }, … } }`, whose entries each hold `title`, `upright`, `reversed`, `uprightKeywords`, `reversedKeywords`, and `summary`, the names a deck override uses. The Tarot de Marseille overrides a good deal: French titles, its own numbering, and the meanings of its pip and court cards, which that tradition reads differently (ADR-0007).
 
 ### 8.3 Deck packs
 
 A deck is a directory, the same whether it ships in the app or arrives later. Nothing in the app assumes a deck came from the bundle.
 
 ```text
-Decks/rider-waite-smith/
+Decks/waite-smith-1909/
 ├── deck.json
 ├── cards/major.00.heic … pentacles.14.heic     78 images
 └── thumbs/major.00.heic … pentacles.14.heic    78 thumbnails
@@ -290,7 +290,7 @@ Decks/rider-waite-smith/
   "structure": "tarot78",
   "access": { "kind": "free" },
   "aspectRatio": [11, 19],
-  "theme": { "accent": "#7B5CD6", "gradient": ["#2A1B5E", "#7B5CD6", "#C9A227"] },
+  "theme": { "accent": "#C9A227", "gradient": ["#1B1030", "#2A1B5E", "#3B2A7A"] },
   "groups": { "major": "Major Arcana", "wands": "Wands", "cups": "Cups", "swords": "Swords", "pentacles": "Pentacles" },
   "previewCards": ["major.00", "major.01", "major.17", "cups.01"],
   "provenance": {
@@ -304,7 +304,9 @@ Decks/rider-waite-smith/
 }
 ```
 
-A premium deck differs in `"access": { "kind": "premium", "productID": "…" }`. A card's numeral and place in the running order follow the standard order unless the deck says otherwise; the Marseille manifest has `"major.08": { "title": "La Force", "numeral": "XI", "order": 11 }`.
+A premium deck differs in `"access": { "kind": "premium", "productID": "…" }`. A card's numeral and place in the running order follow the standard order unless the deck says otherwise; the Marseille manifest has `"major.08": { "title": "La Force", "numeral": "XI", "order": 11 }`. In the standard order the Major Arcana carry Roman numerals, with 0 for the Fool, and minor cards carry no numeral: they show their title only. Each card's place in its group's order is its position's number.
+
+`cards` holds overrides only, and may be left out. An override may hold `title`, `numeral`, `order`, `upright`, `reversed`, `uprightKeywords`, `reversedKeywords`, and `summary`. A field left out is inherited. `"numeral": null` leaves a card unnumbered (the Marseille Fool), and `"title": null` marks it intentionally untitled (the Marseille Death); no other field may be `null`. A key the contract does not define is an error, so a misspelt field cannot be silently ignored.
 
 - **DATA-1.** Art is committed to the repository with its deck. A clean clone builds the shipping app.
 - **DATA-2.** Images are HEIC at one resolution sized for the largest supported display. Budgets, to confirm with real art in Epic 2: card images average at most 60 KB, thumbnails at most 6 KB, a whole deck at most 5 MB.
@@ -317,19 +319,19 @@ A small, typed Python command-line tool under `scripts/` prepares decks. Python 
 
 - **TOOL-1.** `validate` checks a deck pack against the JSON Schema and the rules in 8.5.
 - **TOOL-2.** `build` turns source scans into card images and thumbnails at the budgeted size and reports each deck's total.
-- **TOOL-3.** The JSON Schema is the contract. The pre-commit hook validates every `deck.json` against it, and the Swift decoder has tests against the same fixtures.
+- **TOOL-3.** The JSON Schema, `schemas/deck.schema.json`, is the contract for a manifest's structure. The pre-commit hook validates every `deck.json` against it, and the Swift decoder has tests against the same fixtures: the fixture packs under `Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/`, one valid pack and one `invalid-*` pack per failure, which the deck tool's tests use too.
 
 ### 8.5 Validation
 
-A deck that breaks any rule fails `validate`, fails CI, and is rejected by the app at load time with a typed error.
+A deck that breaks any rule fails `validate`, fails CI, and is rejected by the app at load time with a typed error. Decoding rejects a manifest that breaks the schema; validation then reports every rule the pack breaks, not only the first.
 
-- Exactly 78 cards, one for each position identifier.
-- Every referenced image and thumbnail exists; no orphan files.
-- Every card resolves to non-empty title, meanings, and keywords after layering.
-- Keywords are short (at most three words) and unique within a card.
-- Preview cards exist. A premium deck has a product identifier, and a free deck has none.
+- Exactly 78 cards, one for each position identifier: the base text has an entry for every position, and `cards` and `previewCards` name only positions.
+- Every card image and thumbnail exists, `cards/<position>.heic` and `thumbs/<position>.heic`; no orphan files, so the pack holds nothing else but `deck.json`.
+- Every card resolves to non-empty meanings and three to six keywords for each orientation after layering, and to a non-empty title unless the deck marks the card intentionally untitled with `"title": null`. An untitled card shows its number and art with no title, and VoiceOver reads the position's name.
+- Keywords are short (one to three words) and unique within a card, across both orientations, ignoring case and spacing.
+- Preview cards exist: at least one, each a position. A premium deck has a non-blank product identifier, and a free deck has none.
 - The provenance record is present and every field is filled in.
-- Theme colours meet contrast requirements against the text tokens.
+- The theme's accent reaches a WCAG 2 contrast ratio of 3:1 against each stop of its gradient. Text tokens are not involved; text contrast is A11Y-3's ([ADR-0014](adr/0014-check-the-deck-accent-against-its-gradient-in-tarotcore.md)).
 
 ### 8.6 The journal
 
@@ -366,6 +368,7 @@ Packages/ChronoTarotKit/
 ├── Sources/<Module>/
 └── Tests/<Module>Tests/
 Decks/                          deck packs (8.3)
+schemas/                        JSON Schemas for deck files (8.4)
 ```
 
 ### 9.2 Modules
@@ -514,7 +517,7 @@ Tests use a deterministic generator and assert exact outcomes. One test feeds th
 - **NFR-1.** Launch to an interactive Draw area within one second on the slowest supported watch (*verify* the supported models in Epic 1).
 - **NFR-2.** Choosing a card takes under 10 ms, not counting the reveal.
 - **NFR-3.** Animations hold the display's frame rate. Lists never decode a full-size image.
-- **NFR-4.** The installed app is at most 60 MB, leaving headroom under the 75 MB limit. CI fails above it.
+- **NFR-4.** The watch app is at most 60 MB, leaving headroom under the 75 MB limit. CI's archive guard measures it as the sum of the apparent sizes of every file in the archived watch app, uncompressed and before thinning, and fails above 60,000,000 bytes. Thinning only removes content, so this is an upper bound on what App Store Connect measures. MB here is decimal, the unit Apple's limit is written in.
 - **NFR-5.** No data leaves the watch. No analytics, crash-reporting, or advertising code.
 - **NFR-6.** A privacy manifest declares no tracking, no collected data, and the reasons for any required-reason API.
 - **NFR-7.** Every user-facing string is in a String Catalog. Dates, numbers, and plurals are formatted for the locale.
@@ -560,7 +563,7 @@ The store listing avoids the words "fortune" and "prediction" and describes a re
 
 Wrist Arcana learned that App Store Connect accepts a watch-only app only inside an iOS container target (product type `watchapp2-container`) that holds no code. Removing it broke uploads with a misleading export error.
 
-- **REL-9.** The project has that container target from Epic 1, with no sources. Epic 1 confirms the requirement still holds under Xcode 27 by exporting an archive.
+- **REL-9.** The project has that container target from Epic 1, with no sources, and a shared `ChronoTarot` scheme that archives it, since Xcode makes no scheme for a container on its own. The requirement holds under Xcode 26 (Appendix B). Before the first upload, the owner confirms it still holds under Xcode 27 by a signed export of the `ChronoTarot` archive ([#82](https://github.com/Geoffe-Ga/chrono-tarot/issues/82)); CI archives unsigned and cannot.
 - **REL-10.** The archive guard job (12.4) fails if the container or the embedded watch app goes missing.
 - **REL-11.** Tests and day-to-day builds use the watch app scheme and never build the container.
 
@@ -656,7 +659,8 @@ Checked on 2026-12-02.
 | `MeshGradient`, `navigationTransition`, `matchedTransitionSource`, and `handGestureShortcut` are available from watchOS 11; `sensoryFeedback` from watchOS 10 | Apple documentation for each symbol |
 | StoreKit `Product` and `Transaction.currentEntitlements` are available from watchOS 8; `ProductView` and `StoreView` from watchOS 10 | Apple documentation for each symbol |
 | Background Assets lists no watchOS support; `NSBundleResourceRequest` (on-demand resources) is deprecated in watchOS 27 | [Background Assets](https://developer.apple.com/documentation/backgroundassets); [`NSBundleResourceRequest`](https://developer.apple.com/documentation/foundation/nsbundleresourcerequest) |
-| App Store Connect lists 75 MB for watchOS apps | [Maximum build file sizes](https://developer.apple.com/help/app-store-connect/reference/maximum-build-file-sizes) |
+| App Store Connect lists 75 MB for watchOS apps, in the "Maximum uncompressed app size" column, with no executable size limit. It checks each watchOS variant after app thinning: error 90389 reads `The size of the watchOS variant at "/Payload/<App>.app" is 105MB, which exceeds the maximum allowable size of 75MB after app thinning` | [Maximum build file sizes](https://developer.apple.com/help/app-store-connect/reference/maximum-build-file-sizes); [Developer Forums thread 846893](https://developer.apple.com/forums/thread/846893) (September 2026) |
+| Under Xcode 26.3 and 26.5, a bare watch-only archive is offered no App Store Connect distribution, and `xcodebuild -exportArchive` with `app-store-connect` rejects it. Apple DTS called this "likely a bug" in March 2026; the working route is a `watchapp2-container` with the watch app embedded in `Watch/`. Xcode 26.3's own Watch-only App template still makes that container, whose Info.plist Xcode marks `ITSWatchOnlyContainer` and `LSApplicationLaunchProhibited` | [Developer Forums thread 817223](https://developer.apple.com/forums/thread/817223); Xcode 26.3's `DarwinProductTypes.xcspec` |
 | Guidelines 4.3(b), 4.2, and 3.1.1 | [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) |
 | GitHub hosts an `xcode-27` runner (macOS 27, Xcode 27.0 to 27.2 with 27.1 the default, watchOS 27.0 and 27.2 simulators, "Apple Watch Series 12 (46mm)") | [actions/runner-images](https://github.com/actions/runner-images) |
 | Swift 6.4.3 is the current release | the official `swift` container image |
@@ -665,7 +669,7 @@ Checked on 2026-12-02.
 | The Thoth deck's paintings are by Frieda Harris, who died in 1962, so they stay in copyright in the UK and EU until the end of 2032. Ordo Templi Orientis and AGM-Urania are credited as the rights holders | [Wikipedia](https://en.wikipedia.org/wiki/Thoth_Tarot); [Collection of Cards](https://www.collectionofcards.com/2019/03/13/tarot-copyright-essentials/); [In Search of Frieda Harris](https://research-information.bris.ac.uk/ws/portalfiles/portal/223752956/In_Search_of_Frieda_Harris_Final_Submission.pdf) |
 | Scans of a Conver-model Tarot de Marseille held by the Bibliothèque nationale de France are on Wikimedia Commons, marked public domain. The library dates its copy 1809 to 1833; 1760 is the date of the engraved model | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Jeu_de_tarot_%C3%A0_enseignes_italiennes_de_Marseille,_dit_%22tarot_Conver%22_-_jeu_de_cartes,_estampe_-_btv1b10520316w_%28038_of_132%29.jpg) |
 
-Not confirmed, and assigned above: which watch models run watchOS 27; whether the zoom navigation transition, controls, and the accessibility audit are available on watchOS; StoreKit's entitlement behaviour offline; whether 75 MB is measured compressed or installed; whether the iOS container is still required under Xcode 27; and the terms on which Gallica's scans may be reused commercially. The three rights positions above rest on secondary sources and are not legal advice: a lawyer should confirm them before launch.
+Not confirmed, and assigned above: which watch models run watchOS 27; whether the zoom navigation transition, controls, and the accessibility audit are available on watchOS; StoreKit's entitlement behaviour offline; whether the iOS container is still required under Xcode 27, which the owner confirms by a signed export before the first upload (REL-9, [#82](https://github.com/Geoffe-Ga/chrono-tarot/issues/82)); and the terms on which Gallica's scans may be reused commercially. The three rights positions above rest on secondary sources and are not legal advice: a lawyer should confirm them before launch.
 
 ## Appendix C: Glossary
 

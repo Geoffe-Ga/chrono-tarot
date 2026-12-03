@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 
 PBXPROJ = Path(check.PROJECT_NAME) / "project.pbxproj"
 SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.SCHEME_NAME}.xcscheme"
+CONTAINER_SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.CONTAINER_SCHEME_NAME}.xcscheme"
 
 
 class SelfTestError(Exception):
@@ -222,6 +223,27 @@ CASES = [
         delete(SCHEME),
         f"shared scheme '{check.SCHEME_NAME}.xcscheme' not found",
     ),
+    # The container's scheme, which scripts/archive-guard.sh archives (#17).
+    Case(
+        "the container scheme is missing",
+        delete(CONTAINER_SCHEME),
+        f"shared scheme '{check.CONTAINER_SCHEME_NAME}.xcscheme' not found",
+    ),
+    Case(
+        "the container scheme does not archive the container",
+        replace(CONTAINER_SCHEME, 'buildForArchiving = "YES"', 'buildForArchiving = "NO"'),
+        f"the scheme '{check.CONTAINER_SCHEME_NAME}' does not archive the iOS container",
+    ),
+    Case(
+        "the container scheme builds the container for testing",
+        replace(CONTAINER_SCHEME, 'buildForTesting = "NO"', 'buildForTesting = "YES"'),
+        f"the scheme '{check.CONTAINER_SCHEME_NAME}' builds the iOS container for testing",
+    ),
+    Case(
+        "the container scheme archives another target",
+        substitute(CONTAINER_SCHEME, r'BlueprintIdentifier = "[0-9A-F]+"', f'BlueprintIdentifier = "{EXTRA_ID}"'),
+        f"the scheme '{check.CONTAINER_SCHEME_NAME}' does not archive the iOS container",
+    ),
     Case(
         "a file in the project is over the size limit",
         write_large_file,
@@ -299,7 +321,8 @@ CASES = [
             "INFOPLIST_KEY_WKWatchOnly = YES;",
             "INFOPLIST_KEY_WKWatchOnly = YES;\n\t\t\t\tASSETCATALOG_WARNINGS = NO;",
         ),
-        "target 'ChronoTarot Watch App' (Debug) sets ASSETCATALOG_WARNINGS in the project file",
+        "target 'ChronoTarot Watch App' (Debug) sets ASSETCATALOG_WARNINGS in the project file; "
+        "it could undo the strict compiler settings, so it may not be set anywhere",
     ),
     Case(
         "Compiler.xcconfig inhibits all C warnings",
@@ -313,7 +336,18 @@ CASES = [
             "CURRENT_PROJECT_VERSION = 1;",
             "CURRENT_PROJECT_VERSION = 1;\n\t\t\t\tGCC_WARN_INHIBIT_ALL_WARNINGS = YES;",
         ),
-        "the project (Debug) sets GCC_WARN_INHIBIT_ALL_WARNINGS in the project file",
+        "the project (Debug) sets GCC_WARN_INHIBIT_ALL_WARNINGS in the project file; "
+        "it could undo the strict compiler settings, so it may not be set anywhere",
+    ),
+    # A strict setting in the project file is sent to the xcconfig that owns it (#77).
+    Case(
+        "the project sets the language mode in the project file",
+        replace(
+            PBXPROJ,
+            "CURRENT_PROJECT_VERSION = 1;",
+            "CURRENT_PROJECT_VERSION = 1;\n\t\t\t\tSWIFT_VERSION = 6;",
+        ),
+        f"the project (Debug) sets SWIFT_VERSION in the project file; it belongs in App/{check.COMPILER_CONFIG}",
     ),
     Case(
         "the watch app sets its language mode in the project file",

@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Inspect an archive of the ChronoTarot container scheme. scripts/archive-guard.sh runs it.
+
+The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
+
+* The archive's application is ``Applications/ChronoTarot.app``, the iOS
+  container, and it is the watch-only stub Xcode makes for a
+  ``watchapp2-container`` target: its Info.plist has ``ITSWatchOnlyContainer``
+  and ``LSApplicationLaunchProhibited``, and it carries the app's bundle
+  identifier. Its top level holds nothing but what Xcode puts in that stub:
+  Info.plist, PkgInfo, the executable Info.plist names, the stub's compiled
+  asset catalog, ``Watch/``, and a signature once signed. So no framework,
+  plug-in, resource or second executable can be added to it. That the
+  executable is the stub Xcode copies from the SDK, and not compiled code, is
+  checked on the project: scripts/xcodeproj/check.py fails if the container
+  target has any sources.
+* ``ChronoTarot.app/Watch/`` holds exactly one app, and it is ChronoTarot's
+  watch app: bundle identifier ``<id>.watchkitapp``, ``WKWatchOnly`` true, and
+  no ``WKCompanionAppBundleIdentifier``.
+* The watch app is at most 60 MB.
+
+How size is measured: the sum of the apparent sizes, in bytes, of every file in
+the embedded watch app, before app thinning. App Store Connect's watchOS limit
+of 75 MB is a "maximum uncompressed app size", checked per watchOS variant after
+thinning (error 90389), and thinning only removes content, so this figure is an
+upper bound on what App Store Connect measures. The budget is 60 MB in decimal
+megabytes, 60,000,000 bytes, the unit Apple's limit is written in.
+
+It needs only the Python standard library and no Xcode, so the tests run it on
+fixture archives on Linux as well as on a Mac.
+
+Usage: scripts/ci/archive_guard.py ARCHIVE [--bundle-id ID] [--budget BYTES]
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import plistlib
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+IDENTITY_CONFIG = ROOT / "App" / "Config" / "Identity.xcconfig"
+
+CONTAINER = "ChronoTarot.app"
+APPLICATION_PATH = f"Applications/{CONTAINER}"
+WATCH_DIR = "Watch"
+# 60 MB as decimal megabytes: the unit of App Store Connect's 75 MB limit.
+MEGABYTE = 1_000_000
+BUDGET_MB = 60
+BUDGET_BYTES = BUDGET_MB * MEGABYTE
+# What a watchapp2-container stub holds at its top level, besides the executable
+# its Info.plist names: Xcode's generated Info.plist and PkgInfo, the compiled
+# MessagesApplicationStub asset catalog (DarwinProductTypes.xcspec), the
+# embedded watch app, and the signature a signed export adds.
+STUB_ENTRIES = frozenset({"Info.plist", "PkgInfo", "Assets.car", WATCH_DIR, "_CodeSignature"})
+# The keys Xcode adds to a watchapp2-container's Info.plist (DarwinProductTypes.xcspec).
+STUB_KEYS = ("ITSWatchOnlyContainer", "LSApplicationLaunchProhibited")
+
+_BUNDLE_ID_SETTING = re.compile(r"^\s*CHRONOTAROT_BUNDLE_ID\s*=\s*(?P<value>\S+)\s*$", re.MULTILINE)
+
+
+class GuardError(Exception):
+    """The archive cannot be inspected any further."""
+
+
+@dataclass
+class Report:
+    """What the inspection found."""
+
+    failures: list[str] = field(default_factory=list)
+    watch_bytes: int | None = None
+    container_entries: list[str] = field(default_factory=list)
+
+
+def configured_bundle_id(identity: Path = IDENTITY_CONFIG) -> str:
+    """The bundle identifier App/Config/Identity.xcconfig sets.
+
+    Raises:
+        GuardError: the file does not set it exactly once.
+    """
+    values = _BUNDLE_ID_SETTING.findall(identity.read_text(encoding="utf-8"))
+    if len(values) != 1:
+        message = f"archive-guard: {identity} must set CHRONOTAROT_BUNDLE_ID exactly once"
+        raise GuardError(message)
+    return str(values[0])
+
+
+def apparent_size(directory: Path) -> int:
+    """The sum of the apparent sizes of every file under ``directory``, in bytes.
+
+    Apparent sizes, not allocated blocks: a sparse file counts at its length,
+    and a small file at its length rather than a whole block. Symbolic links
+    count at their own size and are not followed.
+    """
+    total = 0
+    for parent, directories, files in os.walk(directory):
+        for name in files:
+            total += Path(parent, name).lstat().st_size
+        for name in directories:
+            path = Path(parent, name)
+            if path.is_symlink():
+                total += path.lstat().st_size
+    return total
+
+
+def read_plist(path: Path, label: str) -> dict[str, Any]:
+    """Read a property list as a dictionary.
+
+    Raises:
+        GuardError: it is missing, unreadable, or not a dictionary.
+    """
+    try:
+        with path.open("rb") as stream:
+            values = plistlib.load(stream)
+    except (OSError, plistlib.InvalidFileException, ValueError) as error:
+        message = f"archive-guard: cannot read {label}'s Info.plist: {error}"
+        raise GuardError(message) from error
+    if not isinstance(values, dict):
+        message = f"archive-guard: {label}'s Info.plist is not a dictionary"
+        raise GuardError(message)
+    return values
+
+
+def megabytes(size: int) -> str:
+    """A byte count in decimal megabytes, with the exact bytes beside it."""
+    return f"{size / MEGABYTE:.2f} MB ({size:,} bytes)"
+
+
+def check_archive_info(archive: Path) -> list[str]:
+    """The archive's application is the container."""
+    info = read_plist(archive / "Info.plist", "the archive")
+    properties = info.get("ApplicationProperties")
+    path = properties.get("ApplicationPath") if isinstance(properties, dict) else None
+    if path != APPLICATION_PATH:
+        return [f"archive-guard: the archive's application is {path!r}, expected {APPLICATION_PATH!r}"]
+    return []
+
+
+def check_container(container: Path, bundle_id: str) -> list[str]:
+    """The container is the watch-only stub: its Info.plist keys, the app's identifier, and only the stub's files."""
+    info = read_plist(container / "Info.plist", CONTAINER)
+    failures: list[str] = []
+    if info.get("CFBundleIdentifier") != bundle_id:
+        failures.append(
+            f"archive-guard: {CONTAINER} has CFBundleIdentifier {info.get('CFBundleIdentifier')!r}, "
+            f"expected {bundle_id!r}",
+        )
+    failures += [
+        f"archive-guard: {CONTAINER} is not the watch-only stub: {key} is not true"
+        for key in STUB_KEYS
+        if info.get(key) is not True
+    ]
+    executable = info.get("CFBundleExecutable")
+    allowed = STUB_ENTRIES | ({executable} if isinstance(executable, str) else set())
+    extra = sorted(entry.name for entry in container.iterdir() if entry.name not in allowed)
+    if extra:
+        failures.append(
+            f"archive-guard: {CONTAINER} holds {extra}, which the stub does not; "
+            "it may hold only the stub and the watch app (REL-9)",
+        )
+    return failures
+
+
+def find_watch_app(container: Path) -> Path:
+    """The one app in ``ChronoTarot.app/Watch/``.
+
+    Raises:
+        GuardError: there is none, or more than one.
+    """
+    watch_dir = container / WATCH_DIR
+    apps = sorted(path for path in watch_dir.glob("*.app") if path.is_dir()) if watch_dir.is_dir() else []
+    if not apps:
+        message = f"archive-guard: watch app not embedded in {CONTAINER}/{WATCH_DIR}/"
+        raise GuardError(message)
+    if len(apps) > 1:
+        names = [app.name for app in apps]
+        message = f"archive-guard: {CONTAINER}/{WATCH_DIR}/ holds {len(apps)} apps, expected one: {names}"
+        raise GuardError(message)
+    return apps[0]
+
+
+def check_watch_app(watch: Path, bundle_id: str) -> list[str]:
+    """The embedded app is ChronoTarot's watch app, and watch-only."""
+    info = read_plist(watch / "Info.plist", "the watch app")
+    expected = f"{bundle_id}.watchkitapp"
+    failures: list[str] = []
+    if info.get("CFBundleIdentifier") != expected:
+        failures.append(
+            f"archive-guard: the watch app has CFBundleIdentifier {info.get('CFBundleIdentifier')!r}, "
+            f"expected {expected!r}",
+        )
+    if info.get("WKWatchOnly") is not True:
+        failures.append("archive-guard: the watch app is not watch-only: WKWatchOnly is not true")
+    if "WKCompanionAppBundleIdentifier" in info:
+        failures.append("archive-guard: the watch app names a companion (WKCompanionAppBundleIdentifier)")
+    return failures
+
+
+def find_container(archive: Path) -> Path:
+    """The container app in the archive.
+
+    Raises:
+        GuardError: there is no archive, or no container in it.
+    """
+    if not archive.is_dir():
+        message = f"archive-guard: no archive at {archive}"
+        raise GuardError(message)
+    container = archive / "Products" / "Applications" / CONTAINER
+    if not container.is_dir():
+        message = f"archive-guard: container {CONTAINER} missing from archive"
+        raise GuardError(message)
+    return container
+
+
+def inspect(archive: Path, *, bundle_id: str, budget: int = BUDGET_BYTES) -> Report:
+    """Run every check on ``archive``; return the failures and the watch app's size."""
+    report = Report()
+    try:
+        container = find_container(archive)
+        report.container_entries = sorted(entry.name for entry in container.iterdir())
+        report.failures += check_archive_info(archive)
+        report.failures += check_container(container, bundle_id)
+        watch = find_watch_app(container)
+        report.failures += check_watch_app(watch, bundle_id)
+    except GuardError as error:
+        report.failures.append(str(error))
+        return report
+    report.watch_bytes = apparent_size(watch)
+    if report.watch_bytes > budget:
+        report.failures.append(
+            f"archive-guard: the watch app is {megabytes(report.watch_bytes)}, over the {budget // MEGABYTE} MB "
+            f"budget ({budget:,} bytes, NFR-4)",
+        )
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point: print the outcome and return the process exit code."""
+    arguments = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
+    arguments.add_argument("archive", type=Path, help="the .xcarchive to inspect")
+    arguments.add_argument("--bundle-id", help="the container's bundle identifier (default: Identity.xcconfig)")
+    arguments.add_argument("--budget", type=int, default=BUDGET_BYTES, help="the size budget in bytes")
+    options = arguments.parse_args(argv)
+    try:
+        bundle_id = options.bundle_id or configured_bundle_id()
+    except GuardError as error:
+        print(error, file=sys.stderr)
+        return 1
+    report = inspect(options.archive, bundle_id=bundle_id, budget=options.budget)
+    if report.container_entries:
+        print(f"archive-guard: {CONTAINER} holds {report.container_entries}")
+    if report.watch_bytes is not None:
+        print(
+            f"archive-guard: the watch app is {megabytes(report.watch_bytes)} of the "
+            f"{options.budget // MEGABYTE} MB budget ({options.budget:,} bytes; uncompressed, before thinning)",
+        )
+    if report.failures:
+        for failure in report.failures:
+            print(failure, file=sys.stderr)
+        return 1
+    print(
+        f"archive-guard: passed: {CONTAINER} is the watch-only stub, the watch app is embedded in "
+        f"{CONTAINER}/{WATCH_DIR}/, and it is within budget.",
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

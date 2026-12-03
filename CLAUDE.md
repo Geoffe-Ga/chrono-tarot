@@ -6,7 +6,7 @@ The product source of truth is [`docs/SPEC.md`](docs/SPEC.md). Read it before de
 
 Decisions and the reasons for them are in [`docs/adr/`](docs/adr/README.md). A new architectural choice gets a new ADR; a settled one is not reopened without the owner. Section 15 of the spec lists two defaults and the assumptions still to confirm; when work depends on one of those, flag it instead of picking an answer.
 
-**Status:** pre-development. The repository holds the lint foundation, the spec, the ADRs, and the imported skills. No app code exists yet.
+**Status:** the walking skeleton (epic 1) is in place. `App/project.yml` generates the Xcode project with a pinned XcodeGen; the watch app threads a tracer draw from a stub deck into an in-memory journal; the iOS container is empty, as it must stay; and the app's logic lives in the twelve modules of the `ChronoTarotKit` package. CI runs the gate, TarotCore's tests on Linux, the archive guard, and builds and tests on watchOS 26 and 27. The ADRs run to 0012.
 
 ## Non-negotiables
 
@@ -45,15 +45,32 @@ On Linux (including Claude Code cloud sessions) SwiftLint runs inside a pinned S
 
 ```text
 chrono-tarot/
-├── docs/SPEC.md          # the specification
-├── docs/adr/             # decisions and their reasons
-├── docs/linting.md       # lint standards and their reasons
-├── scripts/              # check-all, bootstrap, lint runner, pinned-tool installer
-│   └── lint/             # fixtures and self-test for the Swift lint rules
-├── .claude/skills/       # skills imported from well-worn-tools (vendored; do not edit here)
-├── .github/              # CI and Dependabot
-├── .swiftformat, .swiftlint.yml, .pre-commit-config.yaml, pyproject.toml
-└── (App/ and Packages/ChronoTarotKit/ arrive with the first epic)
+├── App/
+│   ├── project.yml               # XcodeGen spec: the source of truth for the project (ADR-0010)
+│   ├── ChronoTarot.xcodeproj/    # generated from project.yml; never edit by hand
+│   ├── Config/                   # Project, Compiler (strict settings) and Identity xcconfigs
+│   ├── ChronoTarot Watch App/    # the watch app's entry point and assets; logic lives in the package
+│   └── ChronoTarotUITests/       # XCUITest smoke tests on the watch simulator
+│                                 # (the ChronoTarot iOS container target has no sources: keep it empty)
+├── Packages/ChronoTarotKit/      # the Swift package: one module per area, each with its tests
+│   ├── Sources/                  # TarotCore, DeckLibrary, DeckStore, DrawService, Journal, DesignSystem,
+│   │                             # DrawFeature, ReferenceFeature, JournalFeature, DecksFeature,
+│   │                             # AppShell, TestSupport
+│   └── Tests/
+├── docs/SPEC.md                  # the specification
+├── docs/adr/                     # decisions and their reasons
+├── docs/decisions/               # the owner's decision sheets behind the ADRs
+├── docs/linting.md               # lint standards and their reasons
+├── git-issues/                   # the epic and issue bodies the backlog was filed from
+├── scripts/                      # check-all, bootstrap, lint runner, project generator, strict build,
+│   │                             # package and watch tests, archive guard, pinned-tool installer
+│   ├── ci/                       # Python behind the strict build, coverage gate and archive guard, with tests
+│   ├── lint/                     # fixtures and self-test for the Swift lint rules
+│   ├── tools/                    # pinned tool versions and their installers
+│   └── xcodeproj/                # the Xcode project check and its self-test
+├── .claude/skills/               # skills imported from well-worn-tools (vendored; do not edit here)
+├── .github/                      # CI and Dependabot
+└── .swiftformat, .swiftlint.yml, .pre-commit-config.yaml, pyproject.toml
 ```
 
 ## Skills

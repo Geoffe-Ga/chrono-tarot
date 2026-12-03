@@ -708,6 +708,7 @@ REQUIRED_JOBS = {
         "runs-on: macos-26\n",
         "run: scripts/test-watch.sh 26 --without-building\n",
     ],
+    "archive-guard": ["name: Archive guard", "runs-on: xcode-27", "run: scripts/archive-guard.sh\n"],
 }
 
 PINNED_UPLOAD = r"uses: actions/upload-artifact@[0-9a-f]{40} # v\S+\n"
@@ -765,6 +766,7 @@ XCODE_PINS = {
     "build-and-test": "27",
     "build-for-testing-watchos-26": "27",
     "test-watchos-26": "26",
+    "archive-guard": "27",
 }
 
 
@@ -797,6 +799,10 @@ def check_workflow() -> list[str]:
     blocks = {job: job_block(text, job) for job in REQUIRED_JOBS}
     problems += check_jobs(blocks)
     problems += check_watch_jobs(blocks)
+    # The archive guard exists to catch a pull request that drops the container
+    # or the embed phase, so it runs on every pull request and on every push to main.
+    if not re.search(r"(?m)^  pull_request:", text) or not re.search(r"(?m)^  push:\n    branches: \[main\]", text):
+        problems.append("ci.yml: the workflow must run on pull_request and on push to main")
     # The watchOS 26 leg never downloads a runtime onto xcode-27 again (#88).
     if re.search(r"-downloadPlatform|-importPlatform|install-watch-runtime", text):
         problems.append("ci.yml: no job may download or import a simulator runtime; macos-26 has watchOS 26 (ADR-0013)")

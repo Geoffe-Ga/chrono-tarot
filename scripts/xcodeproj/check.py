@@ -24,6 +24,10 @@ What it checks (docs/SPEC.md sections 5, 9.1 and 13.5):
   (QE-3). Neither may set ``OTHER_SWIFT_FLAGS`` or the other settings that
   could undo them.
 * The shared watch scheme never names the container (REL-11).
+* A shared ``ChronoTarot`` scheme archives the container, and only archives it:
+  it never builds the container for testing or running (REL-11). Xcode makes
+  no scheme for a ``watchapp2-container`` on its own, and
+  scripts/archive-guard.sh archives this one (REL-10).
 * The project format is one Xcode 16 and later can read, and no file in the
   project is over the 250 KB limit of check-added-large-files.
 
@@ -43,6 +47,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 PROJECT_NAME = "ChronoTarot.xcodeproj"
 SCHEME_NAME = "ChronoTarot Watch App"
+CONTAINER_SCHEME_NAME = "ChronoTarot"
 CONFIG_DIR = Path("Config")
 IDENTITY_CONFIG = CONFIG_DIR / "Identity.xcconfig"
 PROJECT_CONFIG = CONFIG_DIR / "Project.xcconfig"
@@ -465,6 +470,17 @@ def check_xcconfig_settings(base: Path) -> list[str]:
     return failures
 
 
+def _where_it_belongs(key: str) -> str:
+    """Where a guarded setting found in the project file should go instead.
+
+    A strict setting belongs in Compiler.xcconfig; an undoing setting is
+    refused there too, so it may not be set anywhere.
+    """
+    if key.split("[", 1)[0] in UNDOING_SETTINGS:
+        return "it could undo the strict compiler settings, so it may not be set anywhere"
+    return f"it belongs in App/{COMPILER_CONFIG}"
+
+
 def check_project_file_settings(project: Project, base: Path) -> list[str]:
     """The project file sets none of the strict settings, and no target has an xcconfig of its own (QE-4).
 
@@ -483,8 +499,7 @@ def check_project_file_settings(project: Project, base: Path) -> list[str]:
         for config in project.configurations(owner):
             config_name = _as_str(config.get("name"))
             failures += [
-                f"{owner_name} ({config_name}) sets {key} in the project file; "
-                f"it belongs in App/{COMPILER_CONFIG} (QE-4)"
+                f"{owner_name} ({config_name}) sets {key} in the project file; {_where_it_belongs(key)} (QE-4)"
                 for key in _settings(config)
                 if key.split("[", 1)[0] in guarded
             ]
@@ -546,6 +561,59 @@ def check_scheme(scheme: Path, targets: Targets) -> list[str]:
     return failures
 
 
+def build_action_entries(scheme: Path) -> list[tuple[dict[str, str], set[str | None]]]:
+    """Return each BuildActionEntry's attributes and the BlueprintIdentifiers it references.
+
+    Raises:
+        expat.ExpatError: the scheme is not well-formed XML.
+    """
+    entries: list[tuple[dict[str, str], set[str | None]]] = []
+    # The entry being read, or None outside a BuildActionEntry: the test,
+    # launch and profile actions reference targets too, and do not count.
+    current: list[set[str | None]] = []
+
+    def start(name: str, attributes: dict[str, str]) -> None:
+        if name == "BuildActionEntry":
+            references: set[str | None] = set()
+            entries.append((dict(attributes), references))
+            current.append(references)
+        elif name == "BuildableReference" and current:
+            current[-1].add(attributes.get("BlueprintIdentifier"))
+
+    def end(name: str) -> None:
+        if name == "BuildActionEntry":
+            current.pop()
+
+    parser = expat.ParserCreate()
+    parser.StartElementHandler = start
+    parser.EndElementHandler = end
+    with scheme.open("rb") as stream:
+        parser.ParseFile(stream)
+    return entries
+
+
+def check_container_scheme(scheme: Path, targets: Targets) -> list[str]:
+    """The shared container scheme archives the container and never builds it for testing or running."""
+    if not scheme.is_file():
+        return [f"shared scheme {scheme.name!r} not found; scripts/archive-guard.sh archives it"]
+    try:
+        entries = build_action_entries(scheme)
+    except expat.ExpatError as error:
+        return [f"{scheme.name} is not valid XML: {error}"]
+    container_id, _ = targets.container
+    container_entries = [attributes for attributes, references in entries if container_id in references]
+    failures: list[str] = []
+    if not any(attributes.get("buildForArchiving") == "YES" for attributes in container_entries):
+        failures.append(f"the scheme {CONTAINER_SCHEME_NAME!r} does not archive the iOS container")
+    failures += [
+        f"the scheme {CONTAINER_SCHEME_NAME!r} builds the iOS container for {action.lower()}; "
+        "it may only archive it (REL-11)"
+        for action in ("Testing", "Running")
+        if any(attributes.get(f"buildFor{action}") == "YES" for attributes in container_entries)
+    ]
+    return failures
+
+
 def check_sizes(project_dir: Path) -> list[str]:
     """No file in the project may exceed check-added-large-files' limit."""
     return [
@@ -577,6 +645,8 @@ def check(app_dir: Path) -> list[str]:
         failures += check_container(project, targets)
         scheme = project_dir / "xcshareddata" / "xcschemes" / f"{SCHEME_NAME}.xcscheme"
         failures += check_scheme(scheme, targets)
+        container_scheme = project_dir / "xcshareddata" / "xcschemes" / f"{CONTAINER_SCHEME_NAME}.xcscheme"
+        failures += check_container_scheme(container_scheme, targets)
     return failures
 
 
@@ -592,7 +662,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {failure}", file=sys.stderr)
         return 1
     print(
-        "Xcode project check passed: three targets, an empty container, a scheme that never builds it, "
+        "Xcode project check passed: three targets, an empty container, a watch scheme that never builds it, "
+        "a container scheme that only archives it, "
         "and the strict compiler settings set in the xcconfig files only.",
     )
     return 0
