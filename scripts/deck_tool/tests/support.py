@@ -47,6 +47,12 @@ def white_space() -> list[int]:
     return sorted(listed)
 
 
+def unicode_version() -> str:
+    """The Unicode version the shared fixtures assume, which Python's ``unicodedata`` must be."""
+    version: str = json.loads(EXPECTATIONS.read_text(encoding="utf-8"))["unicodeVersion"]
+    return version
+
+
 def copy_pack(source: Path, destination: Path) -> Path:
     """Copy a fixture pack into ``destination``, so a test can break it there."""
     return Path(shutil.copytree(source, destination / source.name))

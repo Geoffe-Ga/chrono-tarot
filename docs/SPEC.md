@@ -330,7 +330,7 @@ A small, typed Python command-line tool under `scripts/` prepares decks. Python 
 
 ### 8.5 Validation
 
-A deck that breaks any rule fails `validate`, fails CI, and is rejected by the app at load time with a typed error. Decoding rejects a manifest that breaks the schema; validation then reports every rule the pack breaks, not only the first.
+A deck that breaks any rule fails `validate`, fails CI, and is rejected by the app at load time with a typed error. Decoding rejects a manifest that breaks the schema; validation then reports every rule the pack breaks, not only the first. Text is read scalar by scalar, the same way in the app and the deck tool: text is blank when every scalar has Unicode's White_Space property, a keyword's words are its runs of scalars without it, and two keywords repeat when their words match after each scalar is lowercased by its context-free Unicode mapping and the result is put in NFC ([docs/linting.md, "Deck packs"](linting.md#deck-packs)).
 
 - Exactly 78 cards, one for each position identifier: the base text has an entry for every position, and `cards` and `previewCards` name only positions.
 - Every card image and thumbnail exists, `cards/<position>.heic` and `thumbs/<position>.heic`; no orphan files, so the pack holds nothing else but `deck.json`.
@@ -615,6 +615,8 @@ Two calls were not questions on the sheet. Both follow from the brief and were s
 - **Sync.** The journal stays on the watch, with no sync (3.2, 8.6).
 
 Still to confirm: the bundle identifiers (section 5), a new App Store record (REL-3), and the licence. The repository is public and has no licence file yet.
+
+Also open, for the owner: whether invisible characters count as blank text (8.5). U+200B ZERO WIDTH SPACE, U+2060 WORD JOINER and U+3164 HANGUL FILLER are not White_Space, so today a title or meaning made only of them passes both TarotCore and the deck tool and shows nothing. Counting them as blank would change what the app accepts, so the rule stays as written until the owner decides (#95).
 
 ## 16. Suggested epics
 

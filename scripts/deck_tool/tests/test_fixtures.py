@@ -9,10 +9,27 @@ apart without one of the suites failing (docs/SPEC.md 8.4, TOOL-3).
 from __future__ import annotations
 
 import json
+import re
+import sys
+import unicodedata
 
 from deck_tool import manifest, schema, text, validate
 from deck_tool.rules import DecodeError, Rule
-from deck_tool.tests.support import BASE_TEXT, BASE_TEXTS, DECKS, VALID_PACK, expect, expectations, white_space
+from deck_tool.tests.support import (
+    BASE_TEXT,
+    BASE_TEXTS,
+    DECKS,
+    FIXTURES,
+    ROOT,
+    VALID_PACK,
+    expect,
+    expectations,
+    unicode_version,
+    white_space,
+)
+
+# deck-validate and deck-budget each name the interpreter they run on.
+DECK_HOOKS = 2
 
 
 def pack_files(name: str) -> frozenset[str]:
@@ -80,9 +97,10 @@ def test_the_schema_and_the_decoder_agree_on_every_deck_fixture() -> None:
 
 
 def test_the_expectations_file_is_well_formed() -> None:
-    """The three sections exist and every rule entry is a list of strings."""
+    """The four sections exist and every rule entry is a list of strings."""
     loaded = json.loads((DECKS.parent / "expectations.json").read_text(encoding="utf-8"))
-    expect(set(loaded) == {"decks", "baseText", "whiteSpace"}, f"unexpected sections {sorted(loaded)}")
+    sections = {"decks", "baseText", "whiteSpace", "unicodeVersion"}
+    expect(set(loaded) == sections, f"unexpected sections {sorted(loaded)}")
     for section in expectations().values():
         for rules in section.values():
             expect(all(isinstance(rule, str) for rule in rules), f"not a list of rule identifiers: {rules}")
@@ -97,3 +115,36 @@ def test_the_byte_order_mark_fixture_still_has_its_mark() -> None:
 def test_white_space_is_the_list_both_languages_check() -> None:
     """Python's White_Space set is the shared list; the Swift tests check Unicode.Scalar against it."""
     expect(sorted(text.WHITE_SPACE) == white_space(), f"{sorted(text.WHITE_SPACE)} != {white_space()}")
+
+
+def test_python_reads_text_by_the_unicode_version_the_fixtures_assume() -> None:
+    """``unicodedata`` is pinned, so a new Python cannot change the tool's case mappings unnoticed.
+
+    Swift's runtime may be newer (docs/linting.md, "Deck packs"); the Swift
+    tests check that it is at least this version.
+    """
+    pinned = unicode_version()
+    expect(unicodedata.unidata_version == pinned, f"unicodedata is {unicodedata.unidata_version}, fixtures {pinned}")
+
+
+def test_every_fixture_scalar_is_assigned_in_the_pinned_unicode_version() -> None:
+    """A fixture that used a newer character would test a case both languages may read differently."""
+    for path in sorted(FIXTURES.rglob("*.json")):
+        unassigned = {f"U+{ord(scalar):04X}" for scalar in path.read_text(encoding="utf-8") if _unassigned(scalar)}
+        expect(
+            not unassigned,
+            f"{path.relative_to(FIXTURES)}: {sorted(unassigned)} unassigned in Unicode {unicode_version()}",
+        )
+
+
+def test_the_deck_hooks_run_on_the_interpreter_whose_unicode_is_pinned() -> None:
+    """The hooks name this interpreter, so the hook and the tests read text alike."""
+    config = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    hooked = re.findall(r"^ +language_version: (\S+)$", config, re.MULTILINE)
+    running = f"python{sys.version_info.major}.{sys.version_info.minor}"
+    expect(hooked == [running] * DECK_HOOKS, f"the deck hooks run on {hooked}, the tests on {running}")
+
+
+def _unassigned(scalar: str) -> bool:
+    """Whether the scalar has no character in Python's Unicode version (general category Cn)."""
+    return unicodedata.category(scalar) == "Cn"
