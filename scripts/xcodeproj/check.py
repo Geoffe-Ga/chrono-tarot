@@ -470,6 +470,17 @@ def check_xcconfig_settings(base: Path) -> list[str]:
     return failures
 
 
+def _where_it_belongs(key: str) -> str:
+    """Where a guarded setting found in the project file should go instead.
+
+    A strict setting belongs in Compiler.xcconfig; an undoing setting is
+    refused there too, so it may not be set anywhere.
+    """
+    if key.split("[", 1)[0] in UNDOING_SETTINGS:
+        return "it could undo the strict compiler settings, so it may not be set anywhere"
+    return f"it belongs in App/{COMPILER_CONFIG}"
+
+
 def check_project_file_settings(project: Project, base: Path) -> list[str]:
     """The project file sets none of the strict settings, and no target has an xcconfig of its own (QE-4).
 
@@ -488,8 +499,7 @@ def check_project_file_settings(project: Project, base: Path) -> list[str]:
         for config in project.configurations(owner):
             config_name = _as_str(config.get("name"))
             failures += [
-                f"{owner_name} ({config_name}) sets {key} in the project file; "
-                f"it belongs in App/{COMPILER_CONFIG} (QE-4)"
+                f"{owner_name} ({config_name}) sets {key} in the project file; {_where_it_belongs(key)} (QE-4)"
                 for key in _settings(config)
                 if key.split("[", 1)[0] in guarded
             ]
