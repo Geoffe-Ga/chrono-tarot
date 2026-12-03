@@ -8,6 +8,8 @@
 #   build    build the "ChronoTarot Watch App" scheme for that simulator
 #   launch   boot it, install the app, launch it, and save a screenshot
 #   test     boot it, then run the scheme's UI tests on it
+#   build-for-testing      build the app and its UI tests for any watchOS simulator, and run nothing
+#   test-without-building  boot it, then run the UI tests that build-for-testing made
 #   clean    delete the build products this script made (.build/DerivedData)
 #
 # Steps run in the order given: scripts/watch-sim.sh --os 27 device build launch
@@ -15,6 +17,13 @@
 # The simulator is an "Apple Watch Series 12 (46mm)" on watchOS 27, as GitHub's
 # runner image names it, and an "Apple Watch Series 11 (46mm)" on watchOS 26.
 # A missing runtime or device type is an error, never a skip.
+#
+# build-for-testing and test-without-building split one test run across two
+# machines. CI builds with Xcode 27 on the xcode-27 image and runs the tests on
+# the macos-26 image's preinstalled watchOS 26 simulators
+# (docs/adr/0013-test-watchos-26-on-the-macos-26-image.md).
+# test-without-building runs the one .xctestrun file in the build products, and
+# fails if there is none or more than one.
 #
 # launch and test wait for the simulator to finish booting (simctl bootstatus
 # -b) before they install anything. Left to boot a new simulator itself,
@@ -25,6 +34,7 @@
 # Before building it checks free disk and available memory, and stops with a
 # message rather than filling the disk. WATCH_SIM_MIN_FREE_MB and
 # WATCH_SIM_MIN_RAM_MB change the limits (defaults 4096 and 3072).
+# WATCH_SIM_DERIVED_DATA moves the build products (default .build/DerivedData).
 set -euo pipefail
 
 # From the script's own path, not from git: in a linked worktree git exports
@@ -34,8 +44,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT
 readonly PROJECT="${ROOT}/App/ChronoTarot.xcodeproj"
 readonly SCHEME="ChronoTarot Watch App"
-readonly DERIVED_DATA="${ROOT}/.build/DerivedData"
-readonly PRODUCT="${DERIVED_DATA}/Build/Products/Debug-watchsimulator/${SCHEME}.app"
+readonly DERIVED_DATA="${WATCH_SIM_DERIVED_DATA:-${ROOT}/.build/DerivedData}"
+readonly PRODUCTS="${DERIVED_DATA}/Build/Products"
+readonly PRODUCT="${PRODUCTS}/Debug-watchsimulator/${SCHEME}.app"
 readonly MIN_FREE_MB="${WATCH_SIM_MIN_FREE_MB:-4096}"
 readonly MIN_RAM_MB="${WATCH_SIM_MIN_RAM_MB:-3072}"
 
@@ -45,7 +56,7 @@ die() {
 }
 
 usage() {
-  sed -n '5,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '5,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 # Set by --os in main().
@@ -71,7 +82,7 @@ select_os() {
 # How to get a runtime this script did not find.
 install_hint() {
   if [[ ${WATCH_OS} == "26" ]]; then
-    echo "Install the watchOS 26 runtime: scripts/install-watch-runtime.sh 26"
+    echo "Install a watchOS 26 runtime: in Xcode's Settings > Components, or with 'xcodebuild -downloadPlatform watchOS -buildVersion 26.2'"
   else
     echo "Install the watchOS 27 runtime: it ships with Xcode 27, so select Xcode 27 (xcode-select -s, or DEVELOPER_DIR), or run 'xcodebuild -downloadPlatform watchOS' with Xcode 27 selected"
   fi
@@ -217,6 +228,45 @@ step_test() {
     -derivedDataPath "${DERIVED_DATA}"
 }
 
+# Builds the app, its UI-test runner and the .xctestrun file that describes
+# them for any watchOS simulator. It needs no simulator and no runtime.
+step_build_for_testing() {
+  require_resources
+  xcodebuild build-for-testing \
+    -project "${PROJECT}" \
+    -scheme "${SCHEME}" \
+    -destination "generic/platform=watchOS Simulator" \
+    -derivedDataPath "${DERIVED_DATA}" \
+    -quiet
+  local xctestrun
+  xctestrun="$(test_run_file)"
+  echo "Built the test products: ${xctestrun#"${ROOT}/"}"
+}
+
+# The one .xctestrun file in the build products.
+test_run_file() {
+  local found
+  shopt -s nullglob
+  found=("${PRODUCTS}"/*.xctestrun)
+  shopt -u nullglob
+  ((${#found[@]} > 0)) || die "no .xctestrun file in ${PRODUCTS#"${ROOT}/"}; run the build-for-testing step first"
+  ((${#found[@]} == 1)) || die "${#found[@]} .xctestrun files in ${PRODUCTS#"${ROOT}/"}, expected one: ${found[*]}"
+  echo "${found[0]}"
+}
+
+step_test_without_building() {
+  local xctestrun
+  xctestrun="$(test_run_file)"
+  ensure_device
+  require_resources
+  boot_device
+  echo "Testing ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
+  xcodebuild test-without-building \
+    -xctestrun "${xctestrun}" \
+    -destination "${DESTINATION}" \
+    -derivedDataPath "${DERIVED_DATA}"
+}
+
 step_clean() {
   rm -rf "${DERIVED_DATA}" "${ROOT}/.build/screenshots"
   echo "Removed ${DERIVED_DATA#"${ROOT}/"}"
@@ -241,6 +291,8 @@ main() {
       build) step_build ;;
       launch) step_launch ;;
       test) step_test ;;
+      build-for-testing) step_build_for_testing ;;
+      test-without-building) step_test_without_building ;;
       clean) step_clean ;;
       -h | --help) usage ;;
       *)
