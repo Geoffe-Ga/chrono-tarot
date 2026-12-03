@@ -520,6 +520,7 @@ def check_workflow() -> list[str]:
         problems.append("ci.yml: the workflow-level default must be `permissions: {}`")
     domain = job_block(text, "domain-tests")
     build = job_block(text, "build-and-test")
+    archive = job_block(text, "archive-guard")
     required = {
         "domain-tests": (domain, ["name: Domain tests", "runs-on: ubuntu-latest", "scripts/test-package.sh"]),
         "build-and-test": (
@@ -536,6 +537,10 @@ def check_workflow() -> list[str]:
                 "scripts/test-watch.sh",
             ],
         ),
+        "archive-guard": (
+            archive,
+            ["name: Archive guard", "runs-on: xcode-27", "run: scripts/archive-guard.sh\n"],
+        ),
     }
     for job, (block, needles) in required.items():
         if not block:
@@ -544,8 +549,13 @@ def check_workflow() -> list[str]:
         problems += [f"ci.yml: job {job} lacks {needle!r}" for needle in needles if needle not in block]
         if "timeout-minutes:" not in block:
             problems.append(f"ci.yml: job {job} has no timeout-minutes")
-    if not re.search(r"DEVELOPER_DIR: /Applications/Xcode_27\.\d+\.app\n", build):
-        problems.append("ci.yml: build-and-test must pin DEVELOPER_DIR to /Applications/Xcode_27.<n>.app")
+    for job, block in (("build-and-test", build), ("archive-guard", archive)):
+        if not re.search(r"DEVELOPER_DIR: /Applications/Xcode_27\.\d+\.app\n", block):
+            problems.append(f"ci.yml: {job} must pin DEVELOPER_DIR to /Applications/Xcode_27.<n>.app")
+    # The guard exists to catch a pull request that drops the container or the
+    # embed phase, so it runs on every pull request and on every push to main.
+    if not re.search(r"(?m)^  pull_request:", text) or not re.search(r"(?m)^  push:\n    branches: \[main\]", text):
+        problems.append("ci.yml: the workflow must run on pull_request and on push to main")
     banned = r"(?i)continue-on-error|retry|retries|\bsleep\b|-test-iterations|nick-fields|wretry"
     problems += [
         f"ci.yml:{number}: {line.strip()!r} retries, sleeps or continues on error (QE-11)"
