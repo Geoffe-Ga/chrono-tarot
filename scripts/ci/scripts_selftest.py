@@ -93,6 +93,9 @@ XCTESTRUN = "ChronoTarot Watch App_watchsimulator27.2-arm64.xctestrun"
 # test target (#73). scripts/xcodeproj/check.py holds the scheme to this list.
 PACKAGE_TEST_TARGETS = sorted(path.name for path in (ROOT / "Packages" / "ChronoTarotKit" / "Tests").iterdir())
 SCHEME_TARGETS = ["ChronoTarotUITests", *PACKAGE_TEST_TARGETS]
+# The watchOS 26 package tests build with Xcode 26 on macos-26 (ADR-0017).
+XCODE_26 = {"xcode_version": "Xcode 26.6"}
+PACKAGE_SCHEME_DESTINATION = "generic/platform=watchOS Simulator"
 # Simulators a case starts with, by id, as simctl lists them.
 PINNED_26_ID = "26026026-0000-4000-8000-000000000262"
 STALE_26_ID = "26026026-0000-4000-8000-000000000265"
@@ -180,12 +183,15 @@ else:
 
 # The fake xcodebuild: logs its arguments. It runs the test targets a real run
 # would: `test` those the scheme's test action lists in the real project, and
-# `test-without-building` those the .xctestrun file names, so a case's
-# "failing_target" fails a run only if that run includes it, as a failing unit
-# test would. A successful build-for-testing writes the .xctestrun files the
-# case names (one, as Xcode does, by default) into the build products under
-# -derivedDataPath, naming the scheme's test targets, or the case's
-# "xctestrun_targets".
+# `test-without-building` those the .xctestrun file names, narrowed by any
+# -only-testing, so a case's "failing_target" fails a run only if that run
+# includes it, as a failing unit test would. A successful build-for-testing
+# writes the .xctestrun files the case names (one, as Xcode does, by default)
+# into the build products under -derivedDataPath, naming the scheme's test
+# targets, or the case's "xctestrun_targets". Without -project it builds the
+# package's own scheme from the current directory, as Xcode does: every
+# directory under Tests, in format 2, or the case's "package_xctestrun_targets".
+# `-version` prints the case's "xcode_version" (default Xcode 27.2).
 FAKE_XCODEBUILD = r"""#!/usr/bin/env python3
 import json, os, plistlib, re, sys
 from pathlib import Path
@@ -198,6 +204,8 @@ state["calls"].append(["xcodebuild", *args])
 def option(name):
     return args[args.index(name) + 1] if name in args else None
 def scheme_targets():
+    if option("-project") is None:
+        return sorted(p.name for p in (Path.cwd() / "Tests").iterdir() if p.is_dir())
     scheme = Path(option("-project")) / "xcshareddata" / "xcschemes" / f"{option('-scheme')}.xcscheme"
     testable = r'<TestableReference\s+skipped = "NO"[^>]*>\s*<BuildableReference[^>]*BlueprintName = "([^"]+)"'
     return re.findall(testable, scheme.read_text(encoding="utf-8"))
@@ -210,13 +218,22 @@ def xctestrun_targets():
 if args[:1] == ["build-for-testing"] and not state.get("xcodebuild_status"):
     products = Path(option("-derivedDataPath")) / "Build" / "Products"
     products.mkdir(parents=True, exist_ok=True)
-    targets = state.get("xctestrun_targets") or scheme_targets()
-    run = {"__xctestrun_metadata__": {"FormatVersion": 1}, **{name: {"BlueprintName": name} for name in targets}}
-    for name in state.get("build_writes", ["ChronoTarot Watch App_watchsimulator27.2-arm64.xctestrun"]):
+    if option("-project") is None:
+        targets = state.get("package_xctestrun_targets") or scheme_targets()
+        configuration = {"Name": "Test Scheme Action", "TestTargets": [{"BlueprintName": n} for n in targets]}
+        run = {"__xctestrun_metadata__": {"FormatVersion": 2}, "TestConfigurations": [configuration]}
+        written = ["ChronoTarotKit_ChronoTarotKit_watchsimulator26.2-arm64.xctestrun"]
+    else:
+        targets = state.get("xctestrun_targets") or scheme_targets()
+        run = {"__xctestrun_metadata__": {"FormatVersion": 1}, **{n: {"BlueprintName": n} for n in targets}}
+        written = state.get("build_writes", ["ChronoTarot Watch App_watchsimulator27.2-arm64.xctestrun"])
+    for name in written:
         (products / name).write_bytes(plistlib.dumps(run))
 status = state.get("xcodebuild_status", 0)
 if args[:1] in (["test"], ["test-without-building"]):
     ran = scheme_targets() if args[:1] == ["test"] else xctestrun_targets()
+    only = [arg.split(":", 1)[1] for arg in args if arg.startswith("-only-testing:")]
+    ran = [name for name in ran if not only or name in only]
     state["tested_targets"].append(ran)
     failing = state.get("failing_target")
     if failing in ran:
@@ -226,7 +243,8 @@ if args[:1] in (["test"], ["test-without-building"]):
 with open(path, "w", encoding="utf-8") as handle:
     json.dump(state, handle)
 if args == ["-version"]:
-    print("Xcode 27.2")
+    print(state.get("xcode_version", "Xcode 27.2"))
+    print("Build version 00A000")
     sys.exit(0)
 sys.exit(status)
 """
@@ -340,6 +358,7 @@ def run(case: Case) -> Result:
             "FAKE_STATE": str(state_path),
             "WATCH_SIM_MIN_FREE_MB": "0",
             "WATCH_SIM_DERIVED_DATA": str(derived_data),
+            "WATCH_SIM_PACKAGE_DERIVED_DATA": str(Path(scratch) / "PackageDerivedData"),
             **case.env,
         }
         env.pop("DEVELOPER_DIR", None)
@@ -513,6 +532,34 @@ def ran_targets(targets: list[str]) -> Callable[[Result], list[str]]:
     def check(result: Result) -> list[str]:
         ran = result.state["tested_targets"]
         return [] if [sorted(run) for run in ran] == [sorted(targets)] else [f"ran {ran}, expected [{targets}]"]
+
+    return check
+
+
+def built_package_tests_then_ran_them(device_id: str) -> Callable[[Result], list[str]]:
+    """Check the watchOS 26 package-test path (ADR-0017).
+
+    One build-for-testing of the package's own ChronoTarotKit scheme, from the
+    package directory, for any watchOS simulator; then one test-without-building
+    of the .xctestrun file it wrote, on this simulator, after its boot.
+    """
+
+    def check(result: Result) -> list[str]:
+        calls = result.state["xcodebuild"]
+        builds_ = [args for args in calls if args[:1] == ["build-for-testing"]]
+        runs = [args for args in calls if args[:1] == ["test-without-building"]]
+        problems: list[str] = []
+        wanted_build = ["build-for-testing", "-scheme", "ChronoTarotKit", "-destination", PACKAGE_SCHEME_DESTINATION]
+        if len(builds_) != 1 or builds_[0][:5] != wanted_build or "-project" in builds_[0]:
+            problems.append(f"built {builds_}, expected one {wanted_build} from the package directory")
+        if len(runs) != 1:
+            return [*problems, f"ran {runs}, expected one test-without-building"]
+        given = Path(runs[0][runs[0].index("-xctestrun") + 1]).name if "-xctestrun" in runs[0] else ""
+        if not given.startswith("ChronoTarotKit_"):
+            problems.append(f"ran -xctestrun {given!r}, expected the package scheme's .xctestrun file")
+        if calls.index(builds_[0]) > calls.index(runs[0]) if builds_ else False:
+            problems.append("ran the package tests before building them")
+        return problems + tested_on(f"platform=watchOS Simulator,id={device_id}")(result)
 
     return check
 
@@ -774,12 +821,70 @@ CASES = [
         runtimes=[WATCH_27_2],
         extra_state={"failing_target": "TarotCoreTests"},
     ),
+    # On watchOS 26 the package tests build with Xcode 26 on macos-26 and run
+    # there: Swift Testing bundles built by Xcode 27.2 do not load under Xcode
+    # 26.6 (ADR-0017). The app and the UI test keep ADR-0013's split.
     Case(
-        "a failing package unit test fails the watchOS 26 leg's test job",
-        ["scripts/test-watch.sh", "26", "--without-building"],
+        "a failing package unit test fails the watchOS 26 package tests",
+        ["scripts/test-watch.sh", "26", "--package-tests"],
         expect(status="65", contains=("recorded an issue in AppShellTests", "TEST FAILED"), tests=1),
         runtimes=[WATCH_26],
+        extra_state={**XCODE_26, "failing_target": "AppShellTests"},
+    ),
+    Case(
+        "the watchOS 26 package tests build with Xcode 26 from the package scheme and run every package target",
+        ["scripts/test-watch.sh", "26", "--package-tests"],
+        all_of(
+            expect(status="zero", contains=("Xcode 26.6", f"run {len(PACKAGE_TEST_TARGETS)} test targets"), tests=1),
+            built_package_tests_then_ran_them(created_id(1)),
+            booted_before_test(created_id(1)),
+            ran_targets(PACKAGE_TEST_TARGETS),
+            created_on("ChronoTarot Watch 26", SERIES_11["identifier"], WATCH_26),
+        ),
+        runtimes=[WATCH_26_5, WATCH_26],
+        extra_state=XCODE_26,
+    ),
+    Case(
+        "the watchOS 26 package tests refuse to build with an Xcode other than 26",
+        ["scripts/test-watch.sh", "26", "--package-tests"],
+        all_of(
+            expect(status="nonzero", contains=("with Xcode 26", "Xcode 27.2", "ADR-0017"), tests=0),
+            lambda result: [f"built {builds(result)}"] if builds(result) else [],
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"xcode_version": "Xcode 27.2"},
+    ),
+    Case(
+        "the watchOS 26 package tests fail, before testing, when the .xctestrun file leaves out a package target",
+        ["scripts/test-watch.sh", "26", "--package-tests"],
+        expect(status="nonzero", contains=("leave out DrawServiceTests",), tests=0),
+        runtimes=[WATCH_26],
+        extra_state={
+            **XCODE_26,
+            "package_xctestrun_targets": [name for name in PACKAGE_TEST_TARGETS if name != "DrawServiceTests"],
+        },
+    ),
+    Case(
+        "a failed build of the watchOS 26 package tests fails the script",
+        ["scripts/test-watch.sh", "26", "--package-tests"],
+        expect(status="65", tests=0),
+        runtimes=[WATCH_26],
+        extra_state={**XCODE_26, "xcodebuild_status": 65},
+    ),
+    Case(
+        "the watchOS 26 split runs only the UI test, never the package bundles Xcode 27.2 built",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(expect(status="zero", tests=1), ran_targets(["ChronoTarotUITests"])),
+        runtimes=[WATCH_26],
         extra_state={"failing_target": "AppShellTests"},
+        xctestruns=[XCTESTRUN],
+    ),
+    Case(
+        "a failing UI test fails the watchOS 26 split",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        expect(status="65", contains=("recorded an issue in ChronoTarotUITests",), tests=1),
+        runtimes=[WATCH_26],
+        extra_state={"failing_target": "ChronoTarotUITests"},
         xctestruns=[XCTESTRUN],
     ),
     Case(
@@ -800,17 +905,17 @@ CASES = [
         extra_state={"xctestrun_targets": [name for name in SCHEME_TARGETS if name != "TarotCoreTests"]},
     ),
     Case(
-        "testing without building fails, before testing, when the products leave out a package test target",
+        "testing without building fails, before testing, when the products leave out the UI test",
         ["scripts/test-watch.sh", "26", "--without-building"],
-        expect(status="nonzero", contains=("leave out JournalTests",), tests=0),
+        expect(status="nonzero", contains=("leave out ChronoTarotUITests",), tests=0),
         runtimes=[WATCH_26],
         xctestruns=[XCTESTRUN],
-        xctestrun_targets=[name for name in SCHEME_TARGETS if name != "JournalTests"],
+        xctestrun_targets=PACKAGE_TEST_TARGETS,
     ),
     Case(
         "testing without building reads an .xctestrun file in format 2",
         ["scripts/test-watch.sh", "26", "--without-building"],
-        all_of(expect(status="zero", tests=1), ran_targets(SCHEME_TARGETS)),
+        all_of(expect(status="zero", tests=1), ran_targets(["ChronoTarotUITests"])),
         runtimes=[WATCH_26],
         xctestruns=[XCTESTRUN],
         xctestrun_configurations=True,
@@ -1003,6 +1108,7 @@ REQUIRED_JOBS = {
         "needs: build-for-testing-watchos-26\n",
         "runs-on: macos-26\n",
         "run: scripts/test-watch.sh 26 --without-building\n",
+        "run: scripts/test-watch.sh 26 --package-tests\n",
     ],
     "archive-guard": ["name: Archive guard", "runs-on: xcode-27", "run: scripts/archive-guard.sh\n"],
 }
@@ -1078,7 +1184,7 @@ def check_watch_jobs(blocks: dict[str, str]) -> list[str]:
     # its evidence too (#89).
     keeps_results = (
         rf"(?m)^ +if: failure\(\) \|\| cancelled\(\)\n +{PINNED_UPLOAD}(?: +.*\n)*?"
-        r" +path: \.build/DerivedData/Logs/Test/\*\.xcresult$"
+        r" +(?:path: \|\n +|path: )\.build/DerivedData/Logs/Test/\*\.xcresult$"
     )
     problems += [
         f"ci.yml: {job} must upload .build/DerivedData/Logs/Test/*.xcresult on `failure() || cancelled()`,"
@@ -1086,6 +1192,15 @@ def check_watch_jobs(blocks: dict[str, str]) -> list[str]:
         for job in ("build-and-test", "test-watchos-26")
         if not re.search(keeps_results, blocks[job])
     ]
+    # The watchOS 26 package tests build with the job's Xcode 26 (ADR-0017):
+    # one DEVELOPER_DIR, the job's, that no step overrides with Xcode 27.
+    if blocks["test-watchos-26"].count("DEVELOPER_DIR:") != 1:
+        problems.append(
+            "ci.yml: test-watchos-26 must set DEVELOPER_DIR once, for the job, so its package tests use Xcode 26"
+        )
+    # The package tests' result bundle is kept as the UI test's is.
+    if not re.search(r"(?m)^ +\.build/PackageDerivedData/Logs/Test/\*\.xcresult$", blocks["test-watchos-26"]):
+        problems.append("ci.yml: test-watchos-26 must also keep .build/PackageDerivedData/Logs/Test/*.xcresult")
     return problems
 
 

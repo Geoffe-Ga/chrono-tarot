@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted; the owner may reverse it |
+| **Status** | Accepted, amended by [ADR-0017](0017-build-the-watchos-26-unit-tests-with-xcode-26.md): the package's unit tests for watchOS 26 are built with Xcode 26.6 on `macos-26`; the app and the UI test keep this split. The owner may reverse it |
 | **Date** | 2026-12-03 |
 | **Decided by** | The owner, who chose the `macos-26` image on 2026-12-03 ([#88, decision comment](https://github.com/Geoffe-Ga/chrono-tarot/issues/88#issuecomment-7386524963)); the spike and the details are the implementer's |
 | **Supersedes** | [ADR-0011](0011-download-the-watchos-26-runtime-in-ci.md) |

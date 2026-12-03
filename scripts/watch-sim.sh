@@ -8,9 +8,10 @@
 #   build    build the "ChronoTarot Watch App" scheme for that simulator
 #   launch   boot it, install the app, launch it, and save a screenshot
 #   test     boot it, then run the scheme's UI tests on it
-#   build-for-testing      build the app and its UI tests for any watchOS simulator, and run nothing
-#   test-without-building  boot it, then run the UI tests that build-for-testing made
-#   clean    delete the build products this script made (.build/DerivedData)
+#   build-for-testing      build the app and its tests for any watchOS simulator, and run nothing
+#   test-without-building  boot it, then run the UI test that build-for-testing made
+#   package-tests  build ChronoTarotKit's test targets with the selected Xcode, then run them on it
+#   clean    delete the build products this script made (.build/DerivedData, .build/PackageDerivedData)
 #
 # Steps run in the order given: scripts/watch-sim.sh --os 27 device build launch
 #
@@ -25,9 +26,20 @@
 # test-without-building runs the one .xctestrun file in the build products, and
 # fails if there is none or more than one.
 #
-# build-for-testing and test-without-building also check that the .xctestrun
-# file names the UI tests and every ChronoTarotKit test target, so the package's
-# unit tests run on the watchOS 26 leg, and not only on the Mac host (#73).
+# build-for-testing checks that the .xctestrun file names the UI tests and
+# every ChronoTarotKit test target, and test-without-building that it names the
+# UI test, which is the one test it runs. Swift Testing bundles that Xcode 27.2
+# built do not load under Xcode 26.6, so on watchOS 26 the package's unit tests
+# run through package-tests instead
+# (docs/adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md).
+#
+# package-tests builds the package's own ChronoTarotKit scheme, from
+# Packages/ChronoTarotKit, for any watchOS simulator, into
+# WATCH_SIM_PACKAGE_DERIVED_DATA (default .build/PackageDerivedData). It fails
+# unless the selected Xcode's major version is the --os version, so the watchOS
+# 26 unit tests build with Xcode 26 and the watchOS 26 SDK, and unless the
+# .xctestrun file names every directory under Packages/ChronoTarotKit/Tests.
+# Then it boots the simulator and runs them (#73).
 #
 # launch and test wait for the simulator to finish booting (simctl bootstatus
 # -b) before they install anything. Left to boot a new simulator itself,
@@ -62,7 +74,12 @@ readonly MIN_FREE_MB="${WATCH_SIM_MIN_FREE_MB:-4096}"
 readonly MIN_RAM_MB="${WATCH_SIM_MIN_RAM_MB:-3072}"
 readonly BOOT_TIMEOUT_S="${WATCH_SIM_BOOT_TIMEOUT_S:-600}"
 # The test targets the scheme runs, besides the UI tests: one per directory here.
-readonly PACKAGE_TESTS="${ROOT}/Packages/ChronoTarotKit/Tests"
+readonly PACKAGE_DIR="${ROOT}/Packages/ChronoTarotKit"
+readonly PACKAGE_TESTS="${PACKAGE_DIR}/Tests"
+readonly PACKAGE_SCHEME="ChronoTarotKit"
+readonly PACKAGE_DERIVED_DATA="${WATCH_SIM_PACKAGE_DERIVED_DATA:-${ROOT}/.build/PackageDerivedData}"
+readonly PACKAGE_PRODUCTS="${PACKAGE_DERIVED_DATA}/Build/Products"
+readonly UI_TESTS="ChronoTarotUITests"
 
 # The pinned watchOS 26 runtime: WATCHOS_26_RUNTIME_VERSION and _BUILD.
 # shellcheck source=scripts/tools/versions.env
@@ -74,7 +91,7 @@ die() {
 }
 
 usage() {
-  sed -n '5,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '5,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 # Set by --os in main().
@@ -280,16 +297,18 @@ step_build_for_testing() {
     -derivedDataPath "${DERIVED_DATA}" \
     -quiet
   local xctestrun
-  xctestrun="$(test_run_file)"
-  check_test_targets "${xctestrun}"
+  xctestrun="$(test_run_file "${PRODUCTS}")"
+  check_test_targets "${xctestrun}" all
   echo "Built the test products: ${xctestrun#"${ROOT}/"}"
 }
 
-# Fails unless the .xctestrun file runs the UI tests and every ChronoTarotKit
-# test target, in either of its formats: 1 keeps one entry per target at the
-# top level, 2 lists them under TestConfigurations.
+# Fails unless the .xctestrun file names the test targets <which> asks for:
+# "all" (the UI tests and every ChronoTarotKit test target), "ui" (the UI
+# tests) or "package" (every ChronoTarotKit test target). It reads both of the
+# file's formats: 1 keeps one entry per target at the top level, 2 lists them
+# under TestConfigurations.
 check_test_targets() {
-  local report
+  local report what
   report="$(python3 -c '
 import plistlib, sys
 from pathlib import Path
@@ -299,43 +318,92 @@ if "TestConfigurations" in run:
     named = {t.get("BlueprintName") for c in run["TestConfigurations"] for t in c.get("TestTargets", [])}
 else:
     named = {v.get("BlueprintName") for k, v in run.items() if k != "__xctestrun_metadata__" and isinstance(v, dict)}
-wanted = ["ChronoTarotUITests", *sorted(p.name for p in Path(sys.argv[2]).iterdir() if p.is_dir())]
+which, ui = sys.argv[3], sys.argv[4]
+package = sorted(p.name for p in Path(sys.argv[2]).iterdir() if p.is_dir())
+wanted = {"all": [ui, *package], "ui": [ui], "package": package}[which]
 missing = [name for name in wanted if name not in named]
 print("missing " + ", ".join(missing) if missing else f"ok {len(wanted)}")
-' "$1" "${PACKAGE_TESTS}")"
+' "$1" "${PACKAGE_TESTS}" "$2" "${UI_TESTS}")"
+  case "$2" in
+    all) what="the UI tests and every ChronoTarotKit test target" ;;
+    ui) what="the UI tests" ;;
+    *) what="every ChronoTarotKit test target" ;;
+  esac
   [[ ${report} == ok* ]] ||
-    die "the test products leave out ${report#missing }; add each to the watch scheme's test targets in App/project.yml"
-  echo "The test products run ${report#ok } test targets: the UI tests and every ChronoTarotKit test target"
+    die "the test products leave out ${report#missing }; they must run ${what} (App/project.yml, Packages/ChronoTarotKit)"
+  echo "The test products run ${report#ok } test targets: ${what}"
 }
 
-# The one .xctestrun file in the build products.
+# The one .xctestrun file in a build-products directory.
 test_run_file() {
   local found
   shopt -s nullglob
-  found=("${PRODUCTS}"/*.xctestrun)
+  found=("$1"/*.xctestrun)
   shopt -u nullglob
-  ((${#found[@]} > 0)) || die "no .xctestrun file in ${PRODUCTS#"${ROOT}/"}; run the build-for-testing step first"
-  ((${#found[@]} == 1)) || die "${#found[@]} .xctestrun files in ${PRODUCTS#"${ROOT}/"}, expected one: ${found[*]}"
+  ((${#found[@]} > 0)) || die "no .xctestrun file in ${1#"${ROOT}/"}; run the build-for-testing step first"
+  ((${#found[@]} == 1)) || die "${#found[@]} .xctestrun files in ${1#"${ROOT}/"}, expected one: ${found[*]}"
   echo "${found[0]}"
 }
 
+# Runs the UI test from the products build-for-testing made. Only the UI test:
+# on watchOS 26 those products come from Xcode 27.2 and run under Xcode 26.6,
+# which cannot load the package's Swift Testing bundles (ADR-0017); the package
+# tests run through package-tests.
 step_test_without_building() {
   local xctestrun
-  xctestrun="$(test_run_file)"
-  check_test_targets "${xctestrun}"
+  xctestrun="$(test_run_file "${PRODUCTS}")"
+  check_test_targets "${xctestrun}" ui
   ensure_device
   require_resources
+  boot_device
+  echo "Testing ${UI_TESTS} in ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
+  xcodebuild test-without-building \
+    -xctestrun "${xctestrun}" \
+    -only-testing:"${UI_TESTS}" \
+    -destination "${DESTINATION}" \
+    -derivedDataPath "${DERIVED_DATA}"
+}
+
+# Fails unless the selected Xcode's major version is the --os version: the
+# package tests for watchOS 26 build with Xcode 26 and its watchOS 26 SDK
+# (ADR-0017), and those for watchOS 27 with Xcode 27.
+require_matching_xcode() {
+  local version
+  version="$(xcodebuild -version | awk 'NR == 1 { print $2 }')"
+  [[ ${version%%.*} == "${WATCH_OS}" ]] ||
+    die "the watchOS ${WATCH_OS} package tests build with Xcode ${WATCH_OS} (ADR-0017), but the selected Xcode is Xcode ${version}. Select Xcode ${WATCH_OS} with DEVELOPER_DIR or xcode-select -s."
+  echo "Building the package tests with Xcode ${version}"
+}
+
+# Builds ChronoTarotKit's test targets with the selected Xcode from the
+# package's own scheme, checks the .xctestrun file names every one, then boots
+# the simulator and runs them on it.
+step_package_tests() {
+  require_matching_xcode
+  ensure_device
+  require_resources
+  (
+    cd "${PACKAGE_DIR}"
+    xcodebuild build-for-testing \
+      -scheme "${PACKAGE_SCHEME}" \
+      -destination "generic/platform=watchOS Simulator" \
+      -derivedDataPath "${PACKAGE_DERIVED_DATA}" \
+      -quiet
+  )
+  local xctestrun
+  xctestrun="$(test_run_file "${PACKAGE_PRODUCTS}")"
+  check_test_targets "${xctestrun}" package
   boot_device
   echo "Testing ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
   xcodebuild test-without-building \
     -xctestrun "${xctestrun}" \
     -destination "${DESTINATION}" \
-    -derivedDataPath "${DERIVED_DATA}"
+    -derivedDataPath "${PACKAGE_DERIVED_DATA}"
 }
 
 step_clean() {
-  rm -rf "${DERIVED_DATA}" "${ROOT}/.build/screenshots"
-  echo "Removed ${DERIVED_DATA#"${ROOT}/"}"
+  rm -rf "${DERIVED_DATA}" "${PACKAGE_DERIVED_DATA}" "${ROOT}/.build/screenshots"
+  echo "Removed ${DERIVED_DATA#"${ROOT}/"} and ${PACKAGE_DERIVED_DATA#"${ROOT}/"}"
 }
 
 main() {
@@ -361,6 +429,7 @@ main() {
       test) step_test ;;
       build-for-testing) step_build_for_testing ;;
       test-without-building) step_test_without_building ;;
+      package-tests) step_package_tests ;;
       clean) step_clean ;;
       -h | --help) usage ;;
       *)
