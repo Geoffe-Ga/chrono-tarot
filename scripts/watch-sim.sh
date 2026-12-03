@@ -25,11 +25,22 @@
 # test-without-building runs the one .xctestrun file in the build products, and
 # fails if there is none or more than one.
 #
+# build-for-testing and test-without-building also check that the .xctestrun
+# file names the UI tests and every ChronoTarotKit test target, so the package's
+# unit tests run on the watchOS 26 leg, and not only on the Mac host (#73).
+#
 # launch and test wait for the simulator to finish booting (simctl bootstatus
 # -b) before they install anything. Left to boot a new simulator itself,
 # xcodebuild launched the UI-test runner before its first boot on a freshly
 # downloaded runtime had finished, and the launch failed with "Unknown
-# application display identifier" (#85).
+# application display identifier" (#85). bootstatus has no timeout of its own,
+# so the wait fails with a clear error after WATCH_SIM_BOOT_TIMEOUT_S seconds
+# (default 600) instead of hanging until the CI job's timeout cancels it (#89).
+#
+# Every simctl and xcodebuild call addresses the simulator by its unique device
+# id, never its name: a Mac with a "ChronoTarot Watch 26" left on another
+# runtime from before the pin has two simulators of that name, and simctl could
+# boot one while xcodebuild boots the other, the #85 race again (#89).
 #
 # Before building it checks free disk and available memory, and stops with a
 # message rather than filling the disk. WATCH_SIM_MIN_FREE_MB and
@@ -49,6 +60,9 @@ readonly PRODUCTS="${DERIVED_DATA}/Build/Products"
 readonly PRODUCT="${PRODUCTS}/Debug-watchsimulator/${SCHEME}.app"
 readonly MIN_FREE_MB="${WATCH_SIM_MIN_FREE_MB:-4096}"
 readonly MIN_RAM_MB="${WATCH_SIM_MIN_RAM_MB:-3072}"
+readonly BOOT_TIMEOUT_S="${WATCH_SIM_BOOT_TIMEOUT_S:-600}"
+# The test targets the scheme runs, besides the UI tests: one per directory here.
+readonly PACKAGE_TESTS="${ROOT}/Packages/ChronoTarotKit/Tests"
 
 # The pinned watchOS 26 runtime: WATCHOS_26_RUNTIME_VERSION and _BUILD.
 # shellcheck source=scripts/tools/versions.env
@@ -166,41 +180,56 @@ print(next((t["identifier"] for t in json.load(sys.stdin)["devicetypes"] if t["n
 }
 
 # Makes sure the ChronoTarot simulator exists on that runtime, creating it if
-# needed, and sets DESTINATION to its xcodebuild destination. simctl addresses
-# it by its name, which no other simulator uses.
+# needed, and sets DEVICE_ID to its unique id and DESTINATION to its xcodebuild
+# destination. A simulator of the same name on another runtime is left alone
+# and never used.
+DEVICE_ID=""
 DESTINATION=""
 ensure_device() {
-  local found identifier type exists
+  local found identifier type
   found="$(runtime)"
   identifier="${found%% *}"
-  exists="$(xcrun simctl list -j devices available | python3 -c '
-import json, sys
+  # The id is the one field of a simctl device whose whole value is a UUID.
+  DEVICE_ID="$(xcrun simctl list -j devices available | python3 -c '
+import json, re, sys
 name, runtime = sys.argv[1], sys.argv[2]
-devices = json.load(sys.stdin)["devices"].get(runtime, [])
-print("yes" if any(d["name"] == name for d in devices) else "no")
+uuid = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
+devices = [d for d in json.load(sys.stdin)["devices"].get(runtime, []) if d["name"] == name]
+ids = [value for d in devices[:1] for value in d.values() if isinstance(value, str) and uuid.fullmatch(value)]
+print(ids[0] if len(ids) == 1 else "")
 ' "${DEVICE_NAME}" "${identifier}")"
-  if [[ ${exists} == "no" ]]; then
+  if [[ -z ${DEVICE_ID} ]]; then
     type="$(device_type)"
-    xcrun simctl create "${DEVICE_NAME}" "${type}" "${identifier}" >/dev/null
-    echo "Created simulator ${DEVICE_NAME} (${DEVICE_TYPE_NAME}) on ${identifier}" >&2
+    DEVICE_ID="$(xcrun simctl create "${DEVICE_NAME}" "${type}" "${identifier}")"
+    [[ -n ${DEVICE_ID} ]] || die "simctl created ${DEVICE_NAME} but printed no device id"
+    echo "Created simulator ${DEVICE_NAME} (${DEVICE_TYPE_NAME}) on ${identifier}: ${DEVICE_ID}" >&2
   fi
-  DESTINATION="platform=watchOS Simulator,OS=${found#* },name=${DEVICE_NAME}"
+  DESTINATION="platform=watchOS Simulator,id=${DEVICE_ID}"
 }
 
 # Boots the simulator if it is not booted, and returns once it has finished
 # booting, first-boot data migration included. simctl bootstatus waits for
 # the simulator's own boot-finished signal, not for a set time, so this waits
-# on a state, never on a sleep.
+# on a state, never on a sleep. It gives up after BOOT_TIMEOUT_S seconds.
 boot_device() {
-  local started="${SECONDS}"
-  xcrun simctl bootstatus "${DEVICE_NAME}" -b >/dev/null ||
-    die "simulator ${DEVICE_NAME} did not finish booting"
-  echo "Simulator booted: ${DESTINATION}, in $((SECONDS - started)) s"
+  local started="${SECONDS}" status=0
+  python3 -c '
+import subprocess, sys
+try:
+    sys.exit(subprocess.run(sys.argv[2:], stdout=subprocess.DEVNULL, timeout=int(sys.argv[1]), check=False).returncode)
+except subprocess.TimeoutExpired:
+    sys.exit(124)
+' "${BOOT_TIMEOUT_S}" xcrun simctl bootstatus "${DEVICE_ID}" -b || status=$?
+  if ((status == 124)); then
+    die "simulator ${DEVICE_NAME} (${DEVICE_ID}) did not finish booting within ${BOOT_TIMEOUT_S} s (WATCH_SIM_BOOT_TIMEOUT_S)"
+  fi
+  ((status == 0)) || die "simulator ${DEVICE_NAME} (${DEVICE_ID}) did not finish booting"
+  echo "Simulator booted: ${DEVICE_NAME} (${DESTINATION}), in $((SECONDS - started)) s"
 }
 
 step_device() {
   ensure_device
-  echo "Simulator ready: ${DESTINATION}"
+  echo "Simulator ready: ${DEVICE_NAME} (${DESTINATION})"
 }
 
 step_build() {
@@ -221,10 +250,10 @@ step_launch() {
   ensure_device
   id="$(bundle_id)"
   boot_device
-  xcrun simctl install "${DEVICE_NAME}" "${PRODUCT}"
-  xcrun simctl launch "${DEVICE_NAME}" "${id}"
+  xcrun simctl install "${DEVICE_ID}" "${PRODUCT}"
+  xcrun simctl launch "${DEVICE_ID}" "${id}"
   mkdir -p "$(dirname "${SCREENSHOT}")"
-  xcrun simctl io "${DEVICE_NAME}" screenshot "${SCREENSHOT}"
+  xcrun simctl io "${DEVICE_ID}" screenshot "${SCREENSHOT}"
   echo "Launched ${id}; screenshot at ${SCREENSHOT#"${ROOT}/"}"
 }
 
@@ -252,7 +281,31 @@ step_build_for_testing() {
     -quiet
   local xctestrun
   xctestrun="$(test_run_file)"
+  check_test_targets "${xctestrun}"
   echo "Built the test products: ${xctestrun#"${ROOT}/"}"
+}
+
+# Fails unless the .xctestrun file runs the UI tests and every ChronoTarotKit
+# test target, in either of its formats: 1 keeps one entry per target at the
+# top level, 2 lists them under TestConfigurations.
+check_test_targets() {
+  local report
+  report="$(python3 -c '
+import plistlib, sys
+from pathlib import Path
+with open(sys.argv[1], "rb") as handle:
+    run = plistlib.load(handle)
+if "TestConfigurations" in run:
+    named = {t.get("BlueprintName") for c in run["TestConfigurations"] for t in c.get("TestTargets", [])}
+else:
+    named = {v.get("BlueprintName") for k, v in run.items() if k != "__xctestrun_metadata__" and isinstance(v, dict)}
+wanted = ["ChronoTarotUITests", *sorted(p.name for p in Path(sys.argv[2]).iterdir() if p.is_dir())]
+missing = [name for name in wanted if name not in named]
+print("missing " + ", ".join(missing) if missing else f"ok {len(wanted)}")
+' "$1" "${PACKAGE_TESTS}")"
+  [[ ${report} == ok* ]] ||
+    die "the test products leave out ${report#missing }; add each to the watch scheme's test targets in App/project.yml"
+  echo "The test products run ${report#ok } test targets: the UI tests and every ChronoTarotKit test target"
 }
 
 # The one .xctestrun file in the build products.
@@ -269,6 +322,7 @@ test_run_file() {
 step_test_without_building() {
   local xctestrun
   xctestrun="$(test_run_file)"
+  check_test_targets "${xctestrun}"
   ensure_device
   require_resources
   boot_device
@@ -293,6 +347,8 @@ main() {
     usage >&2
     exit 2
   }
+  [[ ${BOOT_TIMEOUT_S} =~ ^[1-9][0-9]*$ ]] ||
+    die "WATCH_SIM_BOOT_TIMEOUT_S is '${BOOT_TIMEOUT_S}'; it takes a whole number of seconds (default 600)"
   local os step
   os="$(uname -s)"
   [[ ${os} == "Darwin" ]] || die "the watch simulator needs macOS"

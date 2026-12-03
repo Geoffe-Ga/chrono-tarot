@@ -95,8 +95,13 @@ jobs:
       - name: Check the Xcode project matches App/project.yml
         run: scripts/generate-project.sh --check
 
-      # Fails below a module's coverage threshold (docs/SPEC.md 12.3, QE-9).
-      - name: Run the package tests
+      # The package's unit tests on the Mac host, with coverage. Fails below a
+      # module's coverage threshold (docs/SPEC.md 12.3, QE-9). The same tests
+      # run again on each watchOS simulator through the watch scheme (#73), but
+      # this run is the coverage gate's source: swift test
+      # --enable-code-coverage writes the report scripts/ci/coverage_gate.py
+      # reads. It runs on this leg only; the watchOS 26 leg has no host step.
+      - name: Run the package tests on the Mac host, with the coverage gate
         run: scripts/test-package.sh
 
       # A clean build of every Swift file: no warnings from any tool (QE-2),
@@ -105,15 +110,17 @@ jobs:
       - name: Strict build and swiftlint analyze
         run: scripts/strict-build.sh
 
+      # The watch scheme's tests: the UI tests and every package test target.
       - name: Build and run the watch app's tests
         run: scripts/test-watch.sh 27
 
       # A failed UI test is diagnosed from its result bundle: the screenshots,
       # the accessibility hierarchy the test attaches and the app's log (#87).
-      # Kept only on failure. This uploads evidence and does not change the
-      # verdict.
+      # Kept only on failure, or when the job is cancelled, which is how a job
+      # that hits its timeout ends (#89). This uploads evidence and does not
+      # change the verdict.
       - name: Keep the test results of a failed run
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-watchos-27
@@ -121,8 +128,8 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # The watchOS 26 leg, in two jobs (ADR-0013). This one builds the app and its
-  # UI tests with the watchOS 27 SDK, as the watchOS 27 leg does, and hands the
+  # The watchOS 26 leg, in two jobs (ADR-0013). This one builds the app, its
+  # UI tests and the package's unit tests with the watchOS 27 SDK, as the watchOS 27 leg does, and hands the
   # test products to test-watchos-26. The xcode-27 image has no watchOS 26
   # simulator, and one downloaded onto it was ejected mid-test by the image
   # (#88, actions/runner-images#14946).
@@ -145,7 +152,9 @@ jobs:
       - name: Show the toolchain
         run: xcodebuild -version
 
-      - name: Build the watch app and its UI tests
+      # The app, its UI tests and every package test target (#73); the script
+      # fails if the .xctestrun file leaves any of them out.
+      - name: Build the watch app and its tests
         run: scripts/watch-sim.sh build-for-testing
 
       # A tar keeps the executable bits that an artifact's zip drops; the app
@@ -197,10 +206,11 @@ jobs:
       - name: Run the watch app's tests on watchOS 26
         run: scripts/test-watch.sh 26 --without-building
 
-      # As on the watchOS 27 leg (#87): the result bundle of a failed run, kept
-      # only on failure. This uploads evidence and does not change the verdict.
+      # As on the watchOS 27 leg (#87, #89): the result bundle of a failed,
+      # timed-out or cancelled run. This uploads evidence and does not change
+      # the verdict.
       - name: Keep the test results of a failed run
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-watchos-26

@@ -8,9 +8,12 @@
 # tests need macOS, and CI's "Domain tests" and "Build and test" jobs run them.
 # On macOS it also runs the package tests with their coverage thresholds, the
 # strict build (no warnings, the strict compiler flags, swiftlint analyze), and
-# the watch app's tests on a watchOS 26 and a watchOS 27 simulator. CHECK_ALL_WATCH_OS picks which of
+# the watch scheme's tests (the UI tests and the package's unit tests) on a
+# watchOS 26 and a watchOS 27 simulator. CHECK_ALL_WATCH_OS picks which of
 # those two legs run (default "26 27"); a leg left out is printed as NOT RUN,
-# and a requested leg whose runtime is missing fails the gate.
+# and a requested leg whose runtime is missing fails the gate. The NOT RUN
+# lines come before the verdict, and the verdict names what did not run
+# (scripts/ci/gate-verdict.sh).
 set -euo pipefail
 
 # From the script's own path, not from git: in a linked worktree git exports
@@ -78,32 +81,26 @@ done
 
 os="$(uname -s)"
 if [[ ${os} != "Darwin" ]]; then
-  printf '\nAll static checks passed.\n'
-  echo "NOT RUN on Linux: the package tests, the strict build and the watch tests need macOS."
-  echo 'CI runs them in the "Domain tests" and "Build and test" jobs; scripts/test-package.sh runs the domain tests here in Docker.'
+  "${ROOT}/scripts/ci/gate-verdict.sh" linux "${WATCH_LEGS[*]}"
   exit 0
 fi
 
-step "Package tests (ChronoTarotKit, with the coverage thresholds of docs/SPEC.md 12.3)"
+# The package's unit tests run here on the Mac host, for the coverage gate:
+# swift test --enable-code-coverage is what writes the report coverage_gate.py
+# reads. The watch legs below run the same tests again on each watchOS
+# simulator, through the watch scheme (#73).
+step "Package tests on the Mac host (ChronoTarotKit, with the coverage thresholds of docs/SPEC.md 12.3)"
 "${ROOT}/scripts/test-package.sh"
 
 step "Strict build (no warnings, the strict compiler flags, swiftlint analyze)"
 "${ROOT}/scripts/strict-build.sh"
 
-not_run=()
 for leg in 26 27; do
   if [[ " ${WATCH_LEGS[*]} " == *" ${leg} "* ]]; then
-    step "Watch app build and tests on watchOS ${leg}"
+    step "Watch app build and tests on watchOS ${leg}: the UI tests and the package's unit tests"
     "${ROOT}/scripts/test-watch.sh" "${leg}"
-  else
-    not_run+=("${leg}")
   fi
 done
 
-printf '\nAll checks passed.\n'
-# The archive guard's checks ran above on fixture archives; the archive itself
-# needs the iOS platform, which a development Mac may not have.
-echo 'NOT RUN: the archive itself (scripts/archive-guard.sh). CI runs it in the "Archive guard" job.'
-for leg in ${not_run[@]+"${not_run[@]}"}; do
-  echo "NOT RUN: the watch tests on watchOS ${leg}, left out by CHECK_ALL_WATCH_OS=\"${CHECK_ALL_WATCH_OS-}\". CI runs them."
-done
+# What did not run here, then the verdict, which names it (#74).
+"${ROOT}/scripts/ci/gate-verdict.sh" macos "${WATCH_LEGS[*]}"
