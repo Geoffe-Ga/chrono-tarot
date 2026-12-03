@@ -122,3 +122,16 @@ jobs:
 
       - name: Build and run the watch app's tests
         run: scripts/test-watch.sh "${WATCH_OS}"
+
+      # A failed UI test is diagnosed from its result bundle: the screenshots,
+      # the accessibility hierarchy the test attaches and the app's log (#87).
+      # Kept only on failure. This uploads evidence and does not change the
+      # verdict.
+      - name: Keep the test results of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-watchos-${{ matrix.watchos }}
+          path: .build/DerivedData/Logs/Test/*.xcresult
+          retention-days: 14
+          if-no-files-found: ignore

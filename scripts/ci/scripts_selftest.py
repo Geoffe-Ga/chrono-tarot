@@ -643,6 +643,17 @@ def check_workflow() -> list[str]:
             problems.append(f"ci.yml: job {job} has no timeout-minutes")
     if not re.search(r"DEVELOPER_DIR: /Applications/Xcode_27\.\d+\.app\n", build):
         problems.append("ci.yml: build-and-test must pin DEVELOPER_DIR to /Applications/Xcode_27.<n>.app")
+    # A failed watch leg keeps its result bundle, so a UI-test failure can be
+    # diagnosed from its screenshots and hierarchy instead of guessed at (#87).
+    if not re.search(
+        r"(?m)^ +if: failure\(\)\n +uses: actions/upload-artifact@[0-9a-f]{40} # v\S+\n"
+        r"(?: +.*\n)*? +path: \.build/DerivedData/Logs/Test/\*\.xcresult$",
+        build,
+    ):
+        problems.append(
+            "ci.yml: build-and-test must upload .build/DerivedData/Logs/Test/*.xcresult on failure,"
+            " with actions/upload-artifact pinned to a commit SHA"
+        )
     banned = r"(?i)continue-on-error|retry|retries|\bsleep\b|-test-iterations|nick-fields|wretry"
     problems += [
         f"ci.yml:{number}: {line.strip()!r} retries, sleeps or continues on error (QE-11)"
