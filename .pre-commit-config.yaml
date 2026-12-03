@@ -44,7 +44,9 @@ repos:
       - id: end-of-file-fixer
         exclude: *vendored
       - id: fix-byte-order-marker
-        exclude: *vendored
+        # The byte-order-mark fixture proves the deck tool reads past a BOM as
+        # Swift's JSONDecoder does; stripping it would make that test vacuous.
+        exclude: ^(\.claude/skills/|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/base-text/byte-order-mark/)
       - id: mixed-line-ending
         args: ["--fix=lf"]
         exclude: *vendored

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from deck_tool import validate
+from deck_tool.schema import SchemaUnusableError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -55,6 +56,25 @@ def discover(root: Path) -> list[Pack]:
     return real + fixtures
 
 
+def strays(root: Path) -> list[Path]:
+    """Directories under ``Decks/`` that hold no ``deck.json``, which ``--all`` would otherwise skip."""
+    decks = root / DECKS
+    if not decks.is_dir():
+        return []
+    return sorted(path for path in decks.iterdir() if path.is_dir() and not (path / "deck.json").is_file())
+
+
+def _all_packs(root: Path) -> list[Pack] | None:
+    """What ``--all`` checks, or ``None`` after saying why there is nothing safe to check."""
+    stray = strays(root)
+    for path in stray:
+        print(f"scripts/deck: {path} is not a deck pack: it has no deck.json", file=sys.stderr)
+    found = discover(root)
+    if not found:
+        print(f"scripts/deck: no deck packs found under {DECKS}/ or {FIXTURE_DECKS}/", file=sys.stderr)
+    return None if stray or not found else found
+
+
 def _check(packs: list[Pack], root: Path) -> int:
     schema_path = root / "schemas" / "deck.schema.json"
     count = 0
@@ -75,10 +95,10 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
     if args.all_packs == bool(packs):
         parser.error("name one or more PACK directories, or pass --all")
     if args.all_packs:
-        found = discover(root)
-        if not found:
-            print(f"scripts/deck: no deck packs found under {DECKS}/ or {FIXTURE_DECKS}/", file=sys.stderr)
+        everything = _all_packs(root)
+        if everything is None:
             return VIOLATIONS
+        found = everything
     else:
         base: Path = args.base or root / DECKS_BASE_TEXT
         found = [(pack, base) for pack in packs]
@@ -89,6 +109,6 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
             parser.error(f"base text {base_text} not found; pass --base")
     try:
         return _check(found, root)
-    except OSError as error:
+    except (OSError, SchemaUnusableError) as error:
         print(f"scripts/deck: {error}", file=sys.stderr)
         return USAGE_ERROR

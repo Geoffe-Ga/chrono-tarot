@@ -26,11 +26,19 @@ struct SharedExpectationsTests {
     }
   }
 
+  @Test
+  func `white space is exactly the scalars with Unicode's White_Space property`() throws {
+    let listed = try Set(expectations().whiteSpace)
+    let scalars = (UInt32.zero ... 0x10FFFF).compactMap { Unicode.Scalar($0) }
+    #expect(Set(scalars.filter(\.properties.isWhitespace).map(\.value)) == listed)
+  }
+
   // MARK: Private
 
   private struct Expectations: Decodable {
     let decks: [String: [String]]
     let baseText: [String: [String]]
+    let whiteSpace: [UInt32]
   }
 
   private func expectations() throws -> Expectations {

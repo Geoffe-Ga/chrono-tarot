@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from deck_tool import contrast, positions
+from deck_tool import contrast, positions, text
 from deck_tool.rules import DESCRIPTIONS, Rule
 from deck_tool.tests.support import ROOT, expect
 
@@ -44,6 +44,29 @@ def test_the_minimum_is_3_to_1_inclusive() -> None:
     expect(contrast.MINIMUM_ACCENT_RATIO == ACCENT_MINIMUM, f"{contrast.MINIMUM_ACCENT_RATIO}")
     expect(not contrast.too_low(ACCENT_MINIMUM), "3:1 must pass")
     expect(contrast.too_low(2.999), "below 3:1 must fail")
+
+
+def test_blank_means_every_scalar_is_white_space() -> None:
+    """Empty and White_Space-only text is blank; a combining mark or a control character is not."""
+    for blank in ["", " ", "\t\n", "\u3000\u00a0\u2028"]:
+        expect(text.is_blank(blank), repr(blank))
+    for filled in ["a", " \u0301", "\u001f", "\u001c", "\u200b"]:
+        expect(not text.is_blank(filled), repr(filled))
+
+
+def test_words_split_on_runs_of_white_space_scalars() -> None:
+    """U+001F does not split a word; U+3000 does."""
+    expect(text.words(" the  open\u3000road ") == ["the", "open", "road"], "white space splits")
+    expect(text.words("one\u001ftwo") == ["one\u001ftwo"], "a control character does not split")
+
+
+def test_keyword_identity_is_nfc_then_per_scalar_lowercase() -> None:
+    """Canonically equivalent and case-different keywords are the same; final sigma has no context."""
+    expect(text.keyword_identity("\u00e9t\u00e9") == text.keyword_identity("e\u0301te\u0301"), "NFC")
+    expect(
+        text.keyword_identity("\u039f\u0394\u039f\u03a3") == text.keyword_identity("\u03bf\u03b4\u03bf\u03c3"), "\u03a3"
+    )
+    expect(text.keyword_identity(" Open   Road ") == "open road", "spacing and case")
 
 
 def test_every_rule_is_described_and_named_in_kebab_case() -> None:

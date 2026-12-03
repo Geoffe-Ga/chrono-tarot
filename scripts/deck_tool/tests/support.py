@@ -26,9 +26,16 @@ def expect(condition: object, message: str) -> None:
 
 
 def expectations() -> dict[str, dict[str, list[str]]]:
-    """The rule identifiers each fixture breaks, in the order Swift reports them."""
-    loaded: dict[str, dict[str, list[str]]] = json.loads(EXPECTATIONS.read_text(encoding="utf-8"))
-    return loaded
+    """The rule identifiers each fixture breaks, in the order Swift reports them, by section."""
+    loaded = json.loads(EXPECTATIONS.read_text(encoding="utf-8"))
+    sections: dict[str, dict[str, list[str]]] = {"decks": loaded["decks"], "baseText": loaded["baseText"]}
+    return sections
+
+
+def white_space() -> list[int]:
+    """The code points the deck rules treat as white space: Unicode's White_Space property."""
+    listed: list[int] = json.loads(EXPECTATIONS.read_text(encoding="utf-8"))["whiteSpace"]
+    return sorted(listed)
 
 
 def copy_pack(source: Path, destination: Path) -> Path:

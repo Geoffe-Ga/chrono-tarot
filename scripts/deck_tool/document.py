@@ -13,6 +13,7 @@ import json
 from typing import TYPE_CHECKING
 
 from deck_tool.rules import DecodeError, Rule
+from deck_tool.text import nfc
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -25,11 +26,18 @@ _INT_MIN, _INT_MAX = -(2**63), 2**63 - 1
 
 
 def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    """An object's fields, or a ``duplicate-key`` error if a key repeats."""
+    """An object's fields, or a ``duplicate-key`` error if a key repeats.
+
+    Keys are compared in NFC, as Swift compares strings, so ``Å`` written as
+    U+00C5 and as A + U+030A are one key twice.
+    """
     fields: dict[str, object] = {}
+    seen: set[str] = set()
     for key, value in pairs:
-        if key in fields:
+        normalized = nfc(key)
+        if normalized in seen:
             raise DecodeError(Rule.DUPLICATE_KEY, key)
+        seen.add(normalized)
         fields[key] = value
     return fields
 
@@ -40,14 +48,23 @@ def _reject_constant(name: str) -> object:
 
 
 def parse(data: bytes) -> JSON:
-    """Parse UTF-8 JSON text strictly, or raise ``DecodeError``."""
+    """Parse UTF-8 JSON text strictly, or raise ``DecodeError``.
+
+    As Foundation's ``JSONDecoder`` does, it skips a leading UTF-8 byte order
+    mark, and rejects an escaped surrogate left unpaired (not a Unicode
+    scalar) and nesting too deep to read.
+    """
     try:
-        text = data.decode("utf-8")
+        text = data.decode("utf-8-sig")
         parsed: JSON = json.loads(text, object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
-    except UnicodeDecodeError as error:
-        raise DecodeError(Rule.MALFORMED, "the file is not UTF-8") from error
+        # A lone surrogate is not a Unicode scalar, so the parsed text cannot be encoded.
+        json.dumps(parsed, ensure_ascii=False).encode("utf-8")
+    except UnicodeError as error:
+        raise DecodeError(Rule.MALFORMED, "the text is not valid Unicode") from error
     except json.JSONDecodeError as error:
         raise DecodeError(Rule.MALFORMED, f"line {error.lineno} column {error.colno}: {error.msg}") from error
+    except RecursionError as error:
+        raise DecodeError(Rule.MALFORMED, "nested too deeply") from error
     return parsed
 
 
@@ -99,8 +116,8 @@ class StrictObject:
 
     @property
     def keys(self) -> list[str]:
-        """The object's keys, sorted so errors name the same key on every platform."""
-        return sorted(self._fields)
+        """The object's keys in the order Swift sorts strings: by their NFC scalars."""
+        return sorted(self._fields, key=nfc)
 
     def reject_unknown_keys(self, allowed: frozenset[str]) -> None:
         """Raise ``unknown-key`` for the first key, in sorted order, outside ``allowed``."""

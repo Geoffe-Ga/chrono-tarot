@@ -112,6 +112,15 @@ Two hooks check deck packs (docs/SPEC.md 8.4 and 8.5):
 - `check-jsonschema` checks each committed `deck.json` against `schemas/deck.schema.json`, and `check-metaschema` checks the schema itself.
 - `deck-validate` runs `scripts/deck validate --all`: every pack under `Decks/` and every fixture pack not named `invalid-*`, against the schema and every rule of section 8.5. It runs when anything under `Decks/`, the fixtures, the schema or the tool changes, and checks whole packs, so an added or deleted image is caught as surely as a changed `deck.json`. It fails if it finds no pack, so it cannot pass by checking nothing. It rejects a key repeated in one JSON object: Swift's decoder keeps the first value and Python's the last, so neither may decide.
 
+TarotCore and the tool read text by one definition, scalar by scalar, so neither depends on the other language's string semantics:
+
+- **White space** is a Unicode scalar with the White_Space property: the 25 code points listed under `whiteSpace` in `expectations.json`. Swift tests `Unicode.Scalar.Properties.isWhitespace` against that list over every scalar. Python tests its constant against it. Python's `str.isspace` counts U+001C to U+001F, so the tool doesn't use it.
+- **Blank** text is text whose every scalar is white space; empty text is blank. A space followed by a combining mark is not blank.
+- A keyword's **words** are its runs of scalars between white space.
+- Two keywords **repeat** when their identities match. The identity is the words joined by one space, then each scalar lowercased by its full Unicode mapping with no context (a final capital sigma becomes σ, never ς), then put in NFC.
+- **Object keys** are sorted, and compared for duplicates, by their NFC form, as Swift sorts and compares strings. A position key is checked before its body.
+- **JSON text** may begin with a UTF-8 byte order mark, which is skipped. A `\uD800`-style escape that leaves a surrogate unpaired is malformed, and so is nesting too deep to read.
+
 The tool names each failure by the rule identifier TarotCore uses (`DeckDecodingError.rule`, `DeckViolation.rule`). `Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/expectations.json` lists the identifiers each fixture breaks, and the Swift tests and `scripts/deck_tool/tests` both check against it, so the app and the tool cannot disagree about a fixture without a test failing. The hook's `jsonschema` pin matches `requirements-dev.txt`, and a test fails if they differ: Dependabot bumps one but not the other.
 
 ## Tests in the gate and in CI

@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 CLEAN = 0
 VIOLATIONS = 1
 USAGE_ERROR = 2
+# Far deeper than Python's recursion limit and Foundation's nesting limit of 512.
+DEEP = 100_000
 LINE = re.compile(r"^(?P<pack>[^:]+): (?P<rule>[a-z-]+): (?P<location>[^:]+): (?P<message>.+)$")
 
 
@@ -82,6 +84,19 @@ def test_a_duplicate_key_is_rejected_even_though_json_allows_it(tmp_path: Path) 
     )
 
 
+def test_canonically_equivalent_keys_are_duplicates(tmp_path: Path) -> None:
+    """Swift's dictionaries treat U+00C5 and A + U+030A as one key, so they are a duplicate."""
+    pack = copy_pack(VALID_PACK, tmp_path)
+    manifest = pack / "deck.json"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace('"cards": {', '"cards": {"\\u00c5": {}, "A\\u030a": {},', 1),
+        "utf-8",
+    )
+    code, lines, _ = run("validate", "--base", str(BASE_TEXT), str(pack))
+    expect(code == VIOLATIONS, f"exit {code}")
+    expect([line.split(": ")[1] for line in lines] == ["duplicate-key"], f"{lines}")
+
+
 def test_a_duplicate_key_in_the_base_text_is_rejected(tmp_path: Path) -> None:
     """The base text is read with the same strictness."""
     base = tmp_path / "base-text.json"
@@ -92,14 +107,38 @@ def test_a_duplicate_key_in_the_base_text_is_rejected(tmp_path: Path) -> None:
 
 
 def test_malformed_json_is_a_violation_line_not_a_traceback(tmp_path: Path) -> None:
-    """Text that is not JSON, and JSON's non-standard constants, are malformed."""
+    """Text that is not JSON, JSON's non-standard constants, and nesting too deep to read are malformed."""
     pack = copy_pack(VALID_PACK, tmp_path)
-    for text in ['{ "schemaVersion": 1, ', '{ "schemaVersion": NaN }', "﻿{}"]:
+    for text in ['{ "schemaVersion": 1, ', '{ "schemaVersion": NaN }', "[" * DEEP + "]" * DEEP]:
         (pack / "deck.json").write_text(text, "utf-8")
         code, lines, err = run("validate", "--base", str(BASE_TEXT), str(pack))
-        expect(code == VIOLATIONS, f"{text!r}: exit {code}")
-        expect(len(lines) == 1 and ": malformed: deck.json: " in lines[0], f"{text!r}: {lines}")
+        expect(code == VIOLATIONS, f"{text[:20]!r}: exit {code}")
+        expect(len(lines) == 1 and ": malformed: deck.json: " in lines[0], f"{text[:20]!r}: {lines}")
         expect("Traceback" not in err, err)
+
+
+def test_a_byte_order_mark_is_read_past_as_swift_reads_past_it(tmp_path: Path) -> None:
+    """Foundation's JSONDecoder skips a UTF-8 byte order mark, so the tool does too."""
+    pack = copy_pack(VALID_PACK, tmp_path)
+    manifest = pack / "deck.json"
+    manifest.write_bytes(b"\xef\xbb\xbf" + manifest.read_bytes())
+    code, lines, _ = run("validate", "--base", str(BASE_TEXT), str(pack))
+    expect(code == CLEAN, f"exit {code}: {lines}")
+
+
+def test_a_schema_that_refers_outside_itself_is_an_error_not_a_fetch_or_a_traceback(tmp_path: Path) -> None:
+    """Offline: a remote $ref is never retrieved, and the failure is reported cleanly."""
+    root = make_root(tmp_path)
+    schema = root / "schemas" / "deck.schema.json"
+    schema.write_text(
+        schema.read_text(encoding="utf-8").replace(
+            '"name": { "type": "string" }', '"name": { "$ref": "https://example.invalid/name.json" }'
+        ),
+        "utf-8",
+    )
+    code, lines, err = run("validate", "--base", str(BASE_TEXT), str(VALID_PACK), root=root)
+    expect(code == USAGE_ERROR, f"exit {code}: {lines}")
+    expect("example.invalid" in err and "Traceback" not in err, err)
 
 
 def test_a_manifest_the_decoder_accepts_but_the_schema_rejects_is_still_reported(tmp_path: Path) -> None:
@@ -150,6 +189,18 @@ def test_all_checks_the_real_packs_and_the_valid_fixtures_but_never_an_invalid_o
         f"{lines}",
     )
     expect("2 packs" in err, f"the summary should count two packs: {err}")
+
+
+def test_all_fails_on_a_directory_in_decks_that_is_not_a_pack(tmp_path: Path) -> None:
+    """A pack whose deck.json is missing or misnamed is reported, not skipped."""
+    root = make_root(tmp_path)
+    decks = root / "Decks"
+    copy_pack(VALID_PACK, decks)
+    shutil.copy(BASE_TEXT, decks / "base-text.json")
+    (decks / "half-made" / "cards").mkdir(parents=True)
+    code, lines, err = run("validate", "--all", root=root)
+    expect(code == VIOLATIONS, f"exit {code}: {lines}")
+    expect("half-made" in err and "no deck.json" in err, err)
 
 
 def test_all_fails_when_it_finds_no_pack(tmp_path: Path) -> None:

@@ -125,7 +125,8 @@ def decode_base_text(document: object) -> dict[str, BaseEntry]:
     cards = top.object("cards")
     entries: dict[str, BaseEntry] = {}
     for key in cards.keys:
-        entries[position(key)] = _decode_entry(cards.object(key))
+        card = position(key)  # The key first, as Swift checks it: Python evaluates `d[k] = v`'s v first.
+        entries[card] = _decode_entry(cards.object(key))
     return entries
 
 
@@ -192,7 +193,8 @@ def _decode_provenance(provenance: StrictObject) -> tuple[tuple[str, str], ...]:
 def _decode_overrides(cards: StrictObject) -> dict[str, CardOverride]:
     overrides: dict[str, CardOverride] = {}
     for key in cards.keys:
-        overrides[position(key)] = _decode_override(cards.object(key), key)
+        card = position(key)  # The key first, as Swift checks it: Python evaluates `d[k] = v`'s v first.
+        overrides[card] = _decode_override(cards.object(key), key)
     return overrides
 
 

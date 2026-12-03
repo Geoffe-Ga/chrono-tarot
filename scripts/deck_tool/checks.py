@@ -13,6 +13,7 @@ from deck_tool import contrast
 from deck_tool.manifest import BaseEntry, CardOverride, Inherit, Manifest
 from deck_tool.positions import ALL
 from deck_tool.rules import Rule, Violation, violation
+from deck_tool.text import is_blank, keyword_identity, words
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -107,16 +108,6 @@ def manifest_violations(manifest: Manifest) -> list[Violation]:
     return found
 
 
-def is_blank(text: str) -> bool:
-    """Whether the text is empty or only white space."""
-    return all(character.isspace() for character in text)
-
-
-def words(keyword: str) -> list[str]:
-    """A keyword's words, split on runs of white space."""
-    return keyword.split()
-
-
 def _pick[T](override: T | Inherit, base: T) -> T:
     return base if isinstance(override, Inherit) else override
 
@@ -141,10 +132,10 @@ def _duplicates(card: ResolvedCard) -> list[Violation]:
     seen: set[str] = set()
     found: list[Violation] = []
     for keyword in _keywords(card.meanings):
-        normalized = " ".join(words(keyword)).lower()
-        if normalized in seen:
+        identity = keyword_identity(keyword)
+        if identity in seen:
             found.append(violation(Rule.DUPLICATE_KEYWORD, card.position, repr(keyword)))
-        seen.add(normalized)
+        seen.add(identity)
     return found
 
 
