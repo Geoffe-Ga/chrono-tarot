@@ -92,6 +92,16 @@ repos:
     hooks:
       - id: check-github-workflows
       - id: check-dependabot
+      # The deck schema is the contract (docs/SPEC.md 8.4, TOOL-3): it must be a
+      # valid schema, and every deck.json must conform to it. The invalid
+      # fixtures exist to be rejected, so they are left out.
+      - id: check-metaschema
+        files: ^schemas/.*\.schema\.json$
+      - id: check-jsonschema
+        name: Validate deck.json against schemas/deck.schema.json
+        args: ["--schemafile", "schemas/deck.schema.json"]
+        files: (^|/)deck\.json$
+        exclude: /invalid-[^/]+/deck\.json$
 
   # --- Shell ----------------------------------------------------------------------
   - repo: https://github.com/shellcheck-py/shellcheck-py
