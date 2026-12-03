@@ -71,7 +71,10 @@ SERIES_12 = {
     "identifier": "com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm",
 }
 
-# The fake xcrun: answers `simctl` from the state file and records created devices.
+# The fake xcrun: answers `simctl` from the state file, records created devices,
+# and logs each call in "calls" (shared with the fake xcodebuild), so a case can
+# check what ran in which order. `bootstatus <name> -b` boots a known device, or
+# fails with the case's "bootstatus_status".
 FAKE_XCRUN = r"""#!/usr/bin/env python3
 import json, os, sys
 path = os.environ["FAKE_STATE"]
@@ -81,6 +84,13 @@ args = sys.argv[1:]
 if args[:1] != ["simctl"]:
     sys.exit(f"fake xcrun: unexpected {args}")
 args = args[1:]
+state["calls"].append(["simctl", *args])
+def save():
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(state, handle)
+def device(name):
+    return next((d for devices in state["devices"].values() for d in devices if d["name"] == name), None)
+save()
 if args == ["list", "-j", "runtimes"]:
     print(json.dumps({"runtimes": state["runtimes"]}))
 elif args == ["list", "-j", "devicetypes"]:
@@ -93,11 +103,20 @@ elif args == ["list", "runtimes"]:
         print(f'{runtime["platform"]} {runtime["version"]} ({runtime["buildversion"]})')
 elif args[:1] == ["create"]:
     name, device_type, runtime = args[1:4]
-    state["devices"].setdefault(runtime, []).append({"name": name})
+    state["devices"].setdefault(runtime, []).append({"name": name, "state": "Shutdown"})
     state["created"].append({"name": name, "type": device_type, "runtime": runtime})
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(state, handle)
+    save()
     print(f"FAKE-DEVICE-{len(state['created'])}")
+elif args[:1] == ["bootstatus"] and args[2:] == ["-b"]:
+    found = device(args[1])
+    if found is None:
+        sys.exit(f"Invalid device: {args[1]}")
+    if state.get("bootstatus_status"):
+        print("Failed to boot", file=sys.stderr)
+        sys.exit(state["bootstatus_status"])
+    found["state"] = "Booted"
+    save()
+    print("Device booted.")
 else:
     sys.exit(f"fake xcrun: unexpected simctl {args}")
 """
@@ -110,6 +129,7 @@ with open(path, encoding="utf-8") as handle:
     state = json.load(handle)
 args = sys.argv[1:]
 state["xcodebuild"].append(args)
+state["calls"].append(["xcodebuild", *args])
 if "-downloadPlatform" in args and state.get("download_adds"):
     state["runtimes"].append(state["download_adds"])
 with open(path, "w", encoding="utf-8") as handle:
@@ -186,7 +206,7 @@ def run(case: Case) -> Result:
     """Run one case's command inside its fake world."""
     script = ROOT / case.command[0]
     if not script.is_file():
-        return Result(127, f"{case.command[0]} does not exist", {"created": [], "xcodebuild": []})
+        return Result(127, f"{case.command[0]} does not exist", {"created": [], "xcodebuild": [], "calls": []})
     with tempfile.TemporaryDirectory() as scratch:
         bin_dir = Path(scratch) / "bin"
         bin_dir.mkdir()
@@ -202,6 +222,7 @@ def run(case: Case) -> Result:
             "devices": {},
             "created": [],
             "xcodebuild": [],
+            "calls": [],
             **case.extra_state,
         }
         state_path.write_text(json.dumps(state), encoding="utf-8")
@@ -271,6 +292,11 @@ def all_of(*checks: Callable[[Result], list[str]]) -> Callable[[Result], list[st
     return lambda result: [problem for check in checks for problem in check(result)]
 
 
+def destinations(result: Result) -> list[str]:
+    """The destinations xcodebuild ran tests on."""
+    return [args[args.index("-destination") + 1] for args in tests_run(result) if "-destination" in args]
+
+
 def created_on(name: str, device_type: str, runtime: dict[str, Any]) -> Callable[[Result], list[str]]:
     """Check that the script created exactly this simulator and tested on it."""
 
@@ -278,11 +304,44 @@ def created_on(name: str, device_type: str, runtime: dict[str, Any]) -> Callable
         wanted = {"name": name, "type": device_type, "runtime": runtime["identifier"]}
         if result.state["created"] != [wanted]:
             return [f"created {result.state['created']}, expected [{wanted}]"]
-        destinations = [args[args.index("-destination") + 1] for args in tests_run(result) if "-destination" in args]
-        expected = f"platform=watchOS Simulator,OS={runtime['version']},name={name}"
-        if destinations != [expected]:
-            return [f"tested on {destinations}, expected [{expected!r}]"]
+        return tested_on(f"platform=watchOS Simulator,OS={runtime['version']},name={name}")(result)
+
+    return check
+
+
+def booted_before_test(name: str) -> Callable[[Result], list[str]]:
+    """Check that `simctl bootstatus <name> -b` finished before xcodebuild test started (#85).
+
+    Left to itself, xcodebuild boots a shut-down destination and installs and
+    launches the test runner while that boot is still finishing. On a new
+    simulator's first boot on a freshly downloaded runtime, the launch then
+    failed with "Unknown application display identifier" (run 47009720309).
+    """
+
+    def check(result: Result) -> list[str]:
+        calls = result.state["calls"]
+        boot = ["simctl", "bootstatus", name, "-b"]
+        test = next((index for index, call in enumerate(calls) if call[:2] == ["xcodebuild", "test"]), None)
+        if boot not in calls:
+            return [f"never waited for {name!r} to finish booting (`simctl bootstatus {name!r} -b`); calls: {calls}"]
+        if test is None or calls.index(boot) > test:
+            return [f"xcodebuild test did not come after `simctl bootstatus {name!r} -b`; calls: {calls}"]
         return []
+
+    return check
+
+
+def created_nothing(result: Result) -> list[str]:
+    """Check that the script reused the simulator it found."""
+    return [f"created {result.state['created']} although the simulator existed"] if result.state["created"] else []
+
+
+def tested_on(destination: str) -> Callable[[Result], list[str]]:
+    """Check that xcodebuild tested on exactly this destination."""
+
+    def check(result: Result) -> list[str]:
+        found = [args[args.index("-destination") + 1] for args in tests_run(result) if "-destination" in args]
+        return [] if found == [destination] else [f"tested on {found}, expected [{destination!r}]"]
 
     return check
 
@@ -438,6 +497,44 @@ CASES = [
             created_on("ChronoTarot Watch 26", SERIES_11["identifier"], WATCH_26),
         ),
         runtimes=[WATCH_26, WATCH_27_2],
+    ),
+    Case(
+        "the watchOS 26 simulator has finished booting before xcodebuild test starts",
+        ["scripts/test-watch.sh", "26"],
+        all_of(expect(status="zero", tests=1), booted_before_test("ChronoTarot Watch 26")),
+        runtimes=[WATCH_26, WATCH_27_2],
+    ),
+    Case(
+        "the watchOS 27 simulator has finished booting before xcodebuild test starts",
+        ["scripts/test-watch.sh", "27"],
+        all_of(expect(status="zero", tests=1), booted_before_test("ChronoTarot Watch 27")),
+        runtimes=[WATCH_27_2],
+    ),
+    Case(
+        "an existing simulator is reused, and booted before the tests run on it",
+        ["scripts/test-watch.sh", "26"],
+        all_of(
+            expect(status="zero", tests=1),
+            created_nothing,
+            booted_before_test("ChronoTarot Watch 26"),
+            tested_on("platform=watchOS Simulator,OS=26.2,name=ChronoTarot Watch 26"),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"devices": {WATCH_26["identifier"]: [{"name": "ChronoTarot Watch 26", "state": "Shutdown"}]}},
+    ),
+    Case(
+        "a simulator that fails to boot fails the script before any test runs",
+        ["scripts/test-watch.sh", "26"],
+        expect(status="nonzero", contains=("did not finish booting",), tests=0),
+        runtimes=[WATCH_26],
+        extra_state={"bootstatus_status": 149},
+    ),
+    Case(
+        "a failing watchOS 26 test run fails the script with xcodebuild's status",
+        ["scripts/test-watch.sh", "26"],
+        all_of(expect(status="65", tests=1), booted_before_test("ChronoTarot Watch 26")),
+        runtimes=[WATCH_26],
+        extra_state={"xcodebuild_status": 65},
     ),
     Case(
         "a failing test run fails the script with xcodebuild's status",
