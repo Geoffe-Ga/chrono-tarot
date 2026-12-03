@@ -12,6 +12,8 @@ The checks raise AssertionError through ``expect`` rather than using bare
 
 from __future__ import annotations
 
+import json
+import os
 import plistlib
 import subprocess
 import sys
@@ -47,7 +49,7 @@ def write_plist(path: Path, values: dict[str, object]) -> None:
         plistlib.dump(values, stream, fmt=plistlib.FMT_BINARY)
 
 
-def make_archive(tmp_path: Path, *, watch_bytes: int = 4096) -> Path:
+def make_archive(tmp_path: Path, *, watch_bytes: int = 4096, bundle_id: str = BUNDLE_ID) -> Path:
     """A well-formed archive: the stub container with the watch app embedded.
 
     The watch app's binary is sparse and sized so that the whole watch app is
@@ -61,11 +63,14 @@ def make_archive(tmp_path: Path, *, watch_bytes: int = 4096) -> Path:
     container = archive / "Products" / "Applications" / "ChronoTarot.app"
     write_plist(
         container / "Info.plist",
-        {"CFBundleIdentifier": BUNDLE_ID, "ITSWatchOnlyContainer": True, "LSApplicationLaunchProhibited": True},
+        {"CFBundleIdentifier": bundle_id, "ITSWatchOnlyContainer": True, "LSApplicationLaunchProhibited": True},
     )
     (container / "ChronoTarot").write_bytes(b"stub")
     watch = container / "Watch" / WATCH_APP
-    write_plist(watch / "Info.plist", {"CFBundleIdentifier": WATCH_ID, "WKWatchOnly": True, "WKApplication": True})
+    write_plist(
+        watch / "Info.plist",
+        {"CFBundleIdentifier": f"{bundle_id}.watchkitapp", "WKWatchOnly": True, "WKApplication": True},
+    )
     binary = watch / "ChronoTarot Watch App"
     binary.touch()
     rest = archive_guard.apparent_size(watch)
@@ -364,3 +369,89 @@ def test_the_module_runs_as_a_script(tmp_path: Path) -> None:
         timeout=60,
     )
     expect(result.returncode == 0, f"exit {result.returncode}: {result.stderr}")
+
+
+# --- Archive mode, against a fake xcodebuild ---------------------------------------------------
+
+# Answers `-version`, logs every call, and for `archive` copies the fixture
+# archive named by FAKE_ARCHIVE to -archivePath, or fails when that is empty.
+FAKE_XCODEBUILD = """#!/usr/bin/env python3
+import json, os, shutil, sys
+args = sys.argv[1:]
+with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as log:
+    log.write(json.dumps(args) + "\\n")
+if args[:1] == ["-version"]:
+    print("Xcode 27.2")
+    sys.exit(0)
+if args[:1] == ["archive"]:
+    if not os.environ["FAKE_ARCHIVE"]:
+        print("error: the build failed")
+        sys.exit(65)
+    shutil.copytree(os.environ["FAKE_ARCHIVE"], args[args.index("-archivePath") + 1])
+    sys.exit(0)
+sys.exit(64)
+"""
+FAKE_UNAME = "#!/bin/sh\necho Darwin\n"
+EXECUTABLE = 0o755
+
+
+def run_archive_mode(tmp_path: Path, fixture: Path | None) -> tuple[subprocess.CompletedProcess[str], list[list[str]]]:
+    """Run scripts/archive-guard.sh with no arguments, with fakes first on the PATH."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, text in (("xcodebuild", FAKE_XCODEBUILD), ("uname", FAKE_UNAME)):
+        (bin_dir / name).write_text(text, encoding="utf-8")
+        (bin_dir / name).chmod(EXECUTABLE)
+    log = tmp_path / "xcodebuild.log"
+    log.touch()
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        "FAKE_LOG": str(log),
+        "FAKE_ARCHIVE": str(fixture) if fixture is not None else "",
+        "ARCHIVE_GUARD_OUT": str(tmp_path / "out"),
+    }
+    result = subprocess.run([str(SCRIPT)], capture_output=True, text=True, check=False, timeout=60, env=env)
+    calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    return result, calls
+
+
+def test_archive_mode_archives_the_container_unsigned(tmp_path: Path) -> None:
+    """The archive is of the ChronoTarot scheme, for a generic iOS device, with signing off, and it passes."""
+    fixture = make_archive(tmp_path / "fixture", bundle_id=archive_guard.configured_bundle_id())
+    result, calls = run_archive_mode(tmp_path, fixture)
+    expect(result.returncode == 0, f"exit {result.returncode}: {result.stdout}{result.stderr}")
+    archives = [" ".join(call) for call in calls if call[:1] == ["archive"]]
+    expect(len(archives) == 1, f"calls: {calls}")
+    for needle in (
+        "-scheme ChronoTarot ",
+        "-configuration Release",
+        "-destination generic/platform=iOS",
+        "CODE_SIGNING_ALLOWED=NO",
+    ):
+        expect(needle in archives[0], f"{needle!r} not in {archives[0]!r}")
+
+
+def test_archive_mode_proves_the_guard_on_the_real_archive(tmp_path: Path) -> None:
+    """After passing, the guard shows it fails on copies with the watch app or the container taken out."""
+    fixture = make_archive(tmp_path / "fixture", bundle_id=archive_guard.configured_bundle_id())
+    result, _ = run_archive_mode(tmp_path, fixture)
+    expect(result.returncode == 0, f"exit {result.returncode}: {result.stdout}{result.stderr}")
+    expect(NOT_EMBEDDED in result.stdout, f"stdout: {result.stdout!r}")
+    expect(MISSING_CONTAINER in result.stdout, f"stdout: {result.stdout!r}")
+
+
+def test_archive_mode_fails_when_xcodebuild_fails(tmp_path: Path) -> None:
+    """A failed archive fails the guard, with the reason."""
+    result, _ = run_archive_mode(tmp_path, None)
+    expect(result.returncode == 1, f"exit {result.returncode}")
+    expect("archive-guard: the archive failed" in result.stderr, f"stderr: {result.stderr!r}")
+
+
+def test_archive_mode_fails_on_an_archive_without_the_watch_app(tmp_path: Path) -> None:
+    """An archive whose container lost the watch app fails the guard."""
+    fixture = make_archive(tmp_path / "fixture", bundle_id=archive_guard.configured_bundle_id())
+    watch_of(fixture).rename(tmp_path / WATCH_APP)
+    result, _ = run_archive_mode(tmp_path, fixture)
+    expect(result.returncode == 1, f"exit {result.returncode}")
+    expect(f"{NOT_EMBEDDED}\n" in result.stderr, f"stderr: {result.stderr!r}")

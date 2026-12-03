@@ -16,8 +16,13 @@
 # Nothing is signed: CODE_SIGNING_ALLOWED=NO turns signing off for every target,
 # and no identity, certificate or App Store Connect key is used.
 #
-# The archive and its log stay in .build/archive; the DerivedData it builds into
-# is removed at the end, so the disk does not fill up.
+# Once the archive passes, the guard proves it is not vacuous on that same
+# archive: a copy with the watch app taken out of ChronoTarot.app/Watch/, and a
+# copy with the container taken out, must each fail with their own message.
+#
+# The archive and its log stay in .build/archive (ARCHIVE_GUARD_OUT overrides
+# it); the DerivedData it builds into is removed at the end, so the disk does
+# not fill up.
 set -euo pipefail
 
 # From the script's own path, not from git: in a linked worktree git exports
@@ -25,10 +30,11 @@ set -euo pipefail
 # current directory instead of the top of the tree.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT
-readonly OUT="${ROOT}/.build/archive"
+readonly OUT="${ARCHIVE_GUARD_OUT:-${ROOT}/.build/archive}"
 readonly DERIVED_DATA="${OUT}/DerivedData"
 readonly ARCHIVE="${OUT}/ChronoTarot.xcarchive"
 readonly INSPECT="${ROOT}/scripts/ci/archive_guard.py"
+readonly CONTAINER_PATH="Products/Applications/ChronoTarot.app"
 
 die() {
   echo "archive-guard: $*" >&2
@@ -88,3 +94,24 @@ fi
 
 echo "==> Inspecting ${ARCHIVE#"${ROOT}/"}"
 python3 "${INSPECT}" "${ARCHIVE}"
+
+# Takes one path out of a copy of the archive and requires the inspection to
+# fail with the given message.
+expect_failure() {
+  local removed="$1" message="$2"
+  local copy="${OUT}/without.xcarchive" output
+  rm -rf "${copy}"
+  cp -R "${ARCHIVE}" "${copy}"
+  rm -rf "${copy:?}/${removed}"
+  if output="$(python3 "${INSPECT}" "${copy}" 2>&1)"; then
+    die "the guard passed this archive with ${removed} taken out; its check is vacuous"
+  fi
+  [[ ${output} == *"${message}"* ]] || die "taking out ${removed} failed with the wrong message: ${output}"
+  echo "    without ${removed}: ${message}"
+  rm -rf "${copy}"
+}
+
+echo "==> Proving the guard on this archive"
+expect_failure "${CONTAINER_PATH}/Watch" "archive-guard: watch app not embedded in ChronoTarot.app/Watch/"
+expect_failure "${CONTAINER_PATH}" "archive-guard: container ChronoTarot.app missing from archive"
+echo "archive-guard: the archive passes, and fails without the watch app or the container."
