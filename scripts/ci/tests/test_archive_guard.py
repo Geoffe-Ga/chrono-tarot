@@ -33,6 +33,12 @@ DEVELOPMENT_PACK = (
     "archive-guard: the watch app holds DevelopmentDecks/, the placeholder pack only Debug builds may bundle "
     "(docs/adr/0016)"
 )
+DEVELOPMENT_IN_DECKS = (
+    "archive-guard: Decks/ holds the development pack ({packs}); it is placeholder content, never a real deck "
+    "(docs/adr/0016)"
+)
+# The development pack the repository generates, which only Debug builds bundle.
+DEVELOPMENT_MANIFEST = ROOT / "DevelopmentDecks" / "development" / "deck.json"
 NO_REAL_DECK = (
     "archive-guard: the watch app holds no real deck pack in Decks/; a Release needs at least one (docs/adr/0016)"
 )
@@ -389,6 +395,81 @@ def test_a_pack_outside_decks_fails(tmp_path: Path) -> None:
     )
 
 
+def add_manifest(watch: Path, pack: str, manifest: dict[str, object]) -> Path:
+    """A pack under Decks/ in the watch app whose deck.json is ``manifest``."""
+    directory = add_pack(watch, "Decks", pack)
+    (directory / "deck.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return directory
+
+
+def development_manifest() -> dict[str, object]:
+    """The development pack's deck.json, read from the repository."""
+    values = json.loads(DEVELOPMENT_MANIFEST.read_text(encoding="utf-8"))
+    expect(isinstance(values, dict), f"{DEVELOPMENT_MANIFEST} is not an object")
+    return dict(values)
+
+
+def test_the_development_pack_copied_into_decks_fails(tmp_path: Path) -> None:
+    """Copying the placeholder pack into Decks/ does not make it real: location is not the test (#100)."""
+    archive = make_archive(tmp_path)
+    add_manifest(watch_of(archive), "development", development_manifest())
+    problems = failures(archive)
+    expect(problems == [DEVELOPMENT_IN_DECKS.format(packs="['development']")], f"got {problems}")
+
+
+def test_a_pack_in_decks_with_the_development_id_fails(tmp_path: Path) -> None:
+    """The id alone gives it away, whatever its folder and provenance say."""
+    archive = make_archive(tmp_path)
+    add_manifest(watch_of(archive), "renamed", {"id": "development", "provenance": {"work": "A real deck"}})
+    problems = failures(archive)
+    expect(problems == [DEVELOPMENT_IN_DECKS.format(packs="['renamed']")], f"got {problems}")
+
+
+def test_a_pack_in_decks_with_the_development_provenance_fails(tmp_path: Path) -> None:
+    """A renamed copy still carries the development provenance, and any one field of it gives it away."""
+    provenance = archive_guard.development_provenance(DEVELOPMENT_MANIFEST)
+    for field_name in ("work", "source", "rights"):
+        archive = make_archive(tmp_path / field_name)
+        copied = {"work": "A real deck", "source": "A real scan", "rights": "Public domain"}
+        copied[field_name] = provenance[field_name]
+        add_manifest(watch_of(archive), "renamed", {"id": "renamed", "provenance": copied})
+        problems = failures(archive)
+        expect(problems == [DEVELOPMENT_IN_DECKS.format(packs="['renamed']")], f"{field_name}: got {problems}")
+
+
+def test_a_real_pack_in_decks_is_not_the_development_pack(tmp_path: Path) -> None:
+    """A pack with its own id and provenance, or a deck.json that is not an object, passes."""
+    archive = make_archive(tmp_path)
+    add_manifest(
+        watch_of(archive),
+        "waite-smith-1909",
+        {"id": "waite-smith-1909", "provenance": {"work": "The Rider-Waite-Smith deck", "rights": "Public domain"}},
+    )
+    add_pack(watch_of(archive), "Decks", "not-an-object")
+    (watch_of(archive) / "Decks" / "not-an-object" / "deck.json").write_text("[]", encoding="utf-8")
+    add_pack(watch_of(archive), "Decks", "not-json")
+    (watch_of(archive) / "Decks" / "not-json" / "deck.json").write_text("{", encoding="utf-8")
+    problems = failures(archive)
+    expect(problems == [], f"got {problems}")
+
+
+def test_an_armed_guard_does_not_count_the_development_pack_as_a_real_deck(tmp_path: Path) -> None:
+    """With only the development pack in Decks/, an armed guard reports both problems."""
+    archive = make_archive(tmp_path)
+    add_manifest(watch_of(archive), "development", development_manifest())
+    problems = archive_guard.inspect(archive, bundle_id=BUNDLE_ID, require_real_deck=True).failures
+    expect(problems == [DEVELOPMENT_IN_DECKS.format(packs="['development']"), NO_REAL_DECK], f"got {problems}")
+
+
+def test_an_unreadable_development_manifest_fails_the_guard(tmp_path: Path) -> None:
+    """Without the development pack to compare against, the guard cannot judge Decks/, so it fails."""
+    archive = make_archive(tmp_path)
+    missing = tmp_path / "no-such-deck.json"
+    problems = archive_guard.inspect(archive, bundle_id=BUNDLE_ID, development_manifest=missing).failures
+    expect(len(problems) == 1, f"got {problems}")
+    expect(problems[0].startswith(f"archive-guard: cannot read the development pack {missing}"), f"got {problems}")
+
+
 def test_an_armed_guard_fails_an_archive_with_no_real_deck(tmp_path: Path) -> None:
     """Once armed (#25), a Release with zero real decks fails, as the owner ruled."""
     archive = make_archive(tmp_path)
@@ -636,6 +717,7 @@ def test_archive_mode_proves_the_guard_on_the_real_archive(tmp_path: Path) -> No
     expect(MISSING_CONTAINER in result.stdout, f"stdout: {result.stdout!r}")
     expect(DEVELOPMENT_PACK in result.stdout, f"stdout: {result.stdout!r}")
     expect(NO_REAL_DECK in result.stdout, f"stdout: {result.stdout!r}")
+    expect(DEVELOPMENT_IN_DECKS.format(packs="['development']") in result.stdout, f"stdout: {result.stdout!r}")
 
 
 def test_archive_mode_fails_when_xcodebuild_fails(tmp_path: Path) -> None:

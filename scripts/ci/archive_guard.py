@@ -20,8 +20,12 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
 * The watch app is at most 60 MB.
 * The watch app holds no placeholder content (docs/adr/0016): no
   ``DevelopmentDecks/``, the development pack only Debug builds bundle, and no
-  ``deck.json`` anywhere but ``Decks/<pack>/``, where the real packs go. Once
-  armed, it must also hold at least one real pack in ``Decks/``. The owner
+  ``deck.json`` anywhere but ``Decks/<pack>/``, where the real packs go. Nor
+  is the development pack let in by moving it: a pack in ``Decks/`` whose id
+  is ``development``, or whose provenance shares any field with the
+  development pack's, fails, so the check does not rest on location alone.
+  Once armed, it must also hold at least one real pack in ``Decks/``, and the
+  development pack does not count as one. The owner
   ruled that a Release with zero real decks fails; until #25 adds the first
   real pack there is none to require, so the check is armed by
   ``REAL_DECK_REQUIRED`` (or ``--require-real-deck``), and a tripwire refuses
@@ -44,6 +48,7 @@ Usage: scripts/ci/archive_guard.py ARCHIVE [--bundle-id ID] [--budget BYTES] [--
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import plistlib
 import re
@@ -60,6 +65,10 @@ REPO_DECKS = ROOT / REAL_DECKS
 # The placeholder pack only Debug builds bundle (docs/adr/0016).
 DEVELOPMENT_DECKS = "DevelopmentDecks"
 MANIFEST = "deck.json"
+# The development pack's identifier, and its manifest in the repository, whose
+# provenance marks a copy of it however it is renamed.
+DEVELOPMENT_ID = "development"
+DEVELOPMENT_MANIFEST = ROOT / DEVELOPMENT_DECKS / DEVELOPMENT_ID / MANIFEST
 # Whether a Release must hold at least one real deck. #25, which adds the first
 # real pack, sets it to True; arming_problem() fails the guard if Decks/ holds
 # a pack while it is still False (docs/adr/0016).
@@ -225,23 +234,77 @@ def packs_in(decks: Path) -> list[str]:
     return sorted(manifest.parent.name for manifest in decks.glob(f"*/{MANIFEST}"))
 
 
-def check_decks(watch: Path, *, require_real_deck: bool) -> list[str]:
-    """The watch app holds no placeholder pack, and, once armed, at least one real pack."""
+def read_manifest(path: Path) -> dict[str, Any] | None:
+    """A deck.json as a dictionary, or None when it is not a JSON object.
+
+    The deck tool validates a manifest's contents; here a manifest is only read
+    for what identifies the development pack, so one that does not parse is
+    simply not that pack.
+    """
+    try:
+        values = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return values if isinstance(values, dict) else None
+
+
+def development_provenance(manifest: Path = DEVELOPMENT_MANIFEST) -> dict[str, Any]:
+    """The development pack's provenance, from its manifest in the repository.
+
+    Raises:
+        GuardError: the manifest is unreadable or has no provenance, so a copy
+            of the pack could not be recognised.
+    """
+    values = read_manifest(manifest)
+    provenance = values.get("provenance") if values is not None else None
+    if not isinstance(provenance, dict) or not provenance:
+        message = f"archive-guard: cannot read the development pack {manifest}'s provenance (docs/adr/0016)"
+        raise GuardError(message)
+    return provenance
+
+
+def is_development_pack(manifest: dict[str, Any] | None, provenance: dict[str, Any]) -> bool:
+    """Whether a manifest is the development pack's: its id, or any field of its provenance."""
+    if manifest is None:
+        return False
+    if manifest.get("id") == DEVELOPMENT_ID:
+        return True
+    theirs = manifest.get("provenance")
+    return isinstance(theirs, dict) and any(theirs.get(key) == value for key, value in provenance.items())
+
+
+def check_decks(watch: Path, *, require_real_deck: bool, development: dict[str, Any]) -> list[str]:
+    """The watch app holds no placeholder pack, and, once armed, at least one real pack.
+
+    ``development`` is the development pack's provenance. A pack in Decks/ is
+    judged by its manifest as well as its location: the development pack moved
+    there is still placeholder content (#100).
+    """
     failures: list[str] = []
     if (watch / DEVELOPMENT_DECKS).exists():
         failures.append(
             f"archive-guard: the watch app holds {DEVELOPMENT_DECKS}/, the placeholder pack only Debug builds "
             "may bundle (docs/adr/0016)",
         )
-    real = {f"{REAL_DECKS}/{name}/{MANIFEST}" for name in packs_in(watch / REAL_DECKS)}
+    packs = packs_in(watch / REAL_DECKS)
+    in_decks = {f"{REAL_DECKS}/{name}/{MANIFEST}" for name in packs}
     stray = sorted(
         manifest.parent.relative_to(watch).as_posix()
         for manifest in watch.rglob(MANIFEST)
-        if manifest.relative_to(watch).as_posix() not in real
+        if manifest.relative_to(watch).as_posix() not in in_decks
         and manifest.relative_to(watch).parts[0] != DEVELOPMENT_DECKS
     )
     if stray:
         failures.append(f"archive-guard: the watch app holds a deck pack outside {REAL_DECKS}/: {stray}")
+    placeholders = [
+        name for name in packs if is_development_pack(read_manifest(watch / REAL_DECKS / name / MANIFEST), development)
+    ]
+    if placeholders:
+        failures.append(
+            f"archive-guard: {REAL_DECKS}/ holds the development pack ({placeholders}); it is placeholder content, "
+            "never a real deck (docs/adr/0016)",
+        )
+    real = [name for name in packs if name not in placeholders]
     if require_real_deck and not real:
         failures.append(
             f"archive-guard: the watch app holds no real deck pack in {REAL_DECKS}/; a Release needs at least "
@@ -283,8 +346,13 @@ def inspect(
     bundle_id: str,
     budget: int = BUDGET_BYTES,
     require_real_deck: bool = REAL_DECK_REQUIRED,
+    development_manifest: Path = DEVELOPMENT_MANIFEST,
 ) -> Report:
-    """Run every check on ``archive``; return the failures and the watch app's size."""
+    """Run every check on ``archive``; return the failures and the watch app's size.
+
+    ``development_manifest`` is the development pack's deck.json, which a copy
+    of that pack in Decks/ is recognised by.
+    """
     report = Report()
     try:
         container = find_container(archive)
@@ -293,7 +361,11 @@ def inspect(
         report.failures += check_container(container, bundle_id)
         watch = find_watch_app(container)
         report.failures += check_watch_app(watch, bundle_id)
-        report.failures += check_decks(watch, require_real_deck=require_real_deck)
+        report.failures += check_decks(
+            watch,
+            require_real_deck=require_real_deck,
+            development=development_provenance(development_manifest),
+        )
     except GuardError as error:
         report.failures.append(str(error))
         return report

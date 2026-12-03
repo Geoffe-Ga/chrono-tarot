@@ -20,7 +20,7 @@
 # Once the archive passes, the guard proves it is not vacuous on that same
 # archive: a copy with the watch app taken out of ChronoTarot.app/Watch/, a
 # copy with the container taken out, a copy with the development pack added
-# to the watch app, and, with the real-deck check armed, a copy without
+# to the watch app, a copy with it copied into Decks/, and, with the real-deck check armed, a copy without
 # Decks/, must each fail with their own message (docs/adr/0016).
 #
 # The archive and its log stay in .build/archive. ARCHIVE_GUARD_OUT moves them
@@ -150,6 +150,10 @@ expect_deck_failure() {
     "armed, with Decks/ taken out")
       rm -rf "${watch:?}/Decks"
       ;;
+    "with the development pack copied into Decks/")
+      mkdir -p "${watch}/Decks/development"
+      cp "${ROOT}/DevelopmentDecks/development/deck.json" "${watch}/Decks/development/deck.json"
+      ;;
     *) die "unknown change: ${change}" ;;
   esac
   if output="$(python3 "${INSPECT}" "${copy}" "$@" 2>&1)"; then
@@ -162,9 +166,12 @@ expect_deck_failure() {
 
 expect_deck_failure "with the development pack added" \
   "archive-guard: the watch app holds DevelopmentDecks/, the placeholder pack only Debug builds may bundle (docs/adr/0016)"
+# Location alone does not make a pack real (#100).
+expect_deck_failure "with the development pack copied into Decks/" \
+  "archive-guard: Decks/ holds the development pack (['development']); it is placeholder content, never a real deck (docs/adr/0016)"
 # The real-deck check is armed by #25 (REAL_DECK_REQUIRED); armed by hand
 # here, it must already fail an archive without real decks.
 expect_deck_failure "armed, with Decks/ taken out" \
   "archive-guard: the watch app holds no real deck pack in Decks/; a Release needs at least one (docs/adr/0016)" \
   --require-real-deck
-echo "archive-guard: the archive passes, and fails without the watch app or the container, with the development pack, or, armed, without a real deck."
+echo "archive-guard: the archive passes, and fails without the watch app or the container, with the development pack in DevelopmentDecks/ or Decks/, or, armed, without a real deck."
