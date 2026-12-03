@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Geoffe-Ga/chrono-tarot/blob/main/schemas/deck.schema.json",
+  "title": "ChronoTarot deck manifest (deck.json), schema version 1",
+  "description": "The structure of a deck pack's manifest (docs/SPEC.md 8.3, TOOL-3). The content rules of docs/SPEC.md 8.5, such as non-empty text and theme contrast, are checked by the validator, not here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "structure",
+    "access",
+    "aspectRatio",
+    "theme",
+    "groups",
+    "previewCards",
+    "provenance"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string" },
+    "name": { "type": "string" },
+    "structure": { "enum": ["tarot78"] },
+    "access": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": { "kind": { "const": "free" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "productID"],
+          "properties": {
+            "kind": { "const": "premium" },
+            "productID": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "aspectRatio": {
+      "description": "Width and height of the card art, as two positive integers.",
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 1 },
+        { "type": "integer", "minimum": 1 }
+      ],
+      "items": false,
+      "minItems": 2
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accent", "gradient"],
+      "properties": {
+        "accent": { "$ref": "#/$defs/color" },
+        "gradient": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/color" },
+          "minItems": 1
+        }
+      }
+    },
+    "groups": {
+      "description": "The deck's name for each of the five groups.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["major", "wands", "cups", "swords", "pentacles"],
+      "properties": {
+        "major": { "type": "string" },
+        "wands": { "type": "string" },
+        "cups": { "type": "string" },
+        "swords": { "type": "string" },
+        "pentacles": { "type": "string" }
+      }
+    },
+    "previewCards": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/position" }
+    },
+    "provenance": {
+      "description": "Where the art came from and why it may be sold (DATA-6, ADR-0007).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["work", "source", "rights"],
+      "properties": {
+        "work": { "type": "string" },
+        "source": { "type": "string" },
+        "rights": { "type": "string" }
+      }
+    },
+    "cards": {
+      "description": "Per-card overrides of the base text, keyed by position. A card with no entry inherits everything (docs/SPEC.md 8.2).",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/position" },
+      "additionalProperties": { "$ref": "#/$defs/cardOverride" }
+    }
+  },
+  "$defs": {
+    "position": {
+      "description": "A position identifier (docs/SPEC.md 8.1).",
+      "type": "string",
+      "pattern": "^(major\\.(0[0-9]|1[0-9]|2[01])|(wands|cups|swords|pentacles)\\.(0[1-9]|1[0-4]))$"
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "keywords": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "cardOverride": {
+      "description": "Fields a deck replaces for one card. An absent field is inherited. A null title or numeral means the deck prints none on that card.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": ["string", "null"] },
+        "numeral": { "type": ["string", "null"] },
+        "order": { "type": "integer", "minimum": 0 },
+        "upright": { "type": "string" },
+        "reversed": { "type": "string" },
+        "uprightKeywords": { "$ref": "#/$defs/keywords" },
+        "reversedKeywords": { "$ref": "#/$defs/keywords" },
+        "summary": { "type": "string" }
+      }
+    }
+  }
+}

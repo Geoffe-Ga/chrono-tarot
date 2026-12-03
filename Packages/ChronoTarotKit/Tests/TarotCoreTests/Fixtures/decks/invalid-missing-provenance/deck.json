@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "fixture-deck",
+  "name": "Fixture Deck",
+  "structure": "tarot78",
+  "access": {
+    "kind": "free"
+  },
+  "aspectRatio": [
+    11,
+    19
+  ],
+  "theme": {
+    "accent": "#C9A227",
+    "gradient": [
+      "#1B1030",
+      "#2A1B5E",
+      "#3B2A7A"
+    ]
+  },
+  "groups": {
+    "major": "Arcanes majeurs",
+    "wands": "Bâtons",
+    "cups": "Coupes",
+    "swords": "Épées",
+    "pentacles": "Deniers"
+  },
+  "previewCards": [
+    "major.00",
+    "major.01",
+    "major.17",
+    "cups.01"
+  ],
+  "cards": {}
+}
