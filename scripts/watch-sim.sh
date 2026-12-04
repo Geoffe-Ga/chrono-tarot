@@ -33,6 +33,10 @@
 # run through package-tests instead
 # (docs/adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md).
 #
+# test, test-without-building and package-tests each write the run's result
+# bundle to <derived data>/Logs/Test/watchos<os>-<step>.xcresult, and fail
+# after a passing run if any test target the run covers ran no test (#102).
+#
 # package-tests builds the package's own ChronoTarotKit scheme, from
 # Packages/ChronoTarotKit, for any watchOS simulator, into
 # WATCH_SIM_PACKAGE_DERIVED_DATA (default .build/PackageDerivedData). It fails
@@ -199,22 +203,32 @@ print(next((t["identifier"] for t in json.load(sys.stdin)["devicetypes"] if t["n
 # Makes sure the ChronoTarot simulator exists on that runtime, creating it if
 # needed, and sets DEVICE_ID to its unique id and DESTINATION to its xcodebuild
 # destination. A simulator of the same name on another runtime is left alone
-# and never used.
+# and never used. One on this runtime whose id cannot be told apart stops the
+# script: creating another would add a same-named simulator on every run (#102).
 DEVICE_ID=""
 DESTINATION=""
 ensure_device() {
-  local found identifier type
+  local found identifier type listed
   found="$(runtime)"
   identifier="${found%% *}"
   # The id is the one field of a simctl device whose whole value is a UUID.
-  DEVICE_ID="$(xcrun simctl list -j devices available | python3 -c '
+  # Prints "id <uuid>", "none" when there is no such simulator, or "fields <n>"
+  # when there is but n fields other than one hold a UUID.
+  listed="$(xcrun simctl list -j devices available | python3 -c '
 import json, re, sys
 name, runtime = sys.argv[1], sys.argv[2]
 uuid = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
 devices = [d for d in json.load(sys.stdin)["devices"].get(runtime, []) if d["name"] == name]
 ids = [value for d in devices[:1] for value in d.values() if isinstance(value, str) and uuid.fullmatch(value)]
-print(ids[0] if len(ids) == 1 else "")
+print("none" if not devices else f"id {ids[0]}" if len(ids) == 1 else f"fields {len(ids)}")
 ' "${DEVICE_NAME}" "${identifier}")"
+  case "${listed}" in
+    "id "*) DEVICE_ID="${listed#id }" ;;
+    none) DEVICE_ID="" ;;
+    *)
+      die "simctl lists a simulator ${DEVICE_NAME} on ${identifier}, but with ${listed#fields } UUID-valued fields, not one, so its id is unclear; creating another would leave two of that name. Look at 'xcrun simctl list -j devices available', and delete the simulator ('xcrun simctl delete <id>') if it is stale"
+      ;;
+  esac
   if [[ -z ${DEVICE_ID} ]]; then
     type="$(device_type)"
     DEVICE_ID="$(xcrun simctl create "${DEVICE_NAME}" "${type}" "${identifier}")"
@@ -275,15 +289,19 @@ step_launch() {
 }
 
 step_test() {
+  local results
   ensure_device
   require_resources
   boot_device
+  results="$(result_bundle "${DERIVED_DATA}" test)"
   echo "Testing on ${DESTINATION}"
   xcodebuild test \
     -project "${PROJECT}" \
     -scheme "${SCHEME}" \
     -destination "${DESTINATION}" \
-    -derivedDataPath "${DERIVED_DATA}"
+    -derivedDataPath "${DERIVED_DATA}" \
+    -resultBundlePath "${results}"
+  check_test_targets "${results}" all
 }
 
 # Builds the app, its UI-test runner and the .xctestrun file that describes
@@ -302,36 +320,77 @@ step_build_for_testing() {
   echo "Built the test products: ${xctestrun#"${ROOT}/"}"
 }
 
-# Fails unless the .xctestrun file names the test targets <which> asks for:
-# "all" (the UI tests and every ChronoTarotKit test target), "ui" (the UI
-# tests) or "package" (every ChronoTarotKit test target). It reads both of the
-# file's formats: 1 keeps one entry per target at the top level, 2 lists them
-# under TestConfigurations.
+# Checks the test targets <which> asks for: "all" (the UI tests and every
+# ChronoTarotKit test target), "ui" (the UI tests) or "package" (every
+# ChronoTarotKit test target).
+#
+# Given an .xctestrun file, before a run, it fails unless the file names each
+# of them. It reads both of the file's formats: 1 keeps one entry per target at
+# the top level, 2 lists them under TestConfigurations.
+#
+# Given the .xcresult bundle of a run that passed, it fails unless each of them
+# ran at least one test. A target is listed whether or not it has tests, so a
+# target whose tests were all removed or disabled passes the first check with
+# none run (#102). xcresulttool's test tree counts XCTest and Swift Testing
+# tests alike; a skipped test did not run, and a target missing from the tree
+# ran none.
 check_test_targets() {
-  local report what
+  local report what tree=""
+  if [[ $1 == *.xcresult ]]; then
+    tree="$(xcrun xcresulttool get test-results tests --path "$1")"
+  fi
   report="$(python3 -c '
-import plistlib, sys
+import json, plistlib, sys
 from pathlib import Path
-with open(sys.argv[1], "rb") as handle:
+source, which, ui = sys.argv[1], sys.argv[3], sys.argv[4]
+package = sorted(p.name for p in Path(sys.argv[2]).iterdir() if p.is_dir())
+wanted = {"all": [ui, *package], "ui": [ui], "package": package}[which]
+if source.endswith(".xcresult"):
+    def ran(node):
+        here = node.get("nodeType") == "Test Case" and node.get("result") != "Skipped"
+        return int(here) + sum(ran(child) for child in node.get("children", []))
+    counts = {}
+    for plan in json.load(sys.stdin)["testNodes"]:
+        for bundle in plan.get("children", []):
+            counts[bundle.get("name")] = counts.get(bundle.get("name"), 0) + ran(bundle)
+    idle = [name for name in wanted if counts.get(name, 0) == 0]
+    total = sum(counts.get(name, 0) for name in wanted)
+    targets = f"{len(wanted)} test target" + ("s" if len(wanted) != 1 else "")
+    tests = f"{total} test" + ("s" if total != 1 else "")
+    print("idle " + ", ".join(idle) if idle else f"ran {targets}, {tests}")
+    sys.exit(0)
+with open(source, "rb") as handle:
     run = plistlib.load(handle)
 if "TestConfigurations" in run:
     named = {t.get("BlueprintName") for c in run["TestConfigurations"] for t in c.get("TestTargets", [])}
 else:
     named = {v.get("BlueprintName") for k, v in run.items() if k != "__xctestrun_metadata__" and isinstance(v, dict)}
-which, ui = sys.argv[3], sys.argv[4]
-package = sorted(p.name for p in Path(sys.argv[2]).iterdir() if p.is_dir())
-wanted = {"all": [ui, *package], "ui": [ui], "package": package}[which]
 missing = [name for name in wanted if name not in named]
 print("missing " + ", ".join(missing) if missing else f"ok {len(wanted)}")
-' "$1" "${PACKAGE_TESTS}" "$2" "${UI_TESTS}")"
+' "$1" "${PACKAGE_TESTS}" "$2" "${UI_TESTS}" <<<"${tree}")"
   case "$2" in
     all) what="the UI tests and every ChronoTarotKit test target" ;;
     ui) what="the UI tests" ;;
     *) what="every ChronoTarotKit test target" ;;
   esac
-  [[ ${report} == ok* ]] ||
-    die "the test products leave out ${report#missing }; they must run ${what} (App/project.yml, Packages/ChronoTarotKit)"
-  echo "The test products run ${report#ok } test targets: ${what}"
+  case "${report}" in
+    ok*) echo "The test products run ${report#ok } test targets: ${what}" ;;
+    ran*) echo "Every test target ran at least one test: ${report#ran }" ;;
+    idle*)
+      die "${report#idle } ran no tests (${1#"${ROOT}/"}); each must run at least one, so ${what} are tested, not only listed"
+      ;;
+    *) die "the test products leave out ${report#missing }; they must run ${what} (App/project.yml, Packages/ChronoTarotKit)" ;;
+  esac
+}
+
+# A fresh path for a test run's result bundle, under <derived data>/Logs/Test
+# where CI uploads it from. xcodebuild refuses a -resultBundlePath that
+# exists, so a bundle an earlier run left there is removed first.
+result_bundle() {
+  local bundle="$1/Logs/Test/watchos${WATCH_OS}-$2.xcresult"
+  rm -rf "${bundle}"
+  mkdir -p "$(dirname "${bundle}")"
+  echo "${bundle}"
 }
 
 # The one .xctestrun file in a build-products directory.
@@ -350,18 +409,21 @@ test_run_file() {
 # which cannot load the package's Swift Testing bundles (ADR-0017); the package
 # tests run through package-tests.
 step_test_without_building() {
-  local xctestrun
+  local xctestrun results
   xctestrun="$(test_run_file "${PRODUCTS}")"
   check_test_targets "${xctestrun}" ui
   ensure_device
   require_resources
   boot_device
+  results="$(result_bundle "${DERIVED_DATA}" test-without-building)"
   echo "Testing ${UI_TESTS} in ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
   xcodebuild test-without-building \
     -xctestrun "${xctestrun}" \
     -only-testing:"${UI_TESTS}" \
     -destination "${DESTINATION}" \
-    -derivedDataPath "${DERIVED_DATA}"
+    -derivedDataPath "${DERIVED_DATA}" \
+    -resultBundlePath "${results}"
+  check_test_targets "${results}" ui
 }
 
 # Fails unless the selected Xcode's major version is the --os version: the
@@ -390,15 +452,18 @@ step_package_tests() {
       -derivedDataPath "${PACKAGE_DERIVED_DATA}" \
       -quiet
   )
-  local xctestrun
+  local xctestrun results
   xctestrun="$(test_run_file "${PACKAGE_PRODUCTS}")"
   check_test_targets "${xctestrun}" package
   boot_device
+  results="$(result_bundle "${PACKAGE_DERIVED_DATA}" package-tests)"
   echo "Testing ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
   xcodebuild test-without-building \
     -xctestrun "${xctestrun}" \
     -destination "${DESTINATION}" \
-    -derivedDataPath "${PACKAGE_DERIVED_DATA}"
+    -derivedDataPath "${PACKAGE_DERIVED_DATA}" \
+    -resultBundlePath "${results}"
+  check_test_targets "${results}" package
 }
 
 step_clean() {

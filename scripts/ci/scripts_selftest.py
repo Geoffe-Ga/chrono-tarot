@@ -127,13 +127,22 @@ def xctestrun(targets: list[str], *, configurations: bool = False) -> bytes:
 # devices do. `create` prints the new device's id. `bootstatus <device> -b`
 # boots a device given by id, or by name as simctl allows (the first of that
 # name, whatever its runtime); it fails with the case's "bootstatus_status", or
-# never returns when the case sets "bootstatus_hangs".
+# never returns when the case sets "bootstatus_hangs". `xcresulttool get
+# test-results tests --path <bundle>` prints the test tree the fake xcodebuild
+# wrote into that result bundle.
 FAKE_XCRUN = r"""#!/usr/bin/env python3
 import json, os, sys, threading
 path = os.environ["FAKE_STATE"]
 with open(path, encoding="utf-8") as handle:
     state = json.load(handle)
 args = sys.argv[1:]
+if args[:5] == ["xcresulttool", "get", "test-results", "tests", "--path"] and len(args) == 6:
+    tree = os.path.join(args[5], "tests.json")
+    if not os.path.isfile(tree):
+        sys.exit(f"Error: {args[5]} is not a result bundle")
+    with open(tree, encoding="utf-8") as handle:
+        print(handle.read())
+    sys.exit(0)
 if args[:1] != ["simctl"]:
     sys.exit(f"fake xcrun: unexpected {args}")
 args = args[1:]
@@ -191,7 +200,10 @@ else:
 # targets, or the case's "xctestrun_targets". Without -project it builds the
 # package's own scheme from the current directory, as Xcode does: every
 # directory under Tests, in format 2, or the case's "package_xctestrun_targets".
-# `-version` prints the case's "xcode_version" (default Xcode 27.2).
+# `-version` prints the case's "xcode_version" (default Xcode 27.2). A test run
+# given -resultBundlePath writes the test tree xcresulttool reads from it: one
+# test per target run, or the case's "executed_tests" and "skipped_tests"
+# counts by target. Like Xcode, it refuses a result bundle path that exists.
 FAKE_XCODEBUILD = r"""#!/usr/bin/env python3
 import json, os, plistlib, re, sys
 from pathlib import Path
@@ -240,6 +252,23 @@ if args[:1] in (["test"], ["test-without-building"]):
         print(f'✘ Test "a deliberately broken test" recorded an issue in {failing}: Expectation failed')
         print("** TEST FAILED **")
         status = status or 65
+    bundle = option("-resultBundlePath")
+    if bundle is not None:
+        if Path(bundle).exists():
+            sys.exit(f"xcodebuild: error: Existing file at -resultBundlePath \"{bundle}\"")
+        def case(name, result):
+            return {"name": name, "nodeType": "Test Case", "result": result}
+        def target(name):
+            ran_here = state.get("executed_tests", {}).get(name, 1)
+            skipped = state.get("skipped_tests", {}).get(name, 0)
+            cases = [case(f"test{i}()", "Passed") for i in range(ran_here)]
+            cases += [case(f"disabled{i}()", "Skipped") for i in range(skipped)]
+            kind = "UI test bundle" if name.endswith("UITests") else "Unit test bundle"
+            suites = [{"name": f"{name}Suite", "nodeType": "Test Suite", "children": cases}] if cases else []
+            return {"name": name, "nodeType": kind, "children": suites}
+        plan = {"name": "Test Plan", "nodeType": "Test Plan", "children": [target(name) for name in ran]}
+        Path(bundle).mkdir(parents=True)
+        (Path(bundle) / "tests.json").write_text(json.dumps({"devices": [], "testNodes": [plan]}), encoding="utf-8")
 with open(path, "w", encoding="utf-8") as handle:
     json.dump(state, handle)
 if args == ["-version"]:
@@ -761,6 +790,33 @@ CASES = [
             }
         },
     ),
+    # A simulator whose id cannot be told apart, because simctl lists a second
+    # UUID-valued field or none, must stop the script. Treating it as missing
+    # would create another simulator of the same name on every run (#102).
+    Case(
+        "a same-named simulator with two UUID-valued fields stops the script instead of creating a duplicate",
+        ["scripts/test-watch.sh", "26"],
+        all_of(
+            expect(status="nonzero", contains=("ChronoTarot Watch 26", "2 UUID-valued fields"), tests=0),
+            created_nothing,
+        ),
+        runtimes=[WATCH_26],
+        extra_state={
+            "devices": {
+                WATCH_26["identifier"]: [{**simulator("ChronoTarot Watch 26", PINNED_26_ID), "pairedId": STALE_26_ID}]
+            }
+        },
+    ),
+    Case(
+        "a same-named simulator with no UUID-valued field stops the script instead of creating a duplicate",
+        ["scripts/watch-sim.sh", "--os", "26", "device"],
+        all_of(
+            expect(status="nonzero", contains=("ChronoTarot Watch 26", "0 UUID-valued fields"), tests=0),
+            created_nothing,
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"devices": {WATCH_26["identifier"]: [simulator("ChronoTarot Watch 26", "not-a-uuid")]}},
+    ),
     Case(
         "with only a same-named simulator on another runtime, one is created on the pinned runtime and used",
         ["scripts/test-watch.sh", "26", "--without-building"],
@@ -890,8 +946,51 @@ CASES = [
     Case(
         "the watchOS 27 leg runs the UI tests and every package test target",
         ["scripts/test-watch.sh", "27"],
-        all_of(expect(status="zero", tests=1), ran_targets(SCHEME_TARGETS)),
+        all_of(
+            expect(
+                status="zero",
+                contains=(
+                    (
+                        f"Every test target ran at least one test: {len(SCHEME_TARGETS)} test targets, "
+                        f"{len(SCHEME_TARGETS)} tests"
+                    ),
+                ),
+                tests=1,
+            ),
+            ran_targets(SCHEME_TARGETS),
+        ),
         runtimes=[WATCH_27_2],
+    ),
+    # Listed is not executed: a target whose tests were all removed or disabled
+    # is still named in the .xctestrun file and passes with none run (#102).
+    Case(
+        "a package test target that runs no tests fails the watchOS 27 leg",
+        ["scripts/test-watch.sh", "27"],
+        expect(status="nonzero", contains=("TarotCoreTests ran no tests",), tests=1),
+        runtimes=[WATCH_27_2],
+        extra_state={"executed_tests": {"TarotCoreTests": 0}},
+    ),
+    Case(
+        "a package test target whose every test is disabled fails the watchOS 26 package tests",
+        ["scripts/test-watch.sh", "26", "--package-tests"],
+        expect(status="nonzero", contains=("DeckLibraryTests ran no tests",), tests=1),
+        runtimes=[WATCH_26],
+        extra_state={**XCODE_26, "executed_tests": {"DeckLibraryTests": 0}, "skipped_tests": {"DeckLibraryTests": 3}},
+    ),
+    Case(
+        "a UI test target that runs no tests fails the watchOS 26 split",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        expect(status="nonzero", contains=("ChronoTarotUITests ran no tests",), tests=1),
+        runtimes=[WATCH_26],
+        extra_state={"executed_tests": {"ChronoTarotUITests": 0}},
+        xctestruns=[XCTESTRUN],
+    ),
+    Case(
+        "a second test run replaces the result bundle the first left, which xcodebuild would refuse to overwrite",
+        ["scripts/watch-sim.sh", "--os", "26", "test-without-building", "test-without-building"],
+        expect(status="zero", contains=("Every test target ran at least one test: 1 test target, 1 test",), tests=2),
+        runtimes=[WATCH_26],
+        xctestruns=[XCTESTRUN],
     ),
     Case(
         "build-for-testing puts the UI tests and every package test target in the .xctestrun file",
@@ -1057,8 +1156,17 @@ CASES = [
         "check-all's verdict on Linux names everything that needs macOS, after the NOT RUN line",
         ["scripts/ci/gate-verdict.sh", "linux", "26 27"],
         verdict_after_not_run(
-            not_run=("NOT RUN on Linux: the package tests, the strict build and the watch tests need macOS.",),
-            verdict=("All static checks passed.", "the package tests", "the watch tests on watchOS 26 and 27"),
+            not_run=(
+                "NOT RUN on Linux: the package tests, the strict build and the watch tests need macOS.",
+                # The verdict names the archive, so a NOT RUN line must too (#102).
+                'NOT RUN: the archive itself (scripts/archive-guard.sh). CI runs it in the "Archive guard" job.',
+            ),
+            verdict=(
+                "All static checks passed.",
+                "the package tests",
+                "the archive",
+                "the watch tests on watchOS 26 and 27",
+            ),
         ),
     ),
     Case(
