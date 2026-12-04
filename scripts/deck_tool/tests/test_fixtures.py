@@ -31,6 +31,19 @@ from deck_tool.tests.support import (
 # deck-validate and deck-budget each name the interpreter they run on.
 DECK_HOOKS = 2
 
+# A Garay capital letter, first assigned in Unicode 16.0, after the pinned
+# 15.1 (docs/linting.md, "The gap"), and the UTF-16 surrogate pair for it.
+GARAY_CAPITAL_A = 0x10D50
+HIGH = 0xD803
+LOW = 0xDD50
+BACKSLASH = chr(0x5C)
+
+# A JSON escape: a high-surrogate escape and the low-surrogate escape right
+# after it, as a pair, or any one escape on its own.
+SURROGATE_PAIR_OR_ESCAPE = re.compile(
+    r"\\u(?:([dD][89aAbB][0-9A-Fa-f]{2})\\u([dD][c-fC-F][0-9A-Fa-f]{2})|([0-9A-Fa-f]{4}))"
+)
+
 
 def pack_files(name: str) -> frozenset[str]:
     """A fixture pack's files, the way the Swift tests list them.
@@ -130,13 +143,39 @@ def test_python_reads_text_by_the_unicode_version_the_fixtures_assume() -> None:
 def test_every_fixture_scalar_is_assigned_in_the_pinned_unicode_version() -> None:
     """A fixture that used a newer character would test a case both languages may read differently."""
     for path in sorted(FIXTURES.rglob("*.json")):
-        text = path.read_text(encoding="utf-8")
-        escaped = (chr(int(code, 16)) for code in re.findall(r"\\u([0-9A-Fa-f]{4})", text))
-        unassigned = {f"U+{ord(scalar):04X}" for scalar in (*text, *escaped) if _unassigned(scalar)}
+        unassigned = _unassigned_scalars(path.read_text(encoding="utf-8"))
         expect(
             not unassigned,
             f"{path.relative_to(FIXTURES)}: {sorted(unassigned)} unassigned in Unicode {unicode_version()}",
         )
+
+
+def test_the_scan_catches_a_post_15_1_scalar_written_as_a_surrogate_pair_escape() -> None:
+    """Garay U+10D50, written as the escape pair JSON uses for it, is caught (#103).
+
+    Read one escape at a time, the pair is two surrogate halves (category Cs),
+    neither of them unassigned, so the scalar they encode would pass unnoticed.
+    """
+    fixture = json.dumps({"keywords": [chr(GARAY_CAPITAL_A)]})
+    pair = _escape(HIGH, LOW)
+    expect(pair.lower() in fixture, f"{fixture} does not write the scalar as a surrogate-pair escape")
+    for written in (fixture, fixture.replace(pair.lower(), pair)):
+        found = _unassigned_scalars(written)
+        expect(found == {"U+10D50"}, f"the scan found {sorted(found)} in {written}, expected ['U+10D50']")
+
+
+def test_the_scan_reads_a_surrogate_escape_that_is_not_half_of_a_pair_on_its_own() -> None:
+    """Only a high half directly followed by a low half is a pair; any other half stays a lone scalar."""
+    cases = [
+        (_escape(HIGH) + "x" + _escape(LOW), [HIGH, LOW]),
+        (_escape(0xE9, LOW), [0xE9, LOW]),
+        (_escape(LOW, HIGH), [LOW, HIGH]),
+        (_escape(HIGH, HIGH, LOW), [HIGH, GARAY_CAPITAL_A]),
+        (_escape(HIGH, LOW, LOW), [GARAY_CAPITAL_A, LOW]),
+    ]
+    for written, codes in cases:
+        found = [ord(scalar) for scalar in _escaped_scalars(written)]
+        expect(found == codes, f"{written} read as {[hex(c) for c in found]}, expected {[hex(c) for c in codes]}")
 
 
 def test_the_deck_hooks_run_on_the_interpreter_whose_unicode_is_pinned() -> None:
@@ -145,6 +184,33 @@ def test_the_deck_hooks_run_on_the_interpreter_whose_unicode_is_pinned() -> None
     hooked = re.findall(r"^ +language_version: (\S+)$", config, re.MULTILINE)
     running = f"python{sys.version_info.major}.{sys.version_info.minor}"
     expect(hooked == [running] * DECK_HOOKS, f"the deck hooks run on {hooked}, the tests on {running}")
+
+
+def _unassigned_scalars(text: str) -> set[str]:
+    """The scalars in a fixture's text, literal or escaped, that Python's Unicode version leaves unassigned."""
+    return {f"U+{ord(scalar):04X}" for scalar in (*text, *_escaped_scalars(text)) if _unassigned(scalar)}
+
+
+def _escaped_scalars(text: str) -> list[str]:
+    r"""The scalars the text's ``\uXXXX`` escapes stand for, read as JSON reads them.
+
+    A high-surrogate escape directly followed by a low-surrogate escape is one
+    astral scalar: JSON writes Garay U+10D50 as the escape of D803 and then
+    that of DD50. Read apart, the halves are two assigned Cs scalars and hide
+    it (#103). Any other escape, a lone half included, is the one scalar it names.
+    """
+    scalars: list[str] = []
+    for high, low, single in SURROGATE_PAIR_OR_ESCAPE.findall(text):
+        if high:
+            scalars.append(chr(0x10000 + ((int(high, 16) - 0xD800) << 10) + (int(low, 16) - 0xDC00)))
+        else:
+            scalars.append(chr(int(single, 16)))
+    return scalars
+
+
+def _escape(*codes: int) -> str:
+    """The JSON escapes for these UTF-16 code units, one after another, in upper-case hex."""
+    return "".join(f"{BACKSLASH}u{code:04X}" for code in codes)
 
 
 def _unassigned(scalar: str) -> bool:
