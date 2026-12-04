@@ -473,7 +473,7 @@ The seam that keeps the other door open: decks are read through a `DeckSource`. 
 - **RNG-6.** Nothing seeds, stores, or logs generator state. The time is never an input.
 - **RNG-7.** The engine takes the generator as a parameter. The lint rule `no_insecure_random` rejects any call that omits it.
 
-Tests use a deterministic generator and assert exact outcomes. One test feeds the engine every value of a small counting generator and checks that each card is chosen equally often, which proves the mapping is unbiased by construction. There are no statistical tests on real randomness: a test that can fail by chance is a flaky test.
+Tests use a deterministic generator and assert exact outcomes. The fairness test is a chi-square test over seeded draws: a fixed seed and a fixed number of draws (1,000 per card), with the statistic required to stay under the 99.9th percentile of the chi-square distribution with 77 degrees of freedom. The seed and the count are fixed, so the statistic is one number that cannot change from run to run, and the test cannot flake. It shows the engine spreads draws evenly over the 78 cards. It cannot detect modulo bias: with a 64-bit generator, `next() % 78` favours some cards by about 78 in 2^64, far below anything a sample can show. RNG-2 is therefore enforced by review and the `no_insecure_random` lint rule, not by this test. The lint rule rejects a random call that does not take the injected generator; it does not see `%`, so modulo arithmetic is caught in review. There are no statistical tests on real randomness: a test that can fail by chance is a flaky test.
 
 ## 12. Quality engineering
 
