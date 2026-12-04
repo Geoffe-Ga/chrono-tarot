@@ -23,17 +23,21 @@ fi
 readonly PLATFORM="$1"
 readonly LEGS="$2"
 
+# The archive guard's checks ran on fixture archives; the archive itself needs
+# the iOS platform, which a development Mac may not have, and Linux never has.
+# Each verdict names the archive, so each platform prints this line (#102).
+readonly ARCHIVE_NOT_RUN='NOT RUN: the archive itself (scripts/archive-guard.sh). CI runs it in the "Archive guard" job.'
+
 echo
 if [[ ${PLATFORM} == "linux" ]]; then
   echo "NOT RUN on Linux: the package tests, the strict build and the watch tests need macOS."
   echo 'CI runs them in the "Domain tests", "Build and test" and "Test (watchOS 26)" jobs; scripts/test-package.sh runs the domain tests here in Docker.'
+  echo "${ARCHIVE_NOT_RUN}"
   echo "All static checks passed. Not run here: the package tests, the strict build, the archive, and the watch tests on watchOS 26 and 27."
   exit 0
 fi
 
-# The archive guard's checks ran on fixture archives; the archive itself needs
-# the iOS platform, which a development Mac may not have.
-echo 'NOT RUN: the archive itself (scripts/archive-guard.sh). CI runs it in the "Archive guard" job.'
+echo "${ARCHIVE_NOT_RUN}"
 not_run=()
 for leg in 26 27; do
   if [[ " ${LEGS} " != *" ${leg} "* ]]; then
