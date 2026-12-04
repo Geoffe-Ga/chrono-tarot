@@ -73,7 +73,7 @@ scripts/test-watch.sh 26 --without-building         # run the UI test from those
 scripts/test-watch.sh 26 --package-tests            # build and run the package's tests on watchOS 26 with Xcode 26, as CI does
 scripts/test-package.sh                             # the package's tests, then the per-module coverage thresholds
 scripts/strict-build.sh                             # clean build: no warnings, strict flags, swiftlint analyze
-scripts/watch-sim.sh clean                          # delete what the build left in .build/
+scripts/watch-sim.sh clean                          # delete what the build left in .build/, and this checkout's simulators
 ```
 
 To build with `xcodebuild` directly, name the scheme and a simulator destination, for example:
@@ -83,7 +83,7 @@ xcodebuild build -project App/ChronoTarot.xcodeproj -scheme "ChronoTarot Watch A
   -destination "platform=watchOS Simulator,id=<device id>"
 ```
 
-`scripts/watch-sim.sh device` prints the destination of the "ChronoTarot Watch 26" simulator, by its device id. Address the simulator by id rather than by name: a Mac that had a "ChronoTarot Watch 26" on another runtime before the pin has two of that name, and simctl and xcodebuild can then pick different ones (#89). Before `xcodebuild test`, boot the simulator and wait for it to finish booting with `xcrun simctl bootstatus <device id> -b`, as `scripts/watch-sim.sh` does. If xcodebuild boots a new simulator itself, it can launch the test runner before the boot has finished, and the launch fails with "Unknown application display identifier" (#85).
+`scripts/watch-sim.sh device` prints the destination of the "ChronoTarot Watch 26" simulator, by its device id. In a linked git worktree the simulator is `ChronoTarot Watch 26 (<worktree directory>)`, and `WATCH_SIM_DEVICE_NAME` names it outright, so gates in different worktrees can run at once without sharing a simulator; see [Running gates in parallel](docs/linting.md#running-gates-in-parallel). Address the simulator by id rather than by name: a Mac that had a "ChronoTarot Watch 26" on another runtime before the pin has two of that name, and simctl and xcodebuild can then pick different ones (#89). Before `xcodebuild test`, boot the simulator and wait for it to finish booting with `xcrun simctl bootstatus <device id> -b`, as `scripts/watch-sim.sh` does. If xcodebuild boots a new simulator itself, it can launch the test runner before the boot has finished, and the launch fails with "Unknown application display identifier" (#85).
 
 To change a compiler setting, edit `App/Config/Compiler.xcconfig` and the `strict` settings in `Package.swift` together; the project file holds none (`scripts/xcodeproj/check.py` fails if it does). To change a target, another build setting or the scheme, edit `App/project.yml` and run `scripts/generate-project.sh`, which regenerates the project with a pinned XcodeGen ([ADR-0010](docs/adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md)). Commit both files. `scripts/check-all.sh` regenerates the project and fails if the committed one differs. Adding or removing a source file needs no regeneration: the app's folders are synchronized folders.
 

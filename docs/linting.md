@@ -169,6 +169,18 @@ The watchOS 26 and 27 legs are separate jobs, so one leg's failure never hides t
 
 A Mac without Xcode 27 cannot run the watchOS 27 leg (Xcode 27 needs macOS Tahoe 26.6 or later). On such a Mac, run `CHECK_ALL_WATCH_OS=26 scripts/check-all.sh`, and leave the watchOS 27 leg to CI. The pre-push hook passes the variable through from your environment.
 
+### Running gates in parallel
+
+Gates may run at once from different checkouts of one Mac, each in its own git worktree, because each checkout tests on its own simulator. Two runs that shared one simulator killed each other's UI tests: one run's install, launch or teardown ended the other's test with "signal kill" (#110). `scripts/watch-sim.sh` names the simulator:
+
+- `WATCH_SIM_DEVICE_NAME`, when it is set: the exact name, used for both legs, each on its own runtime;
+- in a linked worktree (`git worktree add`, whose `.git` is a file): `ChronoTarot Watch <os> (<worktree directory>)`, for example `ChronoTarot Watch 26 (lane-a)`;
+- otherwise, in the main checkout and on CI: `ChronoTarot Watch <os>`, as before.
+
+So `git worktree add ../lane-a` and `cd ../lane-a && scripts/bootstrap.sh && CHECK_ALL_WATCH_OS=26 scripts/check-all.sh` runs a gate that never touches the main checkout's simulator, nor another worktree's. Two runs in the same checkout still share its simulator and its build products under `.build/`; run one gate per checkout at a time, or give the second run its own `WATCH_SIM_DEVICE_NAME` and `WATCH_SIM_DERIVED_DATA`. Each run holds several gigabytes of memory, so check available memory before starting another.
+
+Before removing a worktree, run `scripts/watch-sim.sh clean` in it. It deletes the build products and this checkout's simulators, the watchOS 26 and the watchOS 27 one, on any runtime, shutting a booted one down first; it leaves every other simulator alone. For a worktree already removed, find its simulators with `xcrun simctl list devices | grep "ChronoTarot Watch"` and delete each with `xcrun simctl delete <device id>`.
+
 The simulator steps make the pre-push hook slower and heavier: on a Mac a push now builds the app and boots a simulator for each leg, minutes rather than seconds, and several gigabytes of memory while it runs. `scripts/watch-sim.sh` checks free disk and available memory before it builds and stops with a message when either is short.
 
 ## Changing a rule
