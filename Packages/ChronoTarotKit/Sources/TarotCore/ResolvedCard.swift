@@ -26,6 +26,15 @@ public struct ResolvedCard: Hashable, Sendable {
 
   /// The one-line summary for small surfaces.
   public let summary: String
+
+  /// The name the card goes by: its title, or, for a card the deck prints
+  /// untitled, its numeral, or failing that its position.
+  public var name: String {
+    switch title {
+    case let .titled(title): title
+    case .untitled: numeral ?? position.rawValue
+    }
+  }
 }
 
 extension ResolvedCard {
