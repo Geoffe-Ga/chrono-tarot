@@ -54,8 +54,10 @@ public final class DrawModel {
     deckStatus != .failed
   }
 
-  /// Loads the deck, if it has not loaded or failed, so its name or its
-  /// failure shows before the first draw. The view calls it when it appears.
+  /// Loads the deck, if it has not loaded, so its name or its failure shows
+  /// before the first draw. The view calls it each time it appears, so
+  /// entering Draw again tries a deck that failed once more, and a success
+  /// clears the failure. A tap never does: see `requestDraw()`.
   public func loadDeck() async {
     _ = await currentDeck()
   }
@@ -125,17 +127,15 @@ public final class DrawModel {
   private let now: () -> Date
   @ObservationIgnored private var deck: ResolvedDeck?
 
-  /// The deck, fetched the first time it is needed and kept.
+  /// The deck, fetched the first time it is needed and kept once it loads.
   ///
-  /// A fetch that failed is not repeated: neither a tap nor the view
-  /// reappearing reloads the deck behind the wearer's back. Trying again is
-  /// an explicit retry, which #31 adds.
+  /// A fetch that fails is not kept, so the next call tries again, as the
+  /// deck library does. A fetch that fails because this task was cancelled,
+  /// such as the view's task when Draw disappears mid-load, is not the deck
+  /// failing: the status stays as it was.
   private func currentDeck() async -> ResolvedDeck? {
     if let deck {
       return deck
-    }
-    guard deckStatus != .failed else {
-      return nil
     }
 
     do {
@@ -144,7 +144,9 @@ public final class DrawModel {
       deckStatus = .ready(name: fetched.manifest.name)
       return fetched
     } catch {
-      deckStatus = .failed
+      if !Task.isCancelled {
+        deckStatus = .failed
+      }
       return nil
     }
   }

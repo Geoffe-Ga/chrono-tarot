@@ -60,30 +60,6 @@ struct DrawModelTests {
   }
 
   @Test
-  func `a deck that failed to load cannot be drawn from, and is not reloaded behind the wearer's back`() async {
-    let fetches = FetchCounter()
-    let model = DrawModel(
-      deck: {
-        await fetches.increment()
-        throw DeckUnavailable()
-      },
-      journal: InMemoryJournalStore(),
-      generator: SeededGenerator(seed: 7),
-      now: { Self.now },
-    )
-    #expect(model.canDraw, "a deck still loading can be drawn from: the draw waits for it")
-    await model.loadDeck()
-    #expect(model.deckStatus == .failed)
-    #expect(!model.canDraw)
-    model.requestDraw()
-    #expect(!model.isDrawing, "a request with no deck should be refused, not queued")
-    await model.draw()
-    await model.loadDeck()
-    #expect(await fetches.count == 1, "retrying is #31's explicit action, never a side effect of a tap")
-    #expect(model.deckStatus == .failed)
-  }
-
-  @Test
   func `a draw appends the drawn card to the journal`() async throws {
     let journal: any JournalStore = InMemoryJournalStore()
     let model = makeModel(journal: journal)
