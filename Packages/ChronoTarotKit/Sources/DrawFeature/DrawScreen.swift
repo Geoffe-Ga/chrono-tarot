@@ -1,7 +1,10 @@
-/// What the Draw area shows for its model's state (FR-DRAW-1, FR-DRAW-8).
+/// The deck line and the state of the Draw button for the model's state
+/// (FR-DRAW-1, FR-DRAW-8).
 ///
-/// `DrawView` renders these values and decides nothing itself, so a test of
-/// this mapping is a test of what is on screen, without rendering it.
+/// `DrawView` takes both from here rather than from the model, so a test of
+/// this mapping checks those two parts of the screen without rendering it.
+/// The revealed card, its placeholder and the not-saved line still come
+/// straight from the model.
 struct DrawScreen: Equatable {
   // MARK: Lifecycle
 

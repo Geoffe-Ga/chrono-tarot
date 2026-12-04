@@ -20,8 +20,9 @@
 # Once the archive passes, the guard proves it is not vacuous on that same
 # archive: a copy with the watch app taken out of ChronoTarot.app/Watch/, a
 # copy with the container taken out, a copy with the development pack added
-# to the watch app, a copy with it copied into Decks/, and, with the real-deck check armed, a copy without
-# Decks/, must each fail with their own message (docs/adr/0016).
+# to the watch app, a copy with it copied into Decks/, and, with the
+# real-deck check armed, a copy without Decks/, must each fail with their own
+# message (docs/adr/0016).
 #
 # The archive and its log stay in .build/archive. ARCHIVE_GUARD_OUT moves them
 # to another directory below .build/ or $TMPDIR, and anywhere else is refused.

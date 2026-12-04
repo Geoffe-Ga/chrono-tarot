@@ -5,9 +5,9 @@ import Testing
 import TestSupport
 @testable import DrawFeature
 
-/// What the Draw area shows for each state of its model (FR-DRAW-1,
-/// FR-DRAW-8). `DrawView` renders exactly these values, so checking them
-/// checks what is on screen without rendering it.
+/// The deck line and the state of the Draw button for each state of the
+/// model (FR-DRAW-1, FR-DRAW-8). `DrawView` takes both from `DrawScreen`, so
+/// checking them checks those parts of the screen without rendering it.
 @MainActor
 struct DrawScreenTests {
   // MARK: Internal
