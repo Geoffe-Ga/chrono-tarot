@@ -608,13 +608,16 @@ The eight scoping decisions were made by the owner on 2026-12-02 and are recorde
 | [ADR-0009](adr/0009-adapt-the-claude-workflows-to-the-workflow-audit.md) | Adapt the Claude workflows to the workflow audit (amends ADR-0008) | repository, not product |
 | [ADR-0010](adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md) | Generate the Xcode project with a pinned XcodeGen | 9.1, 12.1 |
 | [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md) | Download the watchOS 26 simulator runtime in CI (superseded by ADR-0013) | 12.4 |
+| [ADR-0018](adr/0018-code-is-mit-and-card-text-is-cc-by-4.md) | The code is MIT, and the original card text is CC BY 4.0 | 15 |
 
 Two calls were not questions on the sheet. Both follow from the brief and were stated in the sheet's introduction, and neither was changed. They remain defaults, not recorded decisions:
 
 - **Pricing.** The app and the base deck are free, and each premium deck is a one-time purchase (10.2).
 - **Sync.** The journal stays on the watch, with no sync (3.2, 8.6).
 
-Still to confirm: the bundle identifiers (section 5), a new App Store record (REL-3), and the licence. The repository is public and has no licence file yet.
+Still to confirm: the bundle identifiers (section 5) and a new App Store record (REL-3).
+
+The licence is settled (ADR-0018, the owner's ruling on #23, 2026-12-04). The code is under the MIT licence in `LICENSE`. The original card text, `Decks/base-text.json` and `docs/content-style-guide.md`, is under CC BY 4.0 in `LICENSE-TEXT`. Neither covers deck scans and art, which follow each deck's provenance record (DATA-6, ADR-0007), or the skills vendored under `.claude/skills/`, which keep their upstream terms.
 
 Also open, for the owner: whether invisible characters count as blank text (8.5). U+200B ZERO WIDTH SPACE, U+2060 WORD JOINER and U+3164 HANGUL FILLER are not White_Space, so today a title or meaning made only of them passes both TarotCore and the deck tool and shows nothing. Counting them as blank would change what the app accepts, so the rule stays as written until the owner decides (#95).
 

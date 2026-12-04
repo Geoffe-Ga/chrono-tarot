@@ -1,0 +1,36 @@
+ChronoTarot card text
+Copyright (c) 2026 Geoffe-Ga
+
+Licensed under the Creative Commons Attribution 4.0 International License
+(CC BY 4.0).
+
+Scope. This licence covers exactly these two files, the original card text
+written for ChronoTarot:
+
+- Decks/base-text.json
+- docs/content-style-guide.md
+
+It covers nothing else. The rest of the repository's code is under the MIT
+licence in LICENSE. Deck scans and art are not covered by either licence:
+each deck's provenance record says where its scans came from and on what terms
+they are used (ADR-0007). The skills vendored under .claude/skills/ keep the
+terms of their upstream source, Geoffe-Ga/well-worn-tools.
+
+You are free to share and adapt the text, for any purpose, even commercially,
+provided you give appropriate credit, provide a link to the licence, and
+indicate if changes were made. A suitable credit is:
+
+    Card text from ChronoTarot by Geoffe-Ga
+    (https://github.com/Geoffe-Ga/chrono-tarot), licensed under CC BY 4.0.
+
+This file is a notice, not the licence itself. The full, binding terms are
+the CC BY 4.0 legal code:
+
+    https://creativecommons.org/licenses/by/4.0/legalcode
+
+Summary (not a substitute for the legal code):
+
+    https://creativecommons.org/licenses/by/4.0/
+
+The reasons for this split are recorded in
+docs/adr/0018-code-is-mit-and-card-text-is-cc-by-4.md.

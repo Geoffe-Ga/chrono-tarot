@@ -96,3 +96,14 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/); a h
 The free deck is the tarot Pamela Colman Smith illustrated for A. E. Waite, first published in 1909 and commonly known as the Rider–Waite–Smith deck. A Tarot de Marseille is planned as an in-app purchase.
 
 Every deck uses public-domain art, and each records where its scans came from and why they may be used.
+
+## Licence
+
+| What | Licence |
+| --- | --- |
+| The code, and everything not listed below | MIT, in [`LICENSE`](LICENSE) |
+| The original card text: `Decks/base-text.json` and `docs/content-style-guide.md` | CC BY 4.0, in [`LICENSE-TEXT`](LICENSE-TEXT) |
+| Deck scans and art | Neither. Each deck's provenance record says where its scans came from and why they may be used ([ADR-0007](docs/adr/0007-launch-with-public-domain-decks-only.md)) |
+| The skills vendored under `.claude/skills/` | Neither. They keep the terms of their upstream source, [well-worn-tools](https://github.com/Geoffe-Ga/well-worn-tools) |
+
+The reasons are in [ADR-0018](docs/adr/0018-code-is-mit-and-card-text-is-cc-by-4.md).
