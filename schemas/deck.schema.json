@@ -78,8 +78,10 @@
       }
     },
     "previewCards": {
+      "description": "The cards the deck shows when it is previewed, in order, each named once.",
       "type": "array",
-      "items": { "$ref": "#/$defs/position" }
+      "items": { "$ref": "#/$defs/position" },
+      "uniqueItems": true
     },
     "provenance": {
       "description": "Where the art came from and why it may be sold (DATA-6, ADR-0007).",

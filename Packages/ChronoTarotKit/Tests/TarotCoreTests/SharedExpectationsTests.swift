@@ -33,12 +33,25 @@ struct SharedExpectationsTests {
     #expect(Set(scalars.filter(\.properties.isWhitespace).map(\.value)) == listed)
   }
 
+  /// The deck tool's tests pin Python's `unicodedata` to `unicodeVersion`. The
+  /// Swift runtime's Unicode data comes with the OS and may be newer, never
+  /// older (docs/linting.md, "Deck packs").
+  @Test
+  func `the runtime knows at least the Unicode version the fixtures assume`() throws {
+    let pinned = try expectations().unicodeVersion.split(separator: ".").map { try #require(Int($0)) }
+    let ages = (UInt32.zero ... 0x10FFFF).compactMap { Unicode.Scalar($0)?.properties.age }
+    let newest = try #require(ages.map { [$0.major, $0.minor] }.max { $0.lexicographicallyPrecedes($1) })
+    #expect(pinned.count == 3)
+    #expect(!newest.lexicographicallyPrecedes(pinned.prefix(2)), "runtime Unicode \(newest), fixtures \(pinned)")
+  }
+
   // MARK: Private
 
   private struct Expectations: Decodable {
     let decks: [String: [String]]
     let baseText: [String: [String]]
     let whiteSpace: [UInt32]
+    let unicodeVersion: String
   }
 
   private func expectations() throws -> Expectations {

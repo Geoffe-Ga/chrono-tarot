@@ -41,6 +41,12 @@ struct ContrastTests {
     #expect(Contrast.minimumAccentRatio == 3)
   }
 
+  @Test
+  func `exactly 3 to 1 meets the minimum, and the next ratio below it falls short`() {
+    #expect(!Contrast.isBelowAccentMinimum(3))
+    #expect(Contrast.isBelowAccentMinimum(3.0.nextDown))
+  }
+
   // MARK: Private
 
   private static let white = ThemeColor(red: 255, green: 255, blue: 255)

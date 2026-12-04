@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import TarotCore
 
@@ -96,6 +97,26 @@ struct ResolvedDeckTests {
   func `a group lists its cards in the deck's running order`() throws {
     let majors = try Self.fixtureDeck().cards(in: .major).map(\.position.rawValue)
     #expect(majors[7 ... 11] == ["major.07", "major.11", "major.09", "major.10", "major.08"])
+  }
+
+  /// Fails if the index tie-break is reversed. Sorting by `order` alone is an
+  /// equivalent mutant this test cannot catch: Swift's sort is stable and the
+  /// cards arrive in position order, so the explicit tie-break only documents intent.
+  @Test
+  func `cards that share an order keep their position order`() throws {
+    let text = try #require(String(bytes: Fixture.data("decks/plain-deck/deck.json"), encoding: .utf8))
+    let shared = text.replacing(
+      #""provenance": {"#,
+      with: #""cards": { "major.02": { "order": 3 } }, "provenance": {"#,
+    )
+    let deck = try ResolvedDeck(
+      manifest: DeckManifest.decode(from: Data(shared.utf8)),
+      base: Self.baseText(),
+      files: Fixture.files(in: "decks/fixture-deck"),
+    )
+    let majors = deck.cards(in: .major).prefix(5)
+    #expect(majors.map(\.order) == [0, 1, 3, 3, 4])
+    #expect(majors.map(\.position.rawValue) == ["major.00", "major.01", "major.02", "major.03", "major.04"])
   }
 
   @Test
