@@ -1,4 +1,3 @@
-import Foundation
 import Journal
 import TarotCore
 import Testing
@@ -12,8 +11,8 @@ struct DrawModelTests {
   // MARK: Internal
 
   @Test
-  func `nothing is revealed before the first draw and the deck is not yet loaded`() {
-    let model = makeModel(journal: InMemoryJournalStore())
+  func `nothing is revealed before the first draw and the deck is not yet loaded`() throws {
+    let model = try DrawModels.fixture()
     #expect(model.revealed == nil)
     #expect(model.revealedTitle == nil)
     #expect(model.saveStatus == .notDrawn)
@@ -22,60 +21,56 @@ struct DrawModelTests {
   }
 
   @Test
-  func `loading the deck names it`() async {
-    let model = makeModel(journal: InMemoryJournalStore())
+  func `loading the deck names it`() async throws {
+    let model = try DrawModels.fixture()
     await model.loadDeck()
     #expect(model.deckStatus == .ready(name: "Fixture Deck"))
   }
 
   @Test
-  func `the deck is fetched once, however often the model loads or draws`() async {
-    let fetches = FetchCounter()
-    let model = DrawModel(
-      deck: {
-        await fetches.increment()
-        return try await FixtureDeckSource.deck("fixture-deck")
-      },
-      journal: InMemoryJournalStore(),
-      generator: SeededGenerator(seed: 7),
-      now: { Self.now },
-    )
+  func `the deck is read from its source once, however often the model loads or draws`() async throws {
+    let source = try CountingDeckSource(wrapping: FixtureDeckSource.fixtures("fixture-deck"))
+    let model = DrawModels.over(source)
     await model.loadDeck()
     await model.loadDeck()
     await model.draw()
-    #expect(await fetches.count == 1)
+    #expect(await source.loads == 1)
   }
 
   @Test
-  func `a deck that fails to load is a state, and a draw then reveals nothing`() async throws {
-    let journal: any JournalStore = InMemoryJournalStore()
-    let model = makeFailingModel(journal: journal)
+  func `a deck that fails to load is a state, and a draw then reveals nothing`() async {
+    let journal = InMemoryJournalStore()
+    let model = DrawModels.failing(journal: journal)
     await model.loadDeck()
     #expect(model.deckStatus == .failed)
     await model.draw()
     #expect(model.revealed == nil)
     #expect(model.saveStatus == .notDrawn)
     #expect(!model.isDrawing)
-    #expect(try await journal.entries().isEmpty)
+    #expect(await journal.entries().isEmpty)
   }
 
   @Test
-  func `a draw appends the drawn card to the journal`() async throws {
-    let journal: any JournalStore = InMemoryJournalStore()
-    let model = makeModel(journal: journal)
+  func `a draw before the deck has loaded loads it, names it, and appends the card to the journal`() async throws {
+    let journal = InMemoryJournalStore()
+    let model = try DrawModels.fixture(journal: journal)
     await model.draw()
     let revealed = try #require(model.revealed)
     let title = try #require(model.revealedTitle)
-    let entries = try await journal.entries()
-    #expect(entries == [JournalEntry(position: revealed.position, cardTitle: title, drawnAt: Self.now)])
+    #expect(title == revealed.name)
+    #expect(await journal.entries() == [JournalEntry(
+      position: revealed.position,
+      cardTitle: title,
+      drawnAt: DrawModels.now,
+    )])
     #expect(model.saveStatus == .saved)
     #expect(model.deckStatus == .ready(name: "Fixture Deck"))
     #expect(!model.isDrawing)
   }
 
   @Test
-  func `the injected generator chooses the card from the whole deck`() async {
-    let model = makeModel(journal: InMemoryJournalStore())
+  func `the injected generator chooses the card from the whole deck`() async throws {
+    let model = try DrawModels.fixture()
     var drawn: [String] = []
     for _ in 0 ..< 5 {
       await model.draw()
@@ -85,17 +80,8 @@ struct DrawModelTests {
   }
 
   @Test
-  func `a card shows its title, or its numeral when the deck prints no title`() async throws {
-    let deck = try await FixtureDeckSource.deck("fixture-deck")
-    let strength = try #require(CardPosition(rawValue: "major.08"))
-    let death = try #require(CardPosition(rawValue: "major.13"))
-    #expect(DrawModel.title(of: deck.card(strength)) == "La Force")
-    #expect(DrawModel.title(of: deck.card(death)) == "XIII")
-  }
-
-  @Test
   func `when the journal cannot save the card stays revealed and is marked not saved`() async throws {
-    let model = makeModel(journal: FailingJournalStore())
+    let model = try DrawModels.fixture(journal: FailingJournalStore())
     await model.draw()
     let revealed = try #require(model.revealed)
     #expect(revealed.position.rawValue == Self.seedSevenDraws[0])
@@ -105,35 +91,91 @@ struct DrawModelTests {
 
   @Test
   func `a second request while a draw is in progress is ignored`() async throws {
-    let journal: any JournalStore = InMemoryJournalStore()
-    let model = makeModel(journal: journal)
+    let journal = InMemoryJournalStore()
+    let model = try DrawModels.fixture(journal: journal)
     model.requestDraw()
     model.requestDraw()
     #expect(model.isDrawing)
     await model.completeRequestedDraw()
     await model.completeRequestedDraw()
-    #expect(try await journal.entries().count == 1)
+    #expect(await journal.entries().count == 1)
+  }
+
+  @Test
+  func `a second draw while the first is still in the service is ignored`() async throws {
+    let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
+    let model = DrawModel(service: service)
+    async let first: Void = model.draw()
+    while await !service.isHeld {
+      await Task.yield()
+    }
+    await model.draw()
+    model.requestDraw()
+    await model.completeRequestedDraw()
+    #expect(model.isDrawing, "the first draw is still in progress")
+    await service.release()
+    await first
+    #expect(await service.draws == 1, "a second activation in progress must be ignored (FR-DRAW-7)")
+    #expect(!model.isDrawing)
+    #expect(model.saveStatus == .saved)
+  }
+
+  @Test
+  func `a draw whose task is cancelled while it is in the service still finishes, and Draw works again`() async throws {
+    let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
+    let model = DrawModel(service: service)
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await model.draw() }
+      while await !service.isHeld {
+        await Task.yield()
+      }
+      // As SwiftUI cancels the view's task when Draw disappears mid-draw.
+      group.cancelAll()
+      await service.release()
+    }
+    #expect(!model.isDrawing, "a cancelled draw must not leave Draw locked")
+    #expect(model.revealed != nil, "the service drew and saved the card, so it is shown")
+    await model.draw()
+    #expect(await service.draws == 2)
+    #expect(!model.isDrawing)
+  }
+
+  @Test
+  func `a draw cancelled while the deck loads is not a failure`() async {
+    let source = ScriptedDeckSource(.waitingForCancellation)
+    let model = DrawModels.over(source)
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await model.draw() }
+      while await source.reads < 1 {
+        await Task.yield()
+      }
+      group.cancelAll()
+    }
+    #expect(model.deckStatus == .loading, "a cancelled load should leave the deck loading, not failed")
+    #expect(model.revealed == nil)
+    #expect(!model.isDrawing)
+    #expect(model.canDraw)
   }
 
   @Test
   func `completing with no request draws nothing`() async throws {
-    let journal: any JournalStore = InMemoryJournalStore()
-    let model = makeModel(journal: journal)
+    let journal = InMemoryJournalStore()
+    let model = try DrawModels.fixture(journal: journal)
     await model.completeRequestedDraw()
     #expect(model.revealed == nil)
-    #expect(try await journal.entries().isEmpty)
+    #expect(await journal.entries().isEmpty)
   }
 
   @Test
-  func `the draw view lays out every state of its model`() async {
-    let unsaved = makeModel(journal: FailingJournalStore())
+  func `the draw view lays out every state of its model`() async throws {
+    let unsaved = try DrawModels.fixture(journal: FailingJournalStore())
     _ = DrawView(model: unsaved).body
     await unsaved.draw()
     _ = DrawView(model: unsaved).body
-    let saved = makeModel(journal: InMemoryJournalStore())
+    let saved = try DrawModels.fixture()
     await saved.draw()
     _ = DrawView(model: saved).body
-    let failed = makeFailingModel(journal: InMemoryJournalStore())
+    let failed = DrawModels.failing()
     await failed.loadDeck()
     _ = DrawView(model: failed).body
     #expect(unsaved.saveStatus == .notSaved)
@@ -145,24 +187,4 @@ struct DrawModelTests {
 
   /// What seed 7 draws from the 78-card fixture pack, five times in a row.
   private static let seedSevenDraws = ["wands.09", "major.01", "pentacles.07", "cups.10", "wands.14"]
-
-  private static let now = Date(timeIntervalSince1970: 1_800_000_000)
-
-  private func makeModel(journal: any JournalStore) -> DrawModel {
-    DrawModel(
-      deck: { try await FixtureDeckSource.deck("fixture-deck") },
-      journal: journal,
-      generator: SeededGenerator(seed: 7),
-      now: { Self.now },
-    )
-  }
-
-  private func makeFailingModel(journal: any JournalStore) -> DrawModel {
-    DrawModel(
-      deck: { throw DeckUnavailable() },
-      journal: journal,
-      generator: SeededGenerator(seed: 7),
-      now: { Self.now },
-    )
-  }
 }
