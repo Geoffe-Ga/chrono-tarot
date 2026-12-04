@@ -93,6 +93,21 @@ struct DeckValidationTests {
     ])
   }
 
+  /// No 8-bit accent and stop reach exactly 3:1 in `Double`, so the boundary
+  /// itself is tested in `ContrastTests`; these are the nearest pairs on black.
+  @Test
+  func `rule 7, contrast: the accents nearest 3 to 1 on black pass above it and fail below it`() throws {
+    let black = ThemeColor(red: 0, green: 0, blue: 0)
+    let justAbove = ThemeColor(red: 0x96, green: 0x0F, blue: 0xB1)
+    let justBelow = ThemeColor(red: 0x33, green: 0x64, blue: 0x2C)
+    #expect(Contrast.ratio(justAbove, black) - 3 < 1e-6)
+    #expect(3 - Contrast.ratio(justBelow, black) < 1e-6)
+    #expect(try ManifestRules.violations(of: plainDeck(accent: justAbove, gradient: [black])).isEmpty)
+    #expect(try ManifestRules.violations(of: plainDeck(accent: justBelow, gradient: [black])) == [
+      .lowAccentContrast(gradientStop: 0),
+    ])
+  }
+
   @Test
   func `validation reports every violation of a pack, not only the first`() throws {
     try expect(
@@ -126,6 +141,22 @@ struct DeckValidationTests {
     #expect(throws: DeckValidationError(violations: violations)) {
       try ResolvedDeck(manifest: manifest, base: baseText, files: files)
     }
+  }
+
+  /// The plain fixture deck with another theme.
+  private func plainDeck(accent: ThemeColor, gradient: [ThemeColor]) throws -> DeckManifest {
+    let plain = try DeckManifest.decode(from: Fixture.data("decks/plain-deck/deck.json"))
+    return DeckManifest(
+      id: plain.id,
+      name: plain.name,
+      access: plain.access,
+      aspectRatio: plain.aspectRatio,
+      theme: DeckTheme(accent: accent, gradient: gradient),
+      groups: plain.groups,
+      previewCards: plain.previewCards,
+      provenance: plain.provenance,
+      cards: plain.cards,
+    )
   }
 
   private func position(_ identifier: String) throws -> CardPosition {

@@ -12,9 +12,21 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT
 cd "${ROOT}"
 
-readonly PYTHON="${PYTHON:-python3}"
+# Exactly Python 3.13: the deck tool reads text with the interpreter's Unicode
+# data, and its tests pin that version (docs/linting.md, "Deck packs").
+readonly PYTHON="${PYTHON:-python3.13}"
 if ! command -v "${PYTHON}" >/dev/null 2>&1; then
-  echo "bootstrap.sh: ${PYTHON} not found. Install Python 3.12 or newer." >&2
+  echo "bootstrap.sh: ${PYTHON} not found. Install Python 3.13 (for example \`brew install python@3.13\` or \`uv python install 3.13\`)." >&2
+  exit 1
+fi
+if ! "${PYTHON}" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 13))'; then
+  found="$("${PYTHON}" -V 2>&1)"
+  echo "bootstrap.sh: ${PYTHON} is ${found}; this repository needs Python 3.13 exactly." >&2
+  exit 1
+fi
+if [[ -x .venv/bin/python ]] && ! .venv/bin/python -c 'import sys; sys.exit(sys.version_info[:2] != (3, 13))'; then
+  found="$(.venv/bin/python -V 2>&1)"
+  echo "bootstrap.sh: .venv was made with ${found}; remove .venv and run this again." >&2
   exit 1
 fi
 

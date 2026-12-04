@@ -46,7 +46,7 @@ repos:
       - id: fix-byte-order-marker
         # The byte-order-mark fixture proves the deck tool reads past a BOM as
         # Swift's JSONDecoder does; stripping it would make that test vacuous.
-        exclude: ^(\.claude/skills/|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/base-text/byte-order-mark/)
+        exclude: ^(\.claude/skills/|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/base-text/byte-order-mark/base-text\.json$)
       - id: mixed-line-ending
         args: ["--fix=lf"]
         exclude: *vendored
@@ -165,9 +165,12 @@ repos:
           Checks every pack under Decks/ and DevelopmentDecks/, and every fixture pack not named
           invalid-*, as a whole: an added or deleted image matters as much as
           deck.json. Fails if it finds no pack, so it cannot pass by checking
-          nothing. The jsonschema pin matches requirements-dev.txt.
+          nothing. The jsonschema pin matches requirements-dev.txt. It runs on
+          Python 3.13, whose unicodedata is the Unicode 15.1 the fixtures assume
+          (expectations.json unicodeVersion); scripts/deck_tool/tests checks both.
         entry: scripts/deck validate --all
         language: python
+        language_version: python3.13
         additional_dependencies: ["jsonschema==4.26.0"]
         files: ^(Decks/|DevelopmentDecks/|schemas/deck\.schema\.json$|scripts/deck|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/)
         pass_filenames: false
@@ -178,9 +181,11 @@ repos:
           DATA-2: card images average at most 60 KB, thumbnails at most 6 KB, a
           whole pack at most 5.2 MB, in decimal bytes. Fails if it finds no pack.
           It measures file sizes and decodes no image, so it needs no image
-          library. The jsonschema pin matches requirements-dev.txt.
+          library. The jsonschema pin matches requirements-dev.txt. It runs on
+          the deck-validate hook's Python, for the same reason.
         entry: scripts/deck budget --all
         language: python
+        language_version: python3.13
         additional_dependencies: ["jsonschema==4.26.0"]
         files: ^(Decks/|DevelopmentDecks/|scripts/deck|Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures/decks/)
         pass_filenames: false

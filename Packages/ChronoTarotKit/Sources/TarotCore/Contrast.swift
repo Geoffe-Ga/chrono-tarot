@@ -19,6 +19,14 @@ public enum Contrast {
 
   // MARK: Internal
 
+  /// Whether a ratio falls short of ``minimumAccentRatio``. Exactly 3:1 passes.
+  ///
+  /// No two 8-bit colours reach exactly 3:1 in `Double`, so the boundary is
+  /// tested here, on the ratio, rather than on a pair of colours.
+  static func isBelowAccentMinimum(_ ratio: Double) -> Bool {
+    ratio < minimumAccentRatio
+  }
+
   /// A colour's WCAG 2 relative luminance, from 0 (black) to 1 (white).
   static func relativeLuminance(_ color: ThemeColor) -> Double {
     0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue)

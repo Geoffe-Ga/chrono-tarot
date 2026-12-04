@@ -27,6 +27,7 @@ struct BaseTextTests {
     ("unsupported-schema-version", DeckDecodingError.unsupportedSchemaVersion(2)),
     ("unknown-position", .unknownPosition("cups.15")),
     ("unknown-key", .unknownKey("tilte")),
+    ("unknown-top-level-key", .unknownKey("comment")),
   ])
   func `an invalid base text is rejected with its typed error`(fixture: String, expected: DeckDecodingError) throws {
     let data = try Fixture.data("base-text/invalid-\(fixture)/base-text.json")

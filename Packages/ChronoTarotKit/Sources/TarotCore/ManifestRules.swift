@@ -29,7 +29,7 @@ enum ManifestRules {
   private static func contrast(of theme: DeckTheme) -> [DeckViolation] {
     theme.gradient
       .indices
-      .filter { Contrast.ratio(theme.accent, theme.gradient[$0]) < Contrast.minimumAccentRatio }
+      .filter { Contrast.isBelowAccentMinimum(Contrast.ratio(theme.accent, theme.gradient[$0])) }
       .map { .lowAccentContrast(gradientStop: $0) }
   }
 }

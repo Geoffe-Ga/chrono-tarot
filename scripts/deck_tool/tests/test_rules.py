@@ -48,6 +48,13 @@ def test_the_minimum_is_3_to_1_inclusive() -> None:
     expect(contrast.too_low(2.999), "below 3:1 must fail")
 
 
+def test_the_accents_nearest_3_to_1_on_black_fall_either_side_of_it() -> None:
+    """No 8-bit pair reaches exactly 3:1; TarotCore's DeckValidationTests check the same two pairs."""
+    black = (0, 0, 0)
+    expect(not contrast.too_low(contrast.ratio((0x96, 0x0F, 0xB1), black)), "#960FB1 on black is just above 3:1")
+    expect(contrast.too_low(contrast.ratio((0x33, 0x64, 0x2C), black)), "#33642C on black is just below 3:1")
+
+
 def test_blank_means_every_scalar_is_white_space() -> None:
     """Empty and White_Space-only text is blank; a combining mark or a control character is not."""
     for blank in ["", " ", "\t\n", "\u3000\u00a0\u2028"]:

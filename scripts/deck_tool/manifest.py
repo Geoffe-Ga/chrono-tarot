@@ -112,7 +112,7 @@ def decode_manifest(document: object) -> Manifest:
     aspect_ratio = _decode_aspect_ratio(top.value("aspectRatio", as_ints))
     accent, gradient = _decode_theme(top.object("theme"))
     _decode_groups(top.object("groups"))
-    previews = tuple(position(card) for card in preview_cards)
+    previews = _decode_preview_cards(preview_cards)
     provenance = _decode_provenance(top.object("provenance"))
     cards = _decode_overrides(top.object("cards")) if top.contains("cards") else {}
     return Manifest(product_id, aspect_ratio, accent, gradient, previews, provenance, cards)
@@ -187,6 +187,17 @@ def _decode_groups(groups: StrictObject) -> None:
         raise DecodeError(Rule.MISSING_GROUP, missing)
     for group in GROUPS:
         groups.value(group, as_str)
+
+
+def _decode_preview_cards(cards: tuple[str, ...]) -> tuple[str, ...]:
+    """The preview cards, each a position and none repeated (``uniqueItems`` in the schema)."""
+    previews = tuple(position(card) for card in cards)
+    seen: set[str] = set()
+    for card in previews:
+        if card in seen:
+            raise DecodeError(Rule.DUPLICATE_PREVIEW_CARD, card)
+        seen.add(card)
+    return previews
 
 
 def _decode_provenance(provenance: StrictObject) -> tuple[tuple[str, str], ...]:
