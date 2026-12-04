@@ -1,0 +1,54 @@
+import DeckLibrary
+import Foundation
+
+/// A deck source that fails a set number of reads before it serves its packs,
+/// or that holds every read until its task is cancelled, so a test can drive
+/// the Draw model through a failed, recovered or cancelled deck load
+/// (FR-DRAW-8).
+actor ScriptedDeckSource: DeckSource {
+  // MARK: Lifecycle
+
+  init(_ script: Script) {
+    self.script = script
+  }
+
+  // MARK: Internal
+
+  /// What the source does when it is read.
+  enum Script {
+    /// The first `failures` reads fail; later reads serve `packs`.
+    case failing(Int, then: [DeckPack])
+
+    /// Every read waits until its task is cancelled, then fails, as a source
+    /// that honours cancellation would.
+    case waitingForCancellation
+  }
+
+  /// The error a failing or cancelled read throws.
+  static let failure = DeckLibraryError.sourceUnavailable(URL(filePath: "/scripted-failure"))
+
+  /// How many times the packs were read.
+  private(set) var reads = 0
+
+  func packs() async throws(DeckLibraryError) -> [DeckPack] {
+    reads += 1
+    switch script {
+    case let .failing(failures, packs):
+      guard reads > failures else {
+        throw Self.failure
+      }
+
+      return packs
+
+    case .waitingForCancellation:
+      while !Task.isCancelled {
+        await Task.yield()
+      }
+      throw Self.failure
+    }
+  }
+
+  // MARK: Private
+
+  private let script: Script
+}

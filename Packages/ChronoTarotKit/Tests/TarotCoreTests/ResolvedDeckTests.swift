@@ -55,6 +55,28 @@ struct ResolvedDeckTests {
   }
 
   @Test
+  func `a card goes by its title, or by its numeral when the deck prints no title`() throws {
+    let deck = try Self.fixtureDeck()
+    #expect(try deck.card(position("major.08")).name == "La Force")
+    #expect(try deck.card(position("major.13")).name == "XIII")
+  }
+
+  @Test
+  func `an untitled card with no numeral goes by its position`() throws {
+    let death = try Self.fixtureDeck().card(position("major.13"))
+    let bare = ResolvedCard(
+      position: death.position,
+      title: .untitled,
+      numeral: nil,
+      order: death.order,
+      upright: death.upright,
+      reversed: death.reversed,
+      summary: death.summary,
+    )
+    #expect(bare.name == "major.13")
+  }
+
+  @Test
   func `an override of the text replaces each text field and nothing else`() throws {
     let twoOfCups = try Self.fixtureDeck().card(position("cups.02"))
     #expect(twoOfCups.title == .titled("Title cups.02"))

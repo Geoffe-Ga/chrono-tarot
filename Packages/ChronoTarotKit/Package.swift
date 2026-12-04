@@ -21,10 +21,11 @@ import PackageDescription
 let features = ["DrawFeature", "ReferenceFeature", "JournalFeature", "DecksFeature"]
 
 /// The service modules whose protocols a feature uses: the table's "service
-/// protocols". Until DrawService (#26) becomes the one draw-then-save path,
-/// Draw saves through Journal's `JournalStore` protocol (docs/adr/0012).
+/// protocols". Draw draws and saves through DrawService, the one
+/// draw-then-save path, and Journal lists through Journal's `JournalStore`
+/// protocol (docs/adr/0012).
 let services: [String: [String]] = [
-  "DrawFeature": ["Journal"],
+  "DrawFeature": ["DrawService"],
   "JournalFeature": ["Journal"],
 ]
 
@@ -45,7 +46,7 @@ let modules: [(name: String, dependencies: [String])] = [
 ]
 
 /// The modules whose test targets link TestSupport.
-let testSupported: Set = ["DeckLibrary", "DrawFeature", "JournalFeature", "AppShell"]
+let testSupported: Set = ["DeckLibrary", "DrawService", "DrawFeature", "JournalFeature", "AppShell"]
 
 /// The test targets that read fixture files through `Bundle.module`. TarotCore's
 /// fixture deck packs are shared with the deck tool (docs/SPEC.md 8.4, TOOL-3).
