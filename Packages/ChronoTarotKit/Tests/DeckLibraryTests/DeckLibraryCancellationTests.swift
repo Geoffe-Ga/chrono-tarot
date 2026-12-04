@@ -1,4 +1,3 @@
-import Foundation
 import TarotCore
 import Testing
 import TestSupport
