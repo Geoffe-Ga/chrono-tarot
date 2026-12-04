@@ -153,5 +153,7 @@ schemes:
     build:
       targets:
         ChronoTarot: [archiving]
+    # scripts/archive-guard.sh archives in this configuration, as Organizer
+    # does, and scripts/xcodeproj/check.py fails unless it is Release (#100).
     archive:
       config: Release

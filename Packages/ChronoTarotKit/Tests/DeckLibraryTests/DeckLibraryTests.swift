@@ -56,6 +56,30 @@ struct DeckLibraryTests {
   }
 
   @Test
+  func `a caller cancelled during the load does not hand its cancellation to the callers waiting on it`() async throws {
+    let source = try CancellableDeckSource(packs: FixtureDeckSource.fixtures("fixture-deck").packs())
+    let library = DeckLibrary(source: source)
+    // The waiter asks only once the first request is inside the source.
+    async let waiter = { () async -> Result<String, DeckLibraryError> in
+      while await !source.isHeld {
+        await Task.yield()
+      }
+      return await Self.outcome(of: library, deck: "fixture-deck")
+    }()
+    do {
+      // Leaving this scope cancels the first request, which is still inside
+      // the source, while the waiter waits on its load.
+      async let _ = Self.outcome(of: library, deck: "fixture-deck")
+      while await library.waitingCount < 1 {
+        await Task.yield()
+      }
+    }
+    await source.release()
+    #expect(await waiter == .success("fixture-deck"))
+    #expect(await source.calls == 2, "the waiter should take the load over in its own task")
+  }
+
+  @Test
   func `a source with no packs loads, and has no default deck`() async throws {
     let source = CountingDeckSource(wrapping: FixtureDeckSource(packs: []))
     let library = DeckLibrary(source: source)

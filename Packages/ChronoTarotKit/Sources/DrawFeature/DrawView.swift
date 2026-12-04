@@ -16,8 +16,9 @@ public struct DrawView: View {
   // MARK: Public
 
   public var body: some View {
+    let screen = DrawScreen(model: model)
     VStack(spacing: Spacing.medium) {
-      deckLine
+      deckLine(screen.deckLine)
       if let title = model.revealedTitle {
         Text(verbatim: title)
           .font(Typography.cardTitle)
@@ -35,6 +36,7 @@ public struct DrawView: View {
           .accessibilityIdentifier("draw.notSaved")
       }
       Button("Draw", action: model.requestDraw)
+        .disabled(!screen.isDrawEnabled)
         .accessibilityIdentifier("draw.button")
     }
     .padding(Spacing.small)
@@ -53,22 +55,21 @@ public struct DrawView: View {
   /// The deck's name once it has loaded, or one line saying it could not be
   /// loaded. #31 replaces that line with the explanatory screen and a retry.
   @ViewBuilder
-  private var deckLine: some View {
-    switch model.deckStatus {
-    case .loading:
-      EmptyView()
+  private func deckLine(_ line: DrawScreen.DeckLine?) -> some View {
+    if let line {
+      switch line {
+      case let .name(name):
+        Text(verbatim: name)
+          .font(Typography.caption)
+          .foregroundStyle(Palette.secondaryText)
+          .accessibilityIdentifier(line.accessibilityIdentifier)
 
-    case let .ready(name):
-      Text(verbatim: name)
-        .font(Typography.caption)
-        .foregroundStyle(Palette.secondaryText)
-        .accessibilityIdentifier("draw.deckName")
-
-    case .failed:
-      Text("This deck could not be loaded")
-        .font(Typography.caption)
-        .foregroundStyle(Palette.warning)
-        .accessibilityIdentifier("draw.deckFailed")
+      case .failed:
+        Text("This deck could not be loaded")
+          .font(Typography.caption)
+          .foregroundStyle(Palette.warning)
+          .accessibilityIdentifier(line.accessibilityIdentifier)
+      }
     }
   }
 }

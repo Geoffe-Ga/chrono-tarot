@@ -48,15 +48,28 @@ public final class DrawModel {
     revealed.map(Self.title)
   }
 
+  /// Whether a draw can be asked for: always, unless the deck failed to load
+  /// (FR-DRAW-8). While the deck is still loading a draw waits for it.
+  public var canDraw: Bool {
+    deckStatus != .failed
+  }
+
   /// Loads the deck, if it has not loaded, so its name or its failure shows
-  /// before the first draw. The view calls it when it appears.
+  /// before the first draw. The view calls it each time it appears, so
+  /// entering Draw again tries a deck that failed once more, and a success
+  /// clears the failure. A tap never does: see `requestDraw()`.
   public func loadDeck() async {
     _ = await currentDeck()
   }
 
   /// Asks for a draw. A request while a draw is in progress is ignored
-  /// (FR-DRAW-7). The view answers it with `completeRequestedDraw()`.
+  /// (FR-DRAW-7), and so is one after the deck failed to load (FR-DRAW-8).
+  /// The view answers it with `completeRequestedDraw()`.
   public func requestDraw() {
+    guard canDraw else {
+      return
+    }
+
     isDrawing = true
   }
 
@@ -114,7 +127,12 @@ public final class DrawModel {
   private let now: () -> Date
   @ObservationIgnored private var deck: ResolvedDeck?
 
-  /// The deck, fetched the first time it is needed and kept.
+  /// The deck, fetched the first time it is needed and kept once it loads.
+  ///
+  /// A fetch that fails is not kept, so the next call tries again, as the
+  /// deck library does. A fetch that fails because this task was cancelled,
+  /// such as the view's task when Draw disappears mid-load, is not the deck
+  /// failing: the status stays as it was.
   private func currentDeck() async -> ResolvedDeck? {
     if let deck {
       return deck
@@ -126,7 +144,9 @@ public final class DrawModel {
       deckStatus = .ready(name: fetched.manifest.name)
       return fetched
     } catch {
-      deckStatus = .failed
+      if !Task.isCancelled {
+        deckStatus = .failed
+      }
       return nil
     }
   }

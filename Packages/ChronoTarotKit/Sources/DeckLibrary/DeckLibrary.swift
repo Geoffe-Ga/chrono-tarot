@@ -15,6 +15,13 @@ public import TarotCore
 /// The load runs inside the first caller's task, and the others wait on
 /// continuations the library resumes, so no unstructured task is started
 /// (ARCH-8).
+///
+/// That caller's cancellation is its own. If its task is cancelled and the
+/// load fails, the failure may be the cancellation, which a source that
+/// honours cancellation reports as an error of its own, so it is not handed
+/// to the callers waiting: the first of them takes the load over in its own
+/// task, and the rest go on waiting for that. Only the cancelled caller gets
+/// the error. A load that succeeds is kept whoever was cancelled.
 public actor DeckLibrary {
   // MARK: Lifecycle
 
@@ -79,6 +86,16 @@ public actor DeckLibrary {
 
   private typealias Outcome = Result<DeckCatalog, DeckLibraryError>
 
+  /// What a waiting caller is told when the load it waited for ends.
+  private enum Answer {
+    /// The load ended with this outcome.
+    case finished(Outcome)
+
+    /// The caller running the load was cancelled and the load failed, so
+    /// this caller runs it again, in its own task.
+    case takeOver
+  }
+
   /// Where the one load stands.
   private enum State {
     /// Nothing is loaded, and no load is running.
@@ -97,7 +114,7 @@ public actor DeckLibrary {
   private var state = State.idle
 
   /// The callers waiting for the running load.
-  private var waiting: [CheckedContinuation<Outcome, Never>] = []
+  private var waiting: [CheckedContinuation<Answer, Never>] = []
 
   /// The loaded decks: from memory, from the load already running, or from a
   /// new load in this caller's task.
@@ -107,16 +124,34 @@ public actor DeckLibrary {
       return catalog
 
     case .loading:
-      return try await withCheckedContinuation { continuation in
+      let answer = await withCheckedContinuation { continuation in
         waiting.append(continuation)
-      }.get()
+      }
+      switch answer {
+      case let .finished(outcome):
+        return try outcome.get()
+
+      case .takeOver:
+        return try await run()
+      }
 
     case .idle:
       state = .loading
-      let outcome = await load()
-      finish(outcome)
+      return try await run()
+    }
+  }
+
+  /// Runs the load in this caller's task, then answers the callers waiting
+  /// for it, or, if this caller was cancelled and the load failed, hands the
+  /// load to the first of them.
+  private func run() async throws(DeckLibraryError) -> DeckCatalog {
+    let outcome = await load()
+    if case .failure = outcome, Task.isCancelled, !waiting.isEmpty {
+      waiting.removeFirst().resume(returning: .takeOver)
       return try outcome.get()
     }
+    finish(outcome)
+    return try outcome.get()
   }
 
   /// Keeps a successful load, forgets a failed one, and answers every caller
@@ -134,7 +169,7 @@ public actor DeckLibrary {
     let answered = waiting
     waiting = []
     for continuation in answered {
-      continuation.resume(returning: outcome)
+      continuation.resume(returning: .finished(outcome))
     }
   }
 
