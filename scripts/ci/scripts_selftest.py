@@ -99,6 +99,12 @@ PACKAGE_SCHEME_DESTINATION = "generic/platform=watchOS Simulator"
 # Simulators a case starts with, by id, as simctl lists them.
 PINNED_26_ID = "26026026-0000-4000-8000-000000000262"
 STALE_26_ID = "26026026-0000-4000-8000-000000000265"
+# Simulators that other checkouts' runs made: the main checkout's on watchOS 27,
+# and two linked worktrees' (#110).
+DEFAULT_27_ID = "27027027-0000-4000-8000-000000000272"
+LANE_A_26_ID = "a26a26a2-0000-4000-8000-00000000026a"
+LANE_B_26_ID = "b26b26b2-0000-4000-8000-00000000026b"
+LANE_B_27_ID = "b27b27b2-0000-4000-8000-00000000027b"
 
 
 def created_id(number: int) -> str:
@@ -106,9 +112,9 @@ def created_id(number: int) -> str:
     return f"00000000-0000-4000-8000-{number:012d}"
 
 
-def simulator(name: str, device_id: str) -> dict[str, str]:
-    """A shut-down simulator as simctl lists it."""
-    return {"name": name, "state": "Shutdown", "id": device_id, "dataPath": f"/Devices/{device_id}/data"}
+def simulator(name: str, device_id: str, state: str = "Shutdown") -> dict[str, str]:
+    """A simulator as simctl lists it, shut down unless ``state`` says otherwise."""
+    return {"name": name, "state": state, "id": device_id, "dataPath": f"/Devices/{device_id}/data"}
 
 
 def xctestrun(targets: list[str], *, configurations: bool = False) -> bytes:
@@ -129,7 +135,11 @@ def xctestrun(targets: list[str], *, configurations: bool = False) -> bytes:
 # name, whatever its runtime); it fails with the case's "bootstatus_status", or
 # never returns when the case sets "bootstatus_hangs". `xcresulttool get
 # test-results tests --path <bundle>` prints the test tree the fake xcodebuild
-# wrote into that result bundle.
+# wrote into that result bundle. `list -j devices` lists every device, as
+# `list -j devices available` does here. `shutdown <id>` shuts a booted device
+# down and, as simctl does, fails on one already shut down; `delete <id>`
+# removes a shut-down device and, as simctl does, fails on a booted one. Both
+# record the id, in "shutdown" and "deleted".
 FAKE_XCRUN = r"""#!/usr/bin/env python3
 import json, os, sys, threading
 path = os.environ["FAKE_STATE"]
@@ -158,7 +168,7 @@ if args == ["list", "-j", "runtimes"]:
     print(json.dumps({"runtimes": state["runtimes"]}))
 elif args == ["list", "-j", "devicetypes"]:
     print(json.dumps({"devicetypes": state["devicetypes"]}))
-elif args == ["list", "-j", "devices", "available"]:
+elif args in (["list", "-j", "devices", "available"], ["list", "-j", "devices"]):
     print(json.dumps({"devices": state["devices"]}))
 elif args == ["list", "runtimes"]:
     print("== Runtimes ==")
@@ -186,6 +196,28 @@ elif args[:1] == ["bootstatus"] and args[2:] == ["-b"]:
     state["booted"].append(found["id"])
     save()
     print("Device booted.")
+elif args[:1] == ["shutdown"] and len(args) == 2:
+    found = next((d for devices in state["devices"].values() for d in devices if d["id"] == args[1]), None)
+    if found is None:
+        sys.exit(f"Invalid device: {args[1]}")
+    if found["state"] == "Shutdown":
+        print("Unable to shutdown device in current state: Shutdown", file=sys.stderr)
+        sys.exit(149)
+    found["state"] = "Shutdown"
+    state["shutdown"].append(args[1])
+    save()
+elif args[:1] == ["delete"] and len(args) == 2:
+    found = next((d for devices in state["devices"].values() for d in devices if d["id"] == args[1]), None)
+    if found is None:
+        sys.exit(f"Invalid device: {args[1]}")
+    if found["state"] != "Shutdown":
+        print(f"Unable to delete a device in the current state: {found['state']}", file=sys.stderr)
+        sys.exit(149)
+    state["devices"] = {
+        runtime: [d for d in devices if d["id"] != args[1]] for runtime, devices in state["devices"].items()
+    }
+    state["deleted"].append(args[1])
+    save()
 else:
     sys.exit(f"fake xcrun: unexpected simctl {args}")
 """
@@ -337,6 +369,10 @@ class Case:
     xctestruns: list[str] = field(default_factory=list)
     xctestrun_targets: list[str] = field(default_factory=lambda: list(SCHEME_TARGETS))
     xctestrun_configurations: bool = False
+    # The watch scripts run from a checkout made for the case: the main
+    # checkout, whose .git is a directory as CI's is, or, given a name, a linked
+    # worktree in a directory of that name, whose .git is a file (#110).
+    worktree: str | None = None
 
 
 def write_executable(path: Path, text: str) -> None:
@@ -345,14 +381,43 @@ def write_executable(path: Path, text: str) -> None:
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
+# The scripts whose simulator depends on the checkout they run from (#110).
+WATCH_SCRIPTS = {"scripts/watch-sim.sh", "scripts/test-watch.sh"}
+
+
+def checkout(scratch: Path, worktree: str | None) -> Path:
+    """Make a checkout of this repository in ``scratch`` and return its top.
+
+    It links to the real scripts, app and package, so the scripts under test
+    are this tree's. Without ``worktree`` it is a main checkout, whose .git is a
+    directory, as CI's is; with one it is a linked worktree in a directory of
+    that name, whose .git is a file naming the main checkout's git directory.
+    """
+    top = scratch / (worktree or "chrono-tarot")
+    top.mkdir()
+    for part in ("scripts", "App", "Packages"):
+        (top / part).symlink_to(ROOT / part)
+    if worktree is None:
+        (top / ".git").mkdir()
+    else:
+        (top / ".git").write_text(f"gitdir: {scratch}/chrono-tarot/.git/worktrees/{worktree}\n", encoding="utf-8")
+    return top
+
+
 def run(case: Case) -> Result:
     """Run one case's command inside its fake world."""
     script = ROOT / case.command[0]
     if not script.is_file():
         return Result(
-            127, f"{case.command[0]} does not exist", {"created": [], "booted": [], "xcodebuild": [], "calls": []}
+            127,
+            f"{case.command[0]} does not exist",
+            {"created": [], "booted": [], "xcodebuild": [], "calls": [], "shutdown": [], "deleted": []},
         )
     with tempfile.TemporaryDirectory() as scratch:
+        top = ROOT
+        if case.command[0] in WATCH_SCRIPTS:
+            top = checkout(Path(scratch), case.worktree)
+            script = top / case.command[0]
         bin_dir = Path(scratch) / "bin"
         bin_dir.mkdir()
         write_executable(bin_dir / "xcrun", FAKE_XCRUN)
@@ -370,6 +435,8 @@ def run(case: Case) -> Result:
             "xcodebuild": [],
             "tested_targets": [],
             "calls": [],
+            "shutdown": [],
+            "deleted": [],
             **case.extra_state,
         }
         state_path.write_text(json.dumps(state), encoding="utf-8")
@@ -381,8 +448,10 @@ def run(case: Case) -> Result:
             (products / name).write_bytes(
                 xctestrun(case.xctestrun_targets, configurations=case.xctestrun_configurations)
             )
+        # A WATCH_SIM_DEVICE_NAME in the caller's environment would rename
+        # every case's simulator; a case that wants one sets it in case.env.
         env = {
-            **os.environ,
+            **{name: value for name, value in os.environ.items() if name != "WATCH_SIM_DEVICE_NAME"},
             "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
             "FAKE_STATE": str(state_path),
             "WATCH_SIM_MIN_FREE_MB": "0",
@@ -396,7 +465,7 @@ def run(case: Case) -> Result:
         # again) is ended with everything it started.
         with subprocess.Popen(
             [str(script), *case.command[1:]],
-            cwd=ROOT,
+            cwd=top,
             env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -528,6 +597,20 @@ def created_nothing(result: Result) -> list[str]:
     return [f"created {result.state['created']} although the simulator existed"] if result.state["created"] else []
 
 
+def deleted(device_ids: list[str], *, shut_down: list[str]) -> Callable[[Result], list[str]]:
+    """Check that the script deleted exactly these simulators, shutting down first exactly the booted ones."""
+
+    def check(result: Result) -> list[str]:
+        problems: list[str] = []
+        if sorted(result.state["deleted"]) != sorted(device_ids):
+            problems.append(f"deleted {sorted(result.state['deleted'])}, expected {sorted(device_ids)}")
+        if sorted(result.state["shutdown"]) != sorted(shut_down):
+            problems.append(f"shut down {sorted(result.state['shutdown'])}, expected {sorted(shut_down)}")
+        return problems
+
+    return check
+
+
 def tested_on(destination: str) -> Callable[[Result], list[str]]:
     """Check that xcodebuild tested on exactly this destination."""
 
@@ -606,6 +689,22 @@ def built_for_any_simulator(result: Result) -> list[str]:
         problems.append("booted a simulator; building for testing needs none")
     return problems
 
+
+# A Mac where the main checkout and two linked worktrees, lane-a and lane-b,
+# have each run the gate: every checkout's simulators, two of them booted.
+EVERY_CHECKOUT = {
+    "devices": {
+        WATCH_26["identifier"]: [
+            simulator("ChronoTarot Watch 26", PINNED_26_ID),
+            simulator("ChronoTarot Watch 26 (lane-a)", LANE_A_26_ID, "Booted"),
+            simulator("ChronoTarot Watch 26 (lane-b)", LANE_B_26_ID, "Booted"),
+        ],
+        WATCH_27_2["identifier"]: [
+            simulator("ChronoTarot Watch 27", DEFAULT_27_ID),
+            simulator("ChronoTarot Watch 27 (lane-b)", LANE_B_27_ID),
+        ],
+    }
+}
 
 PACKAGE_SOURCES = ROOT / "Packages" / "ChronoTarotKit" / "Sources"
 EVERY_MODULE_COVERED = dict.fromkeys(coverage_gate.THRESHOLDS, (3, 3))
@@ -828,6 +927,137 @@ CASES = [
         runtimes=[WATCH_26_5, WATCH_26],
         extra_state={"devices": {WATCH_26_5["identifier"]: [simulator("ChronoTarot Watch 26", STALE_26_ID)]}},
         xctestruns=[XCTESTRUN],
+    ),
+    # Two gates running at once from two checkouts of one Mac shared the one
+    # simulator, and one run's install, launch or teardown killed the other's
+    # UI test with "signal kill" (#110). Each checkout now has its own.
+    Case(
+        "the main checkout tests on the default simulator, as CI's checkout does, and no worktree's",
+        ["scripts/test-watch.sh", "26"],
+        all_of(
+            expect(status="zero", tests=1),
+            created_nothing,
+            booted_before_test(PINNED_26_ID),
+            tested_on(f"platform=watchOS Simulator,id={PINNED_26_ID}"),
+        ),
+        runtimes=[WATCH_26, WATCH_27_2],
+        extra_state=EVERY_CHECKOUT,
+    ),
+    Case(
+        "a linked worktree tests on a simulator of its own, named for its directory",
+        ["scripts/test-watch.sh", "26"],
+        all_of(
+            expect(status="zero", contains=("ChronoTarot Watch 26 (lane-c)",), tests=1),
+            created_on("ChronoTarot Watch 26 (lane-c)", SERIES_11["identifier"], WATCH_26),
+            booted_before_test(created_id(1)),
+        ),
+        runtimes=[WATCH_26, WATCH_27_2],
+        extra_state=EVERY_CHECKOUT,
+        worktree="lane-c",
+    ),
+    Case(
+        "a linked worktree reuses its own simulator and no other checkout's",
+        ["scripts/test-watch.sh", "27"],
+        all_of(
+            expect(status="zero", tests=1),
+            created_nothing,
+            booted_before_test(LANE_B_27_ID),
+            tested_on(f"platform=watchOS Simulator,id={LANE_B_27_ID}"),
+        ),
+        runtimes=[WATCH_26, WATCH_27_2],
+        extra_state=EVERY_CHECKOUT,
+        worktree="lane-b",
+    ),
+    Case(
+        "WATCH_SIM_DEVICE_NAME names the simulator, in place of the worktree's name",
+        ["scripts/test-watch.sh", "26"],
+        all_of(
+            expect(status="zero", contains=("ChronoTarot Watch run-7",), tests=1),
+            created_on("ChronoTarot Watch run-7", SERIES_11["identifier"], WATCH_26),
+            booted_before_test(created_id(1)),
+        ),
+        runtimes=[WATCH_26, WATCH_27_2],
+        extra_state=EVERY_CHECKOUT,
+        worktree="lane-b",
+        env={"WATCH_SIM_DEVICE_NAME": "ChronoTarot Watch run-7"},
+    ),
+    Case(
+        "WATCH_SIM_DEVICE_NAME names the simulator in the main checkout too",
+        ["scripts/test-watch.sh", "27"],
+        all_of(
+            expect(status="zero", tests=1),
+            created_on("ChronoTarot Watch run-7", SERIES_12["identifier"], WATCH_27_2),
+            booted_before_test(created_id(1)),
+        ),
+        runtimes=[WATCH_26, WATCH_27_2],
+        extra_state=EVERY_CHECKOUT,
+        env={"WATCH_SIM_DEVICE_NAME": "ChronoTarot Watch run-7"},
+    ),
+    Case(
+        "clean in a linked worktree deletes that worktree's simulators, shutting down the booted one, and no other",
+        ["scripts/watch-sim.sh", "clean"],
+        all_of(
+            expect(
+                status="zero",
+                contains=(
+                    "Deleted simulator ChronoTarot Watch 26 (lane-b)",
+                    "Deleted simulator ChronoTarot Watch 27 (lane-b)",
+                ),
+                tests=0,
+            ),
+            deleted([LANE_B_26_ID, LANE_B_27_ID], shut_down=[LANE_B_26_ID]),
+        ),
+        runtimes=[WATCH_26, WATCH_27_2],
+        extra_state=EVERY_CHECKOUT,
+        worktree="lane-b",
+    ),
+    Case(
+        "clean in the main checkout deletes the default simulators and no worktree's",
+        ["scripts/watch-sim.sh", "clean"],
+        all_of(
+            expect(status="zero", contains=("Deleted simulator ChronoTarot Watch 26 ",), tests=0),
+            deleted([PINNED_26_ID, DEFAULT_27_ID], shut_down=[]),
+        ),
+        runtimes=[WATCH_26, WATCH_27_2],
+        extra_state=EVERY_CHECKOUT,
+    ),
+    Case(
+        "clean deletes the WATCH_SIM_DEVICE_NAME simulator and no other",
+        ["scripts/watch-sim.sh", "--os", "26", "clean"],
+        all_of(expect(status="zero", tests=0), deleted([LANE_A_26_ID], shut_down=[LANE_A_26_ID])),
+        runtimes=[WATCH_26, WATCH_27_2],
+        extra_state=EVERY_CHECKOUT,
+        worktree="lane-b",
+        env={"WATCH_SIM_DEVICE_NAME": "ChronoTarot Watch 26 (lane-a)"},
+    ),
+    Case(
+        "clean stops before deleting anything when one of this checkout's simulators has an unclear id",
+        ["scripts/watch-sim.sh", "clean"],
+        all_of(
+            expect(status="nonzero", contains=("ChronoTarot Watch 27 (lane-b)", "2 UUID-valued fields"), tests=0),
+            deleted([], shut_down=[]),
+        ),
+        runtimes=[WATCH_26, WATCH_27_2],
+        extra_state={
+            "devices": {
+                **EVERY_CHECKOUT["devices"],
+                WATCH_27_2["identifier"]: [
+                    {**simulator("ChronoTarot Watch 27 (lane-b)", LANE_B_27_ID), "pairedId": DEFAULT_27_ID}
+                ],
+            }
+        },
+        worktree="lane-b",
+    ),
+    Case(
+        "clean in a worktree that made no simulator deletes nothing, and says so",
+        ["scripts/watch-sim.sh", "clean"],
+        all_of(
+            expect(status="zero", contains=("No simulator named ChronoTarot Watch 26 (lane-c)",), tests=0),
+            deleted([], shut_down=[]),
+        ),
+        runtimes=[WATCH_26, WATCH_27_2],
+        extra_state=EVERY_CHECKOUT,
+        worktree="lane-c",
     ),
     Case(
         "a simulator that fails to boot fails the script before any test runs",
