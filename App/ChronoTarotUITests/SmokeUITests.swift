@@ -1,10 +1,10 @@
 import XCTest
 
-/// The tracer's end-to-end path: launch on Draw, draw a card, swipe to the
-/// Journal, and find the same card there.
+/// The tracer's end-to-end path: launch on Draw, draw a card, open its detail,
+/// close it, swipe to the Journal, and find the same card there.
 ///
-/// It needs no fixed seed: it reads whichever card was drawn and looks for
-/// that name in the Journal. The journal is in memory on every launch until
+/// It needs no fixed seed: it reads whichever card was drawn from its detail
+/// and looks for that name in the Journal. The journal is in memory on every launch until
 /// Epic 5 adds the SwiftData store.
 final class SmokeUITests: XCTestCase {
   // MARK: Internal
@@ -21,7 +21,7 @@ final class SmokeUITests: XCTestCase {
     // `exists` stays true while Draw is on a neighbouring page, so the spent
     // tap is checked with `isHittable`: Draw must be on screen and tappable
     // before it and still after it, or a regression could hide behind it (#89).
-    let revealed = app.staticTexts["draw.revealed"]
+    let revealed = app.buttons["draw.card"]
     XCTAssertTrue(drawButton.isHittable, "Draw should be on screen and hittable before the first-touch tap")
     app.spendFirstTouch()
     XCTAssertTrue(drawButton.isHittable, "the first-touch tap should leave Draw on screen and hittable")
@@ -33,9 +33,26 @@ final class SmokeUITests: XCTestCase {
       return
     }
 
-    let cardName = revealed.label
+    // The reveal ends by itself; the info button appears once it has.
+    let info = app.buttons["draw.info"]
+    XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "the revealed card should offer its info button")
+    let cardLabel = revealed.label
+    keepScreenshot(of: app, named: "Draw, revealed")
+
+    // A tap on the revealed card opens its detail.
+    revealed.tap()
+    let title = app.staticTexts["draw.detail.title"]
+    XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "a tap on the revealed card should open its detail")
+    let cardName = title.label
     XCTAssertFalse(cardName.isEmpty)
-    keepScreenshot(of: app, named: "Draw")
+    XCTAssertTrue(cardLabel.hasPrefix(cardName), "the card's label should start with its name: \(cardLabel)")
+    XCTAssertFalse(app.buttons["draw.detail.note"].isEnabled, "notes arrive with #40")
+    keepScreenshot(of: app, named: "Card detail")
+
+    // Done returns to the revealed card.
+    app.buttons["draw.detail.done"].tap()
+    XCTAssertTrue(title.waitForNonExistence(timeout: Self.timeout), "Done should close card detail")
+    XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "Done should return to the revealed card")
 
     app.swipeLeft()
 
