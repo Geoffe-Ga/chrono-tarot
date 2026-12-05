@@ -75,6 +75,8 @@ struct DrawModelTests {
     for _ in 0 ..< 5 {
       await model.draw()
       drawn.append(model.revealed?.position.rawValue ?? "none")
+      // The next draw waits for this card to finish turning over (FR-DRAW-7).
+      await model.finishReveal()
     }
     #expect(drawn == Self.seedSevenDraws)
   }
@@ -135,6 +137,7 @@ struct DrawModelTests {
     }
     #expect(!model.isDrawing, "a cancelled draw must not leave Draw locked")
     #expect(model.revealed != nil, "the service drew and saved the card, so it is shown")
+    model.tapCard()
     await model.draw()
     #expect(await service.draws == 2)
     #expect(!model.isDrawing)

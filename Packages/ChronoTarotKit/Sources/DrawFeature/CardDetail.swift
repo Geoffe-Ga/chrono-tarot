@@ -1,0 +1,64 @@
+import DrawService
+public import Foundation
+public import TarotCore
+
+/// What the Draw area knows about the card it drew: what the reveal shows and
+/// what card detail shows (FR-DRAW-5, FR-DRAW-6).
+public struct CardDetail: Hashable, Sendable {
+  // MARK: Lifecycle
+
+  /// The detail of `draw`, lying in `orientation`.
+  init(draw: CardDraw, orientation: Orientation) {
+    let chosen = draw.card.meaning(orientation)
+    self.name = draw.card.name
+    self.deckName = draw.deckName
+    self.orientation = orientation
+    self.meaning = chosen.text
+    self.keywords = chosen.keywords
+    self.imageURL = draw.imageURL
+    self.aspectRatio = Double(draw.aspectRatio.width) / Double(draw.aspectRatio.height)
+  }
+
+  // MARK: Public
+
+  /// The name the card goes by: its title, else its numeral, else its position.
+  public let name: String
+
+  /// The name of the deck it was drawn from.
+  public let deckName: String
+
+  /// Which way up it was drawn. Always upright until reversals arrive (#29).
+  public let orientation: Orientation
+
+  /// The meaning for that orientation.
+  public let meaning: String
+
+  /// The keywords for that orientation.
+  public let keywords: [String]
+
+  /// The file of the card's art.
+  public let imageURL: URL
+
+  /// The art's width over its height.
+  public let aspectRatio: Double
+
+  // MARK: Internal
+
+  /// The orientation's label.
+  var orientationLabel: LocalizedStringResource {
+    Self.label(for: orientation)
+  }
+
+  /// The keywords as one line of plain text. Glass chips replace it in #36.
+  var keywordLine: String {
+    keywords.joined(separator: " · ")
+  }
+
+  /// The label of `orientation`.
+  static func label(for orientation: Orientation) -> LocalizedStringResource {
+    switch orientation {
+    case .upright: "Upright"
+    case .reversed: "Reversed"
+    }
+  }
+}

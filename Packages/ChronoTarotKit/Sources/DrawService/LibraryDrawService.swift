@@ -33,16 +33,16 @@ public actor LibraryDrawService: CardDrawing {
   // MARK: Public
 
   public func activeDeck() async throws(DrawServiceError) -> ResolvedDeck {
-    do {
-      return try await library.defaultDeck()
-    } catch {
-      throw .deckUnavailable(error)
-    }
+    try await fromLibrary { library throws(DeckLibraryError) in try await library.defaultDeck() }
   }
 
   public func draw() async throws(DrawServiceError) -> CardDraw {
     let deck = try await activeDeck()
     let card = deck.card(DrawEngine.choose(using: &generator))
+    // Found before the save, so a draw that is saved can always be shown.
+    let imageURL = try await fromLibrary { library throws(DeckLibraryError) in
+      try await library.imageURL(.card, at: card.position, inDeck: deck.manifest.id)
+    }
     let drawnAt = now()
     var saveError: JournalError?
     do {
@@ -50,7 +50,14 @@ public actor LibraryDrawService: CardDrawing {
     } catch {
       saveError = error
     }
-    return CardDraw(card: card, deckName: deck.manifest.name, drawnAt: drawnAt, saveError: saveError)
+    return CardDraw(
+      card: card,
+      deckName: deck.manifest.name,
+      imageURL: imageURL,
+      aspectRatio: deck.manifest.aspectRatio,
+      drawnAt: drawnAt,
+      saveError: saveError,
+    )
   }
 
   // MARK: Private
@@ -59,4 +66,17 @@ public actor LibraryDrawService: CardDrawing {
   private let journal: any JournalStore
   private var generator: any RandomNumberGenerator & Sendable
   private let now: @Sendable () -> Date
+
+  /// What `read` gets from the library, with a library failure reported as
+  /// the deck being unavailable: one mapping for every read, so each read's
+  /// failure is the one the deck-failure tests prove.
+  private func fromLibrary<Value>(
+    _ read: (DeckLibrary) async throws(DeckLibraryError) -> Value,
+  ) async throws(DrawServiceError) -> Value {
+    do {
+      return try await read(library)
+    } catch {
+      throw .deckUnavailable(error)
+    }
+  }
 }

@@ -10,10 +10,14 @@ public extension CompositionRoot {
   private static let deckDirectories = ["Decks", "DevelopmentDecks"]
 
   /// The composition root the app runs on: the operating system's secure
-  /// generator (RNG-1), the deck packs in the app bundle, and the real clock.
+  /// generator (RNG-1), the deck packs in the app bundle, and the real clocks.
   static func live() -> CompositionRoot {
     let roots = deckDirectories.compactMap { Bundle.main.url(forResource: $0, withExtension: nil) }
-    return CompositionRoot(generator: SystemRandomNumberGenerator(), deckSource: BundleDeckSource(roots: roots)) {
+    return CompositionRoot(
+      generator: SystemRandomNumberGenerator(),
+      deckSource: BundleDeckSource(roots: roots),
+      clock: ContinuousClock(),
+    ) {
       Date.now
     }
   }

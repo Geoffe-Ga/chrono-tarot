@@ -9,14 +9,14 @@ struct CardImageDecoderTests {
 
   @Test
   func `a card is decoded no larger than the size asked for, keeping its proportions`() async throws {
-    let image = try await CardImageDecoder.decode(Self.card, maxPixelSize: 100)
+    let image = try await CardImageDecoder().decode(Self.card, maxPixelSize: 100)
     #expect(max(image.pixelWidth, image.pixelHeight) <= 100)
     #expect(image.pixelHeight > image.pixelWidth, "an 11:19 card stays taller than it is wide")
   }
 
   @Test
   func `a card is never enlarged past its own size`() async throws {
-    let image = try await CardImageDecoder.decode(Self.card, maxPixelSize: 4000)
+    let image = try await CardImageDecoder().decode(Self.card, maxPixelSize: 4000)
     #expect(image.pixelWidth == 308)
     #expect(image.pixelHeight == 532)
   }
@@ -25,7 +25,7 @@ struct CardImageDecoderTests {
   func `a file that does not exist is a typed error`() async {
     let missing = Repository.developmentDecks.appending(path: "development/cards/missing.heic")
     await #expect(throws: CardImageError.unreadable(missing)) {
-      try await CardImageDecoder.decode(missing, maxPixelSize: 100)
+      try await CardImageDecoder().decode(missing, maxPixelSize: 100)
     }
   }
 
@@ -33,7 +33,7 @@ struct CardImageDecoderTests {
   func `a file that holds no image is a typed error`() async {
     let empty = Repository.fixtures.appending(path: "decks/fixture-deck/cards/major.00.heic")
     await #expect(throws: CardImageError.self) {
-      try await CardImageDecoder.decode(empty, maxPixelSize: 100)
+      try await CardImageDecoder().decode(empty, maxPixelSize: 100)
     }
   }
 

@@ -3,8 +3,8 @@
 ///
 /// `DrawView` takes both from here rather than from the model, so a test of
 /// this mapping checks those two parts of the screen without rendering it.
-/// The revealed card, its placeholder and the not-saved line still come
-/// straight from the model.
+/// The revealed card and its info button come from `RevealScreen`; the
+/// not-saved line under the draw control still comes straight from the model.
 struct DrawScreen: Equatable {
   // MARK: Lifecycle
 

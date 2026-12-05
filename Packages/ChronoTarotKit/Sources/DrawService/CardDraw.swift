@@ -6,11 +6,21 @@ public import TarotCore
 public struct CardDraw: Equatable, Sendable {
   // MARK: Lifecycle
 
-  /// A draw of `card` from the deck named `deckName` at `drawnAt`. A
-  /// `saveError` says why it was not saved; `nil` means it was.
-  public init(card: ResolvedCard, deckName: String, drawnAt: Date, saveError: JournalError?) {
+  /// A draw of `card` from the deck named `deckName` at `drawnAt`, whose art
+  /// is in `imageURL` at the deck's `aspectRatio`. A `saveError` says why it
+  /// was not saved; `nil` means it was.
+  public init(
+    card: ResolvedCard,
+    deckName: String,
+    imageURL: URL,
+    aspectRatio: AspectRatio,
+    drawnAt: Date,
+    saveError: JournalError?,
+  ) {
     self.card = card
     self.deckName = deckName
+    self.imageURL = imageURL
+    self.aspectRatio = aspectRatio
     self.drawnAt = drawnAt
     self.saveError = saveError
   }
@@ -22,6 +32,14 @@ public struct CardDraw: Equatable, Sendable {
 
   /// The name of the deck it was drawn from.
   public let deckName: String
+
+  /// The file of the card's full image, which the reveal shows. The draw
+  /// service finds it, so the feature never imports the deck library
+  /// (ARCH-1); the view decodes it (DATA-3).
+  public let imageURL: URL
+
+  /// The proportions of the deck's card art.
+  public let aspectRatio: AspectRatio
 
   /// When it was drawn, from the injected clock.
   public let drawnAt: Date

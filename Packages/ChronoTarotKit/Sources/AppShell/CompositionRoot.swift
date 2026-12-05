@@ -16,10 +16,12 @@ public import JournalFeature
 public final class CompositionRoot {
   // MARK: Lifecycle
 
-  /// Builds the app's objects around `generator`, the decks in `deckSource`, and `now`.
+  /// Builds the app's objects around `generator`, the decks in `deckSource`,
+  /// `clock`, which the reveal is waited out on, and `now`.
   public init(
     generator: any RandomNumberGenerator & Sendable,
     deckSource: any DeckSource,
+    clock: any Clock<Duration>,
     now: @escaping @Sendable () -> Date,
   ) {
     let store = InMemoryJournalStore()
@@ -30,7 +32,7 @@ public final class CompositionRoot {
       now: now,
     )
     self.navigation = RootModel()
-    self.draw = DrawModel(service: service)
+    self.draw = DrawModel(service: service, clock: clock)
     self.journal = JournalModel(store: store)
   }
 

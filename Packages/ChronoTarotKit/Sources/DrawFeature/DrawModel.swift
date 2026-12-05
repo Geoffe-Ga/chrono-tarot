@@ -8,14 +8,20 @@ public import TarotCore
 /// (docs/SPEC.md 9.2), so the feature never imports the deck library or the
 /// journal (ARCH-1, ARCH-2). The service chooses the card with the draw
 /// engine and saves it; the model shows what it reports.
+///
+/// Once a card is drawn the model turns it over (`phase`), waiting out the
+/// reveal on the injected clock, and holds the sheet it presents as a value
+/// (`destination`, ARCH-11). See DrawModel+Reveal.swift.
 @MainActor
 @Observable
 public final class DrawModel {
   // MARK: Lifecycle
 
-  /// Creates a model that draws through `service`.
-  public init(service: any CardDrawing) {
+  /// Creates a model that draws through `service` and waits out each reveal
+  /// on `clock`.
+  public init(service: any CardDrawing, clock: any Clock<Duration>) {
     self.service = service
+    self.clock = clock
   }
 
   // MARK: Public
@@ -31,6 +37,17 @@ public final class DrawModel {
 
   /// Whether a draw has been asked for and has not finished.
   public private(set) var isDrawing = false
+
+  /// Where the reveal of the card on show stands.
+  public internal(set) var phase = RevealPhase.idle
+
+  /// The card on show, as the reveal and card detail show it, or `nil`
+  /// before the first draw.
+  public internal(set) var revealedCard: CardDetail?
+
+  /// The sheet presented over Draw, or `nil` for none. The view's sheet
+  /// writes `nil` here when the system dismisses it (ARCH-11).
+  public var destination: DrawDestination?
 
   /// The name of the card on show, or `nil` before the first draw.
   public var revealedTitle: String? {
@@ -56,11 +73,12 @@ public final class DrawModel {
     }
   }
 
-  /// Asks for a draw. A request while a draw is in progress is ignored
-  /// (FR-DRAW-7), and so is one after the deck failed to load (FR-DRAW-8).
-  /// The view answers it with `completeRequestedDraw()`.
+  /// Asks for a draw. A request while a draw is in progress, or while the
+  /// last card is still turning over, is ignored (FR-DRAW-7), and so is one
+  /// after the deck failed to load (FR-DRAW-8). The view answers it with
+  /// `completeRequestedDraw()`.
   public func requestDraw() {
-    guard canDraw, !isDrawing else {
+    guard canDraw, !isDrawing, phase != .revealing else {
       return
     }
 
@@ -92,6 +110,7 @@ public final class DrawModel {
       deckStatus = .ready(name: draw.deckName)
       revealed = draw.card
       saveStatus = draw.saved ? .saved : .notSaved
+      beginReveal(of: draw)
     } catch {
       noteDeckFailure()
     }
@@ -102,6 +121,12 @@ public final class DrawModel {
     requestDraw()
     await completeRequestedDraw()
   }
+
+  // MARK: Internal
+
+  /// The clock the reveal is waited out on: `ContinuousClock` in the app,
+  /// one that answers at once in tests (docs/SPEC.md 9.3).
+  let clock: any Clock<Duration>
 
   // MARK: Private
 
