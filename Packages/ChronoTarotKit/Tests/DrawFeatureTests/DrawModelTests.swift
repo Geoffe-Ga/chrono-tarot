@@ -90,6 +90,35 @@ struct DrawModelTests {
   }
 
   @Test
+  func `a card that was not saved is announced to VoiceOver, every time`() async throws {
+    let log = AnnouncementLog()
+    let model = try DrawModels.fixture(journal: FailingJournalStore(), log: log)
+    await model.draw()
+    await model.draw()
+    #expect(log.posted == [.notSaved, .notSaved], "each failed save should be announced, not only the first")
+  }
+
+  @Test
+  func `a later draw that is saved clears the not-saved notice`() async throws {
+    let log = AnnouncementLog()
+    let model = try DrawModels.fixture(journal: RecoveringJournalStore(failures: 1), log: log)
+    await model.draw()
+    #expect(model.saveStatus == .notSaved)
+    await model.draw()
+    #expect(model.saveStatus == .saved, "a draw that reaches the journal should clear the notice")
+    #expect(log.posted == [.notSaved], "a saved draw announces nothing")
+  }
+
+  @Test
+  func `a model built without an announcer still reports a failed save`() async throws {
+    let source = try FixtureDeckSource.fixtures("fixture-deck")
+    let service = DrawModels.service(over: source, journal: FailingJournalStore())
+    let model = DrawModel(service: service)
+    await model.draw()
+    #expect(model.saveStatus == .notSaved)
+  }
+
+  @Test
   func `a second request while a draw is in progress is ignored`() async throws {
     let journal = InMemoryJournalStore()
     let model = try DrawModels.fixture(journal: journal)
@@ -178,9 +207,14 @@ struct DrawModelTests {
     let failed = DrawModels.failing()
     await failed.loadDeck()
     _ = DrawView(model: failed).body
+    let retrying = DrawModels.failing()
+    await retrying.loadDeck()
+    retrying.requestRetry()
+    _ = DrawView(model: retrying).body
     #expect(unsaved.saveStatus == .notSaved)
     #expect(saved.saveStatus == .saved)
     #expect(failed.deckStatus == .failed)
+    #expect(retrying.isRetrying)
   }
 
   // MARK: Private

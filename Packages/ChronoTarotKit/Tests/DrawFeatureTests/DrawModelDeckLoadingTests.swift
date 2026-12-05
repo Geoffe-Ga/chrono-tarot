@@ -18,7 +18,7 @@ struct DrawModelDeckLoadingTests {
     model.requestDraw()
     #expect(!model.isDrawing, "a request with no deck should be refused, not queued")
     await model.draw()
-    #expect(await source.reads == 1, "a tap is never a silent retry; the Retry control is #31's")
+    #expect(await source.reads == 1, "a tap is never a silent retry; only Retry or entering Draw again reloads")
     #expect(model.deckStatus == .failed)
   }
 
@@ -49,5 +49,98 @@ struct DrawModelDeckLoadingTests {
     }
     #expect(model.deckStatus == .loading, "a cancelled load should leave the deck loading, not failed")
     #expect(model.canDraw)
+  }
+
+  @Test
+  func `a Retry reloads a deck that failed, and the wearer can draw without relaunching`() async throws {
+    let source = try ScriptedDeckSource(.failing(1, then: [FixtureDeckSource.pack("fixture-deck")]))
+    let log = AnnouncementLog()
+    let model = DrawModels.over(source, log: log)
+    await model.loadDeck()
+    #expect(model.deckStatus == .failed)
+
+    model.requestRetry()
+    #expect(model.isRetrying, "Retry should show that it is working")
+    #expect(model.deckLoadAttempt == 1, "Retry should restart the view's load task")
+    // The view's `.task(id: model.deckLoadAttempt)` runs this when the attempt changes.
+    await model.loadDeck()
+
+    #expect(!model.isRetrying)
+    #expect(model.deckStatus == .ready(name: "Fixture Deck"))
+    #expect(model.canDraw)
+    #expect(await source.reads == 2)
+    #expect(log.posted.isEmpty, "a Retry that works needs no announcement: the Draw screen returns")
+    await model.draw()
+    #expect(model.revealed?.position.rawValue == "wands.09", "the injected seed-7 generator chooses the card")
+  }
+
+  @Test
+  func `a Retry that fails again stays failed, is announced, and can be tried again`() async {
+    let source = ScriptedDeckSource(.failing(Int.max, then: []))
+    let log = AnnouncementLog()
+    let model = DrawModels.over(source, log: log)
+    await model.loadDeck()
+    model.requestRetry()
+    await model.loadDeck()
+    #expect(model.deckStatus == .failed)
+    #expect(!model.isRetrying, "a failed Retry should enable Retry again")
+    #expect(model.revealed == nil)
+    #expect(log.posted == [.retryFailed])
+    model.requestRetry()
+    #expect(model.deckLoadAttempt == 2, "Retry should be available again after a failed Retry")
+  }
+
+  @Test
+  func `a second Retry while one is running is ignored, so the deck is fetched once`() async {
+    let source = ScriptedDeckSource(.failing(Int.max, then: []))
+    let model = DrawModels.over(source)
+    await model.loadDeck()
+    model.requestRetry()
+    model.requestRetry()
+    #expect(model.deckLoadAttempt == 1, "a double tap of Retry should start one reload")
+    await model.loadDeck()
+    #expect(await source.reads == 2)
+  }
+
+  @Test
+  func `a Retry does nothing unless the deck has failed`() async throws {
+    let model = try DrawModels.fixture()
+    model.requestRetry()
+    #expect(!model.isRetrying, "a deck still loading has nothing to retry")
+    #expect(model.deckLoadAttempt == 0)
+    await model.loadDeck()
+    model.requestRetry()
+    #expect(!model.isRetrying, "a loaded deck has nothing to retry")
+    #expect(model.deckLoadAttempt == 0)
+  }
+
+  @Test
+  func `a failure when Draw reappears is not announced: only a failed Retry is`() async {
+    let log = AnnouncementLog()
+    let model = DrawModels.failing(log: log)
+    await model.loadDeck()
+    await model.loadDeck()
+    #expect(model.deckStatus == .failed)
+    #expect(log.posted.isEmpty)
+  }
+
+  @Test
+  func `a Retry cancelled because Draw disappeared stays failed and can be tried again`() async {
+    let source = ScriptedDeckSource(.failingOnceThenWaitingForCancellation)
+    let log = AnnouncementLog()
+    let model = DrawModels.over(source, log: log)
+    await model.loadDeck()
+    model.requestRetry()
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await model.loadDeck() }
+      while await source.reads < 2 {
+        await Task.yield()
+      }
+      // As SwiftUI cancels the view's task when Draw disappears mid-Retry.
+      group.cancelAll()
+    }
+    #expect(model.deckStatus == .failed, "a cancelled Retry should leave the deck failed, not loading")
+    #expect(!model.isRetrying, "a cancelled Retry must not leave Retry disabled")
+    #expect(log.posted.isEmpty, "a cancelled Retry did not fail, so nothing is announced")
   }
 }
