@@ -1,4 +1,4 @@
-import SwiftUI
+import Accessibility
 
 /// Something the Draw area tells a VoiceOver user as it happens, without
 /// waiting for them to find it on screen (A11Y-1).
