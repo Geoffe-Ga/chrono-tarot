@@ -155,7 +155,7 @@ Liquid Glass belongs to the control layer, which floats over content. Card art i
 
 ### 6.3 Where the app shows off
 
-| Moment | Effect | API (all available from watchOS 26.0) |
+| Moment | Effect | API (available from watchOS 26.0 unless the row says otherwise) |
 | --- | --- | --- |
 | The draw control at rest | A glass orb, tinted by the deck, that responds to touch | `glassEffect(.regular.tint(_:).interactive(), in: .circle)` |
 | Pressing draw | The orb morphs into the card's outline | `GlassEffectContainer`, `glassEffectID(_:in:)`, `glassEffectTransition(_:)` |
@@ -388,10 +388,10 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `Journal` | The SwiftData schema, migrations, and the journal store | `TarotCore`, SwiftData |
 | `DeckStore` | Products and entitlements | `TarotCore`, StoreKit |
 | `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets | `TarotCore`, `DeckLibrary`, `Journal` |
-| `DesignSystem` | Tokens, glass components, the card view, motion, haptics | SwiftUI |
+| `DesignSystem` | Tokens, glass components, the card view and its image decoder (DATA-3), motion, haptics | SwiftUI, ImageIO |
 | `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols |
 | `AppShell` | Root navigation, the composition root, and `Live/` implementations | everything |
-| `TestSupport` | The doubles the test targets share, such as the seeded generator and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckLibrary`, `Journal` |
+| `TestSupport` | The doubles the test targets share, such as the seeded generator, the immediate and recording clocks, and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckLibrary`, `Journal` |
 
 - **ARCH-1.** Features never import each other. `AppShell` connects them.
 - **ARCH-2.** Features depend on protocols for services, never on SwiftData or StoreKit types.
@@ -406,7 +406,7 @@ schemas/                        JSON Schemas for deck files (8.4)
 | Injected | In the app | In tests |
 | --- | --- | --- |
 | `any RandomNumberGenerator` | `SystemRandomNumberGenerator` | a seeded generator |
-| `any Clock<Duration>` | `ContinuousClock` | a clock that advances instantly |
+| `any Clock<Duration>` | `ContinuousClock` | a clock that advances instantly (`ImmediateClock`), or one that also records each wait (`RecordingClock`) |
 | `now` and `Calendar` | the system's | fixed values |
 | `DeckLibrary` | deck packs in the bundle | fixture packs |
 | `JournalStore` | SwiftData on disk | SwiftData in memory |
