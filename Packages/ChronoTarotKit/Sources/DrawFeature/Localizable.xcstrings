@@ -1,0 +1,126 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "draw.button" : {
+      "comment" : "The title of the button that draws a card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw"
+          }
+        }
+      }
+    },
+    "draw.deckFailed.message" : {
+      "comment" : "The explanation under the heading when the deck cannot be loaded.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This deck could not be opened. Try again."
+          }
+        }
+      }
+    },
+    "draw.deckFailed.title" : {
+      "comment" : "The heading of the screen shown when the deck cannot be loaded.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deck unavailable"
+          }
+        }
+      }
+    },
+    "draw.notSaved" : {
+      "comment" : "Shown under a drawn card that could not be saved to the journal.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not saved to the journal"
+          }
+        }
+      }
+    },
+    "draw.notSaved.announcement" : {
+      "comment" : "Read by VoiceOver when a drawn card could not be saved to the journal.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card drawn, but not saved to the journal"
+          }
+        }
+      }
+    },
+    "draw.prompt" : {
+      "comment" : "Shown above the Draw button before the first card is drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap Draw for a card"
+          }
+        }
+      }
+    },
+    "draw.retry" : {
+      "comment" : "The title of the button that loads the deck again after it failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        }
+      }
+    },
+    "draw.retry.hint" : {
+      "comment" : "The VoiceOver hint for the Retry button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the deck again"
+          }
+        }
+      }
+    },
+    "draw.retryFailed.announcement" : {
+      "comment" : "Read by VoiceOver when trying the deck again fails.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The deck still could not be opened"
+          }
+        }
+      }
+    },
+    "draw.retrying" : {
+      "comment" : "The title of the Retry button while the deck is loading again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trying Again…"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

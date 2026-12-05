@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TestSupport
 @testable import DrawFeature
 
 /// Draw's words come from DrawFeature's own String Catalog (NFR-7,
@@ -7,27 +8,42 @@ import Testing
 struct DrawCopyTests {
   // MARK: Internal
 
-  @Test(arguments: DrawCopy.allCases)
-  func `each line of Draw's copy is in DrawFeature's String Catalog`(line: DrawCopy) {
-    let found = DrawCopy.bundle.localizedString(forKey: line.rawValue, value: Self.missing, table: nil)
-    #expect(found != Self.missing, "\(line.rawValue) is missing from DrawFeature's Localizable.xcstrings")
+  @Test
+  func `the catalog holds exactly the lines Draw uses, each explained for translators`() throws {
+    let catalog = try Self.catalog()
+    #expect(catalog.sourceLanguage == "en")
+    #expect(Set(catalog.english.keys) == Set(DrawCopy.allCases.map(\.rawValue)))
+    for line in DrawCopy.allCases {
+      #expect(!(catalog.comments[line.rawValue] ?? "").isEmpty, "\(line.rawValue) needs a comment for translators")
+    }
   }
 
   @Test
-  func `the catalog holds no line Draw does not use`() throws {
-    let url = try #require(
-      DrawCopy.bundle.url(forResource: "Localizable", withExtension: "strings"),
-      "the String Catalog should compile into DrawFeature's bundle",
-    )
-    let compiled = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil)
-    let table = try #require(compiled as? [String: String])
-    #expect(Set(table.keys) == Set(DrawCopy.allCases.map(\.rawValue)))
+  func `the catalog's English is the wording drafted for the owner's review`() throws {
+    let english = try Self.catalog().english
+    #expect(english == Dictionary(uniqueKeysWithValues: Self.drafted.map { ($0.key.rawValue, $0.value) }))
   }
 
+  /// Xcode compiles the catalog into the module's bundle, so on the watch
+  /// legs each line must resolve to its English. The SwiftPM command line
+  /// that runs the host tests copies the catalog in uncompiled, so there the
+  /// bundle must hold the catalog itself, unchanged. Either way the module
+  /// ships its words, and nothing else.
   @Test
-  func `the English copy is the wording drafted for the owner's review`() {
-    let english = Dictionary(uniqueKeysWithValues: DrawCopy.allCases.map { ($0, $0.string) })
-    #expect(english == Self.drafted)
+  func `the module's bundle carries the catalog, compiled or as written`() throws {
+    let source = try Data(contentsOf: Self.catalogURL)
+    if DrawCopy.bundle.url(forResource: "Localizable", withExtension: "strings") != nil {
+      let english = try Self.catalog().english
+      for line in DrawCopy.allCases {
+        #expect(line.string == english[line.rawValue], "\(line.rawValue) should resolve from the compiled catalog")
+      }
+    } else {
+      let shipped = try #require(
+        DrawCopy.bundle.url(forResource: "Localizable", withExtension: "xcstrings"),
+        "DrawFeature's bundle holds neither the compiled catalog nor the catalog",
+      )
+      #expect(try Data(contentsOf: shipped) == source)
+    }
   }
 
   @Test
@@ -38,8 +54,16 @@ struct DrawCopyTests {
 
   // MARK: Private
 
-  /// What a lookup returns for a key the catalog lacks: no real line is this.
-  private static let missing = "\u{0}missing"
+  /// A catalog's source language, and each key's comment and English.
+  private struct CatalogLines {
+    let sourceLanguage: String?
+    let comments: [String: String]
+    let english: [String: String]
+  }
+
+  /// DrawFeature's catalog as written in the repository.
+  private static let catalogURL = Repository.root
+    .appending(path: "Packages/ChronoTarotKit/Sources/DrawFeature/Localizable.xcstrings")
 
   /// The English wording, as drafted in the SPEC 6.6 voice for the owner.
   private static let drafted: [DrawCopy: String] = [
@@ -54,4 +78,17 @@ struct DrawCopyTests {
     .retryHint: "Opens the deck again",
     .retryFailedAnnouncement: "The deck still could not be opened",
   ]
+
+  /// What DrawFeature's catalog holds.
+  private static func catalog() throws -> CatalogLines {
+    let json = try JSONSerialization.jsonObject(with: Data(contentsOf: catalogURL))
+    let root = try #require(json as? [String: Any])
+    let strings = try #require(root["strings"] as? [String: [String: Any]])
+    let comments = strings.compactMapValues { $0["comment"] as? String }
+    let english = strings.compactMapValues { entry -> String? in
+      let localizations = entry["localizations"] as? [String: [String: [String: String]]]
+      return localizations?["en"]?["stringUnit"]?["value"]
+    }
+    return CatalogLines(sourceLanguage: root["sourceLanguage"] as? String, comments: comments, english: english)
+  }
 }

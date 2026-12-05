@@ -6,6 +6,10 @@ public enum Typography {
   /// A card's title where it is the focus, as on Draw.
   public static let cardTitle = Font.title3
 
+  /// The heading of a screen that explains something, such as a deck that
+  /// could not be loaded.
+  public static let heading = Font.headline.bold()
+
   /// Ordinary text, such as a journal row.
   public static let body = Font.body
 

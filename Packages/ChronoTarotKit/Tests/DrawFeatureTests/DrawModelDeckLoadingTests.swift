@@ -1,3 +1,4 @@
+import TarotCore
 import Testing
 import TestSupport
 @testable import DrawFeature
