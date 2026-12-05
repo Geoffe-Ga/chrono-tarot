@@ -15,6 +15,7 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      clock: ImmediateClock(),
     ) { now }
     await root.journal.load()
     #expect(root.journal.entries.isEmpty)
@@ -27,10 +28,25 @@ struct CompositionRootTests {
   }
 
   @Test
+  func `the Draw area waits out the reveal on the injected clock`() async throws {
+    let clock = RecordingClock()
+    let root = try CompositionRoot(
+      generator: SeededGenerator(seed: 7),
+      deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      clock: clock,
+    ) { Date(timeIntervalSince1970: 0) }
+    await root.draw.draw()
+    await root.draw.finishReveal()
+    #expect(root.draw.phase == .revealed)
+    #expect(await clock.sleeps.count == 1)
+  }
+
+  @Test
   func `the app opens on Draw with nothing drawn`() throws {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      clock: ImmediateClock(),
     ) { Date(timeIntervalSince1970: 0) }
     #expect(root.navigation.selectedArea == .draw)
     #expect(root.draw.revealed == nil)
@@ -38,7 +54,11 @@ struct CompositionRootTests {
 
   @Test
   func `a source with no deck leaves Draw in its failed state`() async {
-    let root = CompositionRoot(generator: SeededGenerator(seed: 7), deckSource: FixtureDeckSource(packs: [])) {
+    let root = CompositionRoot(
+      generator: SeededGenerator(seed: 7),
+      deckSource: FixtureDeckSource(packs: []),
+      clock: ImmediateClock(),
+    ) {
       Date(timeIntervalSince1970: 0)
     }
     await root.draw.loadDeck()

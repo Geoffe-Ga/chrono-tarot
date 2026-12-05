@@ -1,0 +1,189 @@
+import DesignSystem
+import Journal
+import Testing
+import TestSupport
+@testable import DrawFeature
+
+/// The reveal (UX-1, FR-DRAW-4, FR-DRAW-5): a draw turns the card over, a tap
+/// during the turn skips it, and only the revealed card opens detail. Done
+/// returns to the revealed card; a swipe returns to the draw control.
+@MainActor
+struct DrawRevealTests {
+  @Test
+  func `before any draw the phase is idle, and a tap or the info button does nothing`() throws {
+    let model = try DrawModels.fixture()
+    #expect(model.phase == .idle)
+    model.tapCard()
+    model.showInfo()
+    #expect(model.phase == .idle)
+    #expect(model.destination == nil)
+  }
+
+  @Test
+  func `a draw starts the reveal rather than finishing it`() async throws {
+    let model = try DrawModels.fixture()
+    await model.draw()
+    #expect(model.phase == .revealing, "a draw should start the reveal, not finish it")
+    let card = try #require(model.revealedCard)
+    #expect(card.name == model.revealedTitle)
+  }
+
+  @Test
+  func `a tap during the reveal skips to the revealed card without opening detail`() async throws {
+    let model = try DrawModels.fixture()
+    await model.draw()
+    model.tapCard()
+    #expect(model.phase == .revealed)
+    #expect(model.destination == nil, "the skipping tap must not also open card detail")
+  }
+
+  @Test
+  func `the reveal finishes after sleeping exactly Motion.reveal on the injected clock`() async throws {
+    let clock = RecordingClock()
+    let model = try DrawModels.fixture(clock: clock)
+    await model.draw()
+    await model.finishReveal()
+    #expect(model.phase == .revealed)
+    #expect(await clock.sleeps == [Motion.reveal])
+  }
+
+  @Test
+  func `finishing the reveal when no card is turning over does not wait`() async throws {
+    let clock = RecordingClock()
+    let model = try DrawModels.fixture(clock: clock)
+    await model.finishReveal()
+    #expect(model.phase == .idle)
+    await model.draw()
+    model.tapCard()
+    await model.finishReveal()
+    #expect(model.phase == .revealed)
+    #expect(await clock.sleeps.isEmpty)
+  }
+
+  @Test
+  func `a reveal whose task is cancelled leaves the card turning over`() async throws {
+    let model = try DrawModels.fixture()
+    await model.draw()
+    await withTaskGroup(of: Void.self) { group in
+      // As SwiftUI cancels the view's task when Draw disappears mid-reveal.
+      group.cancelAll()
+      group.addTask { await model.finishReveal() }
+    }
+    #expect(model.phase == .revealing, "the reveal resumes when Draw appears again")
+  }
+
+  @Test
+  func `a tap on the revealed card opens its detail, and Done returns to the revealed card`() async throws {
+    let model = try DrawModels.fixture()
+    await model.draw()
+    await model.finishReveal()
+    model.tapCard()
+    let card = try #require(model.revealedCard)
+    #expect(model.destination == .cardDetail(card))
+    model.dismissDetail()
+    #expect(model.destination == nil)
+    #expect(model.phase == .revealed)
+  }
+
+  @Test
+  func `the info button opens detail only once the card is revealed`() async throws {
+    let model = try DrawModels.fixture()
+    await model.draw()
+    model.showInfo()
+    #expect(model.destination == nil, "the info button is not offered while the card turns over")
+    await model.finishReveal()
+    model.showInfo()
+    let card = try #require(model.revealedCard)
+    #expect(model.destination == .cardDetail(card))
+  }
+
+  @Test
+  func `a system dismissal clears the destination through its setter`() async throws {
+    let model = try DrawModels.fixture()
+    await model.draw()
+    await model.finishReveal()
+    model.showInfo()
+    model.destination = nil
+    #expect(model.destination == nil)
+    #expect(model.phase == .revealed)
+  }
+
+  @Test
+  func `a vertical swipe on the card returns to the draw control, and a sideways one does not`() async throws {
+    let model = try DrawModels.fixture()
+    await model.draw()
+    await model.finishReveal()
+    model.swipeCard(width: 60, height: 10)
+    #expect(model.phase == .revealed, "a sideways swipe belongs to the pages")
+    model.swipeCard(width: 10, height: -60)
+    #expect(model.phase == .idle)
+    #expect(model.revealedCard != nil, "the last card is kept; only the screen changes")
+  }
+
+  @Test
+  func `returning to the draw control closes detail`() async throws {
+    let model = try DrawModels.fixture()
+    await model.draw()
+    await model.finishReveal()
+    model.showInfo()
+    model.returnToDrawControl()
+    #expect(model.phase == .idle)
+    #expect(model.destination == nil)
+  }
+
+  @Test
+  func `a new draw closes detail and starts a new reveal`() async throws {
+    let model = try DrawModels.fixture()
+    await model.draw()
+    await model.finishReveal()
+    model.showInfo()
+    let first = model.revealedCard
+    await model.draw()
+    #expect(model.destination == nil)
+    #expect(model.phase == .revealing)
+    #expect(model.revealedCard != first)
+  }
+
+  @Test
+  func `a draw while the card is turning over is ignored`() async throws {
+    let journal = InMemoryJournalStore()
+    let model = try DrawModels.fixture(journal: journal)
+    await model.draw()
+    await model.draw()
+    #expect(await journal.entries().count == 1, "a second activation during the reveal must be ignored")
+    #expect(model.phase == .revealing)
+  }
+
+  @Test
+  func `the card is saved before its reveal starts`() async throws {
+    let journal = GatedJournalStore()
+    let model = try DrawModels.fixture(journal: journal)
+    async let drawing: Void = model.draw()
+    while await !journal.isHeld {
+      await Task.yield()
+    }
+    #expect(model.phase == .idle, "the reveal must not start while the save is still running (FR-DRAW-4)")
+    #expect(model.revealedCard == nil)
+    await journal.release()
+    await drawing
+    #expect(model.phase == .revealing)
+    #expect(await journal.entries().count == 1)
+  }
+
+  @Test
+  func `a deck that failed to load leaves the phase idle`() async {
+    let model = DrawModels.failing()
+    await model.draw()
+    #expect(model.phase == .idle)
+    #expect(model.revealedCard == nil)
+    #expect(model.deckStatus == .failed)
+  }
+
+  @Test
+  func `a draw that was not saved still reveals`() async throws {
+    let model = try DrawModels.fixture(journal: FailingJournalStore())
+    await model.draw()
+    #expect(model.phase == .revealing)
+    #expect(model.saveStatus == .notSaved)
+  }
+}

@@ -104,7 +104,7 @@ struct DrawModelTests {
   @Test
   func `a second draw while the first is still in the service is ignored`() async throws {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
-    let model = DrawModel(service: service)
+    let model = DrawModel(service: service, clock: ImmediateClock())
     async let first: Void = model.draw()
     while await !service.isHeld {
       await Task.yield()
@@ -123,7 +123,7 @@ struct DrawModelTests {
   @Test
   func `a draw whose task is cancelled while it is in the service still finishes, and Draw works again`() async throws {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
-    let model = DrawModel(service: service)
+    let model = DrawModel(service: service, clock: ImmediateClock())
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.draw() }
       while await !service.isHeld {

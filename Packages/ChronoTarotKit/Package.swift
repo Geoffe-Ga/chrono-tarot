@@ -46,7 +46,7 @@ let modules: [(name: String, dependencies: [String])] = [
 ]
 
 /// The modules whose test targets link TestSupport.
-let testSupported: Set = ["DeckLibrary", "DrawService", "DrawFeature", "JournalFeature", "AppShell"]
+let testSupported: Set = ["DeckLibrary", "DrawService", "DesignSystem", "DrawFeature", "JournalFeature", "AppShell"]
 
 /// The test targets that read fixture files through `Bundle.module`. TarotCore's
 /// fixture deck packs are shared with the deck tool (docs/SPEC.md 8.4, TOOL-3).
