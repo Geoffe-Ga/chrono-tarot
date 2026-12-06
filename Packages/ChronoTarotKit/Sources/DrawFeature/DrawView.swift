@@ -18,7 +18,11 @@ public struct DrawView: View {
   // MARK: Public
 
   public var body: some View {
-    content(DrawScreen(model: model).content)
+    // The tasks hang on this stack, not on the switch inside it. SwiftUI
+    // gives a modifier on a conditional view to each branch, so a deck that
+    // failed, which swaps the draw screen for the failure screen, would
+    // count as a new appearance and silently load the deck again.
+    ZStack { content(DrawScreen(model: model).content) }
       .padding(Spacing.small)
       // The draw runs in the view's task, so it is structured (ARCH-8). The
       // task restarts when a request arrives, and returns at once when there
