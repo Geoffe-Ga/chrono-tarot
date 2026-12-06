@@ -17,28 +17,30 @@ struct CardDetailView: View {
   let done: () -> Void
 
   var body: some View {
-    NavigationStack {
-      ScrollView {
-        VStack(alignment: .leading, spacing: Spacing.medium) {
-          CardFace(imageURL: detail.imageURL, aspectRatio: detail.aspectRatio)
-            .frame(maxWidth: .infinity)
-          heading
-          meaning
-          noteAction
-        }
-        .padding(Spacing.small)
+    ScrollView {
+      VStack(alignment: .leading, spacing: Spacing.medium) {
+        doneAction
+        CardFace(imageURL: detail.imageURL, aspectRatio: detail.aspectRatio)
+          .frame(maxWidth: .infinity)
+        heading
+        meaning
+        noteAction
       }
-      .accessibilityIdentifier("draw.detail")
-      .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Done", action: done)
-            .accessibilityIdentifier("draw.detail.done")
-        }
-      }
+      .padding(Spacing.small)
     }
+    .accessibilityIdentifier("draw.detail")
   }
 
   // MARK: Private
+
+  /// Done, back to the revealed card. It is an inline button at the top of
+  /// the content rather than a toolbar item: watchOS hosts a toolbar item in
+  /// nested wrappers that each take its identifier, so it would not be one
+  /// element to find or to focus.
+  private var doneAction: some View {
+    Button("Done", action: done)
+      .accessibilityIdentifier("draw.detail.done")
+  }
 
   /// The card's name and which way up it lies.
   private var heading: some View {
