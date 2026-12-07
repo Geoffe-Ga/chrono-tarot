@@ -1,9 +1,10 @@
-import Foundation
 import Testing
 @testable import DesignSystem
 
 /// The reveal's timing and style (UX-1, UX-2).
 struct MotionTests {
+  // MARK: Internal
+
   @Test
   func `the reveal lasts at most 1.2 seconds`() {
     #expect(Motion.reveal > .zero)
@@ -23,7 +24,7 @@ struct MotionTests {
     // time t is (1 + ωt)e^(-ωt).
     let omega = 2 * Double.pi / Motion.seconds(Motion.turnPace)
     let time = omega * Motion.seconds(Motion.reveal)
-    let remainingDegrees = 180 * (1 + time) * exp(-time)
+    let remainingDegrees = 180 * (1 + time) / Self.exponential(time)
     #expect(remainingDegrees < 0.5, "the card is \(remainingDegrees)° from face up when the reveal ends")
     #expect(Motion.turnPace < Motion.reveal)
   }
@@ -42,5 +43,17 @@ struct MotionTests {
   @Test
   func `the card corner is a positive radius`() {
     #expect(Corner.card > 0)
+  }
+
+  // MARK: Private
+
+  /// e to the power `power`, as (1 + power/2²⁰) squared twenty times, which is
+  /// accurate to a few parts in 10⁵ here and needs no maths library.
+  private static func exponential(_ power: Double) -> Double {
+    var value = 1 + power / 1_048_576
+    for _ in 0 ..< 20 {
+      value *= value
+    }
+    return value
   }
 }
