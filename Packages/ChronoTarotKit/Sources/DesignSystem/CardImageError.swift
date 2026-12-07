@@ -8,4 +8,9 @@ public enum CardImageError: Error, Hashable {
 
   /// The file at this URL holds no image ImageIO can decode.
   case undecodable(URL)
+
+  /// The size asked for, in pixels, is below
+  /// ``CardImageDecoder/minimumPixelSize``: too small to show a card, and
+  /// at zero or below ImageIO would ignore the bound altogether.
+  case tooSmall(Int)
 }

@@ -45,6 +45,10 @@ public final class DrawModel {
   /// before the first draw.
   public internal(set) var revealedCard: CardDetail?
 
+  /// Whether the wearer has swiped a revealed card away to draw again, which
+  /// retires the hint that says how. Kept for the launch.
+  public internal(set) var hasSwipedBack = false
+
   /// The sheet presented over Draw, or `nil` for none. The view's sheet
   /// writes `nil` here when the system dismisses it (ARCH-11).
   public var destination: DrawDestination?

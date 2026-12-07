@@ -63,6 +63,7 @@ public extension DrawModel {
   /// sideways one belongs to the paged areas.
   func swipeCard(width: Double, height: Double) {
     if abs(height) > abs(width) {
+      hasSwipedBack = true
       returnToDrawControl()
     }
   }

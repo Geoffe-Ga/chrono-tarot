@@ -32,6 +32,19 @@ struct CardArtLoaderTests {
   }
 
   @Test
+  func `while art decodes at a new size the old art stays on show`() async {
+    let watcher = ArtWatcher()
+    let loader = CardArtLoader { url, size throws(CardImageError) in
+      await watcher.noteArtOnShow()
+      return try await CardImageDecoder().decode(url, maxPixelSize: size)
+    }
+    watcher.loader = loader
+    await loader.load(Self.card, maxPixelSize: 100)
+    await loader.load(Self.card, maxPixelSize: 200)
+    #expect(watcher.shownDuringDecodes == [false, true], "the second decode must not blank the first art")
+  }
+
+  @Test
   func `a frame too small to show art decodes nothing yet`() async {
     let decoder = CountingCardDecoder()
     let loader = Self.loader(decoder)

@@ -59,6 +59,21 @@ public struct DrawView: View {
       .accessibilityIdentifier("draw.notSaved")
   }
 
+  /// The info button, which opens card detail: a small icon with a hit
+  /// target of the full minimum size.
+  private var infoButton: some View {
+    Button(action: model.showInfo) {
+      Image(systemName: "info.circle.fill")
+        .font(Typography.cardTitle)
+        .foregroundStyle(Palette.primaryText, Palette.scrim)
+        .frame(minWidth: Spacing.tapTarget, minHeight: Spacing.tapTarget)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(Text("Card detail"))
+    .accessibilityIdentifier("draw.info")
+  }
+
   /// The deck line, the prompt, the not-saved line and the Draw button.
   private func drawControl(_ screen: DrawScreen) -> some View {
     VStack(spacing: Spacing.medium) {
@@ -84,27 +99,30 @@ public struct DrawView: View {
     }
     .buttonStyle(.plain)
     .accessibilityLabel(Text("\(card.name), \(Text(card.orientationLabel)), \(card.deckName)"))
-    .accessibilityHint(Text("Opens card detail"))
+    .accessibilityHint(Text(reveal.cardHint))
     .accessibilityIdentifier("draw.card")
     .accessibilityAction(named: Text("Back to Draw"), model.returnToDrawControl)
     .simultaneousGesture(DragGesture(minimumDistance: Spacing.large).onEnded(swiped))
     .overlay(alignment: .top) {
-      if reveal.showsNotSaved {
-        notSavedLine
-          .padding(Spacing.small)
-          .background(Palette.scrim, in: Capsule())
+      VStack(spacing: Spacing.small) {
+        if reveal.showsNotSaved {
+          notSavedLine
+            .padding(Spacing.small)
+            .background(Palette.scrim, in: Capsule())
+        }
+        if reveal.showsSwipeHint {
+          Text("Swipe up to draw again")
+            .font(Typography.caption)
+            .foregroundStyle(Palette.primaryText)
+            .padding(Spacing.small)
+            .background(Palette.scrim, in: Capsule())
+            .accessibilityIdentifier("draw.swipeHint")
+        }
       }
     }
     .overlay(alignment: .bottomTrailing) {
       if reveal.showsInfoButton {
-        Button(action: model.showInfo) {
-          Image(systemName: "info.circle.fill")
-            .font(Typography.cardTitle)
-            .foregroundStyle(Palette.primaryText, Palette.scrim)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("Card detail"))
-        .accessibilityIdentifier("draw.info")
+        infoButton
       }
     }
     .id(card)

@@ -19,12 +19,21 @@ public actor CardImageDecoder {
 
   // MARK: Public
 
+  /// The smallest size, in pixels along the longer side, that a card is
+  /// decoded at. Below it a frame is still being laid out.
+  public static let minimumPixelSize = 16
+
   /// The image at `url`, scaled so its longer side is at most `maxPixelSize`
   /// pixels. A smaller image is never enlarged.
   ///
-  /// - Throws: ``CardImageError/unreadable(_:)`` if the file cannot be read,
-  ///   or ``CardImageError/undecodable(_:)`` if it holds no image.
+  /// - Throws: ``CardImageError/tooSmall(_:)`` if `maxPixelSize` is below
+  ///   ``minimumPixelSize``, ``CardImageError/unreadable(_:)`` if the file
+  ///   cannot be read, or ``CardImageError/undecodable(_:)`` if it holds no
+  ///   image.
   public func decode(_ url: URL, maxPixelSize: Int) throws(CardImageError) -> DecodedCardImage {
+    guard maxPixelSize >= Self.minimumPixelSize else {
+      throw .tooSmall(maxPixelSize)
+    }
     guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
       throw .unreadable(url)
     }

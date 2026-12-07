@@ -16,9 +16,21 @@ public extension CompositionRoot {
     return CompositionRoot(
       generator: SystemRandomNumberGenerator(),
       deckSource: BundleDeckSource(roots: roots),
-      clock: ContinuousClock(),
+      clock: revealClock(),
     ) {
       Date.now
     }
+  }
+
+  /// The clock the reveal waits on: the real one, or, in a Debug build
+  /// launched with `-holdReveal` by the UI test, one that holds the reveal
+  /// until it is skipped.
+  private static func revealClock() -> any Clock<Duration> {
+    #if DEBUG
+    if ProcessInfo.processInfo.arguments.contains("-holdReveal") {
+      return HeldClock()
+    }
+    #endif
+    return ContinuousClock()
   }
 }

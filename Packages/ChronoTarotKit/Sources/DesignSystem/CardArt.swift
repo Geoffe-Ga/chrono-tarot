@@ -1,29 +1,21 @@
 import SwiftUI
 
-/// The decoded art, filling the frame it is given.
+/// The art `loader` decodes, filling the frame it is given.
 struct CardArt: View {
   // MARK: Internal
 
-  /// Where the art stands.
-  enum Art {
-    /// It is decoding.
-    case loading
-
-    /// It decoded.
-    case decoded(DecodedCardImage)
-
-    /// It could not be decoded.
-    case failed(CardImageError)
-  }
-
   let imageURL: URL
+
+  /// Decodes and keeps the art. It belongs to a view above this one, so the
+  /// art outlives this view's identity.
+  let loader: CardArtLoader
 
   var body: some View {
     GeometryReader { proxy in
       art
         .frame(width: proxy.size.width, height: proxy.size.height)
         .task(id: Self.pixelSize(of: proxy.size, scale: displayScale)) {
-          await decode(maxPixelSize: Self.pixelSize(of: proxy.size, scale: displayScale))
+          await loader.load(imageURL, maxPixelSize: Self.pixelSize(of: proxy.size, scale: displayScale))
         }
     }
     .accessibilityHidden(true)
@@ -32,11 +24,10 @@ struct CardArt: View {
   // MARK: Private
 
   @Environment(\.displayScale) private var displayScale
-  @State private var state = Art.loading
 
   @ViewBuilder
   private var art: some View {
-    switch state {
+    switch loader.art {
     case .loading:
       Palette.cardPlaceholder
 
@@ -59,17 +50,5 @@ struct CardArt: View {
   /// The longer side of `size` in pixels at `scale`.
   private static func pixelSize(of size: CGSize, scale: Double) -> Int {
     Int((max(size.width, size.height) * scale).rounded(.up))
-  }
-
-  private func decode(maxPixelSize: Int) async {
-    guard maxPixelSize > 0 else {
-      return
-    }
-
-    do {
-      state = try await .decoded(CardImageDecoder().decode(imageURL, maxPixelSize: maxPixelSize))
-    } catch {
-      state = .failed(error)
-    }
   }
 }

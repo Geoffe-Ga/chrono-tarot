@@ -1,7 +1,7 @@
 public import CoreGraphics
 
 /// A card's art, decoded and ready to draw.
-public struct DecodedCardImage: Sendable {
+public struct DecodedCardImage: Equatable, Sendable {
   // MARK: Lifecycle
 
   init(_ image: CGImage) {
