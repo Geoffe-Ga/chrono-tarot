@@ -1,7 +1,12 @@
 import XCTest
 
-/// The tracer's end-to-end path: launch on Draw, draw a card, open its detail,
-/// close it, swipe to the Journal, and find the same card there.
+/// The tracer's end-to-end path: launch on Draw, draw a card, skip its reveal,
+/// open its detail, close it, swipe to the Journal, and find the same card
+/// there.
+///
+/// It launches with `-holdReveal`, which Debug builds answer by holding the
+/// reveal until it is skipped, so the skipping tap lands while the card is
+/// still turning over however slow the simulator is.
 ///
 /// It needs no fixed seed: it reads whichever card was drawn from its detail
 /// and looks for that name in the Journal. The journal is in memory on every launch until
@@ -12,6 +17,7 @@ final class SmokeUITests: XCTestCase {
   @MainActor
   func testADrawShowsUpInTheJournal() {
     let app = XCUIApplication()
+    app.launchArguments = ["-holdReveal"]
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
 
@@ -33,26 +39,19 @@ final class SmokeUITests: XCTestCase {
       return
     }
 
-    // The reveal ends by itself; the info button appears once it has.
+    // The reveal is held, so the card is still turning over: no info button.
     let info = app.buttons["draw.info"]
-    XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "the revealed card should offer its info button")
-    let cardLabel = revealed.label
+    XCTAssertFalse(info.exists, "the info button should wait until the card is revealed")
+    keepScreenshot(of: app, named: "Draw, turning over")
+
+    // A tap while the card turns over skips to the revealed card and opens nothing.
+    revealed.tap()
+    XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "a tap should skip to the revealed card")
+    XCTAssertFalse(app.staticTexts["draw.detail.title"].exists, "the skipping tap must not also open card detail")
+    XCTAssertTrue(app.staticTexts["draw.swipeHint"].exists, "the first revealed card should say how to draw again")
     keepScreenshot(of: app, named: "Draw, revealed")
 
-    // A tap on the revealed card opens its detail.
-    revealed.tap()
-    let title = app.staticTexts["draw.detail.title"]
-    XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "a tap on the revealed card should open its detail")
-    let cardName = title.label
-    XCTAssertFalse(cardName.isEmpty)
-    XCTAssertTrue(cardLabel.hasPrefix(cardName), "the card's label should start with its name: \(cardLabel)")
-    XCTAssertFalse(app.buttons["draw.detail.note"].isEnabled, "notes arrive with #40")
-    keepScreenshot(of: app, named: "Card detail")
-
-    // Done returns to the revealed card.
-    app.buttons["draw.detail.done"].tap()
-    XCTAssertTrue(title.waitForNonExistence(timeout: Self.timeout), "Done should close card detail")
-    XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "Done should return to the revealed card")
+    let cardName = nameFromDetail(app: app, card: revealed, info: info)
 
     app.swipeLeft()
 
@@ -92,6 +91,27 @@ final class SmokeUITests: XCTestCase {
       : "No card after two taps: draw stuck, or taps not delivered. Check the hierarchy for a hittable Draw button."
     keepScreenshot(of: app, named: "Draw, after the second tap")
     XCTFail("a draw should reveal a card. \(cause)\nAccessibility hierarchy after the first tap:\n\(hierarchy)")
+  }
+
+  /// Opens the revealed card's detail with a tap, reads the card's name from
+  /// it, and closes it with Done, back to the revealed card.
+  @MainActor
+  private func nameFromDetail(app: XCUIApplication, card: XCUIElement, info: XCUIElement) -> String {
+    let cardLabel = card.label
+    card.tap()
+    let title = app.staticTexts["draw.detail.title"]
+    XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "a tap on the revealed card should open its detail")
+    let cardName = title.label
+    XCTAssertFalse(cardName.isEmpty)
+    XCTAssertTrue(cardLabel.hasPrefix(cardName), "the card's label should start with its name: \(cardLabel)")
+    XCTAssertFalse(app.buttons["draw.detail.note"].isEnabled, "notes arrive with #40")
+    keepScreenshot(of: app, named: "Card detail")
+
+    // Done returns to the revealed card.
+    app.buttons["draw.detail.done"].tap()
+    XCTAssertTrue(title.waitForNonExistence(timeout: Self.timeout), "Done should close card detail")
+    XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "Done should return to the revealed card")
+    return cardName
   }
 
   /// Keeps a screenshot in the test results, pass or fail, so a CI run shows

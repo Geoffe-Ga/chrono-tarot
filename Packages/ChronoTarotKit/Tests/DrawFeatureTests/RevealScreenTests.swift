@@ -48,6 +48,29 @@ struct RevealScreenTests {
   }
 
   @Test
+  func `the card's hint says what a tap does: skip while it turns, detail once revealed`() async throws {
+    let model = try DrawModels.fixture()
+    await model.draw()
+    #expect(RevealScreen(model: model).cardHint.key == "Shows the card now")
+    await model.finishReveal()
+    #expect(RevealScreen(model: model).cardHint.key == "Opens card detail")
+  }
+
+  @Test
+  func `the swipe hint shows on revealed cards until the wearer first swipes back`() async throws {
+    let model = try DrawModels.fixture()
+    #expect(!RevealScreen(model: model).showsSwipeHint)
+    await model.draw()
+    #expect(!RevealScreen(model: model).showsSwipeHint, "not while the card turns over")
+    await model.finishReveal()
+    #expect(RevealScreen(model: model).showsSwipeHint)
+    model.swipeCard(width: 0, height: -60)
+    await model.draw()
+    await model.finishReveal()
+    #expect(!RevealScreen(model: model).showsSwipeHint, "once learned, the hint is not shown again")
+  }
+
+  @Test
   func `back at the draw control the card is put away`() async throws {
     let model = try DrawModels.fixture()
     await model.draw()

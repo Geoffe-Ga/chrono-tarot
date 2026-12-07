@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import DesignSystem
 
@@ -13,6 +14,18 @@ struct MotionTests {
   func `the reveal is the owner's 0.8 second turn`() {
     #expect(Motion.reveal == .milliseconds(800))
     #expect(Motion.seconds(Motion.reveal) == 0.8)
+  }
+
+  @Test
+  func `the turn's spring has visibly settled when the reveal ends, so nothing snaps`() {
+    // SwiftUI's spring with no bounce is critically damped, with angular
+    // frequency 2π over its duration: the share of the turn still to go at
+    // time t is (1 + ωt)e^(-ωt).
+    let omega = 2 * Double.pi / Motion.seconds(Motion.turnPace)
+    let time = omega * Motion.seconds(Motion.reveal)
+    let remainingDegrees = 180 * (1 + time) * exp(-time)
+    #expect(remainingDegrees < 0.5, "the card is \(remainingDegrees)° from face up when the reveal ends")
+    #expect(Motion.turnPace < Motion.reveal)
   }
 
   @Test

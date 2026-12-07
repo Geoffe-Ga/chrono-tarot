@@ -21,6 +21,20 @@ struct CardImageDecoderTests {
     #expect(image.pixelHeight == 532)
   }
 
+  @Test(arguments: [-1, 0, 1, CardImageDecoder.minimumPixelSize - 1])
+  func `a size below the minimum is a typed error, never an unbounded or failed decode`(size: Int) async {
+    await #expect(throws: CardImageError.tooSmall(size)) {
+      try await CardImageDecoder().decode(Self.card, maxPixelSize: size)
+    }
+  }
+
+  @Test
+  func `the minimum size decodes within it`() async throws {
+    let size = CardImageDecoder.minimumPixelSize
+    let image = try await CardImageDecoder().decode(Self.card, maxPixelSize: size)
+    #expect(max(image.pixelWidth, image.pixelHeight) <= size)
+  }
+
   @Test
   func `a file that does not exist is a typed error`() async {
     let missing = Repository.developmentDecks.appending(path: "development/cards/missing.heic")
