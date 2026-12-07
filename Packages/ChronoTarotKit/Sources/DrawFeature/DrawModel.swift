@@ -64,7 +64,14 @@ public final class DrawModel {
   /// entering Draw is not, because the failure screen already says it.
   public func loadDeck() async {
     let retrying = isRetrying
-    defer { isRetrying = false }
+    // Only the Retry's own load clears the flag. A reappearance load that
+    // ends while a Retry still runs must leave Retry disabled, or a second
+    // tap would read the deck again.
+    defer {
+      if retrying {
+        isRetrying = false
+      }
+    }
     do {
       deckStatus = try await .ready(name: service.activeDeck().manifest.name)
     } catch {

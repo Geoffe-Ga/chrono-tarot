@@ -144,4 +144,38 @@ struct DrawModelDeckLoadingTests {
     #expect(!model.isRetrying, "a cancelled Retry must not leave Retry disabled")
     #expect(log.posted.isEmpty, "a cancelled Retry did not fail, so nothing is announced")
   }
+
+  @Test
+  func `a Retry tapped while a reappearance load runs stays disabled until the Retry itself ends`() async {
+    let source = ScriptedDeckSource(.failingOnceThenWaitingForCancellation)
+    let model = DrawModels.over(source)
+    await model.loadDeck()
+    #expect(model.deckStatus == .failed)
+    await withTaskGroup(of: Void.self) { retry in
+      // The reappearance load runs in a group of its own, so it alone can be
+      // cancelled, as SwiftUI cancels it when Retry changes the task's id.
+      await withTaskGroup(of: Void.self) { reappearance in
+        reappearance.addTask { await model.loadDeck() }
+        while await source.reads < 2 {
+          await Task.yield()
+        }
+        model.requestRetry()
+        #expect(model.isRetrying)
+        retry.addTask { await model.loadDeck() }
+        for _ in 0 ..< 50 {
+          await Task.yield()
+        }
+        reappearance.cancelAll()
+      }
+      // The reappearance load has ended; the Retry is now reading the deck.
+      while await source.reads < 3 {
+        await Task.yield()
+      }
+      #expect(model.isRetrying, "the Retry is still loading, so Retry must stay disabled")
+      model.requestRetry()
+      #expect(model.deckLoadAttempt == 1, "a second tap while the Retry runs should be ignored")
+      retry.cancelAll()
+    }
+    #expect(!model.isRetrying, "the Retry ended, cancelled, so Retry is enabled again")
+  }
 }
