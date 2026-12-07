@@ -16,18 +16,19 @@ The owner ruled on #31 on 2026-12-04: a per-module String Catalog. Each package 
 
 ## Decision
 
-- `Package.swift` declares `defaultLocalization: "en"`. A module with words on screen lists its catalog in `sourceResources` as `.process("Localizable.xcstrings")`, so SwiftPM and Xcode compile it into that module's resource bundle.
+- `Package.swift` declares `defaultLocalization: "en"`. A module with words on screen lists its catalog in `sourceResources` as `.process("Localizable.xcstrings")`. Xcode compiles it into the module's resource bundle, so the app and the watch test legs look words up in the compiled catalog. The SwiftPM command line (`swift test` on the host) does not compile a String Catalog: it copies the `.xcstrings` into the bundle as written.
 - The module reads its words from `Bundle.module`, never from the main bundle. DrawFeature does this through one type, `DrawCopy`: an enum whose raw values are the catalog's keys, with `text` (a `Text` looked up in the module's bundle) and `string` (for VoiceOver announcements).
 - Keys are semantic, such as `draw.deckFailed.title`, not the English sentence. The English is the catalog's value, so a change of wording, which the owner reviews, never changes a key, and a missing key shows up as a key rather than as plausible English.
-- Each entry is `"extractionState" : "manual"` and carries a comment for translators. Xcode does not extract keys from `DrawCopy`'s raw values, so the tests keep the catalog in step instead:
-  - each case of `DrawCopy` resolves from the compiled catalog;
-  - the compiled catalog holds no key that `DrawCopy` lacks;
+- Each entry is `"extractionState" : "manual"` and carries a comment for translators. Xcode does not extract keys from `DrawCopy`'s raw values, so the tests keep the catalog in step instead. These checks read the catalog's source JSON, so they run everywhere, host included:
+  - the catalog's keys are exactly `DrawCopy`'s cases, in both directions;
+  - every key has a comment for translators;
   - the English of each line is pinned, so a wording change is a reviewed change.
+- One further check reads the module's bundle. On Xcode builds, which means the watch legs, each case of `DrawCopy` must resolve at run time to its English from the compiled catalog. On the SwiftPM host the catalog is not compiled, so there the check only confirms the bundle holds the `.xcstrings` byte for byte. The compiled lookup is therefore proved on the watch legs alone.
 - The app target gets no catalog of its own for package strings. If the app target ever shows words of its own, it gets its own catalog for those only.
 
 ## Options considered
 
-- **A catalog per module (chosen).** Words live beside their code. The tests catch drift in both directions, on the host, with no simulator. Each later feature module adds its own catalog and a copy type in the same shape. Translations (#60) are added per module.
+- **A catalog per module (chosen).** Words live beside their code. The source checks catch drift in both directions on the host, with no simulator; the compiled lookup is checked on the watch legs. Each later feature module adds its own catalog and a copy type in the same shape. Translations (#60) are added per module.
 - **One catalog in the app target, as #60 planned.** One file to translate, but its keys for package views are entered by hand and nothing ties them to the code. A package test cannot read the app's bundle, so drift would show only on a device.
 - **Keep literals until #60.** Breaks NFR-7 for every screen built meanwhile, and #60 would have to move every string anyway.
 
