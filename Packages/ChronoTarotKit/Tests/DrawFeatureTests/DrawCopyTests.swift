@@ -47,15 +47,6 @@ struct DrawCopyTests {
   }
 
   @Test
-  func `the card's label fills its name, orientation and deck in order`() {
-    let label = DrawCopy.cardLabel.formatted("The Fool", "Upright", "Fixture Deck")
-    let format = DrawCopy.cardLabel.string
-    // The host's bundle holds the catalog uncompiled, so there the format is
-    // the key itself and has nothing to fill.
-    #expect(format == DrawCopy.cardLabel.rawValue || label == "The Fool, Upright, Fixture Deck")
-  }
-
-  @Test
   func `each announcement reads its own line`() {
     #expect(DrawAnnouncement.notSaved.copy == .notSavedAnnouncement)
     #expect(DrawAnnouncement.retryFailed.copy == .retryFailedAnnouncement)

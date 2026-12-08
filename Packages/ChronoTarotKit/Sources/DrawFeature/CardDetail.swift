@@ -51,7 +51,7 @@ public struct CardDetail: Hashable, Sendable {
 
   /// VoiceOver's label for the card: its name, orientation and deck (A11Y-1).
   var accessibilityLabel: String {
-    DrawCopy.cardLabel.formatted(name, orientationCopy.string, deckName)
+    accessibilityLabel(format: DrawCopy.cardLabel.string)
   }
 
   /// The keywords as one line of plain text. Glass chips replace it in #36.
@@ -65,5 +65,11 @@ public struct CardDetail: Hashable, Sendable {
     case .upright: .upright
     case .reversed: .reversed
     }
+  }
+
+  /// The card's label laid out by `format`, whose three placeholders take
+  /// its name, orientation and deck, in that order.
+  func accessibilityLabel(format: String) -> String {
+    String(format: format, name, orientationCopy.string, deckName)
   }
 }

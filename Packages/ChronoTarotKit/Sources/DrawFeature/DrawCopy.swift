@@ -39,8 +39,8 @@ enum DrawCopy: String, CaseIterable {
   /// What VoiceOver says when a Retry fails.
   case retryFailedAnnouncement = "draw.retryFailed.announcement"
 
-  /// VoiceOver's label for the drawn card: its name, orientation and deck,
-  /// filled in by `formatted(_:)` (A11Y-1).
+  /// VoiceOver's label for the drawn card: a format whose placeholders take
+  /// its name, orientation and deck (`CardDetail.accessibilityLabel`, A11Y-1).
   case cardLabel = "draw.card.label"
 
   /// VoiceOver's hint on the card while it turns over: a tap skips (UX-1).
@@ -88,11 +88,5 @@ enum DrawCopy: String, CaseIterable {
   /// The line as a view, looked up in DrawFeature's catalog.
   var text: Text {
     Text(LocalizedStringKey(rawValue), bundle: Self.bundle)
-  }
-
-  /// The line in the wearer's language with `arguments` filled into its
-  /// placeholders, in order.
-  func formatted(_ arguments: String...) -> String {
-    String(format: string, arguments: arguments)
   }
 }
