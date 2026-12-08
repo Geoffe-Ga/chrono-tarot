@@ -1,0 +1,258 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "draw.button" : {
+      "comment" : "The title of the button that draws a card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw"
+          }
+        }
+      }
+    },
+    "draw.card.backToDraw" : {
+      "comment" : "A VoiceOver action on the revealed card that puts it away and shows the Draw button again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to Draw"
+          }
+        }
+      }
+    },
+    "draw.card.hint.detail" : {
+      "comment" : "VoiceOver's hint on the revealed card: a tap opens its meaning and keywords.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens card detail"
+          }
+        }
+      }
+    },
+    "draw.card.hint.skip" : {
+      "comment" : "VoiceOver's hint on the card while it is turning over: a tap skips to the end.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the card now"
+          }
+        }
+      }
+    },
+    "draw.card.label" : {
+      "comment" : "VoiceOver's label for the drawn card: the card's name, which way up it lies, and the deck's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "draw.deckFailed.message" : {
+      "comment" : "The explanation under the heading when the deck cannot be loaded.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This deck could not be opened. Try again."
+          }
+        }
+      }
+    },
+    "draw.deckFailed.title" : {
+      "comment" : "The heading of the screen shown when the deck cannot be loaded.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deck unavailable"
+          }
+        }
+      }
+    },
+    "draw.detail.done" : {
+      "comment" : "Closes card detail and returns to the revealed card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "draw.detail.note" : {
+      "comment" : "Card detail: the button that will add a note to the draw. Disabled until notes arrive.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Note"
+          }
+        }
+      }
+    },
+    "draw.detail.note.hint" : {
+      "comment" : "VoiceOver's hint on the disabled Add Note button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes arrive in a later version"
+          }
+        }
+      }
+    },
+    "draw.info" : {
+      "comment" : "VoiceOver's label for the small button on the revealed card that opens its meaning and keywords.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card detail"
+          }
+        }
+      }
+    },
+    "draw.notSaved" : {
+      "comment" : "Shown under a drawn card that could not be saved to the journal.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not saved to the journal"
+          }
+        }
+      }
+    },
+    "draw.notSaved.announcement" : {
+      "comment" : "Read by VoiceOver when a drawn card could not be saved to the journal.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card drawn, but not saved to the journal"
+          }
+        }
+      }
+    },
+    "draw.orientation.reversed" : {
+      "comment" : "Card detail: the card was drawn upside down.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reversed"
+          }
+        }
+      }
+    },
+    "draw.orientation.upright" : {
+      "comment" : "Card detail: the card was drawn the way up it is printed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upright"
+          }
+        }
+      }
+    },
+    "draw.prompt" : {
+      "comment" : "Shown above the Draw button before the first card is drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap Draw for a card"
+          }
+        }
+      }
+    },
+    "draw.retry" : {
+      "comment" : "The title of the button that loads the deck again after it failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        }
+      }
+    },
+    "draw.retry.hint" : {
+      "comment" : "The VoiceOver hint for the Retry button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the deck again"
+          }
+        }
+      }
+    },
+    "draw.retryFailed.announcement" : {
+      "comment" : "Read by VoiceOver when trying the deck again fails.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The deck still could not be opened"
+          }
+        }
+      }
+    },
+    "draw.retrying" : {
+      "comment" : "The title of the Retry button while the deck is loading again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trying Again…"
+          }
+        }
+      }
+    },
+    "draw.swipeHint" : {
+      "comment" : "A hint over the first revealed card: swiping the card away brings back the Draw button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe up to draw again"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

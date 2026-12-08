@@ -1,30 +1,35 @@
-import Foundation
-
-/// What the Draw area shows for the reveal, for the model's state (UX-1,
-/// FR-DRAW-4, FR-DRAW-5).
+/// The drawn card at full height, as the Draw area shows it while it turns
+/// over and once it is revealed (UX-1, FR-DRAW-5).
 ///
-/// `DrawView` takes these from here rather than deciding them itself, so a
-/// test of this mapping checks the reveal's parts of the screen without
-/// rendering it (ARCH-12).
+/// `DrawScreen` makes one when the reveal is on screen, so `DrawView` takes
+/// these from here rather than deciding them itself, and a test of this
+/// mapping checks the reveal's parts of the screen without rendering it
+/// (ARCH-12). Whether the card was saved is `DrawScreen`'s, one mapping for
+/// both screens.
 struct RevealScreen: Equatable {
   // MARK: Lifecycle
 
-  /// What the Draw area shows for `model` as it stands.
+  /// The reveal for `model` as it stands, or `nil` when the draw control is
+  /// on screen instead: before the first draw, or after a swipe put the card
+  /// away.
   @MainActor
-  init(model: DrawModel) {
+  init?(model: DrawModel) {
+    guard model.phase != .idle, let drawn = model.revealedCard else {
+      return nil
+    }
+
     let settled = model.phase == .revealed
-    self.card = model.phase == .idle ? nil : model.revealedCard
+    self.card = drawn
     self.isSettled = settled
     self.showsInfoButton = settled
-    self.showsNotSaved = card != nil && model.saveStatus == .notSaved
     self.showsSwipeHint = settled && !model.hasSwipedBack
-    self.cardHint = settled ? "Opens card detail" : "Shows the card now"
+    self.cardHint = settled ? .cardHintDetail : .cardHintSkip
   }
 
   // MARK: Internal
 
-  /// The card at full height, or `nil` when the draw control is on screen.
-  let card: CardDetail?
+  /// The card at full height.
+  let card: CardDetail
 
   /// Whether the card has finished turning over.
   let isSettled: Bool
@@ -33,15 +38,11 @@ struct RevealScreen: Equatable {
   /// the card is face up.
   let showsInfoButton: Bool
 
-  /// Whether the line saying the card was not saved shows over the card
-  /// (FR-DRAW-4). At the draw control, the draw control shows it.
-  let showsNotSaved: Bool
-
   /// Whether the hint that a swipe up draws again shows: on revealed cards,
   /// until the wearer has swiped one away (owner ruling, 2026-12-06).
   let showsSwipeHint: Bool
 
   /// What a tap on the card does, for VoiceOver: while the card turns over a
   /// tap shows it at once; once revealed it opens card detail.
-  let cardHint: LocalizedStringResource
+  let cardHint: DrawCopy
 }

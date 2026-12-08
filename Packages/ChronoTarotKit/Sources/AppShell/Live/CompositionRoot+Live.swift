@@ -12,25 +12,34 @@ public extension CompositionRoot {
   /// The composition root the app runs on: the operating system's secure
   /// generator (RNG-1), the deck packs in the app bundle, and the real clocks.
   static func live() -> CompositionRoot {
-    let roots = deckDirectories.compactMap { Bundle.main.url(forResource: $0, withExtension: nil) }
-    return CompositionRoot(
+    CompositionRoot(
       generator: SystemRandomNumberGenerator(),
-      deckSource: BundleDeckSource(roots: roots),
+      deckSource: liveDeckSource(),
       clock: revealClock(),
     ) {
       Date.now
     }
   }
 
-  /// The clock the reveal waits on: the real one, or, in a Debug build
-  /// launched with `-holdReveal` by the UI test, one that holds the reveal
-  /// until it is skipped.
+  /// The deck packs in the app bundle. A Debug build launched by a UI test
+  /// may wrap them so the first read fails (QE-8); Release has no such hook.
+  private static func liveDeckSource() -> any DeckSource {
+    let roots = deckDirectories.compactMap { Bundle.main.url(forResource: $0, withExtension: nil) }
+    let bundled = BundleDeckSource(roots: roots)
+    #if DEBUG
+    return DebugLaunchHooks.deckSource(bundled, arguments: ProcessInfo.processInfo.arguments)
+    #else
+    return bundled
+    #endif
+  }
+
+  /// The clock the reveal waits on. A Debug build launched by a UI test may
+  /// hold the reveal until it is skipped (QE-8); Release has no such hook.
   private static func revealClock() -> any Clock<Duration> {
     #if DEBUG
-    if ProcessInfo.processInfo.arguments.contains("-holdReveal") {
-      return HeldClock()
-    }
+    DebugLaunchHooks.revealClock(ContinuousClock(), arguments: ProcessInfo.processInfo.arguments)
+    #else
+    ContinuousClock()
     #endif
-    return ContinuousClock()
   }
 }

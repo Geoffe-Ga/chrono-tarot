@@ -38,8 +38,18 @@ struct CardDetailTests {
 
   @Test
   func `each orientation has its own label`() {
-    #expect(CardDetail.label(for: .upright).key == "Upright")
-    #expect(CardDetail.label(for: .reversed).key == "Reversed")
+    #expect(CardDetail.copy(for: .upright) == .upright)
+    #expect(CardDetail.copy(for: .reversed) == .reversed)
+  }
+
+  @Test
+  func `the card's VoiceOver label is its name, orientation and deck`() async throws {
+    let detail = try await CardDetail(draw: Self.draw(), orientation: .upright)
+    #expect(
+      detail.accessibilityLabel
+        == DrawCopy.cardLabel.formatted(detail.name, DrawCopy.upright.string, "Fixture Deck"),
+    )
+    #expect(detail.orientationCopy == .upright)
   }
 
   @Test

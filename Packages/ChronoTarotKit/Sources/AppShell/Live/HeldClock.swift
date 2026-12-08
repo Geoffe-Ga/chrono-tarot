@@ -1,7 +1,7 @@
 #if DEBUG
 /// The real clock, except that every sleep lasts a day: the reveal then waits
 /// until the wearer skips it. Debug builds use it when launched with
-/// `-holdReveal`, so the UI test's skipping tap lands while the card is still
+/// `DebugLaunchHooks.holdReveal`, so the UI test's skipping tap lands while the card is still
 /// turning over however slow the simulator is. Release builds never have it.
 struct HeldClock: Clock {
   // MARK: Internal

@@ -48,6 +48,11 @@ let modules: [(name: String, dependencies: [String])] = [
 /// The modules whose test targets link TestSupport.
 let testSupported: Set = ["DeckLibrary", "DrawService", "DesignSystem", "DrawFeature", "JournalFeature", "AppShell"]
 
+/// The modules that ship resources. Each feature with words on screen has its
+/// own String Catalog, read through `Bundle.module`, so its words live beside
+/// its code (NFR-7, docs/adr/0019).
+let sourceResources: [String: [Resource]] = ["DrawFeature": [.process("Localizable.xcstrings")]]
+
 /// The test targets that read fixture files through `Bundle.module`. TarotCore's
 /// fixture deck packs are shared with the deck tool (docs/SPEC.md 8.4, TOOL-3).
 let testResources: [String: [Resource]] = ["TarotCore": [.copy("Fixtures")]]
@@ -78,6 +83,8 @@ let products: [Product] = []
 
 let package = Package(
   name: "ChronoTarotKit",
+  // The language each module's String Catalog is written in (docs/adr/0019).
+  defaultLocalization: "en",
   platforms: [
     .watchOS(.v26),
     // The host for `swift test`. No higher than the macOS that development
@@ -90,6 +97,7 @@ let package = Package(
       .target(
         name: module.name,
         dependencies: module.dependencies.map { .target(name: $0) },
+        resources: sourceResources[module.name],
         swiftSettings: strict,
       ),
       .testTarget(

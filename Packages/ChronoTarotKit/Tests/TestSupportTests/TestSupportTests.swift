@@ -48,4 +48,22 @@ struct TestSupportTests {
       try await store.entries()
     }
   }
+
+  @Test
+  func `the recovering journal fails its first calls, then keeps what it is given`() async throws {
+    let store: any JournalStore = RecoveringJournalStore(failures: 2)
+    let entry = JournalEntry(
+      position: CardPosition.allCases[0],
+      cardTitle: "The Fool",
+      drawnAt: Date(timeIntervalSince1970: 0),
+    )
+    await #expect(throws: JournalError.unavailable) {
+      try await store.entries()
+    }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.append(entry)
+    }
+    try await store.append(entry)
+    #expect(try await store.entries() == [entry])
+  }
 }

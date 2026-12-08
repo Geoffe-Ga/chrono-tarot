@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import TestSupport
 @testable import DrawFeature
@@ -6,6 +7,8 @@ import TestSupport
 /// every destination, so no layout path is left unbuilt (QE-9).
 @MainActor
 struct DrawViewTests {
+  // MARK: Internal
+
   @Test
   func `the draw view lays out the card turning over, revealed, and put away`() async throws {
     let model = try DrawModels.fixture(journal: FailingJournalStore())
@@ -22,6 +25,25 @@ struct DrawViewTests {
     _ = DrawView(model: model).body
   }
 
+  /// SwiftUI gives a modifier on a conditional view to each branch, so a task
+  /// hung on a screen of the switch would start again each time the screen
+  /// swaps, as it does between the draw control and the turning card. Every
+  /// task and the sheet must hang on the stack in `body`, and nowhere else.
+  @Test
+  func `every task and the sheet hang on the stack around the screens, not on a screen`() throws {
+    let source = try String(contentsOf: Self.viewSource, encoding: .utf8)
+    let bodyStart = try #require(source.range(of: "  public var body: some View {"))
+    let bodyEnd = try #require(source.range(of: "\n  }\n", range: bodyStart.upperBound ..< source.endIndex))
+    let body = String(source[bodyStart.lowerBound ..< bodyEnd.upperBound])
+    #expect(body.contains("ZStack { content(DrawScreen(model: model).content) }"))
+    for modifier in [".task(", ".sheet("] {
+      let inBody = body.components(separatedBy: modifier).count - 1
+      let inFile = source.components(separatedBy: modifier).count - 1
+      #expect(inBody > 0, "\(modifier) should be in body")
+      #expect(inBody == inFile, "every \(modifier) must hang on the stack in body, never on a screen")
+    }
+  }
+
   @Test
   func `card detail lays out for every destination`() async throws {
     let model = try DrawModels.fixture()
@@ -36,4 +58,10 @@ struct DrawViewTests {
       _ = CardDetailView(detail: detail, done: model.dismissDetail).body
     }
   }
+
+  // MARK: Private
+
+  /// DrawView's source, as written in the repository.
+  private static let viewSource = Repository.root
+    .appending(path: "Packages/ChronoTarotKit/Sources/DrawFeature/DrawView.swift")
 }

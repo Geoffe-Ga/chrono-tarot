@@ -2,9 +2,12 @@ import DesignSystem
 public import SwiftUI
 
 /// The Draw area: the draw control with the deck's name, then the drawn card
-/// turning over at full height, and its detail in a sheet.
+/// turning over at full height with its detail in a sheet, or, when the deck
+/// cannot be loaded, a screen that says so with a Retry.
 ///
 /// The draw control is still a plain button; the glass orb arrives with #28.
+/// Every word comes from DrawFeature's String Catalog through `DrawCopy`
+/// (NFR-7, docs/adr/0019).
 public struct DrawView: View {
   // MARK: Lifecycle
 
@@ -16,24 +19,24 @@ public struct DrawView: View {
   // MARK: Public
 
   public var body: some View {
-    let reveal = RevealScreen(model: model)
-    Group {
-      if let card = reveal.card {
-        revealedCard(card, reveal: reveal)
-      } else {
-        drawControl(DrawScreen(model: model))
-      }
-    }
-    // The draw runs in the view's task, so it is structured (ARCH-8). The task
-    // restarts when a request arrives, and returns at once when there is none.
-    .task(id: model.isDrawing) { await model.completeRequestedDraw() }
-    // The deck loads when the area appears, so its name, or its failure,
-    // shows before the first tap (FR-DRAW-1, FR-DRAW-8).
-    .task { await model.loadDeck() }
-    // The reveal is waited out in the view's task too, keyed on the phase, so
-    // a skip or leaving Draw cancels the wait (UX-1, ARCH-8).
-    .task(id: model.phase) { await model.finishReveal() }
-    .sheet(item: $model.destination, content: detailSheet)
+    // The tasks and the sheet hang on this stack, never on the switch inside
+    // it. SwiftUI gives a modifier on a conditional view to each branch, so
+    // swapping screens, the draw control for the card or for the failure
+    // screen, would count as a new appearance and start the tasks again.
+    ZStack { content(DrawScreen(model: model).content) }
+      .padding(Spacing.small)
+      // The draw runs in the view's task, so it is structured (ARCH-8). The
+      // task restarts when a request arrives, and returns at once when there
+      // is none.
+      .task(id: model.isDrawing) { await model.completeRequestedDraw() }
+      // The deck loads when the area appears, so its name, or its failure,
+      // shows before the first tap, and again after each Retry, which
+      // changes the attempt (FR-DRAW-1, FR-DRAW-8).
+      .task(id: model.deckLoadAttempt) { await model.loadDeck() }
+      // The reveal is waited out in the view's task too, keyed on the phase,
+      // so a skip or leaving Draw cancels the wait (UX-1, ARCH-8).
+      .task(id: model.phase) { await model.finishReveal() }
+      .sheet(item: $model.destination, content: detailSheet)
   }
 
   // MARK: Internal
@@ -53,7 +56,8 @@ public struct DrawView: View {
 
   /// The line saying the card on show could not be saved (FR-DRAW-4).
   private var notSavedLine: some View {
-    Text("Not saved to the journal")
+    DrawCopy.notSaved
+      .text
       .font(Typography.caption)
       .foregroundStyle(Palette.warning)
       .accessibilityIdentifier("draw.notSaved")
@@ -70,48 +74,65 @@ public struct DrawView: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .accessibilityLabel(Text("Card detail"))
+    .accessibilityLabel(DrawCopy.infoButton.text)
     .accessibilityIdentifier("draw.info")
   }
 
-  /// The deck line, the prompt, the not-saved line and the Draw button.
-  private func drawControl(_ screen: DrawScreen) -> some View {
+  @ViewBuilder
+  private func content(_ content: DrawScreen.Content) -> some View {
+    switch content {
+    case let .draw(deckName, showsNotSaved):
+      draw(deckName: deckName, showsNotSaved: showsNotSaved)
+    case let .reveal(reveal, showsNotSaved):
+      revealedCard(reveal, showsNotSaved: showsNotSaved)
+    case let .deckFailed(isRetrying):
+      deckFailed(isRetrying: isRetrying)
+    }
+  }
+
+  /// The deck's name, the prompt, the not-saved line and the Draw button.
+  private func draw(deckName: String?, showsNotSaved: Bool) -> some View {
     VStack(spacing: Spacing.medium) {
-      deckLine(screen.deckLine)
-      Text("Tap Draw for a card")
+      if let deckName {
+        Text(verbatim: deckName)
+          .font(Typography.caption)
+          .foregroundStyle(Palette.secondaryText)
+          .accessibilityIdentifier("draw.deckName")
+      }
+      DrawCopy.prompt
+        .text
         .font(Typography.body)
         .foregroundStyle(Palette.secondaryText)
-      if model.saveStatus == .notSaved {
+      if showsNotSaved {
         notSavedLine
       }
-      Button("Draw", action: model.requestDraw)
-        .disabled(!screen.isDrawEnabled)
+      Button(action: model.requestDraw) { DrawCopy.drawButton.text }
         .accessibilityIdentifier("draw.button")
     }
-    .padding(Spacing.small)
   }
 
   /// The drawn card at full height. A tap skips the turn or opens detail; a
   /// vertical swipe returns to the draw control.
-  private func revealedCard(_ card: CardDetail, reveal: RevealScreen) -> some View {
+  private func revealedCard(_ reveal: RevealScreen, showsNotSaved: Bool) -> some View {
     Button(action: model.tapCard) {
-      RevealingCard(imageURL: card.imageURL, aspectRatio: card.aspectRatio, isSettled: reveal.isSettled)
+      RevealingCard(imageURL: reveal.card.imageURL, aspectRatio: reveal.card.aspectRatio, isSettled: reveal.isSettled)
     }
     .buttonStyle(.plain)
-    .accessibilityLabel(Text("\(card.name), \(Text(card.orientationLabel)), \(card.deckName)"))
-    .accessibilityHint(Text(reveal.cardHint))
+    .accessibilityLabel(Text(verbatim: reveal.card.accessibilityLabel))
+    .accessibilityHint(reveal.cardHint.text)
     .accessibilityIdentifier("draw.card")
-    .accessibilityAction(named: Text("Back to Draw"), model.returnToDrawControl)
+    .accessibilityAction(named: DrawCopy.backToDraw.text, model.returnToDrawControl)
     .simultaneousGesture(DragGesture(minimumDistance: Spacing.large).onEnded(swiped))
     .overlay(alignment: .top) {
       VStack(spacing: Spacing.small) {
-        if reveal.showsNotSaved {
+        if showsNotSaved {
           notSavedLine
             .padding(Spacing.small)
             .background(Palette.scrim, in: Capsule())
         }
         if reveal.showsSwipeHint {
-          Text("Swipe up to draw again")
+          DrawCopy.swipeHint
+            .text
             .font(Typography.caption)
             .foregroundStyle(Palette.primaryText)
             .padding(Spacing.small)
@@ -125,26 +146,30 @@ public struct DrawView: View {
         infoButton
       }
     }
-    .id(card)
+    .id(reveal.card)
   }
 
-  /// The deck's name once it has loaded, or one line saying it could not be
-  /// loaded. #31 replaces that line with the explanatory screen and a retry.
-  @ViewBuilder
-  private func deckLine(_ line: DrawScreen.DeckLine?) -> some View {
-    if let line {
-      switch line {
-      case let .name(name):
-        Text(verbatim: name)
-          .font(Typography.caption)
-          .foregroundStyle(Palette.secondaryText)
-          .accessibilityIdentifier(line.accessibilityIdentifier)
-
-      case .failed:
-        Text("This deck could not be loaded")
-          .font(Typography.caption)
+  /// The deck could not be loaded. It scrolls, so the explanation never
+  /// truncates at the largest text size (A11Y-2), and the warning colour is
+  /// always beside words (A11Y-4).
+  private func deckFailed(isRetrying: Bool) -> some View {
+    ScrollView {
+      VStack(spacing: Spacing.medium) {
+        DrawCopy.deckFailedTitle
+          .text
+          .font(Typography.heading)
           .foregroundStyle(Palette.warning)
-          .accessibilityIdentifier(line.accessibilityIdentifier)
+          .accessibilityAddTraits(.isHeader)
+          .accessibilityIdentifier("draw.deckFailed")
+        DrawCopy.deckFailedMessage
+          .text
+          .font(Typography.body)
+          .foregroundStyle(Palette.secondaryText)
+          .accessibilityIdentifier("draw.deckFailedMessage")
+        Button(action: model.requestRetry) { (isRetrying ? DrawCopy.retryingButton : DrawCopy.retryButton).text }
+          .disabled(isRetrying)
+          .accessibilityHint(DrawCopy.retryHint.text)
+          .accessibilityIdentifier("draw.retry")
       }
     }
   }

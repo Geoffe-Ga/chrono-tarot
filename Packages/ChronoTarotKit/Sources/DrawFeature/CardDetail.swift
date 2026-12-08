@@ -44,9 +44,14 @@ public struct CardDetail: Hashable, Sendable {
 
   // MARK: Internal
 
-  /// The orientation's label.
-  var orientationLabel: LocalizedStringResource {
-    Self.label(for: orientation)
+  /// The orientation's line in DrawFeature's catalog.
+  var orientationCopy: DrawCopy {
+    Self.copy(for: orientation)
+  }
+
+  /// VoiceOver's label for the card: its name, orientation and deck (A11Y-1).
+  var accessibilityLabel: String {
+    DrawCopy.cardLabel.formatted(name, orientationCopy.string, deckName)
   }
 
   /// The keywords as one line of plain text. Glass chips replace it in #36.
@@ -54,11 +59,11 @@ public struct CardDetail: Hashable, Sendable {
     keywords.joined(separator: " · ")
   }
 
-  /// The label of `orientation`.
-  static func label(for orientation: Orientation) -> LocalizedStringResource {
+  /// The line that names `orientation`.
+  static func copy(for orientation: Orientation) -> DrawCopy {
     switch orientation {
-    case .upright: "Upright"
-    case .reversed: "Reversed"
+    case .upright: .upright
+    case .reversed: .reversed
     }
   }
 }

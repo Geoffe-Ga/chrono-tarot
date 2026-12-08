@@ -47,6 +47,18 @@ struct JournalModelTests {
   }
 
   @Test
+  func `a journal that could not be read and then can be clears the failure`() async throws {
+    let store = RecoveringJournalStore(failures: 1)
+    let model = JournalModel(store: store)
+    await model.load()
+    #expect(model.loadFailed)
+    try await store.append(Self.fool)
+    await model.load()
+    #expect(!model.loadFailed, "a successful load should clear the earlier failure")
+    #expect(model.entries == [Self.fool])
+  }
+
+  @Test
   func `the journal view lays out every state of its model`() async throws {
     let empty = JournalModel(store: InMemoryJournalStore())
     _ = JournalView(model: empty).body

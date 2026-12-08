@@ -14,33 +14,43 @@ enum DrawModels {
   nonisolated static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
   /// A model that draws from the 78-card fixture pack, saves to `journal`,
-  /// and waits out the reveal on `clock`.
+  /// announces into `log`, and waits out the reveal on `clock`.
   static func fixture(
     journal: any JournalStore = InMemoryJournalStore(),
+    log: AnnouncementLog = AnnouncementLog(),
     clock: any Clock<Duration> = ImmediateClock(),
   ) throws -> DrawModel {
-    try over(FixtureDeckSource.fixtures("fixture-deck"), journal: journal, clock: clock)
+    try over(FixtureDeckSource.fixtures("fixture-deck"), journal: journal, log: log, clock: clock)
   }
 
-  /// A model whose decks come from `source`, which saves to `journal` and
-  /// waits out the reveal on `clock`.
+  /// A model whose decks come from `source`, which saves to `journal`,
+  /// announces into `log`, and waits out the reveal on `clock`.
   static func over(
     _ source: any DeckSource,
     journal: any JournalStore = InMemoryJournalStore(),
+    log: AnnouncementLog = AnnouncementLog(),
     clock: any Clock<Duration> = ImmediateClock(),
   ) -> DrawModel {
-    DrawModel(
-      service: LibraryDrawService(
-        library: DeckLibrary(source: source),
-        journal: journal,
-        generator: SeededGenerator(seed: 7),
-      ) { now },
-      clock: clock,
-    )
+    DrawModel(service: service(over: source, journal: journal), clock: clock, announce: log.record)
+  }
+
+  /// The real draw service over `source` and `journal`, seeded with 7.
+  static func service(
+    over source: any DeckSource,
+    journal: any JournalStore = InMemoryJournalStore(),
+  ) -> LibraryDrawService {
+    LibraryDrawService(
+      library: DeckLibrary(source: source),
+      journal: journal,
+      generator: SeededGenerator(seed: 7),
+    ) { now }
   }
 
   /// A model with no deck to draw from: the source holds no pack.
-  static func failing(journal: any JournalStore = InMemoryJournalStore()) -> DrawModel {
-    over(FixtureDeckSource(packs: []), journal: journal)
+  static func failing(
+    journal: any JournalStore = InMemoryJournalStore(),
+    log: AnnouncementLog = AnnouncementLog(),
+  ) -> DrawModel {
+    over(FixtureDeckSource(packs: []), journal: journal, log: log)
   }
 }

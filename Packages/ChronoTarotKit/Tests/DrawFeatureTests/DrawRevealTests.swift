@@ -186,4 +186,28 @@ struct DrawRevealTests {
     #expect(model.phase == .revealing)
     #expect(model.saveStatus == .notSaved)
   }
+
+  @Test
+  func `a deck load that starts again at every swap between the draw control and the card changes nothing`(
+  ) async throws {
+    // What DrawView must never do (its tasks hang on the stack, not on a
+    // screen), done here on purpose: even then the pack is read once, the
+    // card keeps turning, and nothing is announced.
+    let source = try CountingDeckSource(wrapping: FixtureDeckSource.fixtures("fixture-deck"))
+    let log = AnnouncementLog()
+    let model = DrawModels.over(source, log: log)
+    await model.loadDeck()
+    await model.draw()
+    await model.loadDeck()
+    #expect(model.phase == .revealing)
+    await model.finishReveal()
+    model.swipeCard(width: 0, height: -60)
+    await model.loadDeck()
+    await model.draw()
+    await model.loadDeck()
+    #expect(await source.loads == 1, "the deck is read once however often the screens swap")
+    #expect(model.deckStatus == .ready(name: "Fixture Deck"))
+    #expect(model.phase == .revealing)
+    #expect(log.posted.isEmpty)
+  }
 }

@@ -38,7 +38,7 @@ struct CardDetailView: View {
   /// nested wrappers that each take its identifier, so it would not be one
   /// element to find or to focus.
   private var doneAction: some View {
-    Button("Done", action: done)
+    Button(action: done) { DrawCopy.detailDone.text }
       .accessibilityIdentifier("draw.detail.done")
   }
 
@@ -50,7 +50,8 @@ struct CardDetailView: View {
         .foregroundStyle(Palette.primaryText)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("draw.detail.title")
-      Text(detail.orientationLabel)
+      detail.orientationCopy
+        .text
         .font(Typography.caption)
         .foregroundStyle(Palette.secondaryText)
     }
@@ -70,11 +71,13 @@ struct CardDetailView: View {
 
   /// The note action, disabled until #40 gives it something to do.
   private var noteAction: some View {
-    Button("Add Note", systemImage: "square.and.pencil") {
+    Button {
       // Disabled, so this never runs. Notes arrive with #40.
+    } label: {
+      Label { DrawCopy.addNote.text } icon: { Image(systemName: "square.and.pencil") }
     }
     .disabled(true)
-    .accessibilityHint(Text("Notes arrive in a later version"))
+    .accessibilityHint(DrawCopy.addNoteHint.text)
     .accessibilityIdentifier("draw.detail.note")
   }
 }

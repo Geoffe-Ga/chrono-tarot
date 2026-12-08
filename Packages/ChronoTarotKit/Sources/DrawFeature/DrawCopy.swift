@@ -1,0 +1,98 @@
+import Foundation
+import SwiftUI
+
+/// Every line of text the Draw area shows or announces, by its key in
+/// DrawFeature's own String Catalog, `Localizable.xcstrings` (NFR-7,
+/// docs/adr/0019).
+///
+/// The view and its announcements read their words only through this type,
+/// so a test can check that each line is in the catalog and that the
+/// catalog holds nothing else.
+enum DrawCopy: String, CaseIterable {
+  /// Above the Draw button before the first card.
+  case prompt = "draw.prompt"
+
+  /// The Draw button's title.
+  case drawButton = "draw.button"
+
+  /// Beside a card that could not be saved (FR-DRAW-4).
+  case notSaved = "draw.notSaved"
+
+  /// What VoiceOver says when a card could not be saved.
+  case notSavedAnnouncement = "draw.notSaved.announcement"
+
+  /// The heading of the screen shown when the deck cannot be loaded (FR-DRAW-8).
+  case deckFailedTitle = "draw.deckFailed.title"
+
+  /// The explanation under that heading.
+  case deckFailedMessage = "draw.deckFailed.message"
+
+  /// The Retry button's title.
+  case retryButton = "draw.retry"
+
+  /// The Retry button's title while a Retry is running.
+  case retryingButton = "draw.retrying"
+
+  /// What VoiceOver adds to say what Retry does.
+  case retryHint = "draw.retry.hint"
+
+  /// What VoiceOver says when a Retry fails.
+  case retryFailedAnnouncement = "draw.retryFailed.announcement"
+
+  /// VoiceOver's label for the drawn card: its name, orientation and deck,
+  /// filled in by `formatted(_:)` (A11Y-1).
+  case cardLabel = "draw.card.label"
+
+  /// VoiceOver's hint on the card while it turns over: a tap skips (UX-1).
+  case cardHintSkip = "draw.card.hint.skip"
+
+  /// VoiceOver's hint on the revealed card: a tap opens its detail.
+  case cardHintDetail = "draw.card.hint.detail"
+
+  /// The VoiceOver action that puts the revealed card away.
+  case backToDraw = "draw.card.backToDraw"
+
+  /// The hint over a revealed card that a swipe up draws again.
+  case swipeHint = "draw.swipeHint"
+
+  /// VoiceOver's label for the info button that opens card detail.
+  case infoButton = "draw.info"
+
+  /// Card detail: the card lies the way it is printed.
+  case upright = "draw.orientation.upright"
+
+  /// Card detail: the card lies upside down.
+  case reversed = "draw.orientation.reversed"
+
+  /// The button that closes card detail.
+  case detailDone = "draw.detail.done"
+
+  /// The note action in card detail, disabled until #40.
+  case addNote = "draw.detail.note"
+
+  /// VoiceOver's hint on the disabled note action.
+  case addNoteHint = "draw.detail.note.hint"
+
+  // MARK: Internal
+
+  /// The bundle that holds DrawFeature's String Catalog.
+  static var bundle: Bundle {
+    .module
+  }
+
+  /// The line in the wearer's language.
+  var string: String {
+    Self.bundle.localizedString(forKey: rawValue, value: nil, table: nil)
+  }
+
+  /// The line as a view, looked up in DrawFeature's catalog.
+  var text: Text {
+    Text(LocalizedStringKey(rawValue), bundle: Self.bundle)
+  }
+
+  /// The line in the wearer's language with `arguments` filled into its
+  /// placeholders, in order.
+  func formatted(_ arguments: String...) -> String {
+    String(format: string, arguments: arguments)
+  }
+}

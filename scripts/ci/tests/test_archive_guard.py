@@ -42,6 +42,10 @@ DEVELOPMENT_MANIFEST = ROOT / "DevelopmentDecks" / "development" / "deck.json"
 NO_REAL_DECK = (
     "archive-guard: the watch app holds no real deck pack in Decks/; a Release needs at least one (docs/adr/0016)"
 )
+# The Debug-only launch argument, written out here so the test does not take it
+# from the code it checks (QE-8).
+UI_TEST_HOOK = "-ChronoTarotUITestFailFirstDeckLoad"
+HOLD_REVEAL_HOOK = "-ChronoTarotUITestHoldReveal"
 # 60 MB in decimal megabytes, written out here so the test does not take the
 # budget from the code it checks.
 SIXTY_MB = 60_000_000
@@ -718,6 +722,8 @@ def test_archive_mode_proves_the_guard_on_the_real_archive(tmp_path: Path) -> No
     expect(DEVELOPMENT_PACK in result.stdout, f"stdout: {result.stdout!r}")
     expect(NO_REAL_DECK in result.stdout, f"stdout: {result.stdout!r}")
     expect(DEVELOPMENT_IN_DECKS.format(packs="['development']") in result.stdout, f"stdout: {result.stdout!r}")
+    expect(f"Debug-only UI-test hook {UI_TEST_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
+    expect(f"Debug-only UI-test hook {HOLD_REVEAL_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
 
 
 def test_archive_mode_fails_when_xcodebuild_fails(tmp_path: Path) -> None:
@@ -765,3 +771,72 @@ def test_archive_mode_refuses_the_temp_directory_itself(tmp_path: Path) -> None:
     result, _ = run_archive_mode(temp_root, None, out=temp_root, temp_root=temp_root)
     expect(result.returncode == USAGE_ERROR, f"exit {result.returncode}: {result.stdout}{result.stderr}")
     expect((temp_root / "keep.txt").is_file(), "the file in TMPDIR was deleted")
+
+
+# --- The UI-test hook (QE-8) -----------------------------------------------------------
+
+
+def test_a_watch_binary_holding_the_ui_test_hook_fails(tmp_path: Path) -> None:
+    """A Release whose binary still contains the Debug-only hook would let a launch argument break the deck."""
+    archive = make_archive(tmp_path)
+    binary = watch_of(archive) / "ChronoTarot Watch App"
+    with binary.open("ab") as stream:
+        stream.write(b"\0" + UI_TEST_HOOK.encode() + b"\0")
+    problems = failures(archive)
+    expect(len(problems) == 1, f"got {problems}")
+    expect(UI_TEST_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
+
+
+def test_a_watch_binary_holding_the_hold_reveal_hook_fails(tmp_path: Path) -> None:
+    """A Release that still held the reveal-holding hook would let a launch argument stall every reveal."""
+    archive = make_archive(tmp_path)
+    binary = watch_of(archive) / "ChronoTarot Watch App"
+    with binary.open("ab") as stream:
+        stream.write(b"\0" + HOLD_REVEAL_HOOK.encode() + b"\0")
+    problems = failures(archive)
+    expect(len(problems) == 1, f"got {problems}")
+    expect(HOLD_REVEAL_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
+
+
+def test_each_hook_in_the_watch_app_is_reported(tmp_path: Path) -> None:
+    """Both hooks leaking give one failure each, so neither hides behind the other."""
+    archive = make_archive(tmp_path)
+    binary = watch_of(archive) / "ChronoTarot Watch App"
+    with binary.open("ab") as stream:
+        stream.write(b"\0" + UI_TEST_HOOK.encode() + b"\0" + HOLD_REVEAL_HOOK.encode() + b"\0")
+    problems = failures(archive)
+    expect(len(problems) == len(archive_guard.UI_TEST_HOOKS), f"got {problems}")
+    expect(UI_TEST_HOOK in problems[0] and HOLD_REVEAL_HOOK in problems[1], f"got {problems}")
+
+
+def test_the_hook_is_found_in_any_file_of_the_watch_app(tmp_path: Path) -> None:
+    """A framework or resource that carries it fails as the main binary would."""
+    archive = make_archive(tmp_path)
+    framework = watch_of(archive) / "Frameworks" / "AppShell.framework"
+    framework.mkdir(parents=True)
+    (framework / "AppShell").write_bytes(UI_TEST_HOOK.encode())
+    problems = failures(archive)
+    expect(problems and "Frameworks/AppShell.framework/AppShell" in problems[0], f"got {problems}")
+
+
+def test_the_hook_is_found_across_a_chunk_boundary(tmp_path: Path) -> None:
+    """The file is read in chunks; text that straddles two chunks must still be found."""
+    path = tmp_path / "binary"
+    needle = UI_TEST_HOOK.encode()
+    path.write_bytes(b"x" * (archive_guard.SCAN_CHUNK - 5) + needle)
+    expect(archive_guard.files_containing(tmp_path, needle) == ["binary"], "a straddling match was missed")
+
+
+def test_a_watch_app_without_the_hook_passes_the_hook_check(tmp_path: Path) -> None:
+    """The well-formed archive has no hook text, so the check adds no failure."""
+    expect(archive_guard.check_ui_test_hook(watch_of(make_archive(tmp_path))) == [], "a clean app failed")
+
+
+def test_the_guard_searches_for_the_argument_the_app_defines() -> None:
+    """The guard's text and the Swift hook's argument are the same, and the hook is compiled only in Debug."""
+    expect(archive_guard.UI_TEST_HOOKS == (UI_TEST_HOOK, HOLD_REVEAL_HOOK), "the guard searches for other arguments")
+    source = archive_guard.HOOK_SOURCE.read_text(encoding="utf-8")
+    for hook in archive_guard.UI_TEST_HOOKS:
+        expect(f'"{hook}"' in source, f"{archive_guard.HOOK_SOURCE} no longer defines {hook}")
+    code = [line for line in source.splitlines() if line.strip()]
+    expect(code[0] == "#if DEBUG" and code[-1] == "#endif", "the hook's whole file must be inside #if DEBUG")

@@ -4,7 +4,7 @@ import XCTest
 /// open its detail, close it, swipe to the Journal, and find the same card
 /// there.
 ///
-/// It launches with `-holdReveal`, which Debug builds answer by holding the
+/// It launches with `-ChronoTarotUITestHoldReveal`, which Debug builds answer by holding the
 /// reveal until it is skipped, so the skipping tap lands while the card is
 /// still turning over however slow the simulator is.
 ///
@@ -17,7 +17,7 @@ final class SmokeUITests: XCTestCase {
   @MainActor
   func testADrawShowsUpInTheJournal() {
     let app = XCUIApplication()
-    app.launchArguments = ["-holdReveal"]
+    app.launchArguments = ["-ChronoTarotUITestHoldReveal"]
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
 
