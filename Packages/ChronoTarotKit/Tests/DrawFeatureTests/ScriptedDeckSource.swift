@@ -22,6 +22,11 @@ actor ScriptedDeckSource: DeckSource {
     /// Every read waits until its task is cancelled, then fails, as a source
     /// that honours cancellation would.
     case waitingForCancellation
+
+    /// The first read fails; every later read waits for cancellation, as
+    /// `waitingForCancellation` does. A Retry of the failed deck is then
+    /// still loading when its task is cancelled.
+    case failingOnceThenWaitingForCancellation
   }
 
   /// The error a failing or cancelled read throws.
@@ -41,8 +46,12 @@ actor ScriptedDeckSource: DeckSource {
       return packs
 
     case .waitingForCancellation:
-      while !Task.isCancelled {
-        await Task.yield()
+      await waitForCancellation()
+      throw Self.failure
+
+    case .failingOnceThenWaitingForCancellation:
+      if reads > 1 {
+        await waitForCancellation()
       }
       throw Self.failure
     }
@@ -51,4 +60,10 @@ actor ScriptedDeckSource: DeckSource {
   // MARK: Private
 
   private let script: Script
+
+  private func waitForCancellation() async {
+    while !Task.isCancelled {
+      await Task.yield()
+    }
+  }
 }

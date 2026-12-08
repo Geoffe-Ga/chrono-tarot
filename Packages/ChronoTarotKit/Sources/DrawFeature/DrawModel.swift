@@ -13,9 +13,15 @@ public import TarotCore
 public final class DrawModel {
   // MARK: Lifecycle
 
-  /// Creates a model that draws through `service`.
-  public init(service: any CardDrawing) {
+  /// Creates a model that draws through `service` and tells a VoiceOver
+  /// user what went wrong through `announce`, which posts to VoiceOver
+  /// unless a test records it instead.
+  public init(
+    service: any CardDrawing,
+    announce: @escaping @MainActor (DrawAnnouncement) -> Void = { $0.post() },
+  ) {
     self.service = service
+    self.announce = announce
   }
 
   // MARK: Public
@@ -32,6 +38,10 @@ public final class DrawModel {
   /// Whether a draw has been asked for and has not finished.
   public private(set) var isDrawing = false
 
+  /// Whether a Retry of a deck that failed is loading it now. Retry is
+  /// disabled meanwhile, so a second tap starts nothing (FR-DRAW-8).
+  public private(set) var isRetrying = false
+
   /// The name of the card on show, or `nil` before the first draw.
   public var revealedTitle: String? {
     revealed?.name
@@ -44,16 +54,44 @@ public final class DrawModel {
   }
 
   /// Loads the deck so its name, or its failure, shows before the first
-  /// draw. The view calls it each time it appears, so entering Draw again
-  /// tries a deck that failed once more, and a success clears the failure.
-  /// The deck library keeps a deck once it loads, so this reads no pack
-  /// twice. A tap never reloads: see `requestDraw()`.
+  /// draw. The view calls it each time it appears and after each Retry, so
+  /// entering Draw again or tapping Retry tries a deck that failed once
+  /// more, and a success clears the failure. The deck library keeps a deck
+  /// once it loads, so this reads no pack twice. A tap on Draw never
+  /// reloads: see `requestDraw()`.
+  ///
+  /// A Retry that fails again is announced to VoiceOver; a failure found on
+  /// entering Draw is not, because the failure screen already says it.
   public func loadDeck() async {
+    let retrying = isRetrying
+    // Only the Retry's own load clears the flag. A reappearance load that
+    // ends while a Retry still runs must leave Retry disabled, or a second
+    // tap would read the deck again.
+    defer {
+      if retrying {
+        isRetrying = false
+      }
+    }
     do {
       deckStatus = try await .ready(name: service.activeDeck().manifest.name)
     } catch {
-      noteDeckFailure()
+      if noteDeckFailure(), retrying {
+        announce(.retryFailed)
+      }
     }
+  }
+
+  /// Asks to load a deck that failed once more (FR-DRAW-8). It is ignored
+  /// unless the deck has failed and no Retry is running, so a double tap
+  /// fetches once. The view answers it by restarting its load task, which
+  /// watches `deckLoadAttempt`.
+  public func requestRetry() {
+    guard deckStatus == .failed, !isRetrying else {
+      return
+    }
+
+    isRetrying = true
+    deckLoadAttempt += 1
   }
 
   /// Asks for a draw. A request while a draw is in progress is ignored
@@ -92,6 +130,9 @@ public final class DrawModel {
       deckStatus = .ready(name: draw.deckName)
       revealed = draw.card
       saveStatus = draw.saved ? .saved : .notSaved
+      if !draw.saved {
+        announce(.notSaved)
+      }
     } catch {
       noteDeckFailure()
     }
@@ -103,9 +144,17 @@ public final class DrawModel {
     await completeRequestedDraw()
   }
 
+  // MARK: Internal
+
+  /// How many Retries were asked for. The view's load task is keyed on it,
+  /// so each Retry restarts that one task, and a Retry never runs beside the
+  /// load that Draw's appearance starts (ARCH-8).
+  private(set) var deckLoadAttempt = 0
+
   // MARK: Private
 
   private let service: any CardDrawing
+  private let announce: @MainActor (DrawAnnouncement) -> Void
 
   /// Whether a draw is in the service now. `isDrawing` turns on when a draw
   /// is asked for, before it starts; this turns on when it starts, so a
@@ -114,10 +163,15 @@ public final class DrawModel {
 
   /// Marks the deck failed, unless the load failed because this task was
   /// cancelled, such as the view's task when Draw disappears mid-load: that
-  /// is not the deck failing, so the status stays as it was.
-  private func noteDeckFailure() {
-    if !Task.isCancelled {
-      deckStatus = .failed
+  /// is not the deck failing, so the status stays as it was. Returns whether
+  /// it marked the deck failed.
+  @discardableResult
+  private func noteDeckFailure() -> Bool {
+    guard !Task.isCancelled else {
+      return false
     }
+
+    deckStatus = .failed
+    return true
   }
 }

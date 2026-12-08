@@ -31,6 +31,11 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
   ``REAL_DECK_REQUIRED`` (or ``--require-real-deck``), and a tripwire refuses
   to run unarmed once the repository's ``Decks/`` holds a pack, so #25 cannot
   forget to arm it.
+* The watch app holds no UI-test hook (QE-8): no file in it contains the
+  text of the Debug-only launch argument that makes the deck source fail.
+  ``#if DEBUG`` compiles the hook out of Release, and this proves it on what
+  would ship. The argument is longer than 15 bytes, so Swift keeps it as
+  text in the binary rather than packing it into a small-string immediate.
 
 How size is measured: the sum of the apparent sizes, in bytes, of every file in
 the embedded watch app, before app thinning. App Store Connect's watchOS limit
@@ -69,6 +74,14 @@ MANIFEST = "deck.json"
 # provenance marks a copy of it however it is renamed.
 DEVELOPMENT_ID = "development"
 DEVELOPMENT_MANIFEST = ROOT / DEVELOPMENT_DECKS / DEVELOPMENT_ID / MANIFEST
+# The Debug-only launch argument that makes the app's deck source fail its
+# first read, so a UI test can drive the deck-failure screen (QE-8). Its text
+# must never be in a Release watch app. HOOK_SOURCE defines it; a test keeps
+# the two in step.
+UI_TEST_HOOK = "-ChronoTarotUITestFailFirstDeckLoad"
+HOOK_SOURCE = ROOT / "Packages" / "ChronoTarotKit" / "Sources" / "AppShell" / "Live" / "DebugLaunchHooks.swift"
+# How much of a file is read at a time when searching it for the hook.
+SCAN_CHUNK = 1 << 20
 # Whether a Release must hold at least one real deck. #25, which adds the first
 # real pack, sets it to True; arming_problem() fails the guard if Decks/ holds
 # a pack while it is still False (docs/adr/0016).
@@ -313,6 +326,40 @@ def check_decks(watch: Path, *, require_real_deck: bool, development: dict[str, 
     return failures
 
 
+def files_containing(directory: Path, needle: bytes) -> list[str]:
+    """The files under ``directory``, relative to it, whose bytes contain ``needle``.
+
+    Each file is read in chunks that overlap by one byte less than the needle,
+    so a match that spans two chunks is still found. Symbolic links are not
+    followed.
+    """
+    overlap = len(needle) - 1
+    found: list[str] = []
+    for path in sorted(directory.rglob("*")):
+        if path.is_symlink() or not path.is_file():
+            continue
+        with path.open("rb") as stream:
+            tail = b""
+            while chunk := stream.read(SCAN_CHUNK):
+                if needle in tail + chunk:
+                    found.append(path.relative_to(directory).as_posix())
+                    break
+                tail = chunk[-overlap:] if overlap else b""
+    return found
+
+
+def check_ui_test_hook(watch: Path) -> list[str]:
+    """The watch app holds no trace of the Debug-only UI-test hook (QE-8)."""
+    holders = files_containing(watch, UI_TEST_HOOK.encode())
+    if not holders:
+        return []
+    message = (
+        f"archive-guard: the watch app holds the Debug-only UI-test hook {UI_TEST_HOOK} in {holders}; "
+        "Release must compile it out (QE-8)"
+    )
+    return [message]
+
+
 def arming_problem(repo_decks: Path, *, armed: bool) -> str | None:
     """Why the guard must not run unarmed: the repository has real packs it would not require."""
     packs = packs_in(repo_decks)
@@ -366,6 +413,7 @@ def inspect(
             require_real_deck=require_real_deck,
             development=development_provenance(development_manifest),
         )
+        report.failures += check_ui_test_hook(watch)
     except GuardError as error:
         report.failures.append(str(error))
         return report
@@ -414,7 +462,7 @@ def main(argv: list[str] | None = None, repo_decks: Path = REPO_DECKS) -> int:
         return 1
     print(
         f"archive-guard: passed: {CONTAINER} is the watch-only stub, the watch app is embedded in "
-        f"{CONTAINER}/{WATCH_DIR}/, it is within budget, and it holds no development pack.",
+        f"{CONTAINER}/{WATCH_DIR}/, it is within budget, and it holds no development pack and no UI-test hook.",
     )
     return 0
 

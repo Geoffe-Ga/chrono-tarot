@@ -12,9 +12,20 @@ public extension CompositionRoot {
   /// The composition root the app runs on: the operating system's secure
   /// generator (RNG-1), the deck packs in the app bundle, and the real clock.
   static func live() -> CompositionRoot {
-    let roots = deckDirectories.compactMap { Bundle.main.url(forResource: $0, withExtension: nil) }
-    return CompositionRoot(generator: SystemRandomNumberGenerator(), deckSource: BundleDeckSource(roots: roots)) {
+    CompositionRoot(generator: SystemRandomNumberGenerator(), deckSource: liveDeckSource()) {
       Date.now
     }
+  }
+
+  /// The deck packs in the app bundle. A Debug build launched by a UI test
+  /// may wrap them so the first read fails (QE-8); Release has no such hook.
+  private static func liveDeckSource() -> any DeckSource {
+    let roots = deckDirectories.compactMap { Bundle.main.url(forResource: $0, withExtension: nil) }
+    let bundled = BundleDeckSource(roots: roots)
+    #if DEBUG
+    return DebugLaunchHooks.deckSource(bundled, arguments: ProcessInfo.processInfo.arguments)
+    #else
+    return bundled
+    #endif
   }
 }

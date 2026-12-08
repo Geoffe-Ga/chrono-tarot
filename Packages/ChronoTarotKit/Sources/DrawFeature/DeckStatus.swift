@@ -6,7 +6,7 @@ public enum DeckStatus: Hashable, Sendable {
   /// The deck loaded; it has this name.
   case ready(name: String)
 
-  /// The deck could not be loaded, so nothing can be drawn. The explanatory
-  /// screen and its retry are #31's; until then the view says so in one line.
+  /// The deck could not be loaded, so nothing can be drawn. Draw shows a
+  /// screen that says so, with a Retry (`DrawModel.requestRetry()`).
   case failed
 }
