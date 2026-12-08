@@ -1,5 +1,4 @@
 import Testing
-import TestSupport
 @testable import DrawFeature
 
 /// What the Draw area shows in each phase of the reveal: the draw control,
