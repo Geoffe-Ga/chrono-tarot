@@ -10,9 +10,13 @@ public extension CompositionRoot {
   private static let deckDirectories = ["Decks", "DevelopmentDecks"]
 
   /// The composition root the app runs on: the operating system's secure
-  /// generator (RNG-1), the deck packs in the app bundle, and the real clock.
+  /// generator (RNG-1), the deck packs in the app bundle, and the real clocks.
   static func live() -> CompositionRoot {
-    CompositionRoot(generator: SystemRandomNumberGenerator(), deckSource: liveDeckSource()) {
+    CompositionRoot(
+      generator: SystemRandomNumberGenerator(),
+      deckSource: liveDeckSource(),
+      clock: revealClock(),
+    ) {
       Date.now
     }
   }
@@ -26,6 +30,16 @@ public extension CompositionRoot {
     return DebugLaunchHooks.deckSource(bundled, arguments: ProcessInfo.processInfo.arguments)
     #else
     return bundled
+    #endif
+  }
+
+  /// The clock the reveal waits on. A Debug build launched by a UI test may
+  /// hold the reveal until it is skipped (QE-8); Release has no such hook.
+  private static func revealClock() -> any Clock<Duration> {
+    #if DEBUG
+    DebugLaunchHooks.revealClock(ContinuousClock(), arguments: ProcessInfo.processInfo.arguments)
+    #else
+    ContinuousClock()
     #endif
   }
 }

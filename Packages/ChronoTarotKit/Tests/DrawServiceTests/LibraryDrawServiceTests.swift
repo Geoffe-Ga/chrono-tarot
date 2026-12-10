@@ -29,6 +29,21 @@ struct LibraryDrawServiceTests {
   }
 
   @Test
+  func `a draw carries its card's image file and the deck's proportions, for the reveal`() async throws {
+    let library = try DeckLibrary(source: FixtureDeckSource.fixtures("fixture-deck"))
+    let service = LibraryDrawService(
+      library: library,
+      journal: InMemoryJournalStore(),
+      generator: SeededGenerator(seed: 7),
+    ) { Self.now }
+    let draw = try await service.draw()
+    let deck = try await library.defaultDeck()
+    #expect(try await draw.imageURL == library.imageURL(.card, at: draw.card.position, inDeck: deck.manifest.id))
+    #expect(draw.imageURL.lastPathComponent == "\(Self.seedSevenDraws[0]).heic")
+    #expect(draw.aspectRatio == deck.manifest.aspectRatio)
+  }
+
+  @Test
   func `when the journal cannot save, the card is still drawn and the failure comes back with it`() async throws {
     let service = try Self.service(journal: FailingJournalStore())
     let draw = try await service.draw()

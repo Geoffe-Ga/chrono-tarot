@@ -34,7 +34,15 @@ actor GatedDrawService: CardDrawing {
     if draws == 1, !released {
       await withCheckedContinuation { gate = $0 }
     }
-    return CardDraw(card: deck.cards[0], deckName: deck.manifest.name, drawnAt: Self.drawnAt, saveError: nil)
+    let card = deck.cards[0]
+    return CardDraw(
+      card: card,
+      deckName: deck.manifest.name,
+      imageURL: URL(filePath: "/gated/cards/\(card.position.rawValue).heic"),
+      aspectRatio: deck.manifest.aspectRatio,
+      drawnAt: Self.drawnAt,
+      saveError: nil,
+    )
   }
 
   /// Lets the first draw answer.

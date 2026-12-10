@@ -75,6 +75,8 @@ struct DrawModelTests {
     for _ in 0 ..< 5 {
       await model.draw()
       drawn.append(model.revealed?.position.rawValue ?? "none")
+      // The next draw waits for this card to finish turning over (FR-DRAW-7).
+      await model.finishReveal()
     }
     #expect(drawn == Self.seedSevenDraws)
   }
@@ -94,6 +96,8 @@ struct DrawModelTests {
     let log = AnnouncementLog()
     let model = try DrawModels.fixture(journal: FailingJournalStore(), log: log)
     await model.draw()
+    // The next draw waits for this card to finish turning over (FR-DRAW-7).
+    await model.finishReveal()
     await model.draw()
     #expect(log.posted == [.notSaved, .notSaved], "each failed save should be announced, not only the first")
   }
@@ -104,6 +108,7 @@ struct DrawModelTests {
     let model = try DrawModels.fixture(journal: RecoveringJournalStore(failures: 1), log: log)
     await model.draw()
     #expect(model.saveStatus == .notSaved)
+    await model.finishReveal()
     await model.draw()
     #expect(model.saveStatus == .saved, "a draw that reaches the journal should clear the notice")
     #expect(log.posted == [.notSaved], "a saved draw announces nothing")
@@ -113,7 +118,7 @@ struct DrawModelTests {
   func `a model built without an announcer still reports a failed save`() async throws {
     let source = try FixtureDeckSource.fixtures("fixture-deck")
     let service = DrawModels.service(over: source, journal: FailingJournalStore())
-    let model = DrawModel(service: service)
+    let model = DrawModel(service: service, clock: ImmediateClock())
     await model.draw()
     #expect(model.saveStatus == .notSaved)
   }
@@ -133,7 +138,7 @@ struct DrawModelTests {
   @Test
   func `a second draw while the first is still in the service is ignored`() async throws {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
-    let model = DrawModel(service: service)
+    let model = DrawModel(service: service, clock: ImmediateClock())
     async let first: Void = model.draw()
     while await !service.isHeld {
       await Task.yield()
@@ -152,7 +157,7 @@ struct DrawModelTests {
   @Test
   func `a draw whose task is cancelled while it is in the service still finishes, and Draw works again`() async throws {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
-    let model = DrawModel(service: service)
+    let model = DrawModel(service: service, clock: ImmediateClock())
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.draw() }
       while await !service.isHeld {
@@ -164,6 +169,7 @@ struct DrawModelTests {
     }
     #expect(!model.isDrawing, "a cancelled draw must not leave Draw locked")
     #expect(model.revealed != nil, "the service drew and saved the card, so it is shown")
+    model.tapCard()
     await model.draw()
     #expect(await service.draws == 2)
     #expect(!model.isDrawing)

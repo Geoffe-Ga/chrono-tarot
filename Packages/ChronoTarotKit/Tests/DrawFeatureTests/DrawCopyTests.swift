@@ -77,6 +77,17 @@ struct DrawCopyTests {
     .retryingButton: "Trying Again…",
     .retryHint: "Opens the deck again",
     .retryFailedAnnouncement: "The deck still could not be opened",
+    .cardLabel: "%1$@, %2$@, %3$@",
+    .cardHintSkip: "Shows the card now",
+    .cardHintDetail: "Opens card detail",
+    .backToDraw: "Back to Draw",
+    .swipeHint: "Swipe up to draw again",
+    .infoButton: "Card detail",
+    .upright: "Upright",
+    .reversed: "Reversed",
+    .detailDone: "Done",
+    .addNote: "Add Note",
+    .addNoteHint: "Notes arrive in a later version",
   ]
 
   /// What DrawFeature's catalog holds.

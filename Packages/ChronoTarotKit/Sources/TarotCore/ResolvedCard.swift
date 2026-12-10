@@ -59,7 +59,7 @@ extension ResolvedCard {
   }
 
   /// The meaning in one orientation.
-  func meaning(_ orientation: Orientation) -> CardMeaning {
+  public func meaning(_ orientation: Orientation) -> CardMeaning {
     orientation == .upright ? upright : reversed
   }
 }

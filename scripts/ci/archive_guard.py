@@ -32,10 +32,11 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
   to run unarmed once the repository's ``Decks/`` holds a pack, so #25 cannot
   forget to arm it.
 * The watch app holds no UI-test hook (QE-8): no file in it contains the
-  text of the Debug-only launch argument that makes the deck source fail.
-  ``#if DEBUG`` compiles the hook out of Release, and this proves it on what
-  would ship. The argument is longer than 15 bytes, so Swift keeps it as
-  text in the binary rather than packing it into a small-string immediate.
+  text of either Debug-only launch argument, the one that makes the deck
+  source fail and the one that holds the reveal. ``#if DEBUG`` compiles the
+  hooks out of Release, and this proves it on what would ship. Each argument
+  is longer than 15 bytes, so Swift keeps it as text in the binary rather
+  than packing it into a small-string immediate.
 
 How size is measured: the sum of the apparent sizes, in bytes, of every file in
 the embedded watch app, before app thinning. App Store Connect's watchOS limit
@@ -74,11 +75,14 @@ MANIFEST = "deck.json"
 # provenance marks a copy of it however it is renamed.
 DEVELOPMENT_ID = "development"
 DEVELOPMENT_MANIFEST = ROOT / DEVELOPMENT_DECKS / DEVELOPMENT_ID / MANIFEST
-# The Debug-only launch argument that makes the app's deck source fail its
-# first read, so a UI test can drive the deck-failure screen (QE-8). Its text
-# must never be in a Release watch app. HOOK_SOURCE defines it; a test keeps
-# the two in step.
+# The Debug-only launch arguments a UI test uses (QE-8): one makes the app's
+# deck source fail its first read, so a UI test can drive the deck-failure
+# screen; the other holds the reveal until it is skipped. Their text must
+# never be in a Release watch app. HOOK_SOURCE defines them; a test keeps the
+# two in step.
 UI_TEST_HOOK = "-ChronoTarotUITestFailFirstDeckLoad"
+HOLD_REVEAL_HOOK = "-ChronoTarotUITestHoldReveal"
+UI_TEST_HOOKS = (UI_TEST_HOOK, HOLD_REVEAL_HOOK)
 HOOK_SOURCE = ROOT / "Packages" / "ChronoTarotKit" / "Sources" / "AppShell" / "Live" / "DebugLaunchHooks.swift"
 # How much of a file is read at a time when searching it for the hook.
 SCAN_CHUNK = 1 << 20
@@ -349,15 +353,16 @@ def files_containing(directory: Path, needle: bytes) -> list[str]:
 
 
 def check_ui_test_hook(watch: Path) -> list[str]:
-    """The watch app holds no trace of the Debug-only UI-test hook (QE-8)."""
-    holders = files_containing(watch, UI_TEST_HOOK.encode())
-    if not holders:
-        return []
-    message = (
-        f"archive-guard: the watch app holds the Debug-only UI-test hook {UI_TEST_HOOK} in {holders}; "
-        "Release must compile it out (QE-8)"
-    )
-    return [message]
+    """The watch app holds no trace of any Debug-only UI-test hook (QE-8): one failure per hook found."""
+    messages: list[str] = []
+    for hook in UI_TEST_HOOKS:
+        holders = files_containing(watch, hook.encode())
+        if holders:
+            messages.append(
+                f"archive-guard: the watch app holds the Debug-only UI-test hook {hook} in {holders}; "
+                "Release must compile it out (QE-8)"
+            )
+    return messages
 
 
 def arming_problem(repo_decks: Path, *, armed: bool) -> str | None:

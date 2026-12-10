@@ -21,7 +21,7 @@
 # Once the archive passes, the guard proves it is not vacuous on that same
 # archive: a copy with the watch app taken out of ChronoTarot.app/Watch/, a
 # copy with the container taken out, a copy with the development pack added
-# to the watch app, a copy with it copied into Decks/, a copy holding the
+# to the watch app, a copy with it copied into Decks/, a copy holding each
 # UI-test hook's launch argument, and, with the
 # real-deck check armed, a copy without Decks/, must each fail with their own
 # message (docs/adr/0016).
@@ -154,6 +154,9 @@ expect_deck_failure() {
       # What a Release built without #if DEBUG around the hook would hold.
       printf '%s' "-ChronoTarotUITestFailFirstDeckLoad" >"${watch}/UITestHook"
       ;;
+    "with the hold-reveal hook added")
+      printf '%s' "-ChronoTarotUITestHoldReveal" >"${watch}/UITestHook"
+      ;;
     "armed, with Decks/ taken out")
       rm -rf "${watch:?}/Decks"
       ;;
@@ -178,9 +181,11 @@ expect_deck_failure "with the development pack copied into Decks/" \
   "archive-guard: Decks/ holds the development pack (['development']); it is placeholder content, never a real deck (docs/adr/0016)"
 expect_deck_failure "with the UI-test hook added" \
   "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestFailFirstDeckLoad in ['UITestHook']; Release must compile it out (QE-8)"
+expect_deck_failure "with the hold-reveal hook added" \
+  "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestHoldReveal in ['UITestHook']; Release must compile it out (QE-8)"
 # The real-deck check is armed by #25 (REAL_DECK_REQUIRED); armed by hand
 # here, it must already fail an archive without real decks.
 expect_deck_failure "armed, with Decks/ taken out" \
   "archive-guard: the watch app holds no real deck pack in Decks/; a Release needs at least one (docs/adr/0016)" \
   --require-real-deck
-echo "archive-guard: the archive passes, and fails without the watch app or the container, with the development pack in DevelopmentDecks/ or Decks/, with the UI-test hook, or, armed, without a real deck."
+echo "archive-guard: the archive passes, and fails without the watch app or the container, with the development pack in DevelopmentDecks/ or Decks/, with either UI-test hook, or, armed, without a real deck."

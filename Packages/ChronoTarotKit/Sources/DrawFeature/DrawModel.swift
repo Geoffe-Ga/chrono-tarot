@@ -8,19 +8,25 @@ public import TarotCore
 /// (docs/SPEC.md 9.2), so the feature never imports the deck library or the
 /// journal (ARCH-1, ARCH-2). The service chooses the card with the draw
 /// engine and saves it; the model shows what it reports.
+///
+/// Once a card is drawn the model turns it over (`phase`), waiting out the
+/// reveal on the injected clock, and holds the sheet it presents as a value
+/// (`destination`, ARCH-11). See DrawModel+Reveal.swift.
 @MainActor
 @Observable
 public final class DrawModel {
   // MARK: Lifecycle
 
-  /// Creates a model that draws through `service` and tells a VoiceOver
-  /// user what went wrong through `announce`, which posts to VoiceOver
-  /// unless a test records it instead.
+  /// Creates a model that draws through `service`, waits out each reveal on
+  /// `clock`, and tells a VoiceOver user what went wrong through `announce`,
+  /// which posts to VoiceOver unless a test records it instead.
   public init(
     service: any CardDrawing,
+    clock: any Clock<Duration>,
     announce: @escaping @MainActor (DrawAnnouncement) -> Void = { $0.post() },
   ) {
     self.service = service
+    self.clock = clock
     self.announce = announce
   }
 
@@ -41,6 +47,21 @@ public final class DrawModel {
   /// Whether a Retry of a deck that failed is loading it now. Retry is
   /// disabled meanwhile, so a second tap starts nothing (FR-DRAW-8).
   public private(set) var isRetrying = false
+
+  /// Where the reveal of the card on show stands.
+  public internal(set) var phase = RevealPhase.idle
+
+  /// The card on show, as the reveal and card detail show it, or `nil`
+  /// before the first draw.
+  public internal(set) var revealedCard: CardDetail?
+
+  /// Whether the wearer has swiped a revealed card away to draw again, which
+  /// retires the hint that says how. Kept for the launch.
+  public internal(set) var hasSwipedBack = false
+
+  /// The sheet presented over Draw, or `nil` for none. The view's sheet
+  /// writes `nil` here when the system dismisses it (ARCH-11).
+  public var destination: DrawDestination?
 
   /// The name of the card on show, or `nil` before the first draw.
   public var revealedTitle: String? {
@@ -94,11 +115,12 @@ public final class DrawModel {
     deckLoadAttempt += 1
   }
 
-  /// Asks for a draw. A request while a draw is in progress is ignored
-  /// (FR-DRAW-7), and so is one after the deck failed to load (FR-DRAW-8).
-  /// The view answers it with `completeRequestedDraw()`.
+  /// Asks for a draw. A request while a draw is in progress, or while the
+  /// last card is still turning over, is ignored (FR-DRAW-7), and so is one
+  /// after the deck failed to load (FR-DRAW-8). The view answers it with
+  /// `completeRequestedDraw()`.
   public func requestDraw() {
-    guard canDraw, !isDrawing else {
+    guard canDraw, !isDrawing, phase != .revealing else {
       return
     }
 
@@ -130,6 +152,9 @@ public final class DrawModel {
       deckStatus = .ready(name: draw.deckName)
       revealed = draw.card
       saveStatus = draw.saved ? .saved : .notSaved
+      beginReveal(of: draw)
+      // Announced as the card starts to turn, the moment the not-saved line
+      // appears over it (FR-DRAW-4).
       if !draw.saved {
         announce(.notSaved)
       }
@@ -150,6 +175,10 @@ public final class DrawModel {
   /// so each Retry restarts that one task, and a Retry never runs beside the
   /// load that Draw's appearance starts (ARCH-8).
   private(set) var deckLoadAttempt = 0
+
+  /// The clock the reveal is waited out on: `ContinuousClock` in the app,
+  /// one that answers at once in tests (docs/SPEC.md 9.3).
+  let clock: any Clock<Duration>
 
   // MARK: Private
 

@@ -39,6 +39,40 @@ enum DrawCopy: String, CaseIterable {
   /// What VoiceOver says when a Retry fails.
   case retryFailedAnnouncement = "draw.retryFailed.announcement"
 
+  /// VoiceOver's label for the drawn card: a format whose placeholders take
+  /// its name, orientation and deck (`CardDetail.accessibilityLabel`, A11Y-1).
+  case cardLabel = "draw.card.label"
+
+  /// VoiceOver's hint on the card while it turns over: a tap skips (UX-1).
+  case cardHintSkip = "draw.card.hint.skip"
+
+  /// VoiceOver's hint on the revealed card: a tap opens its detail.
+  case cardHintDetail = "draw.card.hint.detail"
+
+  /// The VoiceOver action that puts the revealed card away.
+  case backToDraw = "draw.card.backToDraw"
+
+  /// The hint over a revealed card that a swipe up draws again.
+  case swipeHint = "draw.swipeHint"
+
+  /// VoiceOver's label for the info button that opens card detail.
+  case infoButton = "draw.info"
+
+  /// Card detail: the card lies the way it is printed.
+  case upright = "draw.orientation.upright"
+
+  /// Card detail: the card lies upside down.
+  case reversed = "draw.orientation.reversed"
+
+  /// The button that closes card detail.
+  case detailDone = "draw.detail.done"
+
+  /// The note action in card detail, disabled until #40.
+  case addNote = "draw.detail.note"
+
+  /// VoiceOver's hint on the disabled note action.
+  case addNoteHint = "draw.detail.note.hint"
+
   // MARK: Internal
 
   /// The bundle that holds DrawFeature's String Catalog.

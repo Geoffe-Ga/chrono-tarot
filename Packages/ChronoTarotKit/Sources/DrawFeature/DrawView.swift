@@ -1,12 +1,13 @@
 import DesignSystem
 public import SwiftUI
 
-/// The Draw area: the deck's name, the card on show, and the draw control, or,
-/// when the deck cannot be loaded, a screen that says so with a Retry.
+/// The Draw area: the draw control with the deck's name, then the drawn card
+/// turning over at full height with its detail in a sheet, or, when the deck
+/// cannot be loaded, a screen that says so with a Retry.
 ///
-/// A placeholder layout for the tracer. The reveal, the glass orb and the card
-/// art arrive in Epic 3. Every word comes from DrawFeature's String Catalog
-/// through `DrawCopy` (NFR-7).
+/// The draw control is still a plain button; the glass orb arrives with #28.
+/// Every word comes from DrawFeature's String Catalog through `DrawCopy`
+/// (NFR-7, docs/adr/0019).
 public struct DrawView: View {
   // MARK: Lifecycle
 
@@ -18,10 +19,10 @@ public struct DrawView: View {
   // MARK: Public
 
   public var body: some View {
-    // The tasks hang on this stack, not on the switch inside it. SwiftUI
-    // gives a modifier on a conditional view to each branch, so a deck that
-    // failed, which swaps the draw screen for the failure screen, would
-    // count as a new appearance and silently load the deck again.
+    // The tasks and the sheet hang on this stack, never on the switch inside
+    // it. SwiftUI gives a modifier on a conditional view to each branch, so
+    // swapping screens, the draw control for the card or for the failure
+    // screen, would count as a new appearance and start the tasks again.
     ZStack { content(DrawScreen(model: model).content) }
       .padding(Spacing.small)
       // The draw runs in the view's task, so it is structured (ARCH-8). The
@@ -32,22 +33,64 @@ public struct DrawView: View {
       // shows before the first tap, and again after each Retry, which
       // changes the attempt (FR-DRAW-1, FR-DRAW-8).
       .task(id: model.deckLoadAttempt) { await model.loadDeck() }
+      // The reveal is waited out in the view's task too, keyed on the phase,
+      // so a skip or leaving Draw cancels the wait (UX-1, ARCH-8).
+      .task(id: model.phase) { await model.finishReveal() }
+      .sheet(item: $model.destination, content: detailSheet)
+  }
+
+  // MARK: Internal
+
+  /// The sheet for `destination`.
+  @ViewBuilder
+  func detailSheet(for destination: DrawDestination) -> some View {
+    switch destination {
+    case let .cardDetail(detail):
+      CardDetailView(detail: detail, done: model.dismissDetail)
+    }
   }
 
   // MARK: Private
 
-  private let model: DrawModel
+  @Bindable private var model: DrawModel
+
+  /// The line saying the card on show could not be saved (FR-DRAW-4).
+  private var notSavedLine: some View {
+    DrawCopy.notSaved
+      .text
+      .font(Typography.caption)
+      .foregroundStyle(Palette.warning)
+      .accessibilityIdentifier("draw.notSaved")
+  }
+
+  /// The info button, which opens card detail: a small icon with a hit
+  /// target of the full minimum size.
+  private var infoButton: some View {
+    Button(action: model.showInfo) {
+      Image(systemName: "info.circle.fill")
+        .font(Typography.cardTitle)
+        .foregroundStyle(Palette.primaryText, Palette.scrim)
+        .frame(minWidth: Spacing.tapTarget, minHeight: Spacing.tapTarget)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(DrawCopy.infoButton.text)
+    .accessibilityIdentifier("draw.info")
+  }
 
   @ViewBuilder
   private func content(_ content: DrawScreen.Content) -> some View {
     switch content {
     case let .draw(deckName, showsNotSaved):
       draw(deckName: deckName, showsNotSaved: showsNotSaved)
+    case let .reveal(reveal, showsNotSaved):
+      revealedCard(reveal, showsNotSaved: showsNotSaved)
     case let .deckFailed(isRetrying):
       deckFailed(isRetrying: isRetrying)
     }
   }
 
+  /// The deck's name, the prompt, the not-saved line and the Draw button.
   private func draw(deckName: String?, showsNotSaved: Bool) -> some View {
     VStack(spacing: Spacing.medium) {
       if let deckName {
@@ -56,27 +99,54 @@ public struct DrawView: View {
           .foregroundStyle(Palette.secondaryText)
           .accessibilityIdentifier("draw.deckName")
       }
-      if let title = model.revealedTitle {
-        Text(verbatim: title)
-          .font(Typography.cardTitle)
-          .foregroundStyle(Palette.primaryText)
-          .accessibilityIdentifier("draw.revealed")
-      } else {
-        DrawCopy.prompt
-          .text
-          .font(Typography.body)
-          .foregroundStyle(Palette.secondaryText)
-      }
+      DrawCopy.prompt
+        .text
+        .font(Typography.body)
+        .foregroundStyle(Palette.secondaryText)
       if showsNotSaved {
-        DrawCopy.notSaved
-          .text
-          .font(Typography.caption)
-          .foregroundStyle(Palette.warning)
-          .accessibilityIdentifier("draw.notSaved")
+        notSavedLine
       }
       Button(action: model.requestDraw) { DrawCopy.drawButton.text }
         .accessibilityIdentifier("draw.button")
     }
+  }
+
+  /// The drawn card at full height. A tap skips the turn or opens detail; a
+  /// vertical swipe returns to the draw control.
+  private func revealedCard(_ reveal: RevealScreen, showsNotSaved: Bool) -> some View {
+    Button(action: model.tapCard) {
+      RevealingCard(imageURL: reveal.card.imageURL, aspectRatio: reveal.card.aspectRatio, isSettled: reveal.isSettled)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(Text(verbatim: reveal.card.accessibilityLabel))
+    .accessibilityHint(reveal.cardHint.text)
+    .accessibilityIdentifier("draw.card")
+    .accessibilityAction(named: DrawCopy.backToDraw.text, model.returnToDrawControl)
+    .simultaneousGesture(DragGesture(minimumDistance: Spacing.large).onEnded(swiped))
+    .overlay(alignment: .top) {
+      VStack(spacing: Spacing.small) {
+        if showsNotSaved {
+          notSavedLine
+            .padding(Spacing.small)
+            .background(Palette.scrim, in: Capsule())
+        }
+        if reveal.showsSwipeHint {
+          DrawCopy.swipeHint
+            .text
+            .font(Typography.caption)
+            .foregroundStyle(Palette.primaryText)
+            .padding(Spacing.small)
+            .background(Palette.scrim, in: Capsule())
+            .accessibilityIdentifier("draw.swipeHint")
+        }
+      }
+    }
+    .overlay(alignment: .bottomTrailing) {
+      if reveal.showsInfoButton {
+        infoButton
+      }
+    }
+    .id(reveal.card)
   }
 
   /// The deck could not be loaded. It scrolls, so the explanation never
@@ -102,5 +172,10 @@ public struct DrawView: View {
           .accessibilityIdentifier("draw.retry")
       }
     }
+  }
+
+  /// Hands a finished swipe on the card to the model.
+  private func swiped(_ value: DragGesture.Value) {
+    model.swipeCard(width: value.translation.width, height: value.translation.height)
   }
 }

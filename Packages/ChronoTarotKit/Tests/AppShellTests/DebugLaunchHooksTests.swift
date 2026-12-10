@@ -26,10 +26,26 @@ struct DebugLaunchHooksTests {
   }
 
   @Test
-  func `the argument is long enough to stay searchable text in the binary`() {
+  func `the arguments are long enough to stay searchable text in the binary`() {
     // Swift packs a string of 15 UTF-8 bytes or fewer into the value itself,
     // where the archive guard's text search could not find it.
     #expect(DebugLaunchHooks.failFirstDeckLoad.utf8.count > 15)
+    #expect(DebugLaunchHooks.holdReveal.utf8.count > 15)
+  }
+
+  @Test
+  func `without the hold argument the reveal waits on the clock it is given`() {
+    let clock = DebugLaunchHooks.revealClock(ContinuousClock(), arguments: ["ChronoTarot"])
+    #expect(clock is ContinuousClock)
+  }
+
+  @Test
+  func `with the hold argument the reveal waits on a clock that holds it`() {
+    let clock = DebugLaunchHooks.revealClock(
+      ContinuousClock(),
+      arguments: ["ChronoTarot", DebugLaunchHooks.holdReveal],
+    )
+    #expect(clock is HeldClock)
   }
 }
 #endif

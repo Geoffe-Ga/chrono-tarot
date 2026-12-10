@@ -46,7 +46,7 @@ let modules: [(name: String, dependencies: [String])] = [
 ]
 
 /// The modules whose test targets link TestSupport.
-let testSupported: Set = ["DeckLibrary", "DrawService", "DrawFeature", "JournalFeature", "AppShell"]
+let testSupported: Set = ["DeckLibrary", "DrawService", "DesignSystem", "DrawFeature", "JournalFeature", "AppShell"]
 
 /// The modules that ship resources. Each feature with words on screen has its
 /// own String Catalog, read through `Bundle.module`, so its words live beside

@@ -36,16 +36,22 @@ struct DrawScreenTests {
   }
 
   @Test
-  func `a card that was not saved shows the not-saved notice`() async throws {
+  func `a card that was not saved shows the notice over the card, then under the draw control`() async throws {
     let model = try DrawModels.fixture(journal: FailingJournalStore())
     await model.draw()
+    let reveal = try #require(RevealScreen(model: model))
+    #expect(DrawScreen(model: model).content == .reveal(reveal, showsNotSaved: true))
+    model.returnToDrawControl()
     #expect(DrawScreen(model: model).content == .draw(deckName: "Fixture Deck", showsNotSaved: true))
   }
 
   @Test
-  func `a card that was saved shows no notice`() async throws {
+  func `a card that was saved shows no notice on either screen`() async throws {
     let model = try DrawModels.fixture()
     await model.draw()
+    let reveal = try #require(RevealScreen(model: model))
+    #expect(DrawScreen(model: model).content == .reveal(reveal, showsNotSaved: false))
+    model.returnToDrawControl()
     #expect(DrawScreen(model: model).content == .draw(deckName: "Fixture Deck", showsNotSaved: false))
   }
 }

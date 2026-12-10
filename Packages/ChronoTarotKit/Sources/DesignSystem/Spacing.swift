@@ -8,4 +8,8 @@ public enum Spacing {
 
   /// Between groups.
   public static let large: Double = 16
+
+  /// The smallest side of anything the wearer taps, such as a small icon
+  /// button: Apple's minimum hit target.
+  public static let tapTarget: Double = 44
 }

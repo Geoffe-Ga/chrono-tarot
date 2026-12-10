@@ -155,7 +155,7 @@ Liquid Glass belongs to the control layer, which floats over content. Card art i
 
 ### 6.3 Where the app shows off
 
-| Moment | Effect | API (all available from watchOS 26.0) |
+| Moment | Effect | API (available from watchOS 26.0 unless the row says otherwise) |
 | --- | --- | --- |
 | The draw control at rest | A glass orb, tinted by the deck, that responds to touch | `glassEffect(.regular.tint(_:).interactive(), in: .circle)` |
 | Pressing draw | The orb morphs into the card's outline | `GlassEffectContainer`, `glassEffectID(_:in:)`, `glassEffectTransition(_:)` |
@@ -388,10 +388,10 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `Journal` | The SwiftData schema, migrations, and the journal store | `TarotCore`, SwiftData |
 | `DeckStore` | Products and entitlements | `TarotCore`, StoreKit |
 | `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets | `TarotCore`, `DeckLibrary`, `Journal` |
-| `DesignSystem` | Tokens, glass components, the card view, motion, haptics | SwiftUI |
+| `DesignSystem` | Tokens, glass components, the card view and its image decoder (DATA-3), motion, haptics | SwiftUI, ImageIO |
 | `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols |
 | `AppShell` | Root navigation, the composition root, and `Live/` implementations | everything |
-| `TestSupport` | The doubles the test targets share, such as the seeded generator and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckLibrary`, `Journal` |
+| `TestSupport` | The doubles the test targets share, such as the seeded generator, the immediate and recording clocks, and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckLibrary`, `Journal` |
 
 - **ARCH-1.** Features never import each other. `AppShell` connects them.
 - **ARCH-2.** Features depend on protocols for services, never on SwiftData or StoreKit types.
@@ -406,7 +406,7 @@ schemas/                        JSON Schemas for deck files (8.4)
 | Injected | In the app | In tests |
 | --- | --- | --- |
 | `any RandomNumberGenerator` | `SystemRandomNumberGenerator` | a seeded generator |
-| `any Clock<Duration>` | `ContinuousClock` | a clock that advances instantly |
+| `any Clock<Duration>` | `ContinuousClock` | a clock that advances instantly (`ImmediateClock`), or one that also records each wait (`RecordingClock`) |
 | `now` and `Calendar` | the system's | fixed values |
 | `DeckLibrary` | deck packs in the bundle | fixture packs |
 | `JournalStore` | SwiftData on disk | SwiftData in memory |
@@ -502,7 +502,7 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 
 - **QE-6.** Unit tests use Swift Testing. Suites are structs, names are sentences, and a missing value fails through `#require`, not a force unwrap.
 - **QE-7.** Tests are deterministic: seeded randomness, an instant clock, a fixed date and calendar, an in-memory store. No sleeps and no dependence on test order.
-- **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed: the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. One more argument exists in Debug builds only: `-ChronoTarotUITestFailFirstDeckLoad` makes the deck source fail its first read, so a UI test can drive the deck-failure screen and its Retry (FR-DRAW-8). It is compiled out of Release with `#if DEBUG`, and the archive guard fails a Release archive whose watch app contains the argument's text. A UI test that fails intermittently is fixed or deleted, never retried.
+- **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed: the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. Two more arguments exist in Debug builds only: `-ChronoTarotUITestFailFirstDeckLoad` makes the deck source fail its first read, so a UI test can drive the deck-failure screen and its Retry (FR-DRAW-8), and `-ChronoTarotUITestHoldReveal` holds the reveal until it is skipped, so a UI test can tap the card while it is still turning over (UX-1). Both are compiled out of Release with `#if DEBUG`, and the archive guard fails a Release archive whose watch app contains either argument's text. A UI test that fails intermittently is fixed or deleted, never retried.
 - **QE-9.** Coverage thresholds are enforced per module in CI and are never lowered to merge. `scripts/test-package.sh` enforces them through `scripts/ci/coverage_gate.py`, which counts lines by source path (`Sources/<Module>/`). A module with a threshold that is missing from the report or has no executable lines fails, and so does a report with no file under `Sources`, which is what a path mismatch looks like. Every module `Package.swift` declares must have a threshold or be listed as unmeasured (`AppShell`, `DesignSystem`), and on macOS every thresholded module must be declared, so a new, renamed or removed module cannot go unmeasured. For now each feature module is measured as a whole, views included. How a feature module keeps its views out of the count is still open (#76).
 - **QE-10.** Mutation testing on `TarotCore` runs before each release, aiming for at least 80% of mutants killed. It is not a merge gate.
 

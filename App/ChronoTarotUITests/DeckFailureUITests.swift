@@ -34,10 +34,17 @@ final class DeckFailureUITests: XCTestCase {
     XCTAssertFalse(heading.exists, "a deck that loaded should clear the failure screen")
 
     drawButton.tap()
-    let revealed = app.staticTexts["draw.revealed"]
-    XCTAssertTrue(revealed.waitForExistence(timeout: Self.timeout), "the recovered deck should draw a card")
-    XCTAssertFalse(revealed.label.isEmpty)
+    let card = app.buttons["draw.card"]
+    XCTAssertTrue(card.waitForExistence(timeout: Self.timeout), "the recovered deck should draw a card")
+    // The reveal ends by itself; the info button appears once it has.
+    let info = app.buttons["draw.info"]
+    XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "the drawn card should finish turning over")
     keepScreenshot(of: app, named: "Drawn after Retry")
+
+    info.tap()
+    let title = app.staticTexts["draw.detail.title"]
+    XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "the drawn card should open its detail")
+    XCTAssertFalse(title.label.isEmpty, "the card drawn from the recovered deck should have a name")
   }
 
   // MARK: Private
