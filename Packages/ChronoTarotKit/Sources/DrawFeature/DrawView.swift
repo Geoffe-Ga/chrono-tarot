@@ -100,6 +100,22 @@ public struct DrawView<SettingsContent: View>: View {
       .accessibilityIdentifier("draw.notSaved")
   }
 
+  /// "Reversed", on the line where a card's name goes: under the name in
+  /// card detail, and at the foot of the card here, where the reveal shows
+  /// the art and no name (owner ruling on #29). Not colour alone (A11Y-4).
+  private var reversedLabel: some View {
+    DrawCopy.reversed
+      .text
+      .font(Typography.caption)
+      .foregroundStyle(Palette.primaryText)
+      .padding(Spacing.small)
+      .background(Palette.scrim, in: Capsule())
+      .padding(Spacing.small)
+      // Read as part of the card's label, which already says reversed.
+      .accessibilityHidden(true)
+      .accessibilityIdentifier("draw.reversed")
+  }
+
   /// The info button, which opens card detail: a small icon with a hit
   /// target of the full minimum size.
   private var infoButton: some View {
@@ -166,6 +182,11 @@ public struct DrawView<SettingsContent: View>: View {
     .accessibilityAction(named: DrawCopy.backToDraw.text, model.returnToDrawControl)
     .simultaneousGesture(DragGesture(minimumDistance: Spacing.large).onEnded(swiped))
     .overlay(alignment: .top) { cardNotices(reveal, showsNotSaved: showsNotSaved) }
+    .overlay(alignment: .bottomLeading) {
+      if reveal.showsReversedLabel {
+        reversedLabel
+      }
+    }
     .overlay(alignment: .bottomTrailing) {
       if reveal.showsInfoButton {
         infoButton
@@ -174,21 +195,10 @@ public struct DrawView<SettingsContent: View>: View {
     .id(reveal.card)
   }
 
-  /// What is said over the card, top down: that it is reversed, that it
-  /// was not saved, and how to draw again.
+  /// What is said over the top of the card: that it was not saved, and how
+  /// to draw again.
   private func cardNotices(_ reveal: RevealScreen, showsNotSaved: Bool) -> some View {
     VStack(spacing: Spacing.small) {
-      if reveal.showsReversedLabel {
-        DrawCopy.reversed
-          .text
-          .font(Typography.caption)
-          .foregroundStyle(Palette.primaryText)
-          .padding(Spacing.small)
-          .background(Palette.scrim, in: Capsule())
-          // Read as part of the card's label, which already says reversed.
-          .accessibilityHidden(true)
-          .accessibilityIdentifier("draw.reversed")
-      }
       if showsNotSaved {
         notSavedLine
           .padding(Spacing.small)
