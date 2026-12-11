@@ -12,14 +12,17 @@ struct DrawScreen: Equatable {
     // One mapping for the not-saved notice: the draw control shows it under
     // the button, and the reveal over the card (FR-DRAW-4).
     let showsNotSaved = model.saveStatus == .notSaved
-    switch model.deckStatus {
-    case .failed:
-      self.content = .deckFailed(isRetrying: model.isRetrying)
-    case .loading:
-      self.content = Self.drawOrReveal(model, deckName: nil, showsNotSaved: showsNotSaved)
-    case let .ready(name):
-      self.content = Self.drawOrReveal(model, deckName: name, showsNotSaved: showsNotSaved)
-    }
+    let screen: Content =
+      switch model.deckStatus {
+      case .failed:
+        .deckFailed(isRetrying: model.isRetrying)
+      case .loading:
+        Self.drawOrReveal(model, deckName: nil, showsNotSaved: showsNotSaved)
+      case let .ready(name):
+        Self.drawOrReveal(model, deckName: name, showsNotSaved: showsNotSaved)
+      }
+    self.content = screen
+    self.showsSettingsButton = model.canOpenSettings && !Self.isReveal(screen)
   }
 
   // MARK: Internal
@@ -44,15 +47,19 @@ struct DrawScreen: Equatable {
 
   /// Whether the gear that opens Settings is offered: at the draw control
   /// and on the deck-failure screen, so Settings is reachable while the deck
-  /// has failed, but not over the card, which is shown at full height.
-  var showsSettingsButton: Bool {
-    if case .reveal = content {
-      return false
-    }
-    return true
-  }
+  /// has failed, but not over the card, which is shown at full height, and
+  /// not while a draw runs, whose reveal would shut the sheet.
+  let showsSettingsButton: Bool
 
   // MARK: Private
+
+  /// Whether `content` is the card at full height.
+  private static func isReveal(_ content: Content) -> Bool {
+    if case .reveal = content {
+      return true
+    }
+    return false
+  }
 
   /// The drawn card while it is on screen, and the draw control otherwise.
   @MainActor

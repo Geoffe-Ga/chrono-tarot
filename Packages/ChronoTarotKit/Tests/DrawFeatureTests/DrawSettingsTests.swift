@@ -1,5 +1,6 @@
 import Journal
 import Settings
+import SwiftUI
 import TarotCore
 import Testing
 import TestSupport
@@ -177,12 +178,29 @@ struct DrawSettingsTests {
   }
 
   @Test
-  func `the gear opens Settings as a sheet, and a system dismissal closes it`() throws {
+  func `the gear opens Settings as a sheet, and the sheet's dismissal clears it`() async throws {
     let model = try DrawModels.fixture()
     model.showSettings()
     #expect(model.destination == .settings)
+    _ = DrawView(model: model) { EmptyView() }.body
+    // The sheet's binding writes nil when the system dismisses it, and a
+    // draw that follows finds nothing presented.
     model.destination = nil
+    await model.draw()
     #expect(model.destination == nil)
+    #expect(model.phase == .revealing)
+  }
+
+  @Test
+  func `while a draw runs the gear is hidden and ignored, so the reveal cannot shut a sheet just opened`(
+  ) async throws {
+    let model = try DrawModels.fixture()
+    model.requestDraw()
+    #expect(!DrawScreen(model: model).showsSettingsButton)
+    model.showSettings()
+    #expect(model.destination == nil, "Settings must not open while the draw is in progress")
+    await model.completeRequestedDraw()
+    #expect(model.phase == .revealing)
   }
 
   @Test

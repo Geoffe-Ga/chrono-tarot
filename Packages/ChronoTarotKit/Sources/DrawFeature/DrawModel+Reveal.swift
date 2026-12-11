@@ -5,10 +5,9 @@ import DrawService
 ///
 /// A draw that the service has saved, or failed to save, starts the reveal:
 /// the card turns over for ``Motion/reveal`` on the injected clock, and a tap
-/// skips to the end. With quick reveal on, the card shows face up at once. The revealed card opens its detail when
-/// tapped or from
-/// the info button; Done returns to it, and a swipe returns to the draw
-/// control.
+/// skips to the end. With quick reveal on, the card shows face up at once.
+/// The revealed card opens its detail when tapped or from the info button;
+/// Done returns to it, and a swipe returns to the draw control.
 public extension DrawModel {
   /// Waits out the reveal on the clock, then shows the card face up. The
   /// view runs it in a task keyed on `phase`, so leaving Draw cancels the
@@ -58,9 +57,20 @@ public extension DrawModel {
     destination = nil
   }
 
+  /// Whether Settings can open now: not while a draw runs, because the
+  /// reveal that ends it clears whatever is presented.
+  var canOpenSettings: Bool {
+    !isDrawing
+  }
+
   /// The gear: opens Settings over Draw. It is offered at the draw control
-  /// and while the deck has failed, never over the card.
+  /// and while the deck has failed, never over the card, and is ignored
+  /// while a draw runs.
   func showSettings() {
+    guard canOpenSettings else {
+      return
+    }
+
     destination = .settings
   }
 
