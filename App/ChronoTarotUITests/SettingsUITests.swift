@@ -1,16 +1,16 @@
 import XCTest
 
-/// The gear on Draw opens Settings, with reversals and quick reveal both off
-/// on a first launch (FR-SET-1).
+/// The gear on Draw opens Settings, which offers reversals and quick reveal
+/// (FR-SET-1).
 ///
-/// It never changes a toggle: the launch pins every setting off, and a test
-/// that wrote one would still leave the simulator's stored defaults alone
-/// only by luck (QE-8).
+/// The launch pins every setting off (QE-8), so the toggles read off whatever
+/// the simulator has stored; that both are off on a first launch is proved by
+/// the package's unit tests, not here. It never changes a toggle.
 final class SettingsUITests: XCTestCase {
   // MARK: Internal
 
   @MainActor
-  func testTheGearOpensSettingsWithBothTogglesOff() {
+  func testTheGearOpensSettingsWithItsTwoToggles() {
     let app = XCUIApplication()
     app.launchArguments = XCUIApplication.settingsOff
     app.launch()
@@ -28,8 +28,12 @@ final class SettingsUITests: XCTestCase {
     let quickReveal = app.switches["settings.quickReveal"].firstMatch
     XCTAssertTrue(reversals.waitForExistence(timeout: Self.timeout), "the gear should open Settings")
     XCTAssertTrue(quickReveal.exists, "Settings should offer quick reveal")
-    XCTAssertEqual(reversals.value as? String, "0", "reversals should be off on a first launch")
-    XCTAssertEqual(quickReveal.value as? String, "0", "quick reveal should be off on a first launch")
+    XCTAssertEqual(reversals.value as? String, "0", "the toggle should show reversals as pinned off for this launch")
+    XCTAssertEqual(
+      quickReveal.value as? String,
+      "0",
+      "the toggle should show quick reveal as pinned off for this launch",
+    )
     keepScreenshot(of: app, named: "Settings")
   }
 
