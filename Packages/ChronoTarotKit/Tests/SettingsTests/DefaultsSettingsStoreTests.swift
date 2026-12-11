@@ -44,10 +44,18 @@ struct DefaultsSettingsStoreTests {
   }
 
   @Test
-  func `the app's store reads the standard defaults`() async {
+  func `the app's store reads and writes the standard defaults`() async {
+    // The value the test host held is put back afterwards, so nothing of the
+    // host's own defaults changes.
+    let standard = UserDefaults.standard
+    let key = Setting.swipeHintRetired.rawValue
+    let before = standard.object(forKey: key)
+    defer { standard.set(before, forKey: key) }
     let store = DefaultsSettingsStore()
-    let stored = UserDefaults.standard.bool(forKey: Setting.reversals.rawValue)
-    #expect(await store.isOn(.reversals) == stored)
+    standard.set(true, forKey: key)
+    #expect(await store.isOn(.swipeHintRetired), "the store should read what the standard defaults hold")
+    await store.set(.swipeHintRetired, to: false)
+    #expect(standard.object(forKey: key) as? Bool == false, "the store should write to the standard defaults")
   }
 
   @Test
