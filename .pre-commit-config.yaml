@@ -140,7 +140,7 @@ repos:
         # ship their own (py.typed) and match requirements-dev.txt too
         # (scripts/deck_tool/tests/test_build.py).
         additional_dependencies:
-          ["types-jsonschema==4.26.0.20261006", "pillow==13.0.0", "pillow-heif==1.8.1"]
+          ["types-jsonschema==4.26.0.20261006", "pillow==13.0.0", "pillow-heif==1.9.0"]
 
   # --- Commit messages ---------------------------------------------------------------
   - repo: https://github.com/compilerla/conventional-pre-commit
