@@ -137,7 +137,7 @@ Three areas sit side by side, as in Wrist Arcana. Draw is in the middle and is w
    card detail         note editor
 ```
 
-A toolbar button on Draw opens **Decks and Settings**.
+A gear on Draw opens **Decks and Settings** in a sheet. Until the decks arrive (#43), the sheet holds Settings only ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)).
 
 On watchOS 27, a paged `TabView` reports a new selection only after the swipe passes halfway; watchOS 26 reports it as soon as the swipe starts. Nothing may depend on when the selection changes during a swipe, so the same code is correct on both.
 
@@ -356,7 +356,7 @@ One SwiftData model, versioned from the first release.
 | `note` | optional, at most 500 characters |
 
 - **DATA-4.** The schema is a `VersionedSchema` with a `SchemaMigrationPlan` from version 1, and every later change ships with a migration and a migration test.
-- **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper.
+- **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper. Until the App Group's identifier is confirmed they are in the standard defaults ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)).
 
 ## 9. Architecture
 
@@ -387,7 +387,8 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `DeckLibrary` | Finding deck packs, the catalog, the active deck, image lookup | `TarotCore` |
 | `Journal` | The SwiftData schema, migrations, and the journal store | `TarotCore`, SwiftData |
 | `DeckStore` | Products and entitlements | `TarotCore`, StoreKit |
-| `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets | `TarotCore`, `DeckLibrary`, `Journal` |
+| `Settings` | The settings store: the small values kept between launches (DATA-5), such as reversals and quick reveal ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)) | Foundation |
+| `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets. It reads reversals from `Settings` on every draw | `TarotCore`, `DeckLibrary`, `Journal`, `Settings` |
 | `DesignSystem` | Tokens, glass components, the card view and its image decoder (DATA-3), motion, haptics | SwiftUI, ImageIO |
 | `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols |
 | `AppShell` | Root navigation, the composition root, and `Live/` implementations | everything |
@@ -410,6 +411,7 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `now` and `Calendar` | the system's | fixed values |
 | `DeckLibrary` | deck packs in the bundle | fixture packs |
 | `JournalStore` | SwiftData on disk | SwiftData in memory |
+| `SettingsStore` | `UserDefaults` (ADR-0020) | `InMemorySettingsStore` |
 | `EntitlementProvider` | StoreKit | a fake |
 
 ### 9.4 Concurrency and errors
@@ -494,7 +496,7 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 | Layer | What | Where it runs | Line coverage |
 | --- | --- | --- | --- |
 | Domain | `TarotCore`: engine, validation, decoding | `swift test` on Linux and macOS | 100% |
-| Services | `DeckLibrary`, `Journal`, `DeckStore`, `DrawService` | `swift test` on macOS | at least 95% |
+| Services | `DeckLibrary`, `Journal`, `DeckStore`, `Settings`, `DrawService` | `swift test` on macOS | at least 95% |
 | Feature models | every `@Observable` model | `swift test` on macOS | at least 95% |
 | Test support | `TestSupport`: the doubles the test targets share, such as the seeded generator ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `swift test` on macOS | 100% |
 | Views | previews compile; no logic to cover | build | not measured |
@@ -502,7 +504,7 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 
 - **QE-6.** Unit tests use Swift Testing. Suites are structs, names are sentences, and a missing value fails through `#require`, not a force unwrap.
 - **QE-7.** Tests are deterministic: seeded randomness, an instant clock, a fixed date and calendar, an in-memory store. No sleeps and no dependence on test order.
-- **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed: the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. Two more arguments exist in Debug builds only: `-ChronoTarotUITestFailFirstDeckLoad` makes the deck source fail its first read, so a UI test can drive the deck-failure screen and its Retry (FR-DRAW-8), and `-ChronoTarotUITestHoldReveal` holds the reveal until it is skipped, so a UI test can tap the card while it is still turning over (UX-1). Both are compiled out of Release with `#if DEBUG`, and the archive guard fails a Release archive whose watch app contains either argument's text. A UI test that fails intermittently is fixed or deleted, never retried.
+- **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed, and pin every setting off with `-<key> NO`, which `UserDefaults` reads ahead of anything stored (ADR-0020): the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. Two more arguments exist in Debug builds only: `-ChronoTarotUITestFailFirstDeckLoad` makes the deck source fail its first read, so a UI test can drive the deck-failure screen and its Retry (FR-DRAW-8), and `-ChronoTarotUITestHoldReveal` holds the reveal until it is skipped, so a UI test can tap the card while it is still turning over (UX-1). Both are compiled out of Release with `#if DEBUG`, and the archive guard fails a Release archive whose watch app contains either argument's text. A UI test that fails intermittently is fixed or deleted, never retried.
 - **QE-9.** Coverage thresholds are enforced per module in CI and are never lowered to merge. `scripts/test-package.sh` enforces them through `scripts/ci/coverage_gate.py`, which counts lines by source path (`Sources/<Module>/`). A module with a threshold that is missing from the report or has no executable lines fails, and so does a report with no file under `Sources`, which is what a path mismatch looks like. Every module `Package.swift` declares must have a threshold or be listed as unmeasured (`AppShell`, `DesignSystem`), and on macOS every thresholded module must be declared, so a new, renamed or removed module cannot go unmeasured. For now each feature module is measured as a whole, views included. How a feature module keeps its views out of the count is still open (#76).
 - **QE-10.** Mutation testing on `TarotCore` runs before each release, aiming for at least 80% of mutants killed. It is not a merge gate.
 
