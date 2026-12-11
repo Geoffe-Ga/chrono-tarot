@@ -14,4 +14,26 @@ public enum DrawEngine {
   public static func choose(using generator: inout some RandomNumberGenerator) -> CardPosition {
     CardPosition.allCases[Int.random(in: CardPosition.allCases.indices, using: &generator)]
   }
+
+  /// A card and which way up it lies. The card is chosen first, as
+  /// ``choose(using:)`` chooses it, and the orientation after it, so the two
+  /// are independent (RNG-3).
+  public static func draw(reversals: Bool, using generator: inout some RandomNumberGenerator) -> DrawnCard {
+    let position = choose(using: &generator)
+    return DrawnCard(position: position, orientation: orientation(reversals: reversals, using: &generator))
+  }
+
+  /// Upright when `reversals` is off, taking nothing from the generator.
+  /// When it is on, upright or reversed with equal chance, from one value of
+  /// the generator (FR-DRAW-3, ADR-0003).
+  public static func orientation(
+    reversals: Bool,
+    using generator: inout some RandomNumberGenerator,
+  ) -> Orientation {
+    guard reversals else {
+      return .upright
+    }
+
+    return Bool.random(using: &generator) ? .upright : .reversed
+  }
 }
