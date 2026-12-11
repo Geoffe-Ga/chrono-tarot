@@ -26,7 +26,7 @@ Four questions had no answer in the spec:
   - `InMemorySettingsStore`, an actor that every other test uses (QE-7).
 
   It is measured at 95%, like the other services.
-- **The standard defaults for now.** `CompositionRoot.live()` builds `DefaultsSettingsStore()`, which reads `UserDefaults.standard`. Moving to the App Group's suite is a one-line change in `Live/` once the identifier is confirmed. Nothing has shipped, so no migration is due.
+- **The standard defaults for now.** `CompositionRoot.live()` builds `DefaultsSettingsStore()`, which reads `UserDefaults.standard`. Per the owner's ruling, #37 moves the settings into the App Group suite with a one-time migration: it copies each `Setting` from the standard defaults into the App Group's suite, once, then reads only the App Group's. #37 owns that migration and its test; #29 builds nothing for it.
 - **The draw service reads reversals on every draw.** Callers never pass reversals in, so an intent cannot forget them. `DrawEngine.draw(reversals:using:)` chooses the card first and then, only with reversals on, the orientation from one more value of the same generator (RNG-3). `CardDraw` and `JournalEntry` carry the orientation, so the journal saves the card the way it was shown (docs/SPEC.md 8.6).
 - **Draw reads quick reveal once per draw**, before the service draws. With it on, the card goes straight to the revealed phase and nothing waits on the clock. A change made in Settings applies from the next draw and never to a card on show.
 - **The swipe hint is a setting too.** Putting a revealed card away, whether by a swipe or by VoiceOver's Back to Draw action, retires it (re: #121). Draw writes that down from a view task keyed on the flag (ARCH-8), and reads it on every draw. The read can only raise the flag, so a draw that reads the store before the write cannot bring the hint back.
@@ -44,7 +44,7 @@ Four questions had no answer in the spec:
 
 ## Consequences
 
-- SPEC 9.2 gains a `Settings` row, and the services in 12.3 include it. 6.1 says a gear opens Settings in a sheet. DATA-5 still says App Group, and this ADR records why the standard defaults are used until the identifier is confirmed.
+- SPEC 9.2 gains a `Settings` row, and the services in 12.3 include it. 6.1 says a gear opens Settings in a sheet. DATA-5 still says App Group, and this ADR records why the standard defaults are used until #37 moves the settings there with a one-time migration.
 - `LibraryDrawService`, `DrawModel` and `CompositionRoot` take a `SettingsStore`. Every test builds one, normally `InMemorySettingsStore()`.
 - The keys in the defaults are now a contract with the UI tests, through `XCUIApplication.settingsOff`. Renaming a case of `Setting` means changing that list too.
 - Reversed cards are shown turned 180 degrees, with a "Reversed" label over the card once its face shows. The turn animates on the reveal's spring. With Reduce Motion on, or with quick reveal, the card simply lies reversed. VoiceOver reads the card as its name, orientation and deck (A11Y-1).

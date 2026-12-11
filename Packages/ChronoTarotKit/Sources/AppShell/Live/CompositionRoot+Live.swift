@@ -14,9 +14,9 @@ public extension CompositionRoot {
   /// generator (RNG-1), the deck packs in the app bundle, the settings in
   /// the standard defaults, and the real clocks.
   ///
-  /// The settings move to the App Group's defaults (DATA-5) once its
-  /// identifier is confirmed; nothing has shipped, so no migration is due
-  /// (docs/adr/0020). A UI test pins each setting off for its launch with
+  /// The settings move to the App Group's defaults (DATA-5) with #37,
+  /// which owns a one-time migration of each setting from the standard
+  /// defaults (docs/adr/0020). A UI test pins each setting off for its launch with
   /// `-<key> NO` arguments, which the defaults read first (QE-8).
   static func live() -> CompositionRoot {
     CompositionRoot(

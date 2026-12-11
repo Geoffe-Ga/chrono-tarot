@@ -2,10 +2,9 @@ import Foundation
 
 /// Settings in `UserDefaults`, kept between launches (DATA-5).
 ///
-/// The app uses the standard defaults until the App Group exists; its
-/// identifier waits on the bundle identifiers the owner has yet to confirm
-/// (docs/SPEC.md 15, docs/adr/0020). It is an actor so the defaults it holds
-/// never cross an isolation boundary.
+/// The app uses the standard defaults until #37 moves the settings into the
+/// App Group's suite with a one-time migration (docs/adr/0020). It is an
+/// actor so the defaults it holds never cross an isolation boundary.
 public actor DefaultsSettingsStore: SettingsStore {
   // MARK: Lifecycle
 
