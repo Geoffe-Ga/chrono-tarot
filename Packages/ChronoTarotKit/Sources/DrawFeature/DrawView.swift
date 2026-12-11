@@ -27,28 +27,31 @@ public struct DrawView<SettingsContent: View>: View {
     // it. SwiftUI gives a modifier on a conditional view to each branch, so
     // swapping screens, the draw control for the card or for the failure
     // screen, would count as a new appearance and start the tasks again.
-    ZStack { content(DrawScreen(model: model).content) }
-      .overlay(alignment: .topTrailing) {
-        if DrawScreen(model: model).showsSettingsButton {
-          settingsButton
-        }
+    // The gear gets a row of its own above the screen, so it never covers
+    // the deck's name or the failure heading, and the row goes with the
+    // gear while the card is shown at full height.
+    VStack(spacing: .zero) {
+      if DrawScreen(model: model).showsSettingsButton {
+        HStack { Spacer(); settingsButton }
       }
-      .padding(Spacing.small)
-      // The draw runs in the view's task, so it is structured (ARCH-8). The
-      // task restarts when a request arrives, and returns at once when there
-      // is none.
-      .task(id: model.isDrawing) { await model.completeRequestedDraw() }
-      // The deck loads when the area appears, so its name, or its failure,
-      // shows before the first tap, and again after each Retry, which
-      // changes the attempt (FR-DRAW-1, FR-DRAW-8).
-      .task(id: model.deckLoadAttempt) { await model.loadDeck() }
-      // The reveal is waited out in the view's task too, keyed on the phase,
-      // so a skip or leaving Draw cancels the wait (UX-1, ARCH-8).
-      .task(id: model.phase) { await model.finishReveal() }
-      // Once the wearer has put a card away, it is written down, so the
-      // swipe hint stays retired at the next launch.
-      .task(id: model.isSwipeHintRetired) { await model.rememberSwipeHint() }
-      .sheet(item: $model.destination, content: detailSheet)
+      ZStack { content(DrawScreen(model: model).content) }
+    }
+    .padding(Spacing.small)
+    // The draw runs in the view's task, so it is structured (ARCH-8). The
+    // task restarts when a request arrives, and returns at once when there
+    // is none.
+    .task(id: model.isDrawing) { await model.completeRequestedDraw() }
+    // The deck loads when the area appears, so its name, or its failure,
+    // shows before the first tap, and again after each Retry, which
+    // changes the attempt (FR-DRAW-1, FR-DRAW-8).
+    .task(id: model.deckLoadAttempt) { await model.loadDeck() }
+    // The reveal is waited out in the view's task too, keyed on the phase,
+    // so a skip or leaving Draw cancels the wait (UX-1, ARCH-8).
+    .task(id: model.phase) { await model.finishReveal() }
+    // Once the wearer has put a card away, it is written down, so the
+    // swipe hint stays retired at the next launch.
+    .task(id: model.isSwipeHintRetired) { await model.rememberSwipeHint() }
+    .sheet(item: $model.destination, content: detailSheet)
   }
 
   // MARK: Internal
@@ -72,9 +75,9 @@ public struct DrawView<SettingsContent: View>: View {
   private let settings: () -> SettingsContent
 
   /// The gear that opens Settings (SPEC 6.1): an icon with a hit target of
-  /// the full minimum size. It sits in the corner of the stack rather than
-  /// in a toolbar, as card detail's Done does, so it is one element to find
-  /// and to focus.
+  /// the full minimum size. It sits in a row of the stack rather than in a
+  /// toolbar, as card detail's Done does, so it is one element to find and
+  /// to focus.
   private var settingsButton: some View {
     Button(action: model.showSettings) {
       Image(systemName: "gearshape.fill")
