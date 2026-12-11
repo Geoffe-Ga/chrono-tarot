@@ -5,9 +5,10 @@ import SwiftUI
 struct CardTurn: View {
   // MARK: Lifecycle
 
-  init(imageURL: URL, aspectRatio: Double, startsFaceUp: Bool, art: CardArtLoader) {
+  init(imageURL: URL, aspectRatio: Double, isReversed: Bool, startsFaceUp: Bool, art: CardArtLoader) {
     self.imageURL = imageURL
     self.aspectRatio = aspectRatio
+    self.isReversed = isReversed
     self.art = art
     _isFaceUp = State(initialValue: startsFaceUp)
   }
@@ -19,6 +20,7 @@ struct CardTurn: View {
     TurningCard(
       angle: isFaceUp ? 0 : Self.faceDown,
       style: style,
+      isReversed: isReversed,
       face: CardFace(imageURL: imageURL, aspectRatio: aspectRatio, loader: art),
       back: CardBack(aspectRatio: aspectRatio),
     )
@@ -37,6 +39,7 @@ struct CardTurn: View {
 
   private let imageURL: URL
   private let aspectRatio: Double
+  private let isReversed: Bool
 
   /// The art, kept by the revealing card so it outlives this turn.
   private let art: CardArtLoader

@@ -9,9 +9,10 @@ public import SwiftUI
 /// model decides when the reveal is over: once `isSettled` is true the face
 /// shows at once, so a tap that skips the reveal cuts the turn short (UX-1).
 ///
-/// A reversed card turns upside down once its face shows, on the turn's
-/// spring; with Reduce Motion on, or when it appears already settled, as it
-/// does with quick reveal, it lies reversed without moving.
+/// A reversed card makes its half turn upside down as part of the turn, so
+/// it lies reversed when the turn ends, and a settled card, whether skipped
+/// or shown by quick reveal, lies reversed at once with no more motion. With
+/// Reduce Motion it lies reversed from the first frame of the fade.
 public struct RevealingCard: View {
   // MARK: Lifecycle
 
@@ -31,26 +32,18 @@ public struct RevealingCard: View {
     // A new identity when the reveal settles starts the turn over face up,
     // which ends an animation still running. The art lives here, above that
     // identity, so the settle neither blanks it nor decodes it again.
-    CardTurn(imageURL: imageURL, aspectRatio: aspectRatio, startsFaceUp: isSettled, art: art)
-      .id(isSettled)
-      // Scoped to the rotation, so the settle's change of identity is not
-      // animated with it.
-      .animation(Motion.reversal(for: RevealStyle(reduceMotion: reduceMotion))) { card in
-        card.rotationEffect(.degrees(Self.rotation(isReversed: isReversed, isSettled: isSettled)))
-      }
-  }
-
-  // MARK: Internal
-
-  /// How far the card is turned in its own plane, in degrees: upside down
-  /// once a reversed card's face shows, and level otherwise.
-  nonisolated static func rotation(isReversed: Bool, isSettled: Bool) -> Double {
-    isReversed && isSettled ? 180 : 0
+    CardTurn(
+      imageURL: imageURL,
+      aspectRatio: aspectRatio,
+      isReversed: isReversed,
+      startsFaceUp: isSettled,
+      art: art,
+    )
+    .id(isSettled)
   }
 
   // MARK: Private
 
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var art = CardArtLoader()
 
   private let imageURL: URL

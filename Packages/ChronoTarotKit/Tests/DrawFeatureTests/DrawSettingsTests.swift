@@ -104,6 +104,21 @@ struct DrawSettingsTests {
   }
 
   @Test
+  func `a reversed card skipped mid-turn, or shown by quick reveal, is at once settled, reversed and labelled`(
+  ) async throws {
+    let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.reversals]))
+    _ = try await Self.firstReversed(by: model)
+    #expect(RevealScreen(model: model)?.isReversed == true, "the turn itself carries the half turn")
+    model.tapCard()
+    let skipped = try #require(RevealScreen(model: model))
+    #expect(skipped.isSettled && skipped.isReversed && skipped.showsReversedLabel)
+    let quick = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.reversals, .quickReveal]))
+    _ = try await Self.firstReversed(by: quick)
+    let shown = try #require(RevealScreen(model: quick))
+    #expect(shown.isSettled && shown.isReversed && shown.showsReversedLabel)
+  }
+
+  @Test
   func `putting the card away by swipe retires the swipe hint and remembers it`() async throws {
     let settings = InMemorySettingsStore()
     let model = try DrawModels.fixture(settings: settings)
