@@ -32,6 +32,10 @@ let services: [String: [String]] = [
   "DecksFeature": ["Settings"],
 ]
 
+/// The domain and service modules AppShell composes, besides the design
+/// system and the features.
+let shellServices = ["TarotCore", "DeckLibrary", "Journal", "DeckStore", "Settings", "DrawService"]
+
 let modules: [(name: String, dependencies: [String])] = [
   ("TarotCore", []),
   ("DeckLibrary", ["TarotCore"]),
@@ -41,10 +45,7 @@ let modules: [(name: String, dependencies: [String])] = [
   ("DrawService", ["TarotCore", "DeckLibrary", "Journal", "Settings"]),
   ("DesignSystem", []),
 ] + features.map { ($0, ["TarotCore", "DesignSystem"] + services[$0, default: []]) } + [
-  (
-    "AppShell",
-    ["TarotCore", "DeckLibrary", "Journal", "DeckStore", "Settings", "DrawService", "DesignSystem"] + features,
-  ),
+  ("AppShell", ["DesignSystem"] + shellServices + features),
   // Test doubles the test targets share: the seeded generator, a journal that
   // fails, and the fixture and counting deck sources (docs/SPEC.md 9.3). No product and no other module depends on
   // it, so it never reaches the app (RNG-1). Only the test targets in
