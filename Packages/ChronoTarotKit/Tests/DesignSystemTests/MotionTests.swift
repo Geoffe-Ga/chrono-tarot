@@ -41,6 +41,19 @@ struct MotionTests {
   }
 
   @Test
+  func `a reversed card turns upside down on the turn's spring, and with Reduce Motion it does not move`() {
+    #expect(Motion.reversal(for: .turnOver) == Motion.animation(for: .turnOver))
+    #expect(Motion.reversal(for: .crossFade) == nil, "with Reduce Motion the card lies reversed without turning")
+  }
+
+  @Test
+  func `a reversed card lies upside down once it shows, and only then`() {
+    #expect(RevealingCard.rotation(isReversed: true, isSettled: true) == 180)
+    #expect(RevealingCard.rotation(isReversed: true, isSettled: false) == 0, "not while the back still shows")
+    #expect(RevealingCard.rotation(isReversed: false, isSettled: true) == 0)
+  }
+
+  @Test
   func `the card corner is a positive radius`() {
     #expect(Corner.card > 0)
   }

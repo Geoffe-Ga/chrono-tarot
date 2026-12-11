@@ -61,11 +61,15 @@ enum DrawCopy: String, CaseIterable {
   /// Card detail: the card lies the way it is printed.
   case upright = "draw.orientation.upright"
 
-  /// Card detail: the card lies upside down.
+  /// Card detail, and the label over a reversed card on Draw: the card lies
+  /// upside down (A11Y-4).
   case reversed = "draw.orientation.reversed"
 
   /// The button that closes card detail.
   case detailDone = "draw.detail.done"
+
+  /// VoiceOver's label for the gear on Draw that opens Settings.
+  case settingsButton = "draw.settings"
 
   /// The note action in card detail, disabled until #40.
   case addNote = "draw.detail.note"

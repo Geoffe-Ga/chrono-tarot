@@ -13,7 +13,7 @@ final class DeckFailureUITests: XCTestCase {
   @MainActor
   func testRetryRecoversADeckThatFailedToLoad() {
     let app = XCUIApplication()
-    app.launchArguments = [Self.failFirstDeckLoad]
+    app.launchArguments = [Self.failFirstDeckLoad] + XCUIApplication.settingsOff
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
 

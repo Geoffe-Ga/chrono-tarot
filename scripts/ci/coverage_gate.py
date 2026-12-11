@@ -49,6 +49,7 @@ THRESHOLDS: dict[str, int] = {
     "DeckLibrary": 95,
     "Journal": 95,
     "DeckStore": 95,
+    "Settings": 95,
     "DrawService": 95,
     "DrawFeature": 95,
     "ReferenceFeature": 95,

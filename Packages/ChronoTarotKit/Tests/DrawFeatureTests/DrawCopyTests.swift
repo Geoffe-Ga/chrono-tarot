@@ -86,6 +86,7 @@ struct DrawCopyTests {
     .upright: "Upright",
     .reversed: "Reversed",
     .detailDone: "Done",
+    .settingsButton: "Settings",
     .addNote: "Add Note",
     .addNoteHint: "Notes arrive in a later version",
   ]

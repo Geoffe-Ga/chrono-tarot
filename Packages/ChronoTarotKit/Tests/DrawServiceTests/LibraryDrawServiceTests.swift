@@ -1,6 +1,7 @@
 import DeckLibrary
 import Foundation
 import Journal
+import Settings
 import TarotCore
 import Testing
 import TestSupport
@@ -24,8 +25,11 @@ struct LibraryDrawServiceTests {
     #expect(draws.allSatisfy { $0.saved && $0.saveError == nil })
     #expect(draws.allSatisfy { $0.deckName == "Fixture Deck" && $0.drawnAt == Self.now })
     let entries = await journal.entries()
-    #expect(entries == draws
-      .map { JournalEntry(position: $0.card.position, cardTitle: $0.card.name, drawnAt: Self.now) })
+    let expected = draws.map { draw in
+      JournalEntry(position: draw.card.position, orientation: .upright, cardTitle: draw.card.name, drawnAt: Self.now)
+    }
+    #expect(entries == expected)
+    #expect(draws.allSatisfy { $0.orientation == .upright }, "reversals are off by default (FR-SET-1)")
   }
 
   @Test
@@ -35,6 +39,7 @@ struct LibraryDrawServiceTests {
       library: library,
       journal: InMemoryJournalStore(),
       generator: SeededGenerator(seed: 7),
+      settings: InMemorySettingsStore(),
     ) { Self.now }
     let draw = try await service.draw()
     let deck = try await library.defaultDeck()
@@ -59,6 +64,7 @@ struct LibraryDrawServiceTests {
       library: DeckLibrary(source: FixtureDeckSource(packs: [])),
       journal: journal,
       generator: SeededGenerator(seed: 7),
+      settings: InMemorySettingsStore(),
     ) { Self.now }
     await #expect(throws: DrawServiceError.deckUnavailable(.noFreeDeck)) {
       try await service.draw()
@@ -77,6 +83,7 @@ struct LibraryDrawServiceTests {
       library: DeckLibrary(source: source),
       journal: InMemoryJournalStore(),
       generator: SeededGenerator(seed: 7),
+      settings: InMemorySettingsStore(),
     ) { Self.now }
     #expect(try await service.activeDeck().manifest.name == "Fixture Deck")
     _ = try await service.activeDeck()
@@ -84,7 +91,51 @@ struct LibraryDrawServiceTests {
     #expect(await source.loads == 1)
   }
 
+  @Test
+  func `with reversals on, seed 7 draws known cards lying known ways, and saves each the way it was drawn`(
+  ) async throws {
+    let journal = InMemoryJournalStore()
+    let service = try Self.service(journal: journal, settings: InMemorySettingsStore(on: [.reversals]))
+    var draws: [CardDraw] = []
+    for _ in 0 ..< 5 {
+      try await draws.append(service.draw())
+    }
+    #expect(draws.map(\.card.position.rawValue) == Self.seedSevenReversible.map(\.position))
+    #expect(draws.map(\.orientation) == Self.seedSevenReversible.map(\.orientation))
+    let entries = await journal.entries()
+    #expect(entries.map(\.orientation) == draws.map(\.orientation))
+    #expect(entries.map(\.position) == draws.map(\.card.position))
+  }
+
+  @Test
+  func `reversals are read on every draw, so turning them off makes the next draw upright with no relaunch`(
+  ) async throws {
+    let settings = InMemorySettingsStore(on: [.reversals])
+    let service = try Self.service(journal: InMemoryJournalStore(), settings: settings)
+    var orientations: [Orientation] = []
+    for _ in 0 ..< 5 {
+      try await orientations.append(service.draw().orientation)
+    }
+    #expect(orientations.contains(.reversed), "seed 7 should turn up a reversed card within five draws")
+    await settings.set(.reversals, to: false)
+    for _ in 0 ..< 20 {
+      #expect(try await service.draw().orientation == .upright)
+    }
+  }
+
   // MARK: Private
+
+  /// What seed 7 draws with reversals on. Each orientation takes the one
+  /// value after its card's (RNG-3), so the cards are every other card of
+  /// the upright-only sequence: the 1st, 3rd and 5th of `seedSevenDraws`,
+  /// then two more.
+  private static let seedSevenReversible: [(position: String, orientation: Orientation)] = [
+    ("wands.09", .upright),
+    ("pentacles.07", .reversed),
+    ("wands.14", .reversed),
+    ("cups.01", .reversed),
+    ("major.10", .upright),
+  ]
 
   /// What seed 7 draws from the 78-card fixture pack, five times in a row.
   /// The tracer's draw (#16) chose these, and the engine must not change them.
@@ -92,11 +143,15 @@ struct LibraryDrawServiceTests {
 
   private static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-  private static func service(journal: any JournalStore) throws -> LibraryDrawService {
+  private static func service(
+    journal: any JournalStore,
+    settings: any SettingsStore = InMemorySettingsStore(),
+  ) throws -> LibraryDrawService {
     try LibraryDrawService(
       library: DeckLibrary(source: FixtureDeckSource.fixtures("fixture-deck")),
       journal: journal,
       generator: SeededGenerator(seed: 7),
+      settings: settings,
     ) { now }
   }
 }

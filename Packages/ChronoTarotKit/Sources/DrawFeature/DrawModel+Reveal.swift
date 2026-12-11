@@ -6,7 +6,8 @@ import TarotCore
 ///
 /// A draw that the service has saved, or failed to save, starts the reveal:
 /// the card turns over for ``Motion/reveal`` on the injected clock, and a tap
-/// skips to the end. The revealed card opens its detail when tapped or from
+/// skips to the end. With quick reveal on, the card shows face up at once. The revealed card opens its detail when
+/// tapped or from
 /// the info button; Done returns to it, and a swipe returns to the draw
 /// control.
 public extension DrawModel {
@@ -58,32 +59,41 @@ public extension DrawModel {
     destination = nil
   }
 
+  /// The gear: opens Settings over Draw. It is offered at the draw control
+  /// and while the deck has failed, never over the card.
+  func showSettings() {
+    destination = .settings
+  }
+
   /// A swipe on the card that ended `width` and `height` points from where
   /// it began. A mostly vertical swipe returns to the draw control; a
   /// sideways one belongs to the paged areas.
   func swipeCard(width: Double, height: Double) {
     if abs(height) > abs(width) {
-      hasSwipedBack = true
       returnToDrawControl()
     }
   }
 
-  /// Puts the card away and shows the draw control again. The card stays in
+  /// Puts the card away and shows the draw control again, by a swipe or
+  /// VoiceOver's Back to Draw. Either way the wearer has found how to draw
+  /// again, so the hint that says how retires (re: #121). The card stays in
   /// the journal; only the screen changes.
   func returnToDrawControl() {
+    isSwipeHintRetired = true
     destination = nil
     phase = .idle
   }
 }
 
 extension DrawModel {
-  /// Starts turning over the card `draw` turned up. It is called only after
-  /// the service returned, so the card was saved, or failed to save, before
-  /// its reveal begins (FR-DRAW-4). Draws are upright until #29.
-  func beginReveal(of draw: CardDraw) {
-    revealedCard = CardDetail(draw: draw, orientation: .upright)
+  /// Starts turning over the card `draw` turned up, or, `quickly`, shows it
+  /// face up at once with no turn to wait out (UX-1). It is called only
+  /// after the service returned, so the card was saved, or failed to save,
+  /// before its reveal begins (FR-DRAW-4).
+  func beginReveal(of draw: CardDraw, quickly: Bool) {
+    revealedCard = CardDetail(draw: draw)
     destination = nil
-    phase = .revealing
+    phase = quickly ? .revealed : .revealing
   }
 
   /// Opens the revealed card's detail.

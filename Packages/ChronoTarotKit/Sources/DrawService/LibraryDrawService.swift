@@ -1,6 +1,7 @@
 public import DeckLibrary
 public import Foundation
 public import Journal
+public import Settings
 public import TarotCore
 
 /// Draws from the deck library's active deck with the draw engine, then saves
@@ -14,7 +15,8 @@ public actor LibraryDrawService: CardDrawing {
   // MARK: Lifecycle
 
   /// A service that draws from `library`'s default deck with `generator`,
-  /// saves to `journal`, and stamps each draw with `now()`.
+  /// reversed only while `settings` has reversals on, saves to `journal`,
+  /// and stamps each draw with `now()`.
   ///
   /// `now` stamps the journal entry and nothing else: the engine never reads
   /// the time (RNG-6).
@@ -22,11 +24,13 @@ public actor LibraryDrawService: CardDrawing {
     library: DeckLibrary,
     journal: any JournalStore,
     generator: any RandomNumberGenerator & Sendable,
+    settings: any SettingsStore,
     now: @escaping @Sendable () -> Date,
   ) {
     self.library = library
     self.journal = journal
     self.generator = generator
+    self.settings = settings
     self.now = now
   }
 
@@ -36,9 +40,14 @@ public actor LibraryDrawService: CardDrawing {
     try await fromLibrary { library throws(DeckLibraryError) in try await library.defaultDeck() }
   }
 
+  /// Reversals are read from the settings on every draw, here and not by
+  /// the caller, so the interface and, later, intents draw the same way
+  /// (docs/SPEC.md 2.3), and a change applies from the next draw.
   public func draw() async throws(DrawServiceError) -> CardDraw {
     let deck = try await activeDeck()
-    let card = deck.card(DrawEngine.choose(using: &generator))
+    let reversals = await settings.isOn(.reversals)
+    let drawn = DrawEngine.draw(reversals: reversals, using: &generator)
+    let card = deck.card(drawn.position)
     // Found before the save, so a draw that is saved can always be shown.
     let imageURL = try await fromLibrary { library throws(DeckLibraryError) in
       try await library.imageURL(.card, at: card.position, inDeck: deck.manifest.id)
@@ -46,12 +55,18 @@ public actor LibraryDrawService: CardDrawing {
     let drawnAt = now()
     var saveError: JournalError?
     do {
-      try await journal.append(JournalEntry(position: card.position, cardTitle: card.name, drawnAt: drawnAt))
+      try await journal.append(JournalEntry(
+        position: card.position,
+        orientation: drawn.orientation,
+        cardTitle: card.name,
+        drawnAt: drawnAt,
+      ))
     } catch {
       saveError = error
     }
     return CardDraw(
       card: card,
+      orientation: drawn.orientation,
       deckName: deck.manifest.name,
       imageURL: imageURL,
       aspectRatio: deck.manifest.aspectRatio,
@@ -65,6 +80,7 @@ public actor LibraryDrawService: CardDrawing {
   private let library: DeckLibrary
   private let journal: any JournalStore
   private var generator: any RandomNumberGenerator & Sendable
+  private let settings: any SettingsStore
   private let now: @Sendable () -> Date
 
   /// What `read` gets from the library, with a library failure reported as

@@ -1,3 +1,4 @@
+import DecksFeature
 import DesignSystem
 import DrawFeature
 import JournalFeature
@@ -14,6 +15,7 @@ public struct RootView: View {
     self.navigation = root.navigation
     self.draw = root.draw
     self.journal = root.journal
+    self.settings = root.settings
   }
 
   // MARK: Public
@@ -39,6 +41,7 @@ public struct RootView: View {
 
   private let draw: DrawModel
   private let journal: JournalModel
+  private let settings: SettingsModel
 
   @ViewBuilder
   private func page(for area: Area) -> some View {
@@ -48,7 +51,9 @@ public struct RootView: View {
         .font(Typography.placeholder)
 
     case .draw:
-      DrawView(model: draw)
+      // Draw presents Settings from its gear; the screen is DecksFeature's,
+      // so it is handed in here (ARCH-1).
+      DrawView(model: draw) { SettingsView(model: settings) }
 
     case .journal:
       JournalView(model: journal)

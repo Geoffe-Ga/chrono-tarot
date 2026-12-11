@@ -78,11 +78,13 @@ struct JournalModelTests {
 
   private static let fool = JournalEntry(
     position: CardPosition.allCases[0],
+    orientation: .upright,
     cardTitle: "The Fool",
     drawnAt: Date(timeIntervalSince1970: 1_800_000_000),
   )
   private static let magician = JournalEntry(
     position: CardPosition.allCases[1],
+    orientation: .upright,
     cardTitle: "The Magician",
     drawnAt: Date(timeIntervalSince1970: 1_800_000_060),
   )

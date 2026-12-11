@@ -27,4 +27,14 @@ public enum Motion {
     case .crossFade: .easeInOut(duration: seconds(reveal))
     }
   }
+
+  /// How a reversed card turns upside down once its face shows: on the
+  /// turn's spring, or, with Reduce Motion on, not at all, so it simply lies
+  /// reversed (UX-2).
+  public static func reversal(for style: RevealStyle) -> Animation? {
+    switch style {
+    case .turnOver: animation(for: .turnOver)
+    case .crossFade: nil
+    }
+  }
 }

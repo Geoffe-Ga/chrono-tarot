@@ -1,9 +1,11 @@
 public import DeckLibrary
+public import DecksFeature
 public import DrawFeature
 import DrawService
 public import Foundation
 import Journal
 public import JournalFeature
+public import Settings
 
 /// Builds every long-lived object once and hands each to what needs it (ARCH-5).
 ///
@@ -11,16 +13,19 @@ public import JournalFeature
 /// decks and a fixed `now`. The draw service saves to the same journal store
 /// the Journal area lists, which is how a draw reaches the Journal area
 /// without either feature knowing the other (ARCH-1). The one deck library is
-/// built here, so every pack is read once per launch (docs/SPEC.md 2.3).
+/// built here, so every pack is read once per launch (docs/SPEC.md 2.3). So
+/// is the one settings store: the Settings screen writes it, and the draw
+/// service and Draw read it on every draw.
 @MainActor
 public final class CompositionRoot {
   // MARK: Lifecycle
 
   /// Builds the app's objects around `generator`, the decks in `deckSource`,
-  /// `clock`, which the reveal is waited out on, and `now`.
+  /// `settings`, `clock`, which the reveal is waited out on, and `now`.
   public init(
     generator: any RandomNumberGenerator & Sendable,
     deckSource: any DeckSource,
+    settings: any SettingsStore,
     clock: any Clock<Duration>,
     now: @escaping @Sendable () -> Date,
   ) {
@@ -29,11 +34,13 @@ public final class CompositionRoot {
       library: DeckLibrary(source: deckSource),
       journal: store,
       generator: generator,
+      settings: settings,
       now: now,
     )
     self.navigation = RootModel()
-    self.draw = DrawModel(service: service, clock: clock)
+    self.draw = DrawModel(service: service, settings: settings, clock: clock)
     self.journal = JournalModel(store: store)
+    self.settings = SettingsModel(store: settings)
   }
 
   // MARK: Public
@@ -46,4 +53,7 @@ public final class CompositionRoot {
 
   /// The Journal area's model.
   public let journal: JournalModel
+
+  /// The Settings screen's model, which Draw presents from its gear.
+  public let settings: SettingsModel
 }

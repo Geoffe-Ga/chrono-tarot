@@ -1,5 +1,6 @@
 public import DrawService
 public import Observation
+public import Settings
 public import TarotCore
 
 /// The Draw area's state: the deck, the card on show, and whether it was saved.
@@ -10,22 +11,26 @@ public import TarotCore
 /// engine and saves it; the model shows what it reports.
 ///
 /// Once a card is drawn the model turns it over (`phase`), waiting out the
-/// reveal on the injected clock, and holds the sheet it presents as a value
-/// (`destination`, ARCH-11). See DrawModel+Reveal.swift.
+/// reveal on the injected clock unless quick reveal is on, and holds the
+/// sheet it presents as a value (`destination`, ARCH-11). See
+/// DrawModel+Reveal.swift.
 @MainActor
 @Observable
 public final class DrawModel {
   // MARK: Lifecycle
 
-  /// Creates a model that draws through `service`, waits out each reveal on
-  /// `clock`, and tells a VoiceOver user what went wrong through `announce`,
-  /// which posts to VoiceOver unless a test records it instead.
+  /// Creates a model that draws through `service`, reads quick reveal and
+  /// the swipe hint from `settings`, waits out each reveal on `clock`, and
+  /// tells a VoiceOver user what went wrong through `announce`, which posts
+  /// to VoiceOver unless a test records it instead.
   public init(
     service: any CardDrawing,
+    settings: any SettingsStore,
     clock: any Clock<Duration>,
     announce: @escaping @MainActor (DrawAnnouncement) -> Void = { $0.post() },
   ) {
     self.service = service
+    self.settings = settings
     self.clock = clock
     self.announce = announce
   }
@@ -55,9 +60,10 @@ public final class DrawModel {
   /// before the first draw.
   public internal(set) var revealedCard: CardDetail?
 
-  /// Whether the wearer has swiped a revealed card away to draw again, which
-  /// retires the hint that says how. Kept for the launch.
-  public internal(set) var hasSwipedBack = false
+  /// Whether the wearer has put a revealed card away to draw again, by a
+  /// swipe or VoiceOver's Back to Draw, which retires the hint that says
+  /// how. It is remembered across launches (owner ruling on #29).
+  public internal(set) var isSwipeHintRetired = false
 
   /// The sheet presented over Draw, or `nil` for none. The view's sheet
   /// writes `nil` here when the system dismisses it (ARCH-11).
@@ -129,7 +135,8 @@ public final class DrawModel {
 
   /// Draws, if a draw was asked for and none is already running: the
   /// service chooses a card from the deck and saves it, and the model
-  /// reveals it.
+  /// reveals it. Quick reveal is read here, once per draw, so a change in
+  /// Settings applies from the next draw and never to a card on show.
   ///
   /// A second call while a draw is in the service returns at once, so one
   /// activation draws one card however often it is completed (FR-DRAW-7).
@@ -147,12 +154,17 @@ public final class DrawModel {
       inFlight = false
       isDrawing = false
     }
+    let quickReveal = await settings.isOn(.quickReveal)
+    // Only ever raised: a retirement this launch may not be written yet.
+    if await settings.isOn(.swipeHintRetired) {
+      isSwipeHintRetired = true
+    }
     do {
       let draw = try await service.draw()
       deckStatus = .ready(name: draw.deckName)
       revealed = draw.card
       saveStatus = draw.saved ? .saved : .notSaved
-      beginReveal(of: draw)
+      beginReveal(of: draw, quickly: quickReveal)
       // Announced as the card starts to turn, the moment the not-saved line
       // appears over it (FR-DRAW-4).
       if !draw.saved {
@@ -169,6 +181,17 @@ public final class DrawModel {
     await completeRequestedDraw()
   }
 
+  /// Writes the swipe hint's retirement to the settings, once it is
+  /// retired, so it stays retired at the next launch. The view runs it in a
+  /// task keyed on `isSwipeHintRetired` (ARCH-8).
+  public func rememberSwipeHint() async {
+    guard isSwipeHintRetired else {
+      return
+    }
+
+    await settings.set(.swipeHintRetired, to: true)
+  }
+
   // MARK: Internal
 
   /// How many Retries were asked for. The view's load task is keyed on it,
@@ -183,6 +206,7 @@ public final class DrawModel {
   // MARK: Private
 
   private let service: any CardDrawing
+  private let settings: any SettingsStore
   private let announce: @MainActor (DrawAnnouncement) -> Void
 
   /// Whether a draw is in the service now. `isDrawing` turns on when a draw

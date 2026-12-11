@@ -1,4 +1,6 @@
 import Journal
+import Settings
+import SwiftUI
 import TarotCore
 import Testing
 import TestSupport
@@ -60,6 +62,7 @@ struct DrawModelTests {
     #expect(title == revealed.name)
     #expect(await journal.entries() == [JournalEntry(
       position: revealed.position,
+      orientation: .upright,
       cardTitle: title,
       drawnAt: DrawModels.now,
     )])
@@ -118,7 +121,7 @@ struct DrawModelTests {
   func `a model built without an announcer still reports a failed save`() async throws {
     let source = try FixtureDeckSource.fixtures("fixture-deck")
     let service = DrawModels.service(over: source, journal: FailingJournalStore())
-    let model = DrawModel(service: service, clock: ImmediateClock())
+    let model = DrawModel(service: service, settings: InMemorySettingsStore(), clock: ImmediateClock())
     await model.draw()
     #expect(model.saveStatus == .notSaved)
   }
@@ -138,7 +141,7 @@ struct DrawModelTests {
   @Test
   func `a second draw while the first is still in the service is ignored`() async throws {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
-    let model = DrawModel(service: service, clock: ImmediateClock())
+    let model = DrawModel(service: service, settings: InMemorySettingsStore(), clock: ImmediateClock())
     async let first: Void = model.draw()
     while await !service.isHeld {
       await Task.yield()
@@ -157,7 +160,7 @@ struct DrawModelTests {
   @Test
   func `a draw whose task is cancelled while it is in the service still finishes, and Draw works again`() async throws {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
-    let model = DrawModel(service: service, clock: ImmediateClock())
+    let model = DrawModel(service: service, settings: InMemorySettingsStore(), clock: ImmediateClock())
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.draw() }
       while await !service.isHeld {
@@ -204,19 +207,19 @@ struct DrawModelTests {
   @Test
   func `the draw view lays out every state of its model`() async throws {
     let unsaved = try DrawModels.fixture(journal: FailingJournalStore())
-    _ = DrawView(model: unsaved).body
+    _ = DrawView(model: unsaved) { EmptyView() }.body
     await unsaved.draw()
-    _ = DrawView(model: unsaved).body
+    _ = DrawView(model: unsaved) { EmptyView() }.body
     let saved = try DrawModels.fixture()
     await saved.draw()
-    _ = DrawView(model: saved).body
+    _ = DrawView(model: saved) { EmptyView() }.body
     let failed = DrawModels.failing()
     await failed.loadDeck()
-    _ = DrawView(model: failed).body
+    _ = DrawView(model: failed) { EmptyView() }.body
     let retrying = DrawModels.failing()
     await retrying.loadDeck()
     retrying.requestRetry()
-    _ = DrawView(model: retrying).body
+    _ = DrawView(model: retrying) { EmptyView() }.body
     #expect(unsaved.saveStatus == .notSaved)
     #expect(saved.saveStatus == .saved)
     #expect(failed.deckStatus == .failed)

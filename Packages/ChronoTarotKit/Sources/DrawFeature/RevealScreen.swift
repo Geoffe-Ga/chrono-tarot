@@ -1,3 +1,5 @@
+import TarotCore
+
 /// The drawn card at full height, as the Draw area shows it while it turns
 /// over and once it is revealed (UX-1, FR-DRAW-5).
 ///
@@ -22,7 +24,9 @@ struct RevealScreen: Equatable {
     self.card = drawn
     self.isSettled = settled
     self.showsInfoButton = settled
-    self.showsSwipeHint = settled && !model.hasSwipedBack
+    self.showsSwipeHint = settled && !model.isSwipeHintRetired
+    self.isReversed = drawn.orientation == .reversed
+    self.showsReversedLabel = settled && drawn.orientation == .reversed
     self.cardHint = settled ? .cardHintDetail : .cardHintSkip
   }
 
@@ -39,8 +43,18 @@ struct RevealScreen: Equatable {
   let showsInfoButton: Bool
 
   /// Whether the hint that a swipe up draws again shows: on revealed cards,
-  /// until the wearer has swiped one away (owner ruling, 2026-12-06).
+  /// until the wearer has first put one away, at this launch or an earlier
+  /// one (owner rulings, 2026-12-06 and 2026-12-09).
   let showsSwipeHint: Bool
+
+  /// Whether the card was drawn reversed, so its face turns upside down once
+  /// it shows (owner ruling on #29, 2026-12-09).
+  let isReversed: Bool
+
+  /// Whether the "Reversed" label shows over the card: once a reversed card
+  /// is face up, so reversed is said in words and never by turning alone
+  /// (A11Y-4).
+  let showsReversedLabel: Bool
 
   /// What a tap on the card does, for VoiceOver: while the card turns over a
   /// tap shows it at once; once revealed it opens card detail.

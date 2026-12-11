@@ -42,6 +42,16 @@ struct DrawScreen: Equatable {
   /// Which screen to show, and its details.
   let content: Content
 
+  /// Whether the gear that opens Settings is offered: at the draw control
+  /// and on the deck-failure screen, so Settings is reachable while the deck
+  /// has failed, but not over the card, which is shown at full height.
+  var showsSettingsButton: Bool {
+    if case .reveal = content {
+      return false
+    }
+    return true
+  }
+
   // MARK: Private
 
   /// The drawn card while it is on screen, and the draw control otherwise.

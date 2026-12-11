@@ -158,7 +158,7 @@
       }
     },
     "draw.orientation.reversed" : {
-      "comment" : "Card detail: the card was drawn upside down.",
+      "comment" : "Card detail, and a label over a reversed card on the Draw screen: the card was drawn upside down.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -237,6 +237,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trying Again…"
+          }
+        }
+      }
+    },
+    "draw.settings" : {
+      "comment" : "VoiceOver's label for the gear on the Draw screen that opens Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
           }
         }
       }

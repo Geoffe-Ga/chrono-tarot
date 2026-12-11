@@ -7,12 +7,12 @@ public import TarotCore
 public struct CardDetail: Hashable, Sendable {
   // MARK: Lifecycle
 
-  /// The detail of `draw`, lying in `orientation`.
-  init(draw: CardDraw, orientation: Orientation) {
-    let chosen = draw.card.meaning(orientation)
+  /// The detail of `draw`, lying the way it was drawn.
+  init(draw: CardDraw) {
+    let chosen = draw.card.meaning(draw.orientation)
     self.name = draw.card.name
     self.deckName = draw.deckName
-    self.orientation = orientation
+    self.orientation = draw.orientation
     self.meaning = chosen.text
     self.keywords = chosen.keywords
     self.imageURL = draw.imageURL
@@ -27,7 +27,7 @@ public struct CardDetail: Hashable, Sendable {
   /// The name of the deck it was drawn from.
   public let deckName: String
 
-  /// Which way up it was drawn. Always upright until reversals arrive (#29).
+  /// Which way up it was drawn: upright unless reversals are on (FR-DRAW-3).
   public let orientation: Orientation
 
   /// The meaning for that orientation.
