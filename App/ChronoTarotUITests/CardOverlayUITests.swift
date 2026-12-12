@@ -31,7 +31,6 @@ final class CardOverlayUITests: XCTestCase {
     XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "a tap should skip to the revealed card")
     let hint = app.staticTexts["draw.swipeHint"]
     XCTAssertTrue(hint.exists, "the first revealed card should say how to draw again")
-    let drawnLabel = card.label
 
     // A tap on the hint reaches the card, which opens its detail.
     hint.tap()
@@ -41,14 +40,20 @@ final class CardOverlayUITests: XCTestCase {
     app.buttons["draw.detail.done"].tap()
     XCTAssertTrue(title.waitForNonExistence(timeout: Self.timeout), "Done should close card detail")
     XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "Done should return to the revealed card")
-    // The tap reached the card and nothing under it: Double Tap's draw-again
-    // sits beneath the card, and had it taken the tap a new card would show.
-    XCTAssertEqual(card.label, drawnLabel, "a tap on the swipe hint must not draw again")
 
     // A swipe up that starts on the hint reaches the card, which goes away.
     hint.swipeUp()
     XCTAssertTrue(card.waitForNonExistence(timeout: Self.timeout), "a swipe on the hint should put the card away")
     XCTAssertTrue(drawButton.waitForExistence(timeout: Self.timeout), "the draw control should come back")
+
+    // The taps reached the card and nothing under it: Double Tap's
+    // draw-again sits beneath the card, and had it taken a tap the journal
+    // would hold a second draw. Counted in the journal, not by the card's
+    // name, which a second draw could turn up again (re: #146).
+    app.swipeLeft()
+    let entries = app.staticTexts.matching(identifier: "journal.entry")
+    XCTAssertTrue(entries.firstMatch.waitForExistence(timeout: Self.timeout), "the Journal should list the draw")
+    XCTAssertEqual(entries.count, 1, "a tap or a swipe on the swipe hint must not draw again")
   }
 
   // MARK: Private
