@@ -1,6 +1,5 @@
 import Foundation
 import Settings
-import SwiftUI
 import TarotCore
 import Testing
 import TestSupport
