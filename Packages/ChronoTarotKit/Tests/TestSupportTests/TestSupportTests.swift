@@ -54,6 +54,15 @@ struct TestSupportTests {
   }
 
   @Test
+  func `a fixture entry takes the zone, deck and note a test names`() {
+    let entry = JournalEntry.fixture(timeZoneID: "Asia/Tokyo", deckID: "another-deck", note: "A note.")
+    #expect(entry.timeZoneID == "Asia/Tokyo")
+    #expect(entry.deckID == "another-deck")
+    #expect(entry.note == "A note.")
+    #expect(entry.deckName == "Fixture Deck", "the fields not named keep their fixed values")
+  }
+
+  @Test
   func `the failing journal fails every write`() async {
     let store: any JournalStore = FailingJournalStore()
     let entry = JournalEntry.fixture()
