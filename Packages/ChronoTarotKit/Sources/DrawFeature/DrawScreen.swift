@@ -34,10 +34,11 @@ struct DrawScreen: Equatable {
     self.orbTint = accent.map(DeckTint.init)
     self.orbForeground = accent.map { OrbForeground(Contrast.readableShade(on: $0)) } ?? .light
     self.gradient = model.theme?.gradient.map(DeckTint.init) ?? []
-    // The gradient drifts only where someone can see it move. It rests
-    // behind the card, which covers the stage once it shows; in Always On,
-    // where nothing moves (UX-6); behind a sheet; and while another page is
-    // on screen (re: #134).
+    // The gradient drifts only where someone can see it move. It holds
+    // still behind the card, which covers the stage once it shows; in Always
+    // On, where nothing moves (UX-6); behind a sheet; and while another page
+    // is on screen (re: #134). Held still, it freezes where it is rather
+    // than snapping to rest (DeckGradient, re: #152).
     self.isGradientDrifting = stagePhase != .card
       && !model.isAlwaysOn
       && model.destination == nil

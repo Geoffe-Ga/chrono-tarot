@@ -4,9 +4,11 @@ public import SwiftUI
 /// 6.3): a `MeshGradient` whose points drift over ``Motion/gradientPeriod``.
 ///
 /// It is decoration: hidden from VoiceOver and never hit, so it takes no tap
-/// from a control. It rests under Reduce Motion, which stops ambient motion,
-/// and whenever `isAnimating` is false, the input Always On drives (#30,
-/// UX-6). With no stops it draws nothing.
+/// from a control. Whenever `isAnimating` is false it freezes where it is,
+/// and carries on from there when it is true again, so a pause never moves
+/// it (UX-6, re: #152). It rests on its even grid under Reduce Motion, which
+/// stops ambient motion, and in Always On while the screen is dimmed (#30).
+/// With no stops it draws nothing.
 public struct DeckGradient: View {
   // MARK: Lifecycle
 
@@ -20,15 +22,33 @@ public struct DeckGradient: View {
 
   public var body: some View {
     let colors = MeshDrift.colors(stops).map(\.color)
-    let isDrifting = isAnimating && !reduceMotion
+    let isResting = MeshDrift.rests(reduceMotion: reduceMotion, isLuminanceReduced: isLuminanceReduced)
+    let isDrifting = isAnimating && !isResting
     if !colors.isEmpty {
       TimelineView(.animation(minimumInterval: Motion.gradientFrameInterval, paused: !isDrifting)) { context in
+        let time = context.date.timeIntervalSinceReferenceDate
         MeshGradient(
           width: MeshDrift.columns,
           height: MeshDrift.rows,
-          points: MeshDrift.points(at: context.date.timeIntervalSinceReferenceDate, isDrifting: isDrifting),
+          points: MeshDrift.points(of: drift, at: time, isResting: isResting),
           colors: colors,
         )
+        // The drift pauses at the timeline's last frame, which is what the
+        // wearer sees, and its run resumes from the first frame after.
+        .onChange(of: isDrifting, initial: true) {
+          if isDrifting {
+            drift.resume()
+          } else {
+            drift.pause(at: time)
+          }
+        }
+        // Written only when a run waits for its first frame, so a frame
+        // does not change state, and draw again, for nothing.
+        .onChange(of: time) {
+          if drift.awaitsFrame {
+            drift.noteFrame(at: time)
+          }
+        }
       }
       .ignoresSafeArea()
       .allowsHitTesting(false)
@@ -39,6 +59,8 @@ public struct DeckGradient: View {
   // MARK: Private
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+  @State private var drift = DriftTime()
 
   private let stops: [DeckTint]
   private let isAnimating: Bool

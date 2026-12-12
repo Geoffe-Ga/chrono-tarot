@@ -37,7 +37,7 @@ public struct RootView: View {
     // last load, which then changes nothing (`JournalModel.load()`).
     .task(id: root.journalReloadKey) { await journal.load() }
     // At launch, on every change of page and on each Retry of Reference:
-    // Draw's gradient rests while another page is on screen (re: #134), and
+    // Draw's gradient freezes while another page is on screen (re: #134), and
     // Reference loads its deck only while its page is on screen, never for a
     // neighbouring page the paged view built early. Both are decided in
     // `CompositionRoot.pageChanged()`, which is tested; this is its only

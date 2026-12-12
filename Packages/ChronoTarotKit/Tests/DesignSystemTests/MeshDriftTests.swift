@@ -3,7 +3,8 @@ import Testing
 
 /// The slow gradient behind the orb (docs/SPEC.md 6.3): a 3×3 mesh in the
 /// deck's colours whose points drift a little over a 20 second period, and
-/// rest under Reduce Motion or when the caller pauses it.
+/// rest under Reduce Motion and in Always On. A pause freezes them where they
+/// are instead: DriftTimeTests'.
 struct MeshDriftTests {
   // MARK: Internal
 
@@ -27,13 +28,13 @@ struct MeshDriftTests {
 
   @Test
   func `at rest the points lie on an even grid`() {
-    #expect(MeshDrift.points(at: 7.3, isDrifting: false) == Self.grid)
-    #expect(MeshDrift.points(at: 0, isDrifting: false) == Self.grid)
+    #expect(MeshDrift.points(at: 7.3, isResting: true) == Self.grid)
+    #expect(MeshDrift.points(at: 0, isResting: true) == Self.grid)
   }
 
   @Test(arguments: [0.0, 1.7, 5, 9.99, 13.2, 19.5])
   func `drifting points stay within the amplitude of the grid and inside the square`(seconds: Double) {
-    let points = MeshDrift.points(at: seconds, isDrifting: true)
+    let points = MeshDrift.points(at: seconds, isResting: false)
     #expect(points.count == 9)
     for (point, rest) in zip(points, Self.grid) {
       #expect(abs(point.x - rest.x) <= Float(MeshDrift.amplitude) + 1e-6)
@@ -44,7 +45,7 @@ struct MeshDriftTests {
 
   @Test(arguments: [0.0, 3.1, 11])
   func `corners stay put and edge points slide only along their edge, so the mesh covers the square`(seconds: Double) {
-    let points = MeshDrift.points(at: seconds, isDrifting: true)
+    let points = MeshDrift.points(at: seconds, isResting: false)
     for corner in [0, 2, 6, 8] {
       #expect(points[corner] == Self.grid[corner], "corner \(corner)")
     }
@@ -56,9 +57,9 @@ struct MeshDriftTests {
 
   @Test
   func `the drift moves, and repeats every period`() {
-    let start = MeshDrift.points(at: 0, isDrifting: true)
-    let quarter = MeshDrift.points(at: 5, isDrifting: true)
-    let period = MeshDrift.points(at: 20, isDrifting: true)
+    let start = MeshDrift.points(at: 0, isResting: false)
+    let quarter = MeshDrift.points(at: 5, isResting: false)
+    let period = MeshDrift.points(at: 20, isResting: false)
     #expect(start != quarter, "the gradient must drift")
     for (one, two) in zip(start, period) {
       #expect(abs(one.x - two.x) < 1e-5 && abs(one.y - two.y) < 1e-5)
@@ -67,7 +68,7 @@ struct MeshDriftTests {
 
   @Test
   func `over one period the centre swings the full amplitude each way`() {
-    let xs = stride(from: 0.0, to: 20, by: 0.05).map { MeshDrift.points(at: $0, isDrifting: true)[4].x }
+    let xs = stride(from: 0.0, to: 20, by: 0.05).map { MeshDrift.points(at: $0, isResting: false)[4].x }
     let reach = Float(MeshDrift.amplitude) - 1e-3
     #expect(xs.contains { $0 >= 0.5 + reach })
     #expect(xs.contains { $0 <= 0.5 - reach })
