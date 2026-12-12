@@ -16,9 +16,6 @@ public enum Typography {
   /// Small supporting text, such as a status message.
   public static let caption = Font.caption
 
-  /// The glyph on the draw orb.
-  public static let orbGlyph = Font.title
-
   /// The name on a page that has no content yet.
   public static let placeholder = Font.headline
 }

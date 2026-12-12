@@ -36,11 +36,13 @@ final class DoubleTapUITests: XCTestCase {
     let info = app.buttons["draw.info"]
     XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "a tap should skip to the revealed card")
 
-    // On the revealed card, Double Tap draws again: the new card turns over,
-    // held, so the info button goes and stays gone.
+    // On the revealed card, Double Tap draws again. The info button going,
+    // and staying gone while the new card's turn is held, is the proof: the
+    // card was on screen before the gesture, so its presence proves nothing.
+    // No outline appears, since no orb is on screen to morph from (re: #137).
     XCUIDevice.shared.perform(handGesture: .doubleTap)
     XCTAssertTrue(info.waitForNonExistence(timeout: Self.timeout), "Double Tap on a revealed card should draw again")
-    XCTAssertTrue(card.waitForExistence(timeout: Self.timeout), "the second draw should show its card turning over")
+    XCTAssertFalse(app.buttons["draw.outline"].exists, "a draw from a revealed card turns over in its place")
     keepScreenshot(of: app, named: "Draw, after a second Double Tap")
   }
 
@@ -48,24 +50,13 @@ final class DoubleTapUITests: XCTestCase {
   /// nothing (UX-3).
   @MainActor
   func testDoubleTapOnTheJournalDrawsNothing() {
-    let app = launchOnDraw()
+    doubleTapDrawsNothing(on: "journal.empty", reachedBy: .left)
+  }
 
-    let drawButton = app.buttons["draw.button"]
-    app.swipeLeft()
-    // `exists` stays true while Draw is on a neighbouring page, so the
-    // change of page is checked with `isHittable` (#89).
-    let offDraw = NSPredicate(format: "hittable == false")
-    let leftDraw = expectation(for: offDraw, evaluatedWith: drawButton)
-    wait(for: [leftDraw], timeout: Self.timeout)
-
-    XCUIDevice.shared.perform(handGesture: .doubleTap)
-    keepScreenshot(of: app, named: "Journal, after Double Tap")
-
-    app.swipeRight()
-    let onDraw = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: drawButton)
-    wait(for: [onDraw], timeout: Self.timeout)
-    XCTAssertFalse(app.buttons["draw.card"].exists, "Double Tap on the Journal must not draw")
-    XCTAssertFalse(app.buttons["draw.outline"].exists, "Double Tap on the Journal must not draw")
+  /// Nor on the Reference page, on Draw's other side (UX-3, re: #137).
+  @MainActor
+  func testDoubleTapOnReferenceDrawsNothing() {
+    doubleTapDrawsNothing(on: "reference.placeholder", reachedBy: .right)
   }
 
   /// On the deck-failure screen, Double Tap presses Retry, the screen's
@@ -91,7 +82,45 @@ final class DoubleTapUITests: XCTestCase {
 
   // MARK: Private
 
+  /// Which way a swipe from Draw moves the pages.
+  private enum Swipe {
+    case left
+    case right
+  }
+
   private static let timeout: TimeInterval = 10
+
+  /// Launches on Draw, swipes `swipe` to the page that shows the element
+  /// `identifier`, confirms that page is on screen, Double Taps there, and
+  /// swipes back to find nothing drawn.
+  @MainActor
+  private func doubleTapDrawsNothing(on identifier: String, reachedBy swipe: Swipe) {
+    let app = launchOnDraw()
+
+    let drawButton = app.buttons["draw.button"]
+    switch swipe {
+    case .left: app.swipeLeft()
+    case .right: app.swipeRight()
+    }
+    // `exists` stays true while a page is a neighbour of the one on screen,
+    // so each change of page is checked with `isHittable` (#89).
+    let offDraw = expectation(for: NSPredicate(format: "hittable == false"), evaluatedWith: drawButton)
+    let page = app.staticTexts[identifier]
+    let onPage = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: page)
+    wait(for: [offDraw, onPage], timeout: Self.timeout)
+
+    XCUIDevice.shared.perform(handGesture: .doubleTap)
+    keepScreenshot(of: app, named: "\(identifier), after Double Tap")
+
+    switch swipe {
+    case .left: app.swipeRight()
+    case .right: app.swipeLeft()
+    }
+    let onDraw = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: drawButton)
+    wait(for: [onDraw], timeout: Self.timeout)
+    XCTAssertFalse(app.buttons["draw.card"].exists, "Double Tap away from Draw must not draw")
+    XCTAssertFalse(app.buttons["draw.outline"].exists, "Double Tap away from Draw must not draw")
+  }
 
   /// Launches on Draw with every setting off and the reveal held, spends
   /// the first touch, and checks the simulator can perform hand gestures.

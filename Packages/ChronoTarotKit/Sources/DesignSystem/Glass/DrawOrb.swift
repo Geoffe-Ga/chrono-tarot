@@ -19,7 +19,8 @@ struct DrawOrb: View {
   var body: some View {
     Button(action: orb.action) {
       Image(systemName: "sparkles")
-        .font(Typography.orbGlyph)
+        // Sized from the orb, not a text style: see OrbMetrics.glyphSize.
+        .font(.system(size: OrbMetrics.glyphSize(diameter: diameter)))
         .foregroundStyle(foreground.color)
         .frame(width: diameter, height: diameter)
         .contentShape(Circle())

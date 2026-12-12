@@ -37,6 +37,8 @@ public struct RootView: View {
     // nothing depends on when the swipe is reported. A key change cancels the
     // last load, which then changes nothing (`JournalModel.load()`).
     .task(id: root.journalReloadKey) { await journal.load() }
+    // Draw's gradient rests while another page is on screen (re: #134).
+    .onChange(of: navigation.selectedArea, initial: true) { root.notePage() }
   }
 
   // MARK: Private
@@ -54,6 +56,7 @@ public struct RootView: View {
     case .reference:
       Text(area.title)
         .font(Typography.placeholder)
+        .accessibilityIdentifier("reference.placeholder")
 
     case .draw:
       // Draw presents Settings from its gear; the screen is DecksFeature's,

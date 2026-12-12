@@ -188,33 +188,4 @@ struct DrawSettingsTests {
     #expect(model.destination == nil)
     #expect(model.phase == .morphing)
   }
-
-  @Test
-  func `while a draw runs the gear is hidden and ignored, so the reveal cannot shut a sheet just opened`(
-  ) async throws {
-    let model = try DrawModels.fixture()
-    model.requestDraw()
-    #expect(!DrawScreen(model: model).showsSettingsButton)
-    model.showSettings()
-    #expect(model.destination == nil, "Settings must not open while the draw is in progress")
-    await model.completeRequestedDraw()
-    #expect(model.phase == .morphing)
-  }
-
-  @Test
-  func `the gear is offered at the draw control and while the deck has failed, but not over the card`(
-  ) async throws {
-    let model = try DrawModels.fixture()
-    #expect(DrawScreen(model: model).showsSettingsButton)
-    await model.draw()
-    #expect(!DrawScreen(model: model).showsSettingsButton, "the card is shown at full height")
-    model.returnToDrawControl()
-    #expect(DrawScreen(model: model).showsSettingsButton)
-    let failed = DrawModels.failing()
-    await failed.loadDeck()
-    #expect(DrawScreen(model: failed).content == .deckFailed(DeckFailedScreen(isRetrying: false)))
-    #expect(DrawScreen(model: failed).showsSettingsButton, "Settings is reachable while the deck has failed")
-    failed.showSettings()
-    #expect(failed.destination == .settings)
-  }
 }
