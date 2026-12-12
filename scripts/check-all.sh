@@ -9,7 +9,8 @@
 # On macOS it also runs the package tests with their coverage thresholds, the
 # strict build (no warnings, the strict compiler flags, swiftlint analyze), and
 # the watch scheme's tests (the UI tests and the package's unit tests) on a
-# watchOS 26 and a watchOS 27 simulator. CHECK_ALL_WATCH_OS picks which of
+# watchOS 26 and a watchOS 27 simulator, and the UI tests again on a 40 mm
+# watchOS 26 simulator, the smallest screen. CHECK_ALL_WATCH_OS picks which of
 # those two legs run (default "26 27"); a leg left out is printed as NOT RUN,
 # and a requested leg whose runtime is missing fails the gate. The NOT RUN
 # lines come before the verdict, and the verdict names what did not run
@@ -102,6 +103,12 @@ for leg in 26 27; do
   if [[ " ${WATCH_LEGS[*]} " == *" ${leg} "* ]]; then
     step "Watch app build and tests on watchOS ${leg}: the UI tests and the package's unit tests"
     "${ROOT}/scripts/test-watch.sh" "${leg}"
+    if [[ ${leg} == "26" ]]; then
+      # S1 must hold on the smallest screen watchOS 26 runs on (owner ruling
+      # on #36): the UI tests again, on a 40 mm simulator, as CI runs them.
+      step "Watch app UI tests on watchOS 26 on the smallest watch (40 mm)"
+      WATCH_SIM_SCREEN=40mm "${ROOT}/scripts/test-watch.sh" 26 --without-building
+    fi
   fi
 done
 
