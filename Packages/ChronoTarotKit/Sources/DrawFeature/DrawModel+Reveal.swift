@@ -104,6 +104,14 @@ public extension DrawModel {
     }
   }
 
+  /// The Draw area's page coming on screen, or another page replacing it,
+  /// as AppShell reads it from the paged areas. Only the gradient heeds it:
+  /// a reveal under way is waited out by the view's task, which leaving the
+  /// page already cancels (ARCH-8).
+  func noteOnScreen(_ isOn: Bool) {
+    isOnScreen = isOn
+  }
+
   /// Puts the card away and shows the draw control again, by a swipe or
   /// VoiceOver's Back to Draw. Either way the wearer has found how to draw
   /// again, so the hint that says how retires (re: #121). The card stays in

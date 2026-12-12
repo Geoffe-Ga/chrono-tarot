@@ -37,6 +37,8 @@ public struct RootView: View {
     // nothing depends on when the swipe is reported. A key change cancels the
     // last load, which then changes nothing (`JournalModel.load()`).
     .task(id: root.journalReloadKey) { await journal.load() }
+    // Draw's gradient rests while another page is on screen (re: #134).
+    .onChange(of: navigation.selectedArea, initial: true) { root.notePage() }
   }
 
   // MARK: Private

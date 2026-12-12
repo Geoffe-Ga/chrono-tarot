@@ -34,10 +34,14 @@ struct DrawScreen: Equatable {
     self.orbTint = accent.map(DeckTint.init)
     self.orbForeground = accent.map { OrbForeground(Contrast.readableShade(on: $0)) } ?? .light
     self.gradient = model.theme?.gradient.map(DeckTint.init) ?? []
-    // The card covers the stage once it shows, so the gradient rests
-    // behind it rather than redraw where no one sees it move, and it rests
-    // in Always On, where nothing moves (UX-6).
-    self.isGradientDrifting = stagePhase != .card && !model.isAlwaysOn
+    // The gradient drifts only where someone can see it move. It rests
+    // behind the card, which covers the stage once it shows; in Always On,
+    // where nothing moves (UX-6); behind a sheet; and while another page is
+    // on screen (re: #134).
+    self.isGradientDrifting = stagePhase != .card
+      && !model.isAlwaysOn
+      && model.destination == nil
+      && model.isOnScreen
     self.doubleTap = Self.doubleTap(on: screen, model: model)
   }
 
@@ -93,7 +97,7 @@ struct DrawScreen: Equatable {
   let gradient: [DeckTint]
 
   /// Whether the gradient drifts: behind the orb and the outline, not behind
-  /// the card, and not in Always On.
+  /// the card, a sheet or another page, and not in Always On.
   let isGradientDrifting: Bool
 
   /// What Double Tap does on this screen, or `nil` for nothing: while a draw
