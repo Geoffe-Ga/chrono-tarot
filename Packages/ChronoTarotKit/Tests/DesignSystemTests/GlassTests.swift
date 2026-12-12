@@ -81,19 +81,20 @@ struct GlassTests {
 
   @Test(arguments: [
     // A 46mm watch's area below the gear: 45% of the width fits.
-    (CGSize(width: 200, height: 150), 90.0),
+    (200.0, 150.0, 90.0),
     // A 40mm watch: the height left under the prompt is the limit.
-    (CGSize(width: 154, height: 60), 60.0),
+    (154.0, 60.0, 60.0),
     // Never smaller than the minimum hit target.
-    (CGSize(width: 60, height: 20), 44.0),
+    (60.0, 20.0, 44.0),
     // A wide, tall area: the width's share.
-    (CGSize(width: 400, height: 400), 180.0),
+    (400.0, 400.0, 180.0),
   ])
   func `the orb takes 45 percent of the width, within the height left, never below a tap target`(
-    size: CGSize,
+    width: Double,
+    height: Double,
     expected: Double,
   ) {
-    #expect(abs(OrbMetrics.diameter(fitting: size) - expected) < 1e-9)
+    #expect(abs(OrbMetrics.diameter(width: width, height: height) - expected) < 1e-9)
   }
 
   @Test

@@ -36,8 +36,8 @@ enum MeshDrift {
       // A point on the left or right edge never moves sideways, and one on
       // the top or bottom edge never moves up or down.
       let offset = SIMD2(
-        isInner(column, of: columns) ? amplitude * sin(angle) : 0,
-        isInner(row, of: rows) ? amplitude * cos(angle) : 0,
+        isInner(column, of: columns) ? amplitude * Foundation.sin(angle) : 0,
+        isInner(row, of: rows) ? amplitude * Foundation.cos(angle) : 0,
       )
       return SIMD2<Float>(rest + offset)
     }

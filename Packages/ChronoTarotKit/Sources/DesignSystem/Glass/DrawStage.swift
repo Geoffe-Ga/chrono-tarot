@@ -91,7 +91,7 @@ public struct DrawStage<Prompt: View, Card: View>: View {
   private func orbButton(fitting size: CGSize, appearance: GlassAppearance, style: MorphStyle) -> some View {
     DrawOrb(
       orb: orb,
-      diameter: OrbMetrics.diameter(fitting: size),
+      diameter: OrbMetrics.diameter(width: size.width, height: size.height),
       fill: fill,
       foreground: foreground,
       appearance: appearance,

@@ -1,4 +1,3 @@
-import DesignSystem
 import DrawService
 
 /// The reveal and card detail (UX-1, FR-DRAW-4, FR-DRAW-5, FR-DRAW-6).
