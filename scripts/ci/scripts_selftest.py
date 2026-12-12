@@ -296,7 +296,9 @@ else:
 # given -resultBundlePath writes the test tree xcresulttool reads from it: one
 # test per target run, or the case's "executed_tests" and "skipped_tests"
 # counts by target. A UI test bundle also holds a DoubleTapUITests suite of one
-# test, or the case's "double_tap_tests", unless -skip-testing names it (#30).
+# test, or the case's "double_tap_tests" passed and "double_tap_skipped"
+# skipped, named "double_tap_suite" if the case says, unless -skip-testing
+# names DoubleTapUITests (#30).
 # Like Xcode, it refuses a result bundle path that exists.
 # The case's "xctestrun_raw" replaces the .xctestrun files a build writes, and
 # its "result_tree_raw" the test tree, each verbatim, as output this script
@@ -363,10 +365,11 @@ if args[:1] in (["test"], ["test-without-building"]):
             cases += [case(f"disabled{i}()", "Skipped") for i in range(skipped)]
             kind = "UI test bundle" if name.endswith("UITests") else "Unit test bundle"
             suites = [{"name": f"{name}Suite", "nodeType": "Test Suite", "children": cases}] if cases else []
-            taps = state.get("double_tap_tests", 1)
+            taps = [case(f"testDoubleTap{i}()", "Passed") for i in range(state.get("double_tap_tests", 1))]
+            taps += [case(f"disabledDoubleTap{i}()", "Skipped") for i in range(state.get("double_tap_skipped", 0))]
             if kind == "UI test bundle" and taps and f"-skip-testing:{name}/DoubleTapUITests" not in args:
-                taps_run = [case(f"testDoubleTap{i}()", "Passed") for i in range(taps)]
-                suites.append({"name": "DoubleTapUITests", "nodeType": "Test Suite", "children": taps_run})
+                taps_suite = state.get("double_tap_suite", "DoubleTapUITests")
+                suites.append({"name": taps_suite, "nodeType": "Test Suite", "children": taps})
             return {"name": name, "nodeType": kind, "children": suites}
         plan = {"name": "Test Plan", "nodeType": "Test Plan", "children": [target(name) for name in ran]}
         Path(bundle).mkdir(parents=True)
@@ -1507,8 +1510,6 @@ CASES = [
         ),
         runtimes=[WATCH_27_2],
     ),
-    # Listed is not executed: a target whose tests were all removed or disabled
-    # is still named in the .xctestrun file and passes with none run (#102).
     # The watchOS 27.2 simulator accepts a Double Tap and delivers it to no
     # shortcut (#30: runs 48917277196 and 48919891663), so the Double Tap UI
     # tests run on the watchOS 26 leg only, and that leg fails without them.
@@ -1547,6 +1548,24 @@ CASES = [
         runtimes=[WATCH_26],
         extra_state={"double_tap_tests": 0},
     ),
+    Case(
+        "a watchOS 26 run whose every Double Tap UI test was skipped fails, since skipped is not run",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        expect(status="nonzero", contains=("DoubleTapUITests ran no tests on watchOS 26",), tests=1),
+        runtimes=[WATCH_26],
+        extra_state={"double_tap_tests": 0, "double_tap_skipped": 3},
+        xctestruns=[XCTESTRUN],
+    ),
+    Case(
+        "a watchOS 26 run counts only the DoubleTapUITests suite, not one whose name merely contains it",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        expect(status="nonzero", contains=("DoubleTapUITests ran no tests on watchOS 26",), tests=1),
+        runtimes=[WATCH_26],
+        extra_state={"double_tap_tests": 3, "double_tap_suite": "DoubleTapUITestsX"},
+        xctestruns=[XCTESTRUN],
+    ),
+    # Listed is not executed: a target whose tests were all removed or disabled
+    # is still named in the .xctestrun file and passes with none run (#102).
     Case(
         "a package test target that runs no tests fails the watchOS 27 leg",
         ["scripts/test-watch.sh", "27"],
