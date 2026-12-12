@@ -41,7 +41,7 @@ struct StageSurface<SurfaceShape: InsettableShape>: ViewModifier {
   func body(content: Content) -> some View {
     let finish = SurfaceFinish.decide(
       appearance: appearance,
-      glassAvailable: Self.isGlassAvailable,
+      glassAvailable: LiquidGlass.isAvailable,
       isInteractive: isInteractive,
       isLuminanceReduced: isLuminanceReduced,
     )
@@ -59,16 +59,6 @@ struct StageSurface<SurfaceShape: InsettableShape>: ViewModifier {
   }
 
   // MARK: Private
-
-  /// Whether this system draws Liquid Glass: always on the watch, and not on
-  /// the package's macOS 15 test host.
-  private static var isGlassAvailable: Bool {
-    if #available(macOS 26.0, *) {
-      true
-    } else {
-      false
-    }
-  }
 
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
