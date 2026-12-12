@@ -24,8 +24,8 @@ public final class SettingsModel {
 
   /// Whether the toggles show what the store holds yet. Until they do they
   /// are disabled, and a change is ignored, so a toggle still at a value
-  /// read earlier can never overwrite a stored setting. Each load clears it
-  /// until that load has read the store.
+  /// read earlier can never overwrite a stored setting. Each load clears it,
+  /// and only the newest load sets it again, once it has read the store.
   public private(set) var isLoaded = false
 
   /// Whether draws may come up reversed.
@@ -41,12 +41,27 @@ public final class SettingsModel {
   /// Reads the settings the screen shows from the store, and writes nothing.
   /// A change the wearer made that is not saved yet is kept, not overwritten
   /// by the stored value.
+  ///
+  /// The screen loads each time it appears, so a quick dismiss and reopen can
+  /// overlap two loads (#142). Only the newest load shows what it read and
+  /// enables the toggles: an older one stops at its next read, so it can
+  /// neither enable the toggles while the newer one still reads nor put back
+  /// a value older than the newer one's.
   public func load() async {
+    loads &+= 1
+    let load = loads
     isLoaded = false
-    // `change(_:to:)` is ignored until the load ends, so `changed` cannot
-    // grow while a read is waited on.
-    for setting in Self.shown where !changed.contains(setting) {
-      await show(setting, isOn: store.isOn(setting))
+    for setting in Self.shown {
+      let stored = await store.isOn(setting)
+      // Both checked after the read returns, not before it was asked for:
+      // while it was waited on, a newer load may have begun.
+      guard load == loads else {
+        return
+      }
+
+      if !changed.contains(setting) {
+        show(setting, isOn: stored)
+      }
     }
     isLoaded = true
   }
@@ -70,11 +85,19 @@ public final class SettingsModel {
 
   /// Writes each setting the wearer changed since the last save, and only
   /// those, so it never writes back a value this screen merely read.
+  ///
+  /// A setting stays changed until its write has returned (#142): if the
+  /// save is cancelled first, as SwiftUI cancels the view's save task when
+  /// the toggles change again, a store that honoured the cancellation may
+  /// have dropped the write, so the next save writes it. So does a toggle
+  /// flipped again while its write was waited on.
   public func save() async {
-    let pending = Self.shown.filter(changed.contains)
-    changed.subtract(pending)
-    for setting in pending {
-      await store.set(setting, to: on.contains(setting))
+    for setting in Self.shown where changed.contains(setting) {
+      let isOn = on.contains(setting)
+      await store.set(setting, to: isOn)
+      if !Task.isCancelled, on.contains(setting) == isOn {
+        changed.remove(setting)
+      }
     }
   }
 
@@ -90,6 +113,10 @@ public final class SettingsModel {
 
   /// The settings the wearer changed that are not saved yet.
   private var changed: Set<Setting> = []
+
+  /// How many loads have begun. A load whose number is no longer the latest
+  /// has been overtaken, and stops.
+  private var loads = 0
 
   private func show(_ setting: Setting, isOn: Bool) {
     if isOn {

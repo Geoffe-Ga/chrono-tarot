@@ -10,6 +10,9 @@ final class LegacyModel: ObservableObject { // expect: no_observable_object
 
   @Published var count = 0 // expect: no_observable_object
   @AppStorage("reversals") var reversals = false // expect: no_standard_defaults
+  var defaults: UserDefaults?
+  var standardDefaults: UserDefaults { .standard } // expect: no_standard_defaults
+  var computedHaptic: SensoryFeedback { .impact } // expect: no_literal_haptics
 
   func run(generator: inout some RandomNumberGenerator) async {
     print("drawing") // expect: no_print
@@ -27,9 +30,17 @@ final class LegacyModel: ObservableObject { // expect: no_observable_object
     let unnamed = UserDefaults(suiteName: nil) // expect: no_standard_defaults
     let implicit: UserDefaults = .standard // expect: no_standard_defaults
     let store = DefaultsSettingsStore(defaults: .standard) // expect: no_standard_defaults
+    self.defaults = .standard // expect: no_standard_defaults
+    let optional: UserDefaults? = .standard // expect: no_standard_defaults
+    let unwrapped: UserDefaults! = .standard // expect: no_standard_defaults
+    let preference = CFPreferencesCopyAppValue("reversals" as CFString, kCFPreferencesCurrentApplication) // expect: no_standard_defaults
+    let literalToken: SensoryFeedback = .success // expect: no_literal_haptics
+    let optionalLiteral: SensoryFeedback? = flag ? .success : nil // expect: no_literal_haptics
     let feedback = SensoryFeedback.impact // expect: no_literal_haptics
     WKInterfaceDevice.current().play(.click) // expect: no_literal_haptics
     let haptic = WKHapticType.success // expect: no_literal_haptics
+    let device = WKInterfaceDevice.current()
+    device.play(.click) // expect: no_literal_haptics
     // swiftlint:disable:next force_cast // expect: no_suppression_comments
     let forced = today as! NSDate
     fatalError("unreachable") // expect: no_fatal_error
@@ -45,8 +56,14 @@ final class LegacyModel: ObservableObject { // expect: no_observable_object
     let defaultsProse = "UserDefaults.standard and @AppStorage are only words here"
     // A comment may name SensoryFeedback.success or .sensoryFeedback(.success, trigger:).
     let hapticProse = "SensoryFeedback.success and WKInterfaceDevice.current().play( are words here"
+    let screen = WKInterfaceDevice.current().screenBounds
+    let token: SensoryFeedback? = Haptics.draw
+    let tokens: [SensoryFeedback] = [Haptics.draw, Haptics.reveal]
+    let chosen: SensoryFeedback = flag ? Haptics.draw : Haptics.reveal
   }
 }
+
+func play(_ feedback: SensoryFeedback) {}
 
 struct Unchecked: @unchecked Sendable {} // expect: no_unchecked_sendable
 
@@ -63,5 +80,14 @@ struct Legacy_Previews: PreviewProvider { // expect: no_legacy_previews
       .sensoryFeedback( .impact, trigger: 2) // expect: no_literal_haptics
       .sensoryFeedback(trigger: 3) { _, _ in .start } // expect: no_literal_haptics
       .sensoryFeedback(Haptics.draw, trigger: 4)
+      .sensoryFeedback(flag ? .success : .error, trigger: 5) // expect: no_literal_haptics
+      .sensoryFeedback(trigger: 6) { _, new in new > 5 ? .success : nil } // expect: no_literal_haptics
+      .sensoryFeedback(trigger: 7) { _, _ in return .start } // expect: no_literal_haptics
+      .sensoryFeedback(trigger: 8) { _, _ in Haptics.draw }
+      .sensoryFeedback(trigger: 9) { _, new in new > 5 ? Haptics.reveal : nil }
+      .sensoryFeedback(trigger: phase) { _, new in new == .done ? Haptics.draw : nil }
+      .sensoryFeedback(flag ? Haptics.draw : Haptics.reveal, trigger: 10)
+      .sensoryFeedback(Haptics.draw, trigger: phase == .done)
+      .sensoryFeedback(Haptics.reveal, trigger: 11) { old, new in new > old }
   }
 }

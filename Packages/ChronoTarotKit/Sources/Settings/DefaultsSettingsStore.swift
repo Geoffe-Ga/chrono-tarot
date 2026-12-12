@@ -12,8 +12,11 @@ public import Foundation
 public actor DefaultsSettingsStore: SettingsStore {
   // MARK: Lifecycle
 
-  /// A store over `defaults`, which it then holds alone: the caller passes
-  /// the defaults in and keeps no use of them.
+  /// A store over `defaults`. The parameter is `sending`, so the caller
+  /// keeps no use of this reference. That does not make the defaults the
+  /// store's alone: `.standard`, which Live/ passes, is one process-wide
+  /// object, and instances over one suite share what they hold. Sharing
+  /// them is safe because `UserDefaults` is thread-safe (#142).
   public init(defaults: sending UserDefaults) {
     self.defaults = defaults
   }
