@@ -68,10 +68,13 @@ python3 "${ROOT}/scripts/xcodeproj/check.py"
 step "Xcode project matches App/project.yml"
 "${ROOT}/scripts/generate-project.sh" --check
 
+step "UI-test settings pins match Setting (every setting pinned off, docs/adr/0020)"
+python3 "${ROOT}/scripts/ci/settings_pins.py"
+
 step "CI script self-test (the test scripts fail loudly; CI runs them as the spec says)"
 python3 "${ROOT}/scripts/ci/scripts_selftest.py"
 
-step "Python tooling tests (pytest: the coverage gate, the strict build checks, the archive guard and the deck tool)"
+step "Python tooling tests (pytest: the coverage gate, the strict build checks, the archive guard, the settings pins and the deck tool)"
 # No cache directory: the tests write nothing into the tree. pytest exits
 # non-zero when it collects no tests, so an empty run cannot pass; one run per
 # directory, so neither can be empty behind the other's tests.
