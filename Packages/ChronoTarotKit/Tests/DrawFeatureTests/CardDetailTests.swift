@@ -86,7 +86,8 @@ struct CardDetailTests {
     #expect(Self.view(of: reversed).art.isReversed)
     #expect(!Self.view(of: upright).art.isReversed)
     #expect(Self.view(of: reversed).art.imageURL == reversed.imageURL)
-    _ = Self.view(of: reversed).body
+    let drawn = try #require(Rendered.size(of: Self.view(of: reversed), width: 208))
+    #expect(drawn.height > 0, "the detail page draws for a reversed card")
   }
 
   // MARK: Private

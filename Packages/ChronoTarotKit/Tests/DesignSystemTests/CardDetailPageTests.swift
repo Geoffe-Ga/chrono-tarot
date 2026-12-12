@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import Testing
+import TestSupport
 @testable import DesignSystem
 
 /// The one card detail page Draw and Reference share (owner ruling 4 on
@@ -11,7 +12,7 @@ struct CardDetailPageTests {
   // MARK: Internal
 
   @Test(arguments: [false, true])
-  func `the page lays out its art, its slots and its meanings, upright or reversed`(isReversed: Bool) {
+  func `the page lays out its art, its slots and its meanings, upright or reversed`(isReversed: Bool) throws {
     let art = CardDetailArt(
       imageURL: URL(filePath: "/test/cards/major.00.heic"),
       aspectRatio: Self.aspectRatio,
@@ -22,17 +23,32 @@ struct CardDetailPageTests {
     } heading: {
       Text(verbatim: "The Fool")
     } content: {
-      CardMeaning(heading: Text(verbatim: "Upright"), text: "A first step.", keywords: ["beginnings"])
-      CardMeaning(heading: nil, text: "A step with no keywords.", keywords: [])
+      Self.meanings
     }
     #expect(page.face.isReversed == isReversed)
-    _ = page.body
-    _ = CardDetailPage(art: art) {
+    let topless = CardDetailPage(art: art) {
       Text(verbatim: "The Fool")
     } content: {
-      Text(verbatim: "A first step.")
-    }.body
-    _ = CardMeaning(heading: nil, text: "A meaning.", keywords: ["one", "two"]).body
+      Self.meanings
+    }
+    let width = Self.verifiedScreen.width
+    let drawn = try #require(Rendered.size(of: page, width: width))
+    let drawnTopless = try #require(Rendered.size(of: topless, width: width))
+    #expect(drawn.height > drawnTopless.height, "the top slot takes room above the art")
+  }
+
+  @Test
+  func `a meaning's keywords take room below its text`() throws {
+    let width = Self.verifiedScreen.width
+    let bare = try #require(Rendered.size(
+      of: CardMeaning(heading: nil, text: "A meaning.", keywords: []),
+      width: width,
+    ))
+    let keyed = try #require(Rendered.size(
+      of: CardMeaning(heading: nil, text: "A meaning.", keywords: ["one", "two"]),
+      width: width,
+    ))
+    #expect(keyed.height > bare.height)
   }
 
   /// On the 46 mm watch the UI tests run on, 208 by 248 points, the art and
@@ -72,4 +88,11 @@ struct CardDetailPageTests {
   /// A meaning's heading and the first line of its text, at the default
   /// text size.
   private static let firstLineOfMeaning: Double = 40
+
+  /// Two meanings, one with keywords and one without, for a page's content.
+  @ViewBuilder
+  private static var meanings: some View {
+    CardMeaning(heading: Text(verbatim: "Upright"), text: "A first step.", keywords: ["beginnings"])
+    CardMeaning(heading: nil, text: "A step with no keywords.", keywords: [])
+  }
 }
