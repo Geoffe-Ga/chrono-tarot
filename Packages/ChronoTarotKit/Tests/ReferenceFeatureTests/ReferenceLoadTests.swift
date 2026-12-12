@@ -1,4 +1,5 @@
 import DeckLibrary
+import Settings
 import Testing
 import TestSupport
 @testable import ReferenceFeature
@@ -11,7 +12,7 @@ struct ReferenceLoadTests {
   @Test
   func `a load after a failure shows loading while it reads, not the old failure`() async throws {
     let browsing = try GatedBrowsing(succeeding: [false, true])
-    let model = ReferenceModel(library: browsing)
+    let model = ReferenceModel(library: browsing, recents: InMemorySettingsStore())
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
       while await browsing.heldCount < 1 {
@@ -35,6 +36,7 @@ struct ReferenceLoadTests {
   func `a deck that fails to load shows the failure`() async throws {
     let model = try ReferenceModel(
       library: DeckLibrary(source: FixtureDeckSource.fixtures("invalid-blank-title")),
+      recents: InMemorySettingsStore(),
     )
     await model.load()
     #expect(model.status == .failed)
@@ -44,7 +46,7 @@ struct ReferenceLoadTests {
   @Test
   func `a Retry after a failure loads the deck`() async throws {
     let source = try FailFirstDeckSource()
-    let model = ReferenceModel(library: DeckLibrary(source: source))
+    let model = ReferenceModel(library: DeckLibrary(source: source), recents: InMemorySettingsStore())
     await model.load()
     #expect(model.status == .failed)
     let attempt = model.loadAttempt
@@ -72,7 +74,7 @@ struct ReferenceLoadTests {
   func `a second load once ready reads nothing`() async throws {
     let source = try CountingDeckSource(wrapping: FixtureDeckSource.fixtures("fixture-deck"))
     let browsing = CountingBrowsing(library: DeckLibrary(source: source))
-    let model = ReferenceModel(library: browsing)
+    let model = ReferenceModel(library: browsing, recents: InMemorySettingsStore())
     await model.load()
     await model.load()
     #expect(model.status == .ready)
@@ -83,7 +85,7 @@ struct ReferenceLoadTests {
   @Test
   func `a cancelled load changes nothing`() async throws {
     let browsing = try GatedBrowsing(succeeding: [true])
-    let model = ReferenceModel(library: browsing)
+    let model = ReferenceModel(library: browsing, recents: InMemorySettingsStore())
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
       while await browsing.heldCount < 1 {
@@ -99,7 +101,7 @@ struct ReferenceLoadTests {
   @Test
   func `an overtaken load changes nothing when it answers late`() async throws {
     let browsing = try GatedBrowsing(succeeding: [false, true])
-    let model = ReferenceModel(library: browsing)
+    let model = ReferenceModel(library: browsing, recents: InMemorySettingsStore())
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
       while await browsing.heldCount < 1 {

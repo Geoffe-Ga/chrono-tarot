@@ -16,7 +16,7 @@ struct ReferenceFlipTests {
     let model = try await ReferenceModels.loaded()
     let position = try Self.position("cups.02")
     model.open(position)
-    #expect(model.orientation == .upright)
+    #expect(model.orientation(of: position) == .upright)
     let detail = try #require(model.detail(for: position))
     #expect(detail.orientation == .upright)
     #expect(!detail.isReversed)
@@ -26,11 +26,12 @@ struct ReferenceFlipTests {
   @Test
   func `flip turns the detail reversed, and flipping again turns it back`() async throws {
     let model = try await ReferenceModels.loaded()
-    try model.open(Self.position("cups.02"))
-    model.flip()
-    #expect(model.orientation == .reversed)
-    model.flip()
-    #expect(model.orientation == .upright)
+    let position = try Self.position("cups.02")
+    model.open(position)
+    model.flip(position)
+    #expect(model.orientation(of: position) == .reversed)
+    model.flip(position)
+    #expect(model.orientation(of: position) == .upright)
   }
 
   @Test
@@ -38,7 +39,7 @@ struct ReferenceFlipTests {
     let model = try await ReferenceModels.loaded()
     let position = try Self.position("cups.02")
     model.open(position)
-    model.flip()
+    model.flip(position)
     let detail = try #require(model.detail(for: position))
     #expect(detail.orientation == .reversed)
     #expect(detail.isReversed)
@@ -63,7 +64,7 @@ struct ReferenceFlipTests {
     let position = try Self.position("major.08")
     model.open(position)
     for _ in 0 ..< flips {
-      model.flip()
+      model.flip(position)
     }
     let detail = try #require(model.detail(for: position))
     #expect(detail.meanings.count == 2)
@@ -73,11 +74,13 @@ struct ReferenceFlipTests {
   @Test
   func `opening another card after a flip starts it upright`() async throws {
     let model = try await ReferenceModels.loaded()
-    try model.open(Self.position("cups.02"))
-    model.flip()
+    let first = try Self.position("cups.02")
+    let second = try Self.position("cups.03")
+    model.open(first)
+    model.flip(first)
     model.path.removeLast()
-    try model.open(Self.position("cups.03"))
-    #expect(model.orientation == .upright)
+    model.open(second)
+    #expect(model.orientation(of: second) == .upright)
   }
 
   @Test
@@ -85,10 +88,10 @@ struct ReferenceFlipTests {
     let model = try await ReferenceModels.loaded()
     let position = try Self.position("cups.02")
     model.open(position)
-    model.flip()
+    model.flip(position)
     model.path.removeLast()
     model.open(position)
-    #expect(model.orientation == .upright)
+    #expect(model.orientation(of: position) == .upright)
   }
 
   @Test
@@ -96,10 +99,54 @@ struct ReferenceFlipTests {
     let model = try await ReferenceModels.loaded()
     let position = try Self.position("cups.02")
     model.open(position)
-    model.flip()
+    model.flip(position)
     model.open(position)
-    #expect(model.orientation == .reversed, "a tap that lands late must not undo the flip")
+    #expect(model.orientation(of: position) == .reversed, "a tap that lands late must not undo the flip")
     #expect(model.path == [.card(position)])
+  }
+
+  /// Two fast taps on different cards stack both (re: #158). Flipping the
+  /// one on top, then going back, must not show the one beneath reversed.
+  @Test
+  func `flipping the top card of two stacked leaves the card beneath upright`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let beneath = try Self.position("cups.02")
+    let top = try Self.position("cups.03")
+    model.open(.cups)
+    model.open(beneath)
+    model.open(top)
+    #expect(model.path == [.group(.cups), .card(beneath), .card(top)])
+    model.flip(top)
+    #expect(model.orientation(of: top) == .reversed)
+    model.path.removeLast()
+    #expect(model.orientation(of: beneath) == .upright)
+    #expect(try #require(model.detail(for: beneath)).orientation == .upright)
+  }
+
+  /// Going back through the navigation stack's binding sets the path
+  /// without calling the model (re: #158). The card left behind forgets the
+  /// way it lay.
+  @Test
+  func `going back past a flipped card sets it upright again`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let position = try Self.position("cups.02")
+    model.open(.cups)
+    model.open(position)
+    model.flip(position)
+    model.path = [.group(.cups)]
+    #expect(model.orientation(of: position) == .upright)
+  }
+
+  @Test
+  func `a card still on the stack keeps the way it lies when the page above it goes`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let beneath = try Self.position("cups.02")
+    let top = try Self.position("cups.03")
+    model.open(beneath)
+    model.flip(beneath)
+    model.open(top)
+    model.path.removeLast()
+    #expect(model.orientation(of: beneath) == .reversed)
   }
 
   @Test
@@ -107,7 +154,7 @@ struct ReferenceFlipTests {
     let model = try await ReferenceModels.loaded()
     let position = try Self.position("cups.02")
     model.open(position)
-    model.flip()
+    model.flip(position)
     let detail = try #require(model.detail(for: position))
     // The catalog's English format, given explicitly: the host's bundle
     // holds the catalog uncompiled, where the format would be its key.
@@ -122,7 +169,7 @@ struct ReferenceFlipTests {
     let position = try Self.position("cups.02")
     model.open(position)
     #expect(try #require(model.detail(for: position)).orientationCopy == .upright)
-    model.flip()
+    model.flip(position)
     #expect(try #require(model.detail(for: position)).orientationCopy == .reversed)
   }
 
@@ -131,12 +178,18 @@ struct ReferenceFlipTests {
     let model = try await ReferenceModels.loaded()
     let position = try Self.position("cups.02")
     model.open(position)
-    let upright = try ReferenceCardDetailView(detail: #require(model.detail(for: position)), flip: model.flip)
+    let upright = try ReferenceCardDetailView(
+      detail: #require(model.detail(for: position)),
+      flip: { model.flip(position) },
+    )
     #expect(!upright.face.isReversed)
     _ = upright.body
     upright.flip()
-    #expect(model.orientation == .reversed)
-    let reversed = try ReferenceCardDetailView(detail: #require(model.detail(for: position)), flip: model.flip)
+    #expect(model.orientation(of: position) == .reversed)
+    let reversed = try ReferenceCardDetailView(
+      detail: #require(model.detail(for: position)),
+      flip: { model.flip(position) },
+    )
     #expect(reversed.face.isReversed)
     _ = reversed.body
   }
@@ -148,7 +201,7 @@ struct ReferenceFlipTests {
     model.open(position)
     let page = try #require(ReferenceView(model: model).detailView(for: position))
     page.flip()
-    #expect(model.orientation == .reversed)
+    #expect(model.orientation(of: position) == .reversed)
   }
 
   // MARK: Private
