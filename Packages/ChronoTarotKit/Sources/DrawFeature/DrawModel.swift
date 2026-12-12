@@ -20,18 +20,21 @@ public final class DrawModel {
   // MARK: Lifecycle
 
   /// Creates a model that draws through `service`, reads quick reveal and
-  /// the swipe hint from `settings`, waits out each reveal on `clock`, and
-  /// tells a VoiceOver user what went wrong through `announce`, which posts
-  /// to VoiceOver unless a test records it instead.
+  /// the swipe hint from `settings`, waits out each orb's morph on `clock`
+  /// and each card's turn on `turnClock`, or on `clock` when none is given,
+  /// and tells a VoiceOver user what went wrong through `announce`, which
+  /// posts to VoiceOver unless a test records it instead.
   public init(
     service: any CardDrawing,
     settings: any SettingsStore,
     clock: any Clock<Duration>,
+    turnClock: (any Clock<Duration>)? = nil,
     announce: @escaping @MainActor (DrawAnnouncement) -> Void = { $0.post() },
   ) {
     self.service = service
     self.settings = settings
     self.clock = clock
+    self.turnClock = turnClock ?? clock
     self.announce = announce
   }
 
@@ -233,9 +236,14 @@ public final class DrawModel {
   /// load that Draw's appearance starts (ARCH-8).
   private(set) var deckLoadAttempt = 0
 
-  /// The clock the reveal is waited out on: `ContinuousClock` in the app,
-  /// one that answers at once in tests (docs/SPEC.md 9.3).
+  /// The clock the orb's morph is waited out on: `ContinuousClock` in the
+  /// app, one that answers at once in tests (docs/SPEC.md 9.3).
   let clock: any Clock<Duration>
+
+  /// The clock the card's turn is waited out on: `ContinuousClock` in the
+  /// app, unless a Debug launch holds the turn (QE-8), and one that answers
+  /// at once in tests.
+  let turnClock: any Clock<Duration>
 
   // MARK: Private
 

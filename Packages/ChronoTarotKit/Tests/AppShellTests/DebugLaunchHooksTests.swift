@@ -35,27 +35,39 @@ struct DebugLaunchHooksTests {
   }
 
   @Test
-  func `without the hold argument the reveal waits on the clock it is given`() {
-    let clock = DebugLaunchHooks.revealClock(ContinuousClock(), arguments: ["ChronoTarot"])
+  func `without the hold argument the card's turn waits on the clock it is given`() {
+    let clock = DebugLaunchHooks.turnClock(ContinuousClock(), arguments: ["ChronoTarot"])
     #expect(clock is ContinuousClock)
   }
 
-  /// The held clock lets the orb's morph run at its own length and holds the
-  /// card's turn, so a UI test's skipping tap lands while the card itself is
-  /// turning over, after the morph (UX-1).
   @Test
-  func `the held clock holds the turn but not the morph`() {
-    #expect(!HeldClock.holds(Motion.morph))
-    #expect(HeldClock.holds(Motion.reveal))
-  }
-
-  @Test
-  func `with the hold argument the reveal waits on a clock that holds it`() {
-    let clock = DebugLaunchHooks.revealClock(
+  func `with the hold argument the card's turn waits on a clock that holds it`() {
+    let clock = DebugLaunchHooks.turnClock(
       ContinuousClock(),
       arguments: ["ChronoTarot", DebugLaunchHooks.holdReveal],
     )
-    #expect(clock is HeldClock)
+    #expect(clock is HeldClock<ContinuousClock>)
+  }
+
+  /// The held clock is the turn's alone, so it holds every wait it is asked
+  /// for, however short: which wait is the turn is the model's to say, not
+  /// the clock's to guess from its length (re: #134).
+  @Test
+  func `the held clock holds every wait, however short or long`() async throws {
+    let base = RecordingClock()
+    let held = HeldClock(base: base)
+    for wait in [Duration.zero, .milliseconds(1), Motion.morph, Motion.reveal, .seconds(60)] {
+      try await held.sleep(until: held.now.advanced(by: wait), tolerance: nil)
+    }
+    #expect(await base.sleeps == Array(repeating: HeldClock<RecordingClock>.hold, count: 5))
+    #expect(HeldClock<RecordingClock>.hold >= .seconds(3600), "a held wait outlasts any UI test")
+  }
+
+  @Test
+  func `the held clock tells the time by the clock it wraps`() {
+    let held = HeldClock(base: RecordingClock())
+    #expect(held.now == TestInstant.zero)
+    #expect(HeldClock(base: ContinuousClock()).minimumResolution == ContinuousClock().minimumResolution)
   }
 }
 #endif
