@@ -29,9 +29,19 @@ struct TestSupportTests {
   }
 
   @Test
+  func `sequential ids count from one, in order, and never repeat`() {
+    let ids = SequentialIDs()
+    let issued = (0 ..< 3).map { _ in ids.next() }
+    #expect(issued == [SequentialIDs.id(1), SequentialIDs.id(2), SequentialIDs.id(3)])
+    #expect(Set(issued).count == 3)
+    #expect(SequentialIDs.id(258).uuidString == "00000000-0000-0000-0000-000000000102")
+  }
+
+  @Test
   func `the failing journal fails every write`() async {
     let store: any JournalStore = FailingJournalStore()
     let entry = JournalEntry(
+      id: SequentialIDs.id(1),
       position: CardPosition.allCases[0],
       orientation: .upright,
       cardTitle: "The Fool",
@@ -54,6 +64,7 @@ struct TestSupportTests {
   func `the recovering journal fails its first calls, then keeps what it is given`() async throws {
     let store: any JournalStore = RecoveringJournalStore(failures: 2)
     let entry = JournalEntry(
+      id: SequentialIDs.id(1),
       position: CardPosition.allCases[0],
       orientation: .upright,
       cardTitle: "The Fool",

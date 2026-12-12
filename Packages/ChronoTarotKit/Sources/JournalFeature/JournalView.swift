@@ -5,7 +5,8 @@ public import SwiftUI
 ///
 /// A placeholder layout for the tracer. Day groups, thumbnails and entry
 /// detail arrive in Epic 5. The view does not load by itself: AppShell asks
-/// the model to load whenever the wearer navigates.
+/// the model to load whenever the wearer navigates and whenever a draw is
+/// saved.
 public struct JournalView: View {
   // MARK: Lifecycle
 
@@ -27,7 +28,7 @@ public struct JournalView: View {
           .font(Typography.body)
           .foregroundStyle(Palette.secondaryText)
       }
-      ForEach(model.entries.indices, id: \.self) { JournalRow(entry: model.entries[$0]) }
+      ForEach(model.entries) { JournalRow(entry: $0) }
     }
   }
 

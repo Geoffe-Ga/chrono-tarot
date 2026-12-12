@@ -59,6 +59,44 @@ struct JournalModelTests {
   }
 
   @Test
+  func `a load that a newer load overtook does not overwrite the newer list`() async {
+    let store = GatedReadJournalStore()
+    let model = JournalModel(store: store)
+    await store.holdNextRead(answering: [])
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await model.load() }
+      while await !store.isHeld {
+        await Task.yield()
+      }
+      await store.append(Self.fool)
+      await model.load()
+      #expect(model.entries == [Self.fool])
+      await store.release()
+    }
+    #expect(model.entries == [Self.fool], "an older load that answers late must not overwrite a newer one")
+    #expect(!model.loadFailed)
+  }
+
+  @Test
+  func `a load whose task was cancelled changes nothing`() async {
+    let store = GatedReadJournalStore()
+    await store.append(Self.fool)
+    let model = JournalModel(store: store)
+    await model.load()
+    await store.holdNextRead(answering: [])
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await model.load() }
+      while await !store.isHeld {
+        await Task.yield()
+      }
+      // As SwiftUI cancels the Journal's load task when its key changes.
+      group.cancelAll()
+      await store.release()
+    }
+    #expect(model.entries == [Self.fool], "a cancelled load must not replace the list")
+  }
+
+  @Test
   func `the journal view lays out every state of its model`() async throws {
     let empty = JournalModel(store: InMemoryJournalStore())
     _ = JournalView(model: empty).body
@@ -77,12 +115,14 @@ struct JournalModelTests {
   // MARK: Private
 
   private static let fool = JournalEntry(
+    id: SequentialIDs.id(1),
     position: CardPosition.allCases[0],
     orientation: .upright,
     cardTitle: "The Fool",
     drawnAt: Date(timeIntervalSince1970: 1_800_000_000),
   )
   private static let magician = JournalEntry(
+    id: SequentialIDs.id(2),
     position: CardPosition.allCases[1],
     orientation: .upright,
     cardTitle: "The Magician",

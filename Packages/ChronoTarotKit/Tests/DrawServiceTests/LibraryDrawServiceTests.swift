@@ -25,8 +25,14 @@ struct LibraryDrawServiceTests {
     #expect(draws.allSatisfy { $0.saved && $0.saveError == nil })
     #expect(draws.allSatisfy { $0.deckName == "Fixture Deck" && $0.drawnAt == Self.now })
     let entries = await journal.entries()
-    let expected = draws.map { draw in
-      JournalEntry(position: draw.card.position, orientation: .upright, cardTitle: draw.card.name, drawnAt: Self.now)
+    let expected = draws.enumerated().map { index, draw in
+      JournalEntry(
+        id: SequentialIDs.id(UInt64(index + 1)),
+        position: draw.card.position,
+        orientation: .upright,
+        cardTitle: draw.card.name,
+        drawnAt: Self.now,
+      )
     }
     #expect(entries == expected)
     #expect(draws.allSatisfy { $0.orientation == .upright }, "reversals are off by default (FR-SET-1)")
@@ -47,6 +53,7 @@ struct LibraryDrawServiceTests {
       journal: InMemoryJournalStore(),
       generator: SeededGenerator(seed: 7),
       settings: InMemorySettingsStore(),
+      makeID: SequentialIDs().next,
     ) { Self.now }
     let draw = try await service.draw()
     let deck = try await library.defaultDeck()
@@ -72,6 +79,7 @@ struct LibraryDrawServiceTests {
       journal: journal,
       generator: SeededGenerator(seed: 7),
       settings: InMemorySettingsStore(),
+      makeID: SequentialIDs().next,
     ) { Self.now }
     await #expect(throws: DrawServiceError.deckUnavailable(.noFreeDeck)) {
       try await service.draw()
@@ -91,6 +99,7 @@ struct LibraryDrawServiceTests {
       journal: InMemoryJournalStore(),
       generator: SeededGenerator(seed: 7),
       settings: InMemorySettingsStore(),
+      makeID: SequentialIDs().next,
     ) { Self.now }
     #expect(try await service.activeDeck().manifest.name == "Fixture Deck")
     _ = try await service.activeDeck()
@@ -130,6 +139,24 @@ struct LibraryDrawServiceTests {
     }
   }
 
+  @Test
+  func `two draws of the same card at the same instant are two journal entries`() async throws {
+    let journal = InMemoryJournalStore()
+    let service = try LibraryDrawService(
+      library: DeckLibrary(source: FixtureDeckSource.fixtures("fixture-deck")),
+      journal: journal,
+      generator: SameCardGenerator(),
+      settings: InMemorySettingsStore(),
+      makeID: SequentialIDs().next,
+    ) { Self.now }
+    let first = try await service.draw()
+    let second = try await service.draw()
+    #expect(first.card.position == second.card.position, "the generator turns up one card every time")
+    let entries = await journal.entries()
+    #expect(entries.count == 2)
+    #expect(entries[0] != entries[1], "two draws are two entries, even of the same card at the same instant")
+  }
+
   // MARK: Private
 
   /// What seed 7 draws with reversals on. Each orientation takes the one
@@ -159,6 +186,7 @@ struct LibraryDrawServiceTests {
       journal: journal,
       generator: SeededGenerator(seed: 7),
       settings: settings,
+      makeID: SequentialIDs().next,
     ) { now }
   }
 }

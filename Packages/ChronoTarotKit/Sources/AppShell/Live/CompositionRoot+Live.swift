@@ -12,7 +12,8 @@ public extension CompositionRoot {
 
   /// The composition root the app runs on: the operating system's secure
   /// generator (RNG-1), the deck packs in the app bundle, the settings in
-  /// the standard defaults, and the real clocks.
+  /// the standard defaults, a new random id for each journal entry
+  /// (docs/SPEC.md 8.6), and the real clocks.
   ///
   /// The defaults are chosen here and nowhere else (#126): the settings
   /// store is handed the standard defaults, and the `no_standard_defaults`
@@ -27,9 +28,9 @@ public extension CompositionRoot {
       deckSource: liveDeckSource(),
       settings: DefaultsSettingsStore(defaults: .standard),
       clock: revealClock(),
-    ) {
-      Date.now
-    }
+      makeID: { UUID() },
+      now: { Date.now },
+    )
   }
 
   /// The deck packs in the app bundle. A Debug build launched by a UI test

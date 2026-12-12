@@ -10,7 +10,7 @@ public import Settings
 /// Builds every long-lived object once and hands each to what needs it (ARCH-5).
 ///
 /// The app makes one with `live()`; tests pass a seeded generator, fixture
-/// decks and a fixed `now`. The draw service saves to the same journal store
+/// decks, sequential entry ids and a fixed `now`. The draw service saves to the same journal store
 /// the Journal area lists, which is how a draw reaches the Journal area
 /// without either feature knowing the other (ARCH-1). The one deck library is
 /// built here, so every pack is read once per launch (docs/SPEC.md 2.3). So
@@ -21,12 +21,14 @@ public final class CompositionRoot {
   // MARK: Lifecycle
 
   /// Builds the app's objects around `generator`, the decks in `deckSource`,
-  /// `settings`, `clock`, which the reveal is waited out on, and `now`.
+  /// `settings`, `clock`, which the reveal is waited out on, `makeID`, which
+  /// names each journal entry, and `now`.
   public init(
     generator: any RandomNumberGenerator & Sendable,
     deckSource: any DeckSource,
     settings: any SettingsStore,
     clock: any Clock<Duration>,
+    makeID: @escaping @Sendable () -> UUID,
     now: @escaping @Sendable () -> Date,
   ) {
     let store = InMemoryJournalStore()
@@ -35,6 +37,7 @@ public final class CompositionRoot {
       journal: store,
       generator: generator,
       settings: settings,
+      makeID: makeID,
       now: now,
     )
     self.navigation = RootModel()
@@ -56,4 +59,10 @@ public final class CompositionRoot {
 
   /// The Settings screen's model, which Draw presents from its gear.
   public let settings: SettingsModel
+
+  /// What the Journal reloads on: the page on screen and the draws saved.
+  /// The root view keys the Journal's load task on it (ARCH-8).
+  public var journalReloadKey: JournalReload {
+    JournalReload(area: navigation.selectedArea, saves: draw.savedDraws)
+  }
 }

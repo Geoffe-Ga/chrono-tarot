@@ -59,6 +59,7 @@ enum DrawModels {
       journal: journal,
       generator: SeededGenerator(seed: 7),
       settings: settings,
+      makeID: SequentialIDs().next,
     ) { now }
   }
 
