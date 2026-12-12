@@ -35,6 +35,18 @@ struct ReferenceRecentsTests {
   }
 
   @Test
+  func `a tap refused because its card is already on top records nothing`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let position = try Self.position("cups.02")
+    // The stack's binding can leave the card on top without the model
+    // having opened it; the refused push must not record it either.
+    model.path = [.card(position)]
+    model.open(position)
+    #expect(model.recents.positions.isEmpty)
+    #expect(model.path == [.card(position)])
+  }
+
+  @Test
   func `a search result and a recent row record the card they open, as a group's row does`() async throws {
     let model = try await ReferenceModels.loaded()
     model.query = "XVI"

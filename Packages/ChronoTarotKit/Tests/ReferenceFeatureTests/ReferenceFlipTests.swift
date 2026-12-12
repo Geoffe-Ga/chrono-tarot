@@ -118,6 +118,7 @@ struct ReferenceFlipTests {
     #expect(model.path == [.group(.cups), .card(beneath), .card(top)])
     model.flip(top)
     #expect(model.orientation(of: top) == .reversed)
+    #expect(model.orientation(of: beneath) == .upright, "only the card flipped turns")
     model.path.removeLast()
     #expect(model.orientation(of: beneath) == .upright)
     #expect(try #require(model.detail(for: beneath)).orientation == .upright)
