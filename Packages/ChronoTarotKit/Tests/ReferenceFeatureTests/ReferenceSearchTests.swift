@@ -1,8 +1,6 @@
-import DeckLibrary
 import Foundation
 import TarotCore
 import Testing
-import TestSupport
 @testable import ReferenceFeature
 
 /// Reference's search over the fixture deck (FR-REF-5): the results follow
