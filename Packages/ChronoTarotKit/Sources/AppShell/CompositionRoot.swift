@@ -5,6 +5,7 @@ import DrawService
 public import Foundation
 import Journal
 public import JournalFeature
+public import ReferenceFeature
 public import Settings
 
 /// Builds every long-lived object once and hands each to what needs it (ARCH-5).
@@ -14,7 +15,10 @@ public import Settings
 /// `now`. The draw service saves to the same journal store the Journal area
 /// lists, which is how a draw reaches the Journal area without either
 /// feature knowing the other (ARCH-1). The one deck library is
-/// built here, so every pack is read once per launch (docs/SPEC.md 2.3). So
+/// built here and shared by the draw service and Reference, so every pack is
+/// read once per launch (docs/SPEC.md 2.3), and both show the same active
+/// deck. Reference gets it only as read-only browsing, so it can never write
+/// the journal (FR-REF-7, docs/adr/0021). So
 /// is the one settings store: the Settings screen writes it, and the draw
 /// service and Draw read it on every draw.
 @MainActor
@@ -35,8 +39,9 @@ public final class CompositionRoot {
     now: @escaping @Sendable () -> Date,
   ) {
     let store = InMemoryJournalStore()
+    let library = DeckLibrary(source: deckSource)
     let service = LibraryDrawService(
-      library: DeckLibrary(source: deckSource),
+      library: library,
       journal: store,
       generator: generator,
       settings: settings,
@@ -45,6 +50,7 @@ public final class CompositionRoot {
     )
     self.navigation = RootModel()
     self.draw = DrawModel(service: service, settings: settings, clock: clock, turnClock: turnClock)
+    self.reference = ReferenceModel(library: library)
     self.journal = JournalModel(store: store)
     self.settings = SettingsModel(store: settings)
   }
@@ -56,6 +62,9 @@ public final class CompositionRoot {
 
   /// The Draw area's model.
   public let draw: DrawModel
+
+  /// The Reference area's model.
+  public let reference: ReferenceModel
 
   /// The Journal area's model.
   public let journal: JournalModel
@@ -69,10 +78,28 @@ public final class CompositionRoot {
     JournalReload(area: navigation.selectedArea, saves: draw.savedDraws)
   }
 
-  /// Tells Draw whether its page is the one on screen, so its gradient
-  /// rests while another page shows (re: #134). The root view calls it at
-  /// launch and on every change of page.
-  public func notePage() {
+  /// What the page reactions run on: the page on screen and Reference's
+  /// Retries. The root view keys one task on it, which calls
+  /// ``pageChanged()`` (ARCH-8).
+  public var pageKey: PageChange {
+    PageChange(area: navigation.selectedArea, referenceAttempt: reference.loadAttempt)
+  }
+
+  /// Everything a change of page does, in one place the root view calls at
+  /// launch, on every change of page, and on each Retry of Reference:
+  ///
+  /// - Draw is told whether its page is on screen, so its gradient rests
+  ///   while another page shows (re: #134).
+  /// - Reference loads its deck if, and only if, its page is on screen. A
+  ///   page the wearer has not opened never reads the deck, so a failure
+  ///   meant for Draw's first read, such as the UI tests' failing deck
+  ///   source (QE-8), is never used up by Reference.
+  public func pageChanged() async {
     draw.noteOnScreen(navigation.selectedArea == .draw)
+    guard navigation.selectedArea == .reference else {
+      return
+    }
+
+    await reference.load()
   }
 }

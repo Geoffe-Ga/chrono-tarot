@@ -31,6 +31,10 @@ public struct JournalView: View {
       }
       ForEach(model.entries) { JournalRow(entry: $0) }
     }
+    // One identifier for the page in every state, so a UI test can tell it
+    // has reached the Journal whatever the journal holds.
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("journal.page")
   }
 
   // MARK: Private

@@ -1,0 +1,105 @@
+import DeckLibrary
+import DrawFeature
+import Foundation
+import JournalFeature
+import ReferenceFeature
+import Settings
+import TarotCore
+import Testing
+import TestSupport
+@testable import AppShell
+
+/// What a change of page does, decided in one tested place: Draw knows
+/// whether it is on screen (re: #134), and Reference reads the shared deck
+/// only while its page is shown, and never writes the journal (FR-REF-7).
+@MainActor
+struct RootPageTests {
+  // MARK: Internal
+
+  @Test
+  func `the Reference and Draw areas share one deck library, so the packs are read once`() async throws {
+    let source = try CountingDeckSource(wrapping: FixtureDeckSource.fixtures("fixture-deck"))
+    let root = Self.root(deckSource: source)
+    await root.draw.loadDeck()
+    root.navigation.selectedArea = .reference
+    await root.pageChanged()
+    #expect(root.reference.status == .ready)
+    #expect(root.draw.deckStatus == .ready(name: "Fixture Deck"))
+    #expect(await source.loads == 1)
+  }
+
+  @Test
+  func `browsing Reference never writes the journal`() async throws {
+    let root = try Self.root(deckSource: FixtureDeckSource.fixtures("fixture-deck"))
+    root.navigation.selectedArea = .reference
+    await root.pageChanged()
+    let fool = try #require(CardPosition(rawValue: "major.00"))
+    root.reference.open(.major)
+    root.reference.open(fool)
+    #expect(root.reference.detail(for: fool) != nil)
+    await root.journal.load()
+    #expect(root.journal.entries.isEmpty, "Reference must never record a reading (FR-REF-7)")
+  }
+
+  @Test
+  func `the Reference page reads the deck only while it is shown`() async throws {
+    let source = try CountingDeckSource(wrapping: FixtureDeckSource.fixtures("fixture-deck"))
+    let root = Self.root(deckSource: source)
+    for area in [Area.draw, .journal] {
+      root.navigation.selectedArea = area
+      await root.pageChanged()
+    }
+    #expect(root.reference.status == .loading)
+    #expect(await source.loads == 0, "a page nobody opened must not read the deck")
+    root.navigation.selectedArea = .reference
+    await root.pageChanged()
+    #expect(root.reference.status == .ready)
+    #expect(!root.draw.isOnScreen, "one call both loads Reference and rests Draw")
+    #expect(await source.loads == 1)
+  }
+
+  @Test
+  func `every change of page and every Retry on Reference changes the page key`() async {
+    let root = Self.root(deckSource: FixtureDeckSource(packs: []))
+    var keys = [root.pageKey]
+    for area in [Area.journal, .reference] {
+      root.navigation.selectedArea = area
+      keys.append(root.pageKey)
+    }
+    await root.pageChanged()
+    #expect(root.reference.status == .failed)
+    root.reference.requestRetry()
+    keys.append(root.pageKey)
+    #expect(Set(keys).count == keys.count, "each change must run the page reactions again")
+    #expect(root.pageKey == PageChange(area: .reference, referenceAttempt: 1))
+  }
+
+  /// The page reactions are decided in `pageChanged()`, which the tests
+  /// above prove. The root view must call it, keyed on `pageKey`, and must
+  /// call nothing else on a change of page, or a reaction could be wired in
+  /// the view, untested, and lost in a merge (re: #134, #154).
+  @Test
+  func `the root view runs the page reactions through pageChanged alone`() throws {
+    let source = try String(contentsOf: Self.rootViewSource, encoding: .utf8)
+    #expect(source.contains(".task(id: root.pageKey) { await root.pageChanged() }"))
+    #expect(!source.contains(".onChange("), "page reactions go through pageChanged(), not onChange")
+  }
+
+  // MARK: Private
+
+  /// RootView's source, for the guard on its wiring.
+  private static let rootViewSource = Repository.root
+    .appending(path: "Packages/ChronoTarotKit/Sources/AppShell/RootView.swift")
+
+  /// A root over `deckSource`, with every other dependency fixed.
+  private static func root(deckSource: any DeckSource) -> CompositionRoot {
+    CompositionRoot(
+      generator: SeededGenerator(seed: 7),
+      deckSource: deckSource,
+      settings: InMemorySettingsStore(),
+      clock: ImmediateClock(),
+      turnClock: ImmediateClock(),
+      makeID: SequentialIDs().next,
+    ) { Date(timeIntervalSince1970: 0) }
+  }
+}

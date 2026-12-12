@@ -10,13 +10,18 @@ struct TokenTests {
   }
 
   @Test
+  func `a row's thumbnail is narrower than a tap target, so the row's name keeps the width`() {
+    #expect(Spacing.rowThumbnail > Spacing.large)
+    #expect(Spacing.rowThumbnail < Spacing.tapTarget)
+  }
+
+  @Test
   func `each type role has its own style`() {
     let styles = [
       Typography.cardTitle,
       Typography.heading,
       Typography.body,
       Typography.caption,
-      Typography.placeholder,
     ]
     #expect(Set(styles).count == styles.count)
   }

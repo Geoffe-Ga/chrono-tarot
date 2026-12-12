@@ -1,12 +1,10 @@
 import DecksFeature
-import DesignSystem
 import DrawFeature
 import JournalFeature
+import ReferenceFeature
 public import SwiftUI
 
 /// The app's root: the three areas as pages, side by side, opening on Draw.
-///
-/// Reference is a placeholder until its epic replaces it.
 public struct RootView: View {
   // MARK: Lifecycle
 
@@ -15,6 +13,7 @@ public struct RootView: View {
     self.root = root
     self.navigation = root.navigation
     self.draw = root.draw
+    self.reference = root.reference
     self.journal = root.journal
     self.settings = root.settings
   }
@@ -37,8 +36,13 @@ public struct RootView: View {
     // nothing depends on when the swipe is reported. A key change cancels the
     // last load, which then changes nothing (`JournalModel.load()`).
     .task(id: root.journalReloadKey) { await journal.load() }
-    // Draw's gradient rests while another page is on screen (re: #134).
-    .onChange(of: navigation.selectedArea, initial: true) { root.notePage() }
+    // At launch, on every change of page and on each Retry of Reference:
+    // Draw's gradient rests while another page is on screen (re: #134), and
+    // Reference loads its deck only while its page is on screen, never for a
+    // neighbouring page the paged view built early. Both are decided in
+    // `CompositionRoot.pageChanged()`, which is tested; this is its only
+    // caller.
+    .task(id: root.pageKey) { await root.pageChanged() }
   }
 
   // MARK: Private
@@ -47,6 +51,7 @@ public struct RootView: View {
 
   private let root: CompositionRoot
   private let draw: DrawModel
+  private let reference: ReferenceModel
   private let journal: JournalModel
   private let settings: SettingsModel
 
@@ -54,9 +59,7 @@ public struct RootView: View {
   private func page(for area: Area) -> some View {
     switch area {
     case .reference:
-      Text(area.title)
-        .font(Typography.placeholder)
-        .accessibilityIdentifier("reference.placeholder")
+      ReferenceView(model: reference)
 
     case .draw:
       // Draw presents Settings from its gear; the screen is DecksFeature's,

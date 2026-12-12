@@ -50,13 +50,13 @@ final class DoubleTapUITests: XCTestCase {
   /// nothing (UX-3).
   @MainActor
   func testDoubleTapOnTheJournalDrawsNothing() {
-    doubleTapDrawsNothing(on: "journal.empty", reachedBy: .left)
+    doubleTapDrawsNothing(on: "journal.page", reachedBy: .left)
   }
 
   /// Nor on the Reference page, on Draw's other side (UX-3, re: #137).
   @MainActor
   func testDoubleTapOnReferenceDrawsNothing() {
-    doubleTapDrawsNothing(on: "reference.placeholder", reachedBy: .right)
+    doubleTapDrawsNothing(on: "reference.page", reachedBy: .right)
   }
 
   /// On the deck-failure screen, Double Tap presses Retry, the screen's
@@ -105,7 +105,10 @@ final class DoubleTapUITests: XCTestCase {
     // `exists` stays true while a page is a neighbour of the one on screen,
     // so each change of page is checked with `isHittable` (#89).
     let offDraw = expectation(for: NSPredicate(format: "hittable == false"), evaluatedWith: drawButton)
-    let page = app.staticTexts[identifier]
+    // The page identifier sits on a container, so it is matched in any
+    // element type, and `firstMatch` keeps the query unambiguous should the
+    // platform also hand the identifier to a child.
+    let page = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     let onPage = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: page)
     wait(for: [offDraw, onPage], timeout: Self.timeout)
 

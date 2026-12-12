@@ -15,7 +15,4 @@ public enum Typography {
 
   /// Small supporting text, such as a status message.
   public static let caption = Font.caption
-
-  /// The name on a page that has no content yet.
-  public static let placeholder = Font.headline
 }

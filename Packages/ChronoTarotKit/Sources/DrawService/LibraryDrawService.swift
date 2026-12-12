@@ -14,7 +14,7 @@ public import TarotCore
 public actor LibraryDrawService: CardDrawing {
   // MARK: Lifecycle
 
-  /// A service that draws from `library`'s default deck with `generator`,
+  /// A service that draws from `library`'s active deck with `generator`,
   /// reversed only while `settings` has reversals on, saves to `journal`
   /// under an id from `makeID()`, and stamps each draw with `now()`.
   ///
@@ -41,7 +41,7 @@ public actor LibraryDrawService: CardDrawing {
   // MARK: Public
 
   public func activeDeck() async throws(DrawServiceError) -> ResolvedDeck {
-    try await fromLibrary { library throws(DeckLibraryError) in try await library.defaultDeck() }
+    try await fromLibrary { library throws(DeckLibraryError) in try await library.activeDeck() }
   }
 
   /// Reversals are read from the settings on every draw, here and not by

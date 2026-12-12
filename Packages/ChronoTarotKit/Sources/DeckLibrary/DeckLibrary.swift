@@ -22,7 +22,7 @@ public import TarotCore
 /// to the callers waiting: the first of them takes the load over in its own
 /// task, and the rest go on waiting for that. Only the cancelled caller gets
 /// the error. A load that succeeds is kept whoever was cancelled.
-public actor DeckLibrary {
+public actor DeckLibrary: DeckBrowsing {
   // MARK: Lifecycle
 
   /// A library over `source`. Nothing is read until a deck is asked for.
@@ -67,11 +67,25 @@ public actor DeckLibrary {
     at position: CardPosition,
     inDeck id: String,
   ) async throws(DeckLibraryError) -> URL {
-    try await catalog()
-      .entry(id: id)
-      .directory
-      .appending(path: image.directory)
-      .appending(path: "\(position.rawValue).heic")
+    try await images(inDeck: id).url(image, at: position)
+  }
+
+  /// The deck the app shows and draws from: the default deck until deck
+  /// selection arrives (#43). This is the one definition of "active", which
+  /// Draw and Reference both read (docs/adr/0021).
+  ///
+  /// - Throws: ``DeckLibraryError/noFreeDeck`` if no pack is free, or why the
+  ///   packs could not be loaded.
+  public func activeDeck() async throws(DeckLibraryError) -> ResolvedDeck {
+    try await defaultDeck()
+  }
+
+  /// Where the images of the deck with identifier `id` are.
+  ///
+  /// - Throws: ``DeckLibraryError/deckNotFound(_:)`` if no pack has the
+  ///   deck, or why the packs could not be loaded.
+  public func images(inDeck id: String) async throws(DeckLibraryError) -> DeckImages {
+    try await DeckImages(directory: catalog().entry(id: id).directory)
   }
 
   // MARK: Internal
