@@ -58,6 +58,9 @@ enum ReferenceCopy: String, CaseIterable {
   /// take the card's name, then its group's name.
   case searchResultLabel = "reference.search.result.label"
 
+  /// The heading over the cards last viewed, at the top of the first page.
+  case recentsHeader = "reference.recents.header"
+
   // MARK: Internal
 
   /// The bundle that holds ReferenceFeature's String Catalog.
