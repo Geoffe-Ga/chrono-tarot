@@ -1,10 +1,12 @@
 /// Settings held in memory, gone when the app quits. Tests use it (QE-7).
-public actor InMemorySettingsStore: SettingsStore {
+public actor InMemorySettingsStore: SettingsStore, ListSettingsStore {
   // MARK: Lifecycle
 
-  /// A store in which the settings in `on` are on and every other is off.
-  public init(on: Set<Setting> = []) {
+  /// A store in which the settings in `on` are on and every other is off,
+  /// and each list holds what `lists` gives it, or nothing.
+  public init(on: Set<Setting> = [], lists: [SettingList: [String]] = [:]) {
     self.on = on
+    self.lists = lists
   }
 
   // MARK: Public
@@ -21,7 +23,16 @@ public actor InMemorySettingsStore: SettingsStore {
     }
   }
 
+  public func list(_ list: SettingList) -> [String] {
+    lists[list, default: []]
+  }
+
+  public func set(_ list: SettingList, to values: [String]) {
+    lists[list] = values
+  }
+
   // MARK: Private
 
   private var on: Set<Setting>
+  private var lists: [SettingList: [String]]
 }

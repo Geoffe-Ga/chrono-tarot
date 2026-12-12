@@ -121,6 +121,18 @@
         }
       }
     },
+    "reference.recents.header" : {
+      "comment" : "The heading over the cards the wearer viewed last, at the top of the Reference area's list of the deck's groups. It is shown only when there is at least one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent"
+          }
+        }
+      }
+    },
     "reference.retry" : {
       "comment" : "The button that tries to read the deck again after it failed to open in the Reference area.",
       "extractionState" : "manual",

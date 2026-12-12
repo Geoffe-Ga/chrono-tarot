@@ -95,6 +95,7 @@ struct ReferenceCopyTests {
     .searchPrompt: "Search cards",
     .noResults: "No cards match",
     .searchResultLabel: "%1$@, %2$@",
+    .recentsHeader: "Recent",
   ]
 
   /// What ReferenceFeature's catalog holds.

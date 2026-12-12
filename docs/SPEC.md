@@ -387,7 +387,7 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `DeckLibrary` | Finding deck packs, the catalog, the active deck, image lookup | `TarotCore` |
 | `Journal` | The SwiftData schema, migrations, and the journal store | `TarotCore`, SwiftData |
 | `DeckStore` | Products and entitlements | `TarotCore`, StoreKit |
-| `Settings` | The settings store: the small values kept between launches (DATA-5), such as reversals and quick reveal ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)) | Foundation |
+| `Settings` | The settings store: the small values kept between launches (DATA-5), such as reversals and quick reveal ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), and the lists beside them, such as recently viewed cards ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)) | Foundation |
 | `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets. It reads reversals from `Settings` on every draw | `TarotCore`, `DeckLibrary`, `Journal`, `Settings` |
 | `DesignSystem` | Tokens, glass components, the card view and its image decoder (DATA-3), motion, haptics | SwiftUI, ImageIO |
 | `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols |
@@ -411,7 +411,7 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `now` and `Calendar` | the system's | fixed values |
 | `DeckLibrary` | deck packs in the bundle | fixture packs |
 | `JournalStore` | SwiftData on disk | SwiftData in memory |
-| `SettingsStore` | `UserDefaults` (ADR-0020) | `InMemorySettingsStore` |
+| `SettingsStore`, `ListSettingsStore` | `UserDefaults` (ADR-0020, ADR-0022) | `InMemorySettingsStore` |
 | `EntitlementProvider` | StoreKit | a fake |
 
 ### 9.4 Concurrency and errors
@@ -504,7 +504,7 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 
 - **QE-6.** Unit tests use Swift Testing. Suites are structs, names are sentences, and a missing value fails through `#require`, not a force unwrap.
 - **QE-7.** Tests are deterministic: seeded randomness, an instant clock, a fixed date and calendar, an in-memory store. No sleeps and no dependence on test order.
-- **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed: the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. Each UI test also pins every setting off with `-<key> NO`, which `UserDefaults` reads ahead of anything stored, so no setting left on the simulator leaks into a run (ADR-0020). Two more arguments exist in Debug builds only: `-ChronoTarotUITestFailFirstDeckLoad` makes the deck source fail its first read, so a UI test can drive the deck-failure screen and its Retry (FR-DRAW-8), and `-ChronoTarotUITestHoldReveal` lets the orb's morph run and holds the card's turn until it is skipped, so a UI test can tap the card while it is still turning over (UX-1). Both are compiled out of Release with `#if DEBUG`, and the archive guard fails a Release archive whose watch app contains either argument's text. A UI test that fails intermittently is fixed or deleted, never retried.
+- **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed: the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. Each UI test also pins every setting off with `-<key> NO`, and every list setting empty with `-<key> ()`, which `UserDefaults` reads ahead of anything stored, so no setting left on the simulator leaks into a run (ADR-0020, ADR-0022). Two more arguments exist in Debug builds only: `-ChronoTarotUITestFailFirstDeckLoad` makes the deck source fail its first read, so a UI test can drive the deck-failure screen and its Retry (FR-DRAW-8), and `-ChronoTarotUITestHoldReveal` lets the orb's morph run and holds the card's turn until it is skipped, so a UI test can tap the card while it is still turning over (UX-1). Both are compiled out of Release with `#if DEBUG`, and the archive guard fails a Release archive whose watch app contains either argument's text. A UI test that fails intermittently is fixed or deleted, never retried.
 - **QE-9.** Coverage thresholds are enforced per module in CI and are never lowered to merge. `scripts/test-package.sh` enforces them through `scripts/ci/coverage_gate.py`, which counts lines by source path (`Sources/<Module>/`). A module with a threshold that is missing from the report or has no executable lines fails, and so does a report with no file under `Sources`, which is what a path mismatch looks like. Every module `Package.swift` declares must have a threshold or be listed as unmeasured (`AppShell`, `DesignSystem`), and on macOS every thresholded module must be declared, so a new, renamed or removed module cannot go unmeasured. For now each feature module is measured as a whole, views included. How a feature module keeps its views out of the count is still open (#76).
 - **QE-10.** Mutation testing on `TarotCore` runs before each release, aiming for at least 80% of mutants killed. It is not a merge gate.
 
@@ -632,6 +632,15 @@ Also open, for the owner: how Reference search matches and ranks, and whether FR
 - **Group names.** Searching a group's name returns no group. A suit's name still finds that suit's cards, through the words of their titles.
 
 The platform limits the promise. On watchOS the system keyboard is full-screen and modal, so results appear when the text input commits, not on every keystroke. "As the wearer types" holds for the model, which follows the query with no submit step, but not for the watch keyboard. The owner decides whether to reword FR-REF-5.
+
+Also open, for the owner: how many cards Reference's recents keep, and which views count (7.2, #35). Recently viewed cards shipped on these defaults, which the owner may revise:
+
+- **How many.** The last 5 cards, most recent first, each once. Viewing a sixth drops the oldest.
+- **Which views count.** Only opening a card's detail in Reference, from a group, a search result or the recents themselves. Cards viewed in Draw do not count, and neither does a Crown step.
+- **No way to clear them.** Reference offers no control to clear the list.
+- **What is kept.** Position identifiers only, never a journal entry, an orientation or a deck, so each card shows in the active deck's names ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)).
+- **When empty.** With no card viewed there is no recents section, and no empty-state line.
+- **Orientation.** Each card opened from the recents, as from anywhere, starts upright.
 
 ## 16. Suggested epics
 

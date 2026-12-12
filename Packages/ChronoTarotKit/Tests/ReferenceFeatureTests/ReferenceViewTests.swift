@@ -1,4 +1,5 @@
 import DeckLibrary
+import Settings
 import TarotCore
 import Testing
 import TestSupport
@@ -14,6 +15,7 @@ struct ReferenceViewTests {
   func `the Reference page lays out loading, failed and ready`() async throws {
     let failing = try ReferenceModel(
       library: DeckLibrary(source: FixtureDeckSource.fixtures("invalid-blank-title")),
+      recents: InMemorySettingsStore(),
     )
     _ = ReferenceView(model: failing).body
     _ = ReferenceView(model: failing).groupsPage
@@ -40,7 +42,12 @@ struct ReferenceViewTests {
     let group = try #require(model.groups.first { $0.group == .wands })
     let groupRow = ReferenceGroupRow(group: group) { model.open($0) }
     _ = groupRow.body
-    _ = ReferenceGroupList(groups: model.groups) { model.open($0) }.body
+    _ = ReferenceGroupList(
+      recents: [],
+      groups: model.groups,
+      openCard: { model.open($0) },
+      openGroup: { model.open($0) },
+    ).body
     groupRow.activate()
     let row = try #require(model.rows(in: .wands).first)
     let cardRow = ReferenceCardRowView(row: row) { model.open($0) }
@@ -55,7 +62,7 @@ struct ReferenceViewTests {
     let model = try await ReferenceModels.loaded()
     for raw in ["major.08", "cups.02"] {
       let detail = try #require(try model.detail(for: Self.position(raw)))
-      _ = ReferenceCardDetailView(detail: detail, flip: model.flip).body
+      _ = ReferenceCardDetailView(detail: detail) { model.flip(detail.position) }.body
       for meaning in detail.meanings {
         _ = ReferenceMeaningSection(meaning: meaning).body
       }
@@ -64,7 +71,10 @@ struct ReferenceViewTests {
 
   @Test
   func `the loading and failure screens lay out, and Retry asks the model to load again`() async throws {
-    let model = try ReferenceModel(library: DeckLibrary(source: FailFirstDeckSource()))
+    let model = try ReferenceModel(
+      library: DeckLibrary(source: FailFirstDeckSource()),
+      recents: InMemorySettingsStore(),
+    )
     _ = ReferenceLoadingView().body
     await model.load()
     let failed = ReferenceFailedView(retry: model.requestRetry)
