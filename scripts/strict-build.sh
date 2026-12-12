@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build every Swift file once, from clean, and hold the build to the strict
 # rules of docs/SPEC.md 12.2. scripts/check-all.sh runs it on a Mac, and CI's
-# watchOS 27 "Build and test" leg runs it on Xcode 27.
+# "Strict build (watchOS 27)" job runs it on Xcode 27.
 #
 # Usage: scripts/strict-build.sh
 #
