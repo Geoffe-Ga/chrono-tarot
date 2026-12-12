@@ -3,10 +3,10 @@ import Testing
 @testable import Settings
 
 /// The live store, over `UserDefaults` (DATA-5). There is no in-memory
-/// `UserDefaults`, so each test uses its own uniquely named suite and removes
-/// it afterwards, and none touches the standard defaults, which belong to the
-/// host running the tests (#129). Every other test uses
-/// `InMemorySettingsStore`.
+/// `UserDefaults`, so each test uses a suite named for the test and for this
+/// run, and removes it afterwards, and none touches the standard defaults,
+/// which belong to the host running the tests (#129, #142). Every other test
+/// uses `InMemorySettingsStore`.
 struct DefaultsSettingsStoreTests {
   // MARK: Internal
 
@@ -72,9 +72,15 @@ struct DefaultsSettingsStoreTests {
 
   // MARK: Private
 
-  /// A suite name that no app and no other test uses.
+  /// This test run's own part of every suite name. Two `swift test`
+  /// processes on one Mac, such as parallel lanes, would otherwise share a
+  /// suite, and each would delete the other's with `removePersistentDomain`
+  /// (#142).
+  private static let run = UUID().uuidString
+
+  /// A suite name that no app, no other test and no other test run uses.
   private static func suiteName(_ test: String) -> String {
-    "ChronoTarotKit.SettingsTests.\(test)"
+    "ChronoTarotKit.SettingsTests.\(run).\(test)"
   }
 
   /// Runs `body` over a store and the defaults of a fresh suite named for
