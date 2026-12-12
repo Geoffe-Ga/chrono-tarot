@@ -90,6 +90,9 @@ public struct DrawView<SettingsContent: View>: View {
   /// Whether the screen is dimmed in Always On.
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
+  /// The wearer's text size, which decides how the card's foot lays out.
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
   /// The Settings screen, from DecksFeature through AppShell.
   private let settings: () -> SettingsContent
 
@@ -110,54 +113,14 @@ public struct DrawView<SettingsContent: View>: View {
     .accessibilityIdentifier("draw.settings")
   }
 
-  /// The line saying the card on show could not be saved (FR-DRAW-4).
-  private var notSavedLine: some View {
-    DrawCopy.notSaved
-      .text
-      .font(Typography.caption)
-      .foregroundStyle(Palette.warning)
-      .accessibilityIdentifier("draw.notSaved")
-  }
-
-  /// "Reversed", on the line where a card's name goes: under the name in
-  /// card detail, and at the foot of the card here, where the reveal shows
-  /// the art and no name (owner ruling on #29). Not colour alone (A11Y-4).
-  private var reversedLabel: some View {
-    DrawCopy.reversed
-      .text
-      .font(Typography.caption)
-      .foregroundStyle(Palette.primaryText)
-      .padding(Spacing.small)
-      .background(Palette.scrim, in: Capsule())
-      .padding(Spacing.small)
-      // Read as part of the card's label, which already says reversed.
-      .accessibilityHidden(true)
-      .accessibilityIdentifier("draw.reversed")
-  }
-
-  /// The info button, which opens card detail: a small icon with a hit
-  /// target of the full minimum size.
-  private var infoButton: some View {
-    Button(action: model.showInfo) {
-      Image(systemName: "info.circle.fill")
-        .font(Typography.cardTitle)
-        .foregroundStyle(Palette.primaryText, Palette.scrim)
-        .frame(minWidth: Spacing.tapTarget, minHeight: Spacing.tapTarget)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel(DrawCopy.infoButton.text)
-    .accessibilityIdentifier("draw.info")
-  }
-
   /// The draw control and the card share one branch, the stage, so the orb
   /// keeps its identity and can morph into the card's outline. The failure
   /// screen replaces the stage.
   @ViewBuilder
   private func content(_ screen: DrawScreen) -> some View {
     switch screen.content {
-    case let .deckFailed(isRetrying):
-      DeckFailedView(isRetrying: isRetrying, answersDoubleTap: screen.doubleTap == .retry, retry: model.requestRetry)
+    case let .deckFailed(failed):
+      DeckFailedView(screen: failed, answersDoubleTap: screen.doubleTap == .retry, retry: model.requestRetry)
     case .draw,
          .reveal:
       if let phase = screen.stage {
@@ -220,7 +183,7 @@ public struct DrawView<SettingsContent: View>: View {
         .font(Typography.body)
         .foregroundStyle(Palette.secondaryText)
       if showsNotSaved {
-        notSavedLine
+        NotSavedLine()
       }
     }
     .multilineTextAlignment(.center)
@@ -252,39 +215,15 @@ public struct DrawView<SettingsContent: View>: View {
     .accessibilityIdentifier(reveal.cardIdentifier)
     .accessibilityAction(named: DrawCopy.backToDraw.text, model.returnToDrawControl)
     .simultaneousGesture(DragGesture(minimumDistance: Spacing.large).onEnded(swiped))
-    .overlay(alignment: .top) { cardNotices(reveal, showsNotSaved: showsNotSaved) }
-    .overlay(alignment: .bottomLeading) {
-      if reveal.showsReversedLabel {
-        reversedLabel
-      }
-    }
-    .overlay(alignment: .bottomTrailing) {
-      if reveal.showsInfoButton {
-        infoButton
-      }
+    .overlay {
+      CardOverlay(
+        reveal: reveal,
+        showsNotSaved: showsNotSaved,
+        foot: CardFoot.arrangement(for: dynamicTypeSize),
+        showInfo: model.showInfo,
+      )
     }
     .id(reveal.card)
-  }
-
-  /// What is said over the top of the card: that it was not saved, and how
-  /// to draw again.
-  private func cardNotices(_ reveal: RevealScreen, showsNotSaved: Bool) -> some View {
-    VStack(spacing: Spacing.small) {
-      if showsNotSaved {
-        notSavedLine
-          .padding(Spacing.small)
-          .background(Palette.scrim, in: Capsule())
-      }
-      if reveal.showsSwipeHint {
-        DrawCopy.swipeHint
-          .text
-          .font(Typography.caption)
-          .foregroundStyle(Palette.primaryText)
-          .padding(Spacing.small)
-          .background(Palette.scrim, in: Capsule())
-          .accessibilityIdentifier("draw.swipeHint")
-      }
-    }
   }
 
   /// Hands a finished swipe on the card to the model.

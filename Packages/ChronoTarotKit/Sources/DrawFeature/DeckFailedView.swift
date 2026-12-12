@@ -7,8 +7,9 @@ import SwiftUI
 /// is always beside words (A11Y-4). Retry is the screen's primary action, so
 /// Double Tap presses it while `answersDoubleTap` (assumed default on #30).
 struct DeckFailedView: View {
-  /// Whether a Retry is loading the deck now, which disables Retry.
-  let isRetrying: Bool
+  /// The screen as `DrawScreen` decided it: whether a Retry is loading the
+  /// deck now, which disables Retry, and Retry's title.
+  let screen: DeckFailedScreen
 
   /// Whether Double Tap presses Retry.
   let answersDoubleTap: Bool
@@ -30,8 +31,8 @@ struct DeckFailedView: View {
           .font(Typography.body)
           .foregroundStyle(Palette.secondaryText)
           .accessibilityIdentifier("draw.deckFailedMessage")
-        Button(action: retry) { (isRetrying ? DrawCopy.retryingButton : DrawCopy.retryButton).text }
-          .disabled(isRetrying)
+        Button(action: retry) { screen.retryTitle.text }
+          .disabled(screen.isRetrying)
           .handGestureShortcut(.primaryAction, isEnabled: answersDoubleTap)
           .accessibilityHint(DrawCopy.retryHint.text)
           .accessibilityIdentifier("draw.retry")

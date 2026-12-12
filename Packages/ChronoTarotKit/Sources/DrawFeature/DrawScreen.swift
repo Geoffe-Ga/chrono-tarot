@@ -18,7 +18,7 @@ struct DrawScreen: Equatable {
     let screen: Content =
       switch model.deckStatus {
       case .failed:
-        .deckFailed(isRetrying: model.isRetrying)
+        .deckFailed(DeckFailedScreen(isRetrying: model.isRetrying))
       case .loading:
         Self.drawOrReveal(model, deckName: nil, showsNotSaved: showsNotSaved)
       case let .ready(name):
@@ -55,7 +55,7 @@ struct DrawScreen: Equatable {
 
     /// The deck could not be loaded: a heading, an explanation and Retry, in
     /// place of the draw control. Retry is disabled while one is running.
-    case deckFailed(isRetrying: Bool)
+    case deckFailed(DeckFailedScreen)
   }
 
   /// What Double Tap, the watch's primary-action gesture, does (UX-3).
@@ -122,8 +122,8 @@ struct DrawScreen: Equatable {
     }
 
     switch content {
-    case let .deckFailed(isRetrying):
-      return isRetrying ? nil : .retry
+    case let .deckFailed(failed):
+      return failed.isRetrying ? nil : .retry
     case .draw:
       return model.isDrawing ? nil : .draw
     case let .reveal(reveal, _):
