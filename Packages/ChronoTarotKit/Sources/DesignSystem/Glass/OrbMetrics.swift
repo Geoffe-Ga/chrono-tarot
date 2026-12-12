@@ -13,9 +13,20 @@ enum OrbMetrics {
   /// against the screen (WCAG 1.4.11).
   static let edgeWidth = Spacing.small / 2
 
+  /// The sparkle's share of the orb's diameter (assumed default on #133).
+  static let glyphShare = 0.4
+
   /// The orb's diameter in an area `width` by `height`: its share of the
   /// width, no taller than the area, and never below ``minimumDiameter``.
   static func diameter(width: Double, height: Double) -> Double {
     max(minimumDiameter, min(width * widthShare, height))
+  }
+
+  /// The point size of the sparkle on an orb `diameter` across. It follows
+  /// the orb rather than Dynamic Type, so at the largest text sizes it never
+  /// outgrows the circle it sits on; the orb's words are its label, which
+  /// VoiceOver reads and the prompt above it shows (re: #133).
+  static func glyphSize(diameter: Double) -> Double {
+    diameter * glyphShare
   }
 }
