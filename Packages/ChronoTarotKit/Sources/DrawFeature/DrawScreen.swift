@@ -35,8 +35,10 @@ struct DrawScreen: Equatable {
     self.orbForeground = accent.map { OrbForeground(Contrast.readableShade(on: $0)) } ?? .light
     self.gradient = model.theme?.gradient.map(DeckTint.init) ?? []
     // The card covers the stage once it shows, so the gradient rests
-    // behind it rather than redraw where no one sees it move.
-    self.isGradientDrifting = stagePhase != .card
+    // behind it rather than redraw where no one sees it move, and it rests
+    // in Always On, where nothing moves (UX-6).
+    self.isGradientDrifting = stagePhase != .card && !model.isAlwaysOn
+    self.doubleTap = Self.doubleTap(on: screen, model: model)
   }
 
   // MARK: Internal
@@ -54,6 +56,15 @@ struct DrawScreen: Equatable {
     /// The deck could not be loaded: a heading, an explanation and Retry, in
     /// place of the draw control. Retry is disabled while one is running.
     case deckFailed(isRetrying: Bool)
+  }
+
+  /// What Double Tap, the watch's primary-action gesture, does (UX-3).
+  enum DoubleTap: Equatable {
+    /// Draws a card: at the draw control, or again on a revealed card.
+    case draw
+
+    /// Retries the deck that failed to load.
+    case retry
   }
 
   /// Which screen to show, and its details.
@@ -82,8 +93,13 @@ struct DrawScreen: Equatable {
   let gradient: [DeckTint]
 
   /// Whether the gradient drifts: behind the orb and the outline, not behind
-  /// the card.
+  /// the card, and not in Always On.
   let isGradientDrifting: Bool
+
+  /// What Double Tap does on this screen, or `nil` for nothing: while a draw
+  /// runs, while the card is on its way, while a Retry runs, and while a
+  /// sheet is up, which has controls of its own.
+  let doubleTap: DoubleTap?
 
   // MARK: Private
 
@@ -93,6 +109,25 @@ struct DrawScreen: Equatable {
     case .draw: .orb
     case let .reveal(reveal, _): reveal.showsOutline ? .outline : .card
     case .deckFailed: nil
+    }
+  }
+
+  /// What Double Tap does on `content` (assumed defaults on #30): Draw's
+  /// primary action at the draw control and on a revealed card, which
+  /// draws again, and Retry on the deck-failure screen.
+  @MainActor
+  private static func doubleTap(on content: Content, model: DrawModel) -> DoubleTap? {
+    guard model.destination == nil else {
+      return nil
+    }
+
+    switch content {
+    case let .deckFailed(isRetrying):
+      return isRetrying ? nil : .retry
+    case .draw:
+      return model.isDrawing ? nil : .draw
+    case let .reveal(reveal, _):
+      return reveal.isSettled && !model.isDrawing ? .draw : nil
     }
   }
 

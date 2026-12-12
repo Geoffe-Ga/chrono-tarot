@@ -69,6 +69,24 @@ public final class DrawModel {
   /// how. It is remembered across launches (owner ruling on #29).
   public internal(set) var isSwipeHintRetired = false
 
+  /// How many draws have begun to show: raised once as the orb starts to
+  /// become the drawn card, or the new card starts to turn over in the last
+  /// one's place. The view plays `Haptics.draw` each time it rises (UX-5).
+  /// It counts rather than holding the card, so a card drawn twice running
+  /// still plays it twice (RNG-4). Quick reveal, and a draw that comes back
+  /// in Always On, skip the ceremony and play only the reveal's haptic.
+  public internal(set) var drawFeedback = 0
+
+  /// How many cards have landed face up: raised once per draw as the reveal
+  /// reaches `.revealed`, however it got there. The view plays
+  /// `Haptics.reveal` each time it rises (UX-5).
+  public internal(set) var revealFeedback = 0
+
+  /// Whether the screen is dimmed in Always On, as the view last reported
+  /// through `noteAlwaysOn(_:)`. A reveal then completes at once and the
+  /// gradient rests (UX-6).
+  public internal(set) var isAlwaysOn = false
+
   /// The sheet presented over Draw, or `nil` for none. The view's sheet
   /// writes `nil` here when the system dismisses it (ARCH-11).
   public var destination: DrawDestination?

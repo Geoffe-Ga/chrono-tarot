@@ -220,6 +220,8 @@ struct DrawModelTests {
     await retrying.loadDeck()
     retrying.requestRetry()
     _ = DrawView(model: retrying) { EmptyView() }.body
+    _ = DeckFailedView(isRetrying: false, answersDoubleTap: true, retry: failed.requestRetry).body
+    _ = DeckFailedView(isRetrying: true, answersDoubleTap: false, retry: retrying.requestRetry).body
     #expect(unsaved.saveStatus == .notSaved)
     #expect(saved.saveStatus == .saved)
     #expect(failed.deckStatus == .failed)

@@ -61,6 +61,13 @@ public struct DrawView<SettingsContent: View>: View {
     // swipe hint stays retired at the next launch.
     .task(id: model.isSwipeHintRetired) { await model.rememberSwipeHint() }
     .sheet(item: $model.destination, content: detailSheet)
+    // The haptics are DesignSystem tokens, played as the model's counters
+    // rise: once as a draw begins, once as its card lands face up (UX-5).
+    .sensoryFeedback(Haptics.draw, trigger: model.drawFeedback)
+    .sensoryFeedback(Haptics.reveal, trigger: model.revealFeedback)
+    // Always On is read here and decided in the model, which completes a
+    // reveal under way and rests the gradient (UX-6, ARCH-12).
+    .onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }
   }
 
   // MARK: Internal
@@ -79,6 +86,9 @@ public struct DrawView<SettingsContent: View>: View {
   // MARK: Private
 
   @Bindable private var model: DrawModel
+
+  /// Whether the screen is dimmed in Always On.
+  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
   /// The Settings screen, from DecksFeature through AppShell.
   private let settings: () -> SettingsContent
@@ -147,7 +157,7 @@ public struct DrawView<SettingsContent: View>: View {
   private func content(_ screen: DrawScreen) -> some View {
     switch screen.content {
     case let .deckFailed(isRetrying):
-      deckFailed(isRetrying: isRetrying)
+      DeckFailedView(isRetrying: isRetrying, answersDoubleTap: screen.doubleTap == .retry, retry: model.requestRetry)
     case .draw,
          .reveal:
       if let phase = screen.stage {
@@ -155,9 +165,14 @@ public struct DrawView<SettingsContent: View>: View {
           phase: phase,
           tint: screen.orbTint,
           foreground: screen.orbForeground,
-          orb: OrbAction(label: DrawCopy.drawButton.text, identifier: "draw.button", action: model.requestDraw),
+          orb: OrbAction(
+            label: DrawCopy.drawButton.text,
+            identifier: "draw.button",
+            answersDoubleTap: screen.doubleTap == .draw,
+            action: model.requestDraw,
+          ),
           prompt: prompt(screen.content),
-          card: card(screen.content),
+          card: card(screen.content, answersDoubleTap: screen.doubleTap == .draw),
         )
       }
     }
@@ -173,10 +188,22 @@ public struct DrawView<SettingsContent: View>: View {
 
   /// The drawn card, or the space it will fill while the orb morphs.
   @ViewBuilder
-  private func card(_ content: DrawScreen.Content) -> some View {
+  private func card(_ content: DrawScreen.Content, answersDoubleTap: Bool) -> some View {
     if case let .reveal(reveal, showsNotSaved) = content {
       revealedCard(reveal, showsNotSaved: showsNotSaved)
+        .background { drawAgain(answersDoubleTap: answersDoubleTap) }
     }
+  }
+
+  /// Double Tap's draw-again on a revealed card, which has no draw control
+  /// on screen: a control under the card that no touch reaches and VoiceOver
+  /// skips, which offers Back to Draw instead, so it answers Double Tap alone
+  /// (assumed default on #30).
+  private func drawAgain(answersDoubleTap: Bool) -> some View {
+    Button(action: model.requestDraw) { Color.clear }
+      .buttonStyle(.plain)
+      .handGestureShortcut(.primaryAction, isEnabled: answersDoubleTap)
+      .accessibilityHidden(true)
   }
 
   /// The deck's name, the prompt and the not-saved line, above the orb.
@@ -256,31 +283,6 @@ public struct DrawView<SettingsContent: View>: View {
           .padding(Spacing.small)
           .background(Palette.scrim, in: Capsule())
           .accessibilityIdentifier("draw.swipeHint")
-      }
-    }
-  }
-
-  /// The deck could not be loaded. It scrolls, so the explanation never
-  /// truncates at the largest text size (A11Y-2), and the warning colour is
-  /// always beside words (A11Y-4).
-  private func deckFailed(isRetrying: Bool) -> some View {
-    ScrollView {
-      VStack(spacing: Spacing.medium) {
-        DrawCopy.deckFailedTitle
-          .text
-          .font(Typography.heading)
-          .foregroundStyle(Palette.warning)
-          .accessibilityAddTraits(.isHeader)
-          .accessibilityIdentifier("draw.deckFailed")
-        DrawCopy.deckFailedMessage
-          .text
-          .font(Typography.body)
-          .foregroundStyle(Palette.secondaryText)
-          .accessibilityIdentifier("draw.deckFailedMessage")
-        Button(action: model.requestRetry) { (isRetrying ? DrawCopy.retryingButton : DrawCopy.retryButton).text }
-          .disabled(isRetrying)
-          .accessibilityHint(DrawCopy.retryHint.text)
-          .accessibilityIdentifier("draw.retry")
       }
     }
   }
