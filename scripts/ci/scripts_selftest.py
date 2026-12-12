@@ -144,10 +144,11 @@ def sim(checkout: str, os_version: int) -> str:
 
 
 def simulator_name(top: Path, os_version: int) -> str:
-    """The name of a checkout's simulator, from its physical path, worked out apart from watch-sim.sh (#114).
+    """The name of a checkout's simulator, from its canonical path, worked out apart from watch-sim.sh (#114).
 
     The directory's name and the first 8 hex digits of the SHA-256 of the
-    path's bytes, so two checkouts in directories of one name still differ.
+    canonical path's bytes, the one the filesystem stores, so two checkouts in
+    directories of one name still differ (#140).
     """
     path = top.resolve()
     digest = hashlib.sha256(os.fsencode(path)).hexdigest()[:8]
@@ -191,7 +192,8 @@ def xctestrun(targets: list[str], *, configurations: bool = False) -> bytes:
 # name, whatever its runtime); it fails with the case's "bootstatus_status", or
 # never returns when the case sets "bootstatus_hangs". `xcresulttool get
 # test-results tests --path <bundle>` prints the test tree the fake xcodebuild
-# wrote into that result bundle. `list -j devices` lists every device, as
+# wrote into that result bundle, or, from its second call on, the case's
+# "result_tree_later_raw" when the case gives one. `list -j devices` lists every device, as
 # `list -j devices available` does here. `shutdown <id>` shuts a booted device
 # down and, as simctl does, fails on one already shut down; `delete <id>`
 # removes a shut-down device and, as simctl does, fails on a booted one. Both
@@ -208,6 +210,13 @@ if args[:5] == ["xcresulttool", "get", "test-results", "tests", "--path"] and le
     tree = os.path.join(args[5], "tests.json")
     if not os.path.isfile(tree):
         sys.exit(f"Error: {args[5]} is not a result bundle")
+    reads = state.get("tree_reads", 0)
+    state["tree_reads"] = reads + 1
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(state, handle)
+    if reads > 0 and "result_tree_later_raw" in state:
+        print(state["result_tree_later_raw"])
+        sys.exit(0)
     with open(tree, encoding="utf-8") as handle:
         print(handle.read())
     sys.exit(0)
@@ -452,7 +461,11 @@ class Case:
     # reaches the same directory: "case", its directory name in capitals, or
     # "firmlink", by way of macOS's /System/Volumes/Data. Where the filesystem
     # has no such spelling (a case-sensitive one, or Linux), a symbolic link
-    # of that spelling stands in for it (#140).
+    # of that spelling stands in for it (#140). pwd -P already resolves such a
+    # link, so there these cases also pass against a script that names the
+    # simulator for the spelling it was given, without F_GETPATH: on Ubuntu,
+    # CI's self-test leg, they are vacuous for that mutant (M1 in #155). Only
+    # the macOS gate, where the spelling is real, catches it (#156).
     spelling: str | None = None
     # Commands run first, each in its own process, in the same fake world and
     # checkout; the case checks the last command, ``command`` (#140).
@@ -1025,6 +1038,35 @@ def unreadable_output_cases() -> list[Case]:
             ),
         )
     ]
+    # check_test_targets reads the tree first and rejects a misshapen one, so
+    # the cases above never reach check_double_tap_ran. Here only its read is
+    # misshapen, so its own shape check must stop it (#156).
+    cases += [
+        Case(
+            f"a misshapen test tree that only the Double Tap check reads ({named}) fails the run naming it",
+            ["scripts/watch-sim.sh", "--os", "26", "test-without-building"],
+            all_of(
+                expect(
+                    status="nonzero",
+                    contains=(
+                        "Every test target ran at least one test",
+                        "watch-sim.sh: cannot read the output of 'xcrun xcresulttool get test-results",
+                        named,
+                    ),
+                    tests=1,
+                ),
+                one_error,
+                lacks("Traceback"),
+            ),
+            runtimes=[WATCH_26],
+            extra_state={"result_tree_later_raw": json.dumps(raw)},
+            xctestruns=[XCTESTRUN],
+        )
+        for raw, named in (
+            ({"testNodes": {}}, '["testNodes"] is a dict, not a list'),
+            ({"testNodes": [{"children": "x"}]}, '["testNodes"][0]["children"] is a str, not a list'),
+        )
+    ]
     # The message names the file and why it cannot be read, so a case passes
     # only on the parse error, not on any other message about .xctestrun files.
     cases += [
@@ -1590,6 +1632,122 @@ CASES = [
         ),
         runtimes=[WATCH_27_2],
         extra_state={"devices": {WATCH_27_2["identifier"]: [simulator(sim(MAIN, 27), DEFAULT_27_ID, "")]}},
+    ),
+    # The strict shapes hold watchOS entries only: watch-sim.sh reads nothing
+    # else, so an odd entry on an iOS runtime in a future simctl must not stop
+    # device or clean, while the same fault on a watchOS one still does (#156).
+    *[
+        Case(
+            f"device reads its watchOS runtime beside an iOS runtime {how}",
+            ["scripts/watch-sim.sh", "--os", "26", "device"],
+            all_of(
+                expect(status="zero", contains=(f"Simulator ready: {sim(MAIN, 26)}",)),
+                created_only(sim(MAIN, 26), SERIES_11["identifier"], WATCH_26),
+            ),
+            runtimes=[odd, WATCH_26],
+        )
+        for how, odd in (
+            ("with no version", {key: value for key, value in IOS_26.items() if key != "version"}),
+            ("with a version that is not dotted numbers", {**IOS_26, "version": "26.x"}),
+            ("with no identifier", {key: value for key, value in IOS_26.items() if key != "identifier"}),
+        )
+    ],
+    Case(
+        "a misshapen watchOS runtime after a malformed iOS one still stops device, named by its own index",
+        ["scripts/watch-sim.sh", "--os", "26", "device"],
+        all_of(
+            expect(
+                status="nonzero",
+                contains=("'xcrun simctl list -j runtimes'", """["runtimes"][1]["version"] is '26.x'"""),
+                tests=0,
+            ),
+            one_error,
+            lacks("Traceback"),
+            created_nothing,
+        ),
+        runtimes=[{**IOS_26, "version": "26.x"}, {**WATCH_26, "version": "26.x"}],
+    ),
+    Case(
+        "device reads its watchOS simulators beside an iOS simulator with no name",
+        ["scripts/watch-sim.sh", "--os", "26", "device"],
+        all_of(expect(status="zero", contains=(f"Simulator ready: {sim(MAIN, 26)}",)), created_nothing),
+        runtimes=[IOS_26, WATCH_26],
+        extra_state={
+            "devices": {
+                IOS_26["identifier"]: [{"state": "Shutdown", "id": IOS_ID}],
+                WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID)],
+            }
+        },
+    ),
+    Case(
+        "clean deletes this checkout's simulators beside an iOS simulator with no state and no name",
+        ["scripts/watch-sim.sh", "clean"],
+        all_of(
+            expect(status="zero", contains=(f"Deleted simulator {sim(MAIN, 26)} ({PINNED_26_ID})",), tests=0),
+            deleted([PINNED_26_ID], shut_down=[]),
+        ),
+        runtimes=[IOS_26, WATCH_26],
+        extra_state={
+            "devices": {
+                IOS_26["identifier"]: [{"id": IOS_ID}],
+                WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID)],
+            }
+        },
+    ),
+    Case(
+        "clean beside an iOS runtime whose devices are not a list still deletes this checkout's simulators",
+        ["scripts/watch-sim.sh", "clean"],
+        all_of(expect(status="zero", tests=0), deleted([PINNED_26_ID], shut_down=[])),
+        runtimes=[IOS_26, WATCH_26],
+        extra_state={
+            "devices": {WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID)]},
+            "raw_output": {
+                "list -j devices": json.dumps(
+                    {
+                        "devices": {
+                            IOS_26["identifier"]: {"unexpected": True},
+                            WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID)],
+                        }
+                    }
+                )
+            },
+        },
+    ),
+    # A name is one line of clean's listing, its fields split by 0x1F. A name
+    # holding a newline and 0x1F would add a line of its own choosing, naming
+    # any simulator's id as this checkout's, so no name this script uses may
+    # hold a control character (#156).
+    Case(
+        "a WATCH_SIM_DEVICE_NAME holding a newline and 0x1F stops clean before any simctl command",
+        ["scripts/watch-sim.sh", "clean"],
+        all_of(
+            expect(status="nonzero", contains=("WATCH_SIM_DEVICE_NAME", "control character"), tests=0),
+            one_error,
+            ran_no_simctl,
+            deleted([], shut_down=[]),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={
+            "devices": {
+                WATCH_26["identifier"]: [
+                    simulator(f"ChronoTarot Watch x\nown\x1f{ELSEWHERE_26_ID}\x1fShutdown\x1fvictim", LANE_A_26_ID),
+                    simulator("Another checkout's simulator", ELSEWHERE_26_ID),
+                ]
+            }
+        },
+        env={"WATCH_SIM_DEVICE_NAME": f"ChronoTarot Watch x\nown\x1f{ELSEWHERE_26_ID}\x1fShutdown\x1fvictim"},
+    ),
+    Case(
+        "a checkout whose directory name holds 0x1F stops device before any simctl command",
+        ["scripts/watch-sim.sh", "--os", "26", "device"],
+        all_of(
+            expect(status="nonzero", contains=("directory name", "control character"), tests=0),
+            one_error,
+            ran_no_simctl,
+            created_nothing,
+        ),
+        runtimes=[WATCH_26],
+        worktree="lane\x1fd",
     ),
     Case(
         "short of disk, the build says clean would also delete this checkout's simulators",
