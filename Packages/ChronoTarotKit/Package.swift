@@ -69,6 +69,7 @@ let testSupported: Set = [
 let sourceResources: [String: [Resource]] = [
   "DrawFeature": [.process("Localizable.xcstrings")],
   "ReferenceFeature": [.process("Localizable.xcstrings")],
+  "JournalFeature": [.process("Localizable.xcstrings")],
   "DecksFeature": [.process("Localizable.xcstrings")],
 ]
 
