@@ -11,15 +11,17 @@ import XCTest
 /// itself is turning over, however slow the simulator is.
 ///
 /// It needs no fixed seed: it reads whichever card was drawn from its detail
-/// and looks for that name in the Journal. The journal is in memory on every launch until
-/// Epic 5 adds the SwiftData store.
+/// and looks for that name in the Journal. It keeps the journal in memory
+/// for the launch, so the Journal lists this draw alone;
+/// `JournalPersistenceUITests` covers the journal on disk.
 final class SmokeUITests: XCTestCase {
   // MARK: Internal
 
   @MainActor
   func testADrawShowsUpInTheJournal() {
     let app = XCUIApplication()
-    app.launchArguments = ["-ChronoTarotUITestHoldReveal"] + XCUIApplication.settingsOff
+    app.launchArguments = ["-ChronoTarotUITestHoldReveal"] + XCUIApplication.inMemoryJournal
+      + XCUIApplication.settingsOff
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
 
@@ -54,15 +56,18 @@ final class SmokeUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["draw.swipeHint"].exists, "the first revealed card should say how to draw again")
     keepScreenshot(of: app, named: "Draw, revealed")
 
+    let cardLabel = revealed.label
     let cardName = nameFromDetail(app: app, card: revealed, info: info)
 
     app.swipeLeft()
 
     let entry = app.staticTexts.matching(identifier: "journal.entry").firstMatch
     XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "the Journal should list the draw")
-    // VoiceOver reads the entry as its name, then its orientation (owner
-    // ruling 3 on #29). Reversals are pinned off here, so it lies upright.
-    XCTAssertEqual(entry.label, "\(cardName), Upright")
+    // VoiceOver reads the entry as Draw read the card: its name, its
+    // orientation and its deck (owner ruling 3 on #29, #171). Reversals are
+    // pinned off here, so it lies upright.
+    XCTAssertTrue(entry.label.hasPrefix("\(cardName), Upright, "), "the entry should read as upright: \(entry.label)")
+    XCTAssertEqual(entry.label, cardLabel, "the entry should read as the drawn card did, deck and all")
     keepScreenshot(of: app, named: "Journal")
   }
 

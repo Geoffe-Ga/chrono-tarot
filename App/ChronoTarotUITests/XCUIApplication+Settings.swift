@@ -5,8 +5,8 @@ extension XCUIApplication {
   /// quick reveal, and the retired swipe hint, and every list empty: the
   /// cards Reference last viewed (QE-8, docs/adr/0022).
   ///
-  /// The app keeps its settings in the standard defaults, which outlive a
-  /// run on the same simulator. `UserDefaults` reads `-<key> <value>`
+  /// The app keeps its settings in the App Group's defaults, which outlive
+  /// a run on the same simulator. `UserDefaults` reads `-<key> <value>`
   /// arguments ahead of anything stored, so a setting changed by hand or by
   /// an earlier run never leaks into a test, and the app needs no hook of
   /// its own. The keys are `Setting`'s raw values in ChronoTarotKit, which
