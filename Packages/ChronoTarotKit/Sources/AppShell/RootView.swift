@@ -64,3 +64,8 @@ public struct RootView: View {
 #Preview {
   RootView(root: CompositionRoot.live())
 }
+
+#Preview("Always On") {
+  RootView(root: CompositionRoot.live())
+    .environment(\.isLuminanceReduced, true)
+}

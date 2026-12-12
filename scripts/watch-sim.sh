@@ -98,6 +98,14 @@ readonly PACKAGE_SCHEME="ChronoTarotKit"
 readonly PACKAGE_DERIVED_DATA="${WATCH_SIM_PACKAGE_DERIVED_DATA:-${ROOT}/.build/PackageDerivedData}"
 readonly PACKAGE_PRODUCTS="${PACKAGE_DERIVED_DATA}/Build/Products"
 readonly UI_TESTS="ChronoTarotUITests"
+# The Double Tap UI tests run on watchOS 26 only. The watchOS 27.2 simulator
+# accepts XCUIDevice's Double Tap and reports supportsHandGestures, but
+# delivers the gesture to no handGestureShortcut in the app, whatever the first
+# touch, the wait or the paged TabView (#30, CI runs 48917277196 and
+# 48919891663). So the watchOS 27 runs leave them out, and every watchOS 26 run
+# fails unless they ran. Double Tap on watchOS 27 is a device check until a
+# runtime delivers the gesture (#139).
+readonly DOUBLE_TAP_TESTS="DoubleTapUITests"
 
 # The pinned watchOS 26 runtime: WATCHOS_26_RUNTIME_VERSION and _BUILD.
 # shellcheck source=scripts/tools/versions.env
@@ -355,19 +363,22 @@ step_launch() {
 }
 
 step_test() {
-  local results
+  local results scope
   ensure_device
   require_resources
   boot_device
   results="$(result_bundle "${DERIVED_DATA}" test)"
+  scope="$(double_tap_scope)"
   echo "Testing on ${DESTINATION}"
   xcodebuild test \
     -project "${PROJECT}" \
     -scheme "${SCHEME}" \
     -destination "${DESTINATION}" \
     -derivedDataPath "${DERIVED_DATA}" \
-    -resultBundlePath "${results}"
+    -resultBundlePath "${results}" \
+    ${scope:+"${scope}"}
   check_test_targets "${results}" all
+  check_double_tap_ran "${results}"
 }
 
 # Builds the app, its UI-test runner and the .xctestrun file that describes
@@ -449,6 +460,34 @@ print("missing " + ", ".join(missing) if missing else f"ok {len(wanted)}")
   esac
 }
 
+# The test runs' scope for this watchOS: the watchOS 27 runs leave out the
+# Double Tap UI tests (see DOUBLE_TAP_TESTS). Prints one argument or none.
+double_tap_scope() {
+  if [[ ${WATCH_OS} == "27" ]]; then
+    echo "-skip-testing:${UI_TESTS}/${DOUBLE_TAP_TESTS}"
+  fi
+}
+
+# On watchOS 26, fails unless the result bundle $1 shows the Double Tap UI
+# tests ran: no other leg runs them, so a run without them would leave Double
+# Tap untested without a word.
+check_double_tap_ran() {
+  [[ ${WATCH_OS} == "26" ]] || return 0
+  local count tree
+  tree="$(xcrun xcresulttool get test-results tests --path "$1")"
+  count="$(python3 -c "${LOAD_PY}"'
+source, suite = sys.argv[1], sys.argv[2]
+def ran(node, inside):
+    here = inside and node.get("nodeType") == "Test Case" and node.get("result") != "Skipped"
+    inside = inside or (node.get("nodeType") == "Test Suite" and node.get("name") == suite)
+    return int(here) + sum(ran(child, inside) for child in node.get("children", []))
+what = f"the output of \x27xcrun xcresulttool get test-results tests --path {source}\x27"
+print(sum(ran(plan, False) for plan in load(sys.stdin.buffer.read(), what, "testNodes")["testNodes"]))
+' "$1" "${DOUBLE_TAP_TESTS}" <<<"${tree}")"
+  ((count > 0)) || die "${DOUBLE_TAP_TESTS} ran no tests on watchOS 26 (${1#"${ROOT}/"}); only this leg runs the Double Tap UI tests, so it must run them (#30)"
+  echo "The Double Tap UI tests ran on watchOS 26: ${count} test$( ((count == 1)) || echo s)"
+}
+
 # A fresh path for a test run's result bundle, under <derived data>/Logs/Test
 # where CI uploads it from. xcodebuild refuses a -resultBundlePath that
 # exists, so a bundle an earlier run left there is removed first.
@@ -475,21 +514,24 @@ test_run_file() {
 # which cannot load the package's Swift Testing bundles (ADR-0017); the package
 # tests run through package-tests.
 step_test_without_building() {
-  local xctestrun results
+  local xctestrun results scope
   xctestrun="$(test_run_file "${PRODUCTS}")"
   check_test_targets "${xctestrun}" ui
   ensure_device
   require_resources
   boot_device
   results="$(result_bundle "${DERIVED_DATA}" test-without-building)"
+  scope="$(double_tap_scope)"
   echo "Testing ${UI_TESTS} in ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
   xcodebuild test-without-building \
     -xctestrun "${xctestrun}" \
     -only-testing:"${UI_TESTS}" \
     -destination "${DESTINATION}" \
     -derivedDataPath "${DERIVED_DATA}" \
-    -resultBundlePath "${results}"
+    -resultBundlePath "${results}" \
+    ${scope:+"${scope}"}
   check_test_targets "${results}" ui
+  check_double_tap_ran "${results}"
 }
 
 # Fails unless the selected Xcode's major version is the --os version: the

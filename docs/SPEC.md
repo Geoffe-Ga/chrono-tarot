@@ -172,10 +172,10 @@ A zoom transition from a list thumbnail to the full card (`matchedTransitionSour
 
 - **UX-1.** The reveal lasts at most 1.2 seconds and a tap skips it. A setting offers a quick reveal with no ceremony.
 - **UX-2.** With Reduce Motion on, morphs and 3D turns become cross-fades. With Reduce Transparency or Increase Contrast on, custom glass falls back to opaque token colours. System glass adapts by itself.
-- **UX-3.** Double Tap draws a card on the Draw area (`handGestureShortcut(.primaryAction)`).
+- **UX-3.** Double Tap draws a card on the Draw area (`handGestureShortcut(.primaryAction)`): at the draw control, and again on a revealed card, whose new card turns over in the old one's place with no morph. On the deck-failure screen it presses Retry. It does nothing while a card is on its way, while a sheet is up, or on another page.
 - **UX-4.** The Digital Crown scrolls lists, and in a suit it steps card to card with a detent haptic.
-- **UX-5.** Haptics: one for the draw, one for the reveal, a detent for Crown steps, and the system's success and failure patterns for saves and purchases.
-- **UX-6.** In Always On, animation stops, the gradient freezes, and note text is hidden (`privacySensitive()`).
+- **UX-5.** Haptics: one for the draw as the card begins to appear, one for the reveal as the card lands face up, a detent for Crown steps, and the system's success and failure patterns for saves and purchases. Quick reveal plays the reveal's haptic alone.
+- **UX-6.** In Always On, animation stops, the gradient freezes, and note text is hidden (`privacySensitive()`). A reveal under way completes at once, and the card on show stays on show.
 
 ### 6.5 Accessibility
 

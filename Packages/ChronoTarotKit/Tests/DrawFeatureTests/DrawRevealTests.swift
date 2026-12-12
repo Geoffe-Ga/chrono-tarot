@@ -142,7 +142,9 @@ struct DrawRevealTests {
     let first = model.revealedCard
     await model.draw()
     #expect(model.destination == nil)
-    #expect(model.phase == .morphing)
+    // No orb is on screen to morph from, so the new card turns over at once
+    // in the old one's place (re: #133).
+    #expect(model.phase == .revealing)
     #expect(model.revealedCard != first)
   }
 

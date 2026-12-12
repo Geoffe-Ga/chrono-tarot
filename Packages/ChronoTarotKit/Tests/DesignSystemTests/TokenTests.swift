@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 @testable import DesignSystem
 
@@ -25,5 +26,12 @@ struct TokenTests {
   func `secondary text is set apart from primary text`() {
     #expect(Palette.primaryText != Palette.secondaryText)
     #expect(Palette.warning != Palette.primaryText)
+  }
+
+  @Test
+  func `the draw haptic marks a start and the reveal haptic a success, so the two feel different`() {
+    #expect(Haptics.draw == .start)
+    #expect(Haptics.reveal == .success)
+    #expect(Haptics.draw != Haptics.reveal)
   }
 }

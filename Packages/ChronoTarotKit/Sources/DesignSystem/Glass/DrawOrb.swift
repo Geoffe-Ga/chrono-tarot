@@ -4,7 +4,9 @@ import SwiftUI
 
 /// The draw control at rest (docs/SPEC.md 6.3): a glass circle tinted by the
 /// deck that answers touch, with a sparkle on it. It is a button, so
-/// VoiceOver reads it as one, and its hit target is its whole circle.
+/// VoiceOver reads it as one, and its hit target is its whole circle. It is
+/// also the screen's primary action, which Double Tap presses, while its
+/// action says it answers Double Tap.
 struct DrawOrb: View {
   let orb: OrbAction
   let diameter: Double
@@ -31,6 +33,7 @@ struct DrawOrb: View {
         ))
     }
     .buttonStyle(.plain)
+    .handGestureShortcut(.primaryAction, isEnabled: orb.answersDoubleTap)
     .accessibilityLabel(orb.label)
     .accessibilityIdentifier(orb.identifier)
   }

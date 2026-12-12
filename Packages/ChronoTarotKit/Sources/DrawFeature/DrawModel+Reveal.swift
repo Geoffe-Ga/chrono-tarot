@@ -28,7 +28,11 @@ public extension DrawModel {
         return
       }
 
-      phase = waiting == .morphing ? .revealing : .revealed
+      if waiting == .morphing {
+        phase = .revealing
+      } else {
+        land()
+      }
     }
   }
 
@@ -42,7 +46,7 @@ public extension DrawModel {
 
     case .morphing,
          .revealing:
-      phase = .revealed
+      land()
 
     case .revealed:
       openDetail()
@@ -89,6 +93,17 @@ public extension DrawModel {
     }
   }
 
+  /// The screen dimming into Always On, or brightening out of it, as the
+  /// view reads it from the environment. A reveal under way when it dims
+  /// completes at once, so the card lands face up rather than freezing mid
+  /// turn; the card on show stays on show (UX-6, assumed default on #30).
+  func noteAlwaysOn(_ isOn: Bool) {
+    isAlwaysOn = isOn
+    if isOn, phase.isUnderway {
+      land()
+    }
+  }
+
   /// Puts the card away and shows the draw control again, by a swipe or
   /// VoiceOver's Back to Draw. Either way the wearer has found how to draw
   /// again, so the hint that says how retires (re: #121). The card stays in
@@ -106,10 +121,28 @@ extension DrawModel {
   /// no turn to wait out (UX-1). It is called only after the service
   /// returned, so the card was saved, or failed to save, before its reveal
   /// begins (FR-DRAW-4).
+  ///
+  /// A draw from a revealed card, by Double Tap, has no orb on screen to
+  /// morph from, so its card turns over at once in the last one's place
+  /// (assumed default on #30, re: #133). A draw that comes back while the
+  /// screen is dim in Always On shows its card face up at once, as quick
+  /// reveal does (UX-6).
   func beginReveal(of draw: CardDraw, quickly: Bool) {
+    let fromRevealedCard = phase == .revealed
     revealedCard = CardDetail(draw: draw)
     destination = nil
-    phase = quickly ? .revealed : .morphing
+    if quickly || isAlwaysOn {
+      land()
+    } else {
+      drawFeedback += 1
+      phase = fromRevealedCard ? .revealing : .morphing
+    }
+  }
+
+  /// Lands the card face up, and plays the reveal's haptic once for it.
+  private func land() {
+    phase = .revealed
+    revealFeedback += 1
   }
 
   /// Opens the revealed card's detail.

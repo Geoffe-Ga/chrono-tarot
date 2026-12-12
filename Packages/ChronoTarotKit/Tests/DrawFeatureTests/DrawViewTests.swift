@@ -33,7 +33,9 @@ struct DrawViewTests {
   /// SwiftUI gives a modifier on a conditional view to each branch, so a task
   /// hung on a screen of the switch would start again each time the screen
   /// swaps, as it does between the draw control and the turning card. Every
-  /// task and the sheet must hang on the stack in `body`, and nowhere else.
+  /// task, the sheet, the haptics and the Always On reading must hang on the
+  /// stack in `body`, and nowhere else: a haptic hung on the draw control
+  /// would leave with it before the card lands.
   @Test
   func `every task and the sheet hang on the stack around the screens, not on a screen`() throws {
     let source = try String(contentsOf: Self.viewSource, encoding: .utf8)
@@ -41,11 +43,28 @@ struct DrawViewTests {
     let bodyEnd = try #require(source.range(of: "\n  }\n", range: bodyStart.upperBound ..< source.endIndex))
     let body = String(source[bodyStart.lowerBound ..< bodyEnd.upperBound])
     #expect(body.contains("ZStack { content(screen) }"))
-    for modifier in [".task(", ".sheet("] {
+    for modifier in [".task(", ".sheet(", ".sensoryFeedback(", ".onChange("] {
       let inBody = body.components(separatedBy: modifier).count - 1
       let inFile = source.components(separatedBy: modifier).count - 1
       #expect(inBody > 0, "\(modifier) should be in body")
       #expect(inBody == inFile, "every \(modifier) must hang on the stack in body, never on a screen")
+    }
+  }
+
+  /// Each haptic is a DesignSystem token played on the model's counter for
+  /// it, and DrawFeature names no haptic of its own (DS-7, UX-5).
+  @Test
+  func `the draw view plays the haptic tokens on the model's counters, and names no haptic itself`() throws {
+    let source = try String(contentsOf: Self.viewSource, encoding: .utf8)
+    #expect(source.contains(".sensoryFeedback(Haptics.draw, trigger: model.drawFeedback)"))
+    #expect(source.contains(".sensoryFeedback(Haptics.reveal, trigger: model.revealFeedback)"))
+    let feature = Self.viewSource.deletingLastPathComponent()
+    for file in try FileManager.default.contentsOfDirectory(at: feature, includingPropertiesForKeys: nil)
+      where file.pathExtension == "swift"
+    {
+      let text = try String(contentsOf: file, encoding: .utf8)
+      #expect(!text.contains("SensoryFeedback"), "\(file.lastPathComponent) names a haptic: use a Haptics token")
+      #expect(!text.contains(".sensoryFeedback(."), "\(file.lastPathComponent) plays a literal haptic")
     }
   }
 
