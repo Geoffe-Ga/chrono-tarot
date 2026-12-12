@@ -88,7 +88,7 @@ public final class CompositionRoot {
   /// Everything a change of page does, in one place the root view calls at
   /// launch, on every change of page, and on each Retry of Reference:
   ///
-  /// - Draw is told whether its page is on screen, so its gradient rests
+  /// - Draw is told whether its page is on screen, so its gradient freezes
   ///   while another page shows (re: #134).
   /// - Reference loads its deck if, and only if, its page is on screen. A
   ///   page the wearer has not opened never reads the deck, so a failure

@@ -20,15 +20,36 @@ enum MeshDrift {
   /// How far a point strays from its place, in unit space: a small drift.
   static let amplitude = 0.08
 
+  /// Whether the mesh rests on its even grid rather than drifting: under
+  /// Reduce Motion, which stops ambient motion. Nothing else rests it: a
+  /// pause, Always On included, freezes it where it is (``DriftTime``,
+  /// UX-6, re: #152).
+  static func rests(reduceMotion: Bool) -> Bool {
+    reduceMotion
+  }
+
+  /// Whether the mesh drifts: while its caller animates it, Reduce Motion is
+  /// off, and the screen is lit. In Always On, while the screen is dimmed,
+  /// it freezes on the frame it dimmed on (UX-6, #30).
+  static func drifts(isAnimating: Bool, reduceMotion: Bool, isLuminanceReduced: Bool) -> Bool {
+    isAnimating && !rests(reduceMotion: reduceMotion) && !isLuminanceReduced
+  }
+
+  /// The points, row by row, at `time` on `drift`: frozen where they were
+  /// while the drift is paused, or at rest on the even grid if `isResting`.
+  static func points(of drift: DriftTime, at time: Double, isResting: Bool) -> [SIMD2<Float>] {
+    points(at: drift.seconds(at: time), isResting: isResting)
+  }
+
   /// The points, row by row, `seconds` into the drift, or at rest on the even
-  /// grid unless `isDrifting`.
-  static func points(at seconds: Double, isDrifting: Bool) -> [SIMD2<Float>] {
+  /// grid if `isResting`.
+  static func points(at seconds: Double, isResting: Bool) -> [SIMD2<Float>] {
     let period = Motion.seconds(Motion.gradientPeriod)
     return (0 ..< rows * columns).map { index in
       let column = index % columns
       let row = index / columns
       let rest = SIMD2(Double(column) / Double(columns - 1), Double(row) / Double(rows - 1))
-      guard isDrifting else {
+      guard !isResting else {
         return SIMD2<Float>(rest)
       }
 

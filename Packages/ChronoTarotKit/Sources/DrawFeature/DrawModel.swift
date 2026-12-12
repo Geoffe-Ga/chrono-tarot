@@ -93,12 +93,12 @@ public final class DrawModel {
 
   /// Whether the screen is dimmed in Always On, as the view last reported
   /// through `noteAlwaysOn(_:)`. A reveal then completes at once and the
-  /// gradient rests (UX-6).
+  /// gradient freezes where it is (UX-6).
   public internal(set) var isAlwaysOn = false
 
   /// Whether the Draw area's page is the one on screen, as AppShell last
   /// reported through `noteOnScreen(_:)`. The app opens on Draw. Away from
-  /// it the gradient rests, since no one can see it move (re: #134).
+  /// it the gradient holds still, since no one can see it move (re: #134).
   public internal(set) var isOnScreen = true
 
   /// The sheet presented over Draw, or `nil` for none. The view's sheet

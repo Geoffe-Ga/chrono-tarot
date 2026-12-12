@@ -4,9 +4,13 @@ public import SwiftUI
 /// 6.3): a `MeshGradient` whose points drift over ``Motion/gradientPeriod``.
 ///
 /// It is decoration: hidden from VoiceOver and never hit, so it takes no tap
-/// from a control. It rests under Reduce Motion, which stops ambient motion,
-/// and whenever `isAnimating` is false, the input Always On drives (#30,
-/// UX-6). With no stops it draws nothing.
+/// from a control. Whenever `isAnimating` is false, and in Always On while
+/// the screen is dimmed, it freezes where it is, and carries on from there
+/// when it drifts again, so a pause never moves it (UX-6, #30, re: #152).
+/// Always On is read here, from the environment, so the gradient freezes on
+/// the very frame the screen dims, not an update later through its caller.
+/// It rests on its even grid under Reduce Motion alone, which stops ambient
+/// motion. With no stops it draws nothing.
 public struct DeckGradient: View {
   // MARK: Lifecycle
 
@@ -20,15 +24,33 @@ public struct DeckGradient: View {
 
   public var body: some View {
     let colors = MeshDrift.colors(stops).map(\.color)
-    let isDrifting = isAnimating && !reduceMotion
+    let isResting = MeshDrift.rests(reduceMotion: reduceMotion)
+    let isDrifting = MeshDrift.drifts(
+      isAnimating: isAnimating,
+      reduceMotion: reduceMotion,
+      isLuminanceReduced: isLuminanceReduced,
+    )
     if !colors.isEmpty {
       TimelineView(.animation(minimumInterval: Motion.gradientFrameInterval, paused: !isDrifting)) { context in
+        let time = context.date.timeIntervalSinceReferenceDate
         MeshGradient(
           width: MeshDrift.columns,
           height: MeshDrift.rows,
-          points: MeshDrift.points(at: context.date.timeIntervalSinceReferenceDate, isDrifting: isDrifting),
+          points: MeshDrift.points(of: drift, at: time, isResting: isResting),
           colors: colors,
         )
+        // The drift pauses at the timeline's last frame, which is what the
+        // wearer sees, and its run resumes from the first frame after. The
+        // first state is reported too, so a gradient first shown paused
+        // holds where it first drew.
+        .onChange(of: isDrifting, initial: true) { drift.note(isDrifting: isDrifting, at: time) }
+        // Written only when a run waits for its first frame, so a frame
+        // does not change state, and draw again, for nothing.
+        .onChange(of: time) {
+          if drift.awaitsFrame {
+            drift.noteFrame(at: time)
+          }
+        }
       }
       .ignoresSafeArea()
       .allowsHitTesting(false)
@@ -39,6 +61,8 @@ public struct DeckGradient: View {
   // MARK: Private
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+  @State private var drift = DriftTime()
 
   private let stops: [DeckTint]
   private let isAnimating: Bool

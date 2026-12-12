@@ -67,7 +67,7 @@ public struct DrawView<SettingsContent: View>: View {
     .sensoryFeedback(Haptics.draw, trigger: model.drawFeedback)
     .sensoryFeedback(Haptics.reveal, trigger: model.revealFeedback)
     // Always On is read here and decided in the model, which completes a
-    // reveal under way and rests the gradient (UX-6, ARCH-12).
+    // reveal under way and stills the gradient (UX-6, ARCH-12).
     .onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }
   }
 
