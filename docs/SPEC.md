@@ -89,7 +89,7 @@ Each item is something found in the Wrist Arcana source. Each is now prevented b
 
 | ID | Criterion | How it is measured |
 | --- | --- | --- |
-| S1 | Any card's meaning is on screen within three interactions of opening Reference | UI test that counts interactions for the worst-case card: the last card of the largest group in the bundled deck's running order, `major.21` in the development pack. A tap on its group, one turn of the Crown, and a tap on the card reach it, and its meaning is on screen as detail opens, with no scroll |
+| S1 | Any card's meaning is on screen within three interactions of opening Reference | UI test that counts interactions for the worst-case card |
 | S2 | From launch, one tap or one Double Tap produces a revealed card | UI test |
 | S3 | Every feature except buying and restoring works in Airplane Mode | manual test on a device in Airplane Mode, recorded per release |
 | S4 | The repository contains no lint suppressions, and `scripts/check-all.sh` passes | CI |
@@ -161,7 +161,7 @@ Liquid Glass belongs to the control layer, which floats over content. Card art i
 | Pressing draw | The orb morphs into the card's outline, in 0.35 s before the reveal's own 1.2 s (UX-1). A tap, or quick reveal, skips the morph with the reveal | `GlassEffectContainer`, `glassEffectID(_:in:)`, `glassEffectTransition(_:)` |
 | Reveal | The card turns over in 3D with a light sweep and a haptic | `rotation3DEffect`, `sensoryFeedback(_:trigger:)` |
 | Behind the orb | A slow gradient in the deck's colours, drifting over 20 s and at rest under Reduce Motion | `MeshGradient` |
-| Card detail | One page for Draw and Reference. The art, about a third of the screen's width, sits beside the card's heading, so the first meaning is on screen as the page opens (S1); it extends under the toolbar, where Reference keeps Flip, and the controls blur content at the scroll edge | `backgroundExtensionEffect()`, `scrollEdgeEffectStyle(_:for:)` |
+| Card detail | Art extends under the toolbar; controls blur content at the scroll edge | `backgroundExtensionEffect()`, `scrollEdgeEffectStyle(_:for:)` |
 | Keywords | Glass chips that flow and merge when close | `GlassEffectContainer(spacing:)` |
 | Card frames | Corners concentric with the display | `GeometryProxy.concentricCornerRadii` on watchOS 27; a DesignSystem corner token on watchOS 26 |
 | Changing decks | The whole interface retints | DesignSystem tokens driven by the deck manifest |
@@ -173,7 +173,7 @@ A zoom transition from a list thumbnail to the full card (`matchedTransitionSour
 - **UX-1.** The reveal lasts at most 1.2 seconds and a tap skips it. A setting offers a quick reveal with no ceremony.
 - **UX-2.** With Reduce Motion on, morphs and 3D turns become cross-fades. With Reduce Transparency or Increase Contrast on, custom glass falls back to opaque token colours. System glass adapts by itself.
 - **UX-3.** Double Tap draws a card on the Draw area (`handGestureShortcut(.primaryAction)`): at the draw control, and again on a revealed card, whose new card turns over in the old one's place with no morph. On the deck-failure screen it presses Retry. It does nothing while a card is on its way, while a sheet is up, or on another page.
-- **UX-4.** The Digital Crown scrolls lists, and in a group's list of cards it steps card to card with a detent haptic, settling with a card aligned. The detent plays for each move from one card to another, and not as a list first settles, nor while the screen is dimmed in Always On.
+- **UX-4.** The Digital Crown scrolls lists, and in a suit it steps card to card with a detent haptic.
 - **UX-5.** Haptics: one for the draw as the card begins to appear, one for the reveal as the card lands face up, a detent for Crown steps, and the system's success and failure patterns for saves and purchases. Quick reveal plays the reveal's haptic alone.
 - **UX-6.** In Always On, animation stops, the gradient freezes, and note text is hidden (`privacySensitive()`). A reveal under way completes at once, and the card on show stays on show.
 
@@ -641,6 +641,21 @@ Also open, for the owner: how many cards Reference's recents keep, and which vie
 - **What is kept.** Position identifiers only, never a journal entry, an orientation or a deck, so each card shows in the active deck's names ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)).
 - **When empty.** With no card viewed there is no recents section, and no empty-state line.
 - **Orientation.** Each card opened from the recents, as from anywhere, starts upright.
+
+Also open, for the owner: how S1 counts a turn of the Crown, and how Crown stepping and card detail look (S1, UX-4, 6.3, #36). The S1 UI test reads the criterion this way, which the owner may reject:
+
+- **The worst-case card.** The last card of the largest group in the bundled deck's running order, `major.21` in the development pack.
+- **A Crown turn is one interaction.** A turn of any length counts once. The test turns the Crown by 4 rotations, about 11.5 s on the watchOS 26.2 simulator, so S1 reads tap on the group, turn, tap on the card.
+- **On screen.** The meaning's first line is on screen as detail opens, with no scroll. This is verified on the 46 mm simulator only.
+
+Crown stepping and card detail shipped on these defaults, which the owner may revise:
+
+- **Haptic.** Each move from one card to another plays the selection haptic. None plays as a list first settles, for the same card, or while the screen is dimmed in Always On.
+- **Snapping.** The list settles card by card, with a card aligned.
+- **Art.** Draw and Reference share one detail page. The art, 0.36 of the screen's width, sits beside the card's heading, so the first meaning is on screen as the page opens.
+- **Chips.** Keyword chips merge when closer than 6 pt. Under Reduce Transparency or Increase Contrast they are filled with the card-back colour and edged like the orb.
+- **Flip.** Reference's Flip sits in the toolbar's top trailing slot.
+- **VoiceOver.** The keywords read as one list, with no heading.
 
 ## 16. Suggested epics
 
