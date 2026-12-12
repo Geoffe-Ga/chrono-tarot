@@ -19,8 +19,9 @@ struct JournalRow: View {
     Self.copy(for: entry.orientation)
   }
 
-  /// VoiceOver's label for the entry: the card's name, then its orientation
-  /// (A11Y-1). The deck joins it once entries keep the deck's name (#37).
+  /// VoiceOver's label for the entry: the card's name, its orientation and
+  /// the deck's name as it was when drawn (A11Y-1, owner ruling 3 on #29),
+  /// as Draw reads the card.
   var accessibilityLabel: String {
     accessibilityLabel(format: JournalCopy.entryLabel.string)
   }
@@ -52,9 +53,9 @@ struct JournalRow: View {
     }
   }
 
-  /// The entry's label laid out by `format`, whose two placeholders take the
-  /// card's name and its orientation, in that order.
+  /// The entry's label laid out by `format`, whose three placeholders take
+  /// the card's name, its orientation and the deck's name, in that order.
   func accessibilityLabel(format: String) -> String {
-    String(format: format, entry.cardTitle, orientationCopy.string)
+    String(format: format, entry.cardTitle, orientationCopy.string, entry.deckName)
   }
 }

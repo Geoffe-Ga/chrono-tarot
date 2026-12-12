@@ -5,10 +5,10 @@ public import Foundation
 /// each under its raw value as its key.
 ///
 /// It reads and writes the defaults it is given, and never chooses them:
-/// only Live/ does, which passes the standard defaults until #37 moves the
-/// settings into the App Group's suite with a one-time migration
-/// (docs/adr/0020). That move changes only Live/ and the migration, not this
-/// store. The `no_standard_defaults` lint rule keeps the standard defaults
+/// only Live/ does, which passes the App Group's suite after
+/// ``SettingsMigration`` has copied the settings there from the standard
+/// defaults (docs/adr/0020, docs/adr/0024). The `no_standard_defaults` lint
+/// rule keeps the standard defaults
 /// out of every module but Live/ (#126). It is an actor so the defaults it
 /// holds never cross an isolation boundary.
 public actor DefaultsSettingsStore: SettingsStore, ListSettingsStore {

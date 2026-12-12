@@ -5,15 +5,17 @@ import XCTest
 /// a tap on the card does, and a swipe that starts on it puts the card away.
 ///
 /// It launches with `-ChronoTarotUITestHoldReveal`, as `SmokeUITests` does,
-/// so the card waits face down until a tap skips its turn, and with every
-/// setting off, so the swipe hint shows on the first card.
+/// so the card waits face down until a tap skips its turn, with every
+/// setting off, so the swipe hint shows on the first card, and with the
+/// journal in memory, so it counts only its own draws.
 final class CardOverlayUITests: XCTestCase {
   // MARK: Internal
 
   @MainActor
   func testTheSwipeHintPassesTapsAndSwipesThroughToTheCard() {
     let app = XCUIApplication()
-    app.launchArguments = ["-ChronoTarotUITestHoldReveal"] + XCUIApplication.settingsOff
+    app.launchArguments = ["-ChronoTarotUITestHoldReveal"] + XCUIApplication.inMemoryJournal
+      + XCUIApplication.settingsOff
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
 

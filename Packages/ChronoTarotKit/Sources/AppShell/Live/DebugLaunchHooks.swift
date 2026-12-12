@@ -1,5 +1,6 @@
 #if DEBUG
 import DeckLibrary
+import Journal
 
 /// Launch arguments that only Debug builds read, so a UI test can reach a
 /// state the bundled decks never produce on their own (QE-8).
@@ -18,6 +19,28 @@ enum DebugLaunchHooks {
   /// skipping tap lands while the card itself is turning over (UX-1). The
   /// archive guard searches for this exact text.
   static let holdReveal = "-ChronoTarotUITestHoldReveal"
+
+  /// Keeps the journal in memory for the launch, so a UI test starts with an
+  /// empty journal and counts only its own draws, whatever earlier runs
+  /// saved on the simulator (QE-8). The archive guard searches for this
+  /// exact text.
+  static let inMemoryJournal = "-ChronoTarotUITestInMemoryJournal"
+
+  /// A journal in memory when the app was launched with `inMemoryJournal`,
+  /// or `nil`, and the app opens its journal on disk. If SwiftData cannot
+  /// make one in memory, the journal is unavailable, as one on disk that
+  /// cannot be opened would be.
+  static func journal(arguments: [String]) -> (any JournalStore)? {
+    guard arguments.contains(inMemoryJournal) else {
+      return nil
+    }
+
+    do {
+      return try SwiftDataJournalStore.inMemory()
+    } catch {
+      return UnavailableJournalStore()
+    }
+  }
 
   /// `source`, or `source` wrapped to fail its first read when the app was
   /// launched with `failFirstDeckLoad`.

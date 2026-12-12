@@ -32,8 +32,9 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
   to run unarmed once the repository's ``Decks/`` holds a pack, so #25 cannot
   forget to arm it.
 * The watch app holds no UI-test hook (QE-8): no file in it contains the
-  text of either Debug-only launch argument, the one that makes the deck
-  source fail and the one that holds the reveal. ``#if DEBUG`` compiles the
+  text of any Debug-only launch argument: the one that makes the deck
+  source fail, the one that holds the reveal, and the one that keeps the
+  journal in memory. ``#if DEBUG`` compiles the
   hooks out of Release, and this proves it on what would ship. Each argument
   is longer than 15 bytes, so Swift keeps it as text in the binary rather
   than packing it into a small-string immediate.
@@ -77,12 +78,14 @@ DEVELOPMENT_ID = "development"
 DEVELOPMENT_MANIFEST = ROOT / DEVELOPMENT_DECKS / DEVELOPMENT_ID / MANIFEST
 # The Debug-only launch arguments a UI test uses (QE-8): one makes the app's
 # deck source fail its first read, so a UI test can drive the deck-failure
-# screen; the other holds the reveal until it is skipped. Their text must
-# never be in a Release watch app. HOOK_SOURCE defines them; a test keeps the
-# two in step.
+# screen; one holds the reveal until it is skipped; and one keeps the journal
+# in memory, so a UI test counts only its own draws. Their text must never be
+# in a Release watch app. HOOK_SOURCE defines them; a test keeps the two in
+# step.
 UI_TEST_HOOK = "-ChronoTarotUITestFailFirstDeckLoad"
 HOLD_REVEAL_HOOK = "-ChronoTarotUITestHoldReveal"
-UI_TEST_HOOKS = (UI_TEST_HOOK, HOLD_REVEAL_HOOK)
+IN_MEMORY_JOURNAL_HOOK = "-ChronoTarotUITestInMemoryJournal"
+UI_TEST_HOOKS = (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK)
 HOOK_SOURCE = ROOT / "Packages" / "ChronoTarotKit" / "Sources" / "AppShell" / "Live" / "DebugLaunchHooks.swift"
 # How much of a file is read at a time when searching it for the hook.
 SCAN_CHUNK = 1 << 20

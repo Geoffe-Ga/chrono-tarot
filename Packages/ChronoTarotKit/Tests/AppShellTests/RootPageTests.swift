@@ -1,6 +1,7 @@
 import DeckLibrary
 import DrawFeature
 import Foundation
+import Journal
 import JournalFeature
 import ReferenceFeature
 import Settings
@@ -96,10 +97,13 @@ struct RootPageTests {
     CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: deckSource,
+      journal: InMemoryJournalStore(),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
       turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
-    ) { Date(timeIntervalSince1970: 0) }
+      timeZone: { .gmt },
+      now: { Date(timeIntervalSince1970: 0) },
+    )
   }
 }

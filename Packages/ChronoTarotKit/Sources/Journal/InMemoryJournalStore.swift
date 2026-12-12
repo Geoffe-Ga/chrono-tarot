@@ -1,7 +1,9 @@
 /// A journal held in memory, gone when the app quits.
 ///
-/// The app uses it until the SwiftData store arrives in Epic 5, and tests use
-/// it for good (QE-7).
+/// Feature and service tests use it (QE-7). The app saves to
+/// ``SwiftDataJournalStore``, and the journal's own tests use that store over
+/// an in-memory container. Both keep the order ``JournalStore/entries()``
+/// promises.
 public actor InMemoryJournalStore: JournalStore {
   // MARK: Lifecycle
 
@@ -12,12 +14,16 @@ public actor InMemoryJournalStore: JournalStore {
 
   // MARK: Public
 
-  public func append(_ entry: JournalEntry) {
+  public func append(_ entry: JournalEntry) throws(JournalError) {
+    guard !saved.contains(where: { $0.id == entry.id }) else {
+      throw .duplicate
+    }
+
     saved.append(entry)
   }
 
   public func entries() -> [JournalEntry] {
-    saved
+    saved.sorted { $0.precedes($1) }
   }
 
   // MARK: Private

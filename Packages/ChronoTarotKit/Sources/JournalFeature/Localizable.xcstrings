@@ -14,13 +14,13 @@
       }
     },
     "journal.entry.label" : {
-      "comment" : "VoiceOver's label for a saved draw in the Journal: the card's name, then which way up it was drawn.",
+      "comment" : "VoiceOver's label for a saved draw in the Journal: the card's name, which way up it was drawn, and the deck's name.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@"
+            "value" : "%1$@, %2$@, %3$@"
           }
         }
       }

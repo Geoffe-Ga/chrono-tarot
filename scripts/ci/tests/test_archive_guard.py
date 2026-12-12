@@ -46,6 +46,7 @@ NO_REAL_DECK = (
 # from the code it checks (QE-8).
 UI_TEST_HOOK = "-ChronoTarotUITestFailFirstDeckLoad"
 HOLD_REVEAL_HOOK = "-ChronoTarotUITestHoldReveal"
+IN_MEMORY_JOURNAL_HOOK = "-ChronoTarotUITestInMemoryJournal"
 # 60 MB in decimal megabytes, written out here so the test does not take the
 # budget from the code it checks.
 SIXTY_MB = 60_000_000
@@ -724,6 +725,7 @@ def test_archive_mode_proves_the_guard_on_the_real_archive(tmp_path: Path) -> No
     expect(DEVELOPMENT_IN_DECKS.format(packs="['development']") in result.stdout, f"stdout: {result.stdout!r}")
     expect(f"Debug-only UI-test hook {UI_TEST_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
     expect(f"Debug-only UI-test hook {HOLD_REVEAL_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
+    expect(f"Debug-only UI-test hook {IN_MEMORY_JOURNAL_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
 
 
 def test_archive_mode_fails_when_xcodebuild_fails(tmp_path: Path) -> None:
@@ -798,15 +800,28 @@ def test_a_watch_binary_holding_the_hold_reveal_hook_fails(tmp_path: Path) -> No
     expect(HOLD_REVEAL_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
 
 
-def test_each_hook_in_the_watch_app_is_reported(tmp_path: Path) -> None:
-    """Both hooks leaking give one failure each, so neither hides behind the other."""
+def test_a_watch_binary_holding_the_in_memory_journal_hook_fails(tmp_path: Path) -> None:
+    """A Release that still held the in-memory journal hook would let a launch argument lose every draw."""
     archive = make_archive(tmp_path)
     binary = watch_of(archive) / "ChronoTarot Watch App"
     with binary.open("ab") as stream:
-        stream.write(b"\0" + UI_TEST_HOOK.encode() + b"\0" + HOLD_REVEAL_HOOK.encode() + b"\0")
+        stream.write(b"\0" + IN_MEMORY_JOURNAL_HOOK.encode() + b"\0")
+    problems = failures(archive)
+    expect(len(problems) == 1, f"got {problems}")
+    expect(IN_MEMORY_JOURNAL_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
+
+
+def test_each_hook_in_the_watch_app_is_reported(tmp_path: Path) -> None:
+    """Every hook leaking gives one failure each, so none hides behind another."""
+    archive = make_archive(tmp_path)
+    binary = watch_of(archive) / "ChronoTarot Watch App"
+    with binary.open("ab") as stream:
+        for hook in (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK):
+            stream.write(b"\0" + hook.encode() + b"\0")
     problems = failures(archive)
     expect(len(problems) == len(archive_guard.UI_TEST_HOOKS), f"got {problems}")
     expect(UI_TEST_HOOK in problems[0] and HOLD_REVEAL_HOOK in problems[1], f"got {problems}")
+    expect(IN_MEMORY_JOURNAL_HOOK in problems[2], f"got {problems}")
 
 
 def test_the_hook_is_found_in_any_file_of_the_watch_app(tmp_path: Path) -> None:
@@ -834,7 +849,10 @@ def test_a_watch_app_without_the_hook_passes_the_hook_check(tmp_path: Path) -> N
 
 def test_the_guard_searches_for_the_argument_the_app_defines() -> None:
     """The guard's text and the Swift hook's argument are the same, and the hook is compiled only in Debug."""
-    expect(archive_guard.UI_TEST_HOOKS == (UI_TEST_HOOK, HOLD_REVEAL_HOOK), "the guard searches for other arguments")
+    expect(
+        archive_guard.UI_TEST_HOOKS == (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK),
+        "the guard searches for other arguments",
+    )
     source = archive_guard.HOOK_SOURCE.read_text(encoding="utf-8")
     for hook in archive_guard.UI_TEST_HOOKS:
         expect(f'"{hook}"' in source, f"{archive_guard.HOOK_SOURCE} no longer defines {hook}")

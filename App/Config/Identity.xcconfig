@@ -1,12 +1,17 @@
-// The app's bundle identifiers, set in this one place. Every build
-// configuration of App/ChronoTarot.xcodeproj is based on this file, and the
-// targets build their identifiers from this setting:
+// The app's bundle identifiers and its App Group, set in this one place.
+// Every build configuration of App/ChronoTarot.xcodeproj is based on this
+// file, and the targets build their identifiers from these settings:
 //
 //   iOS container    $(CHRONOTAROT_BUNDLE_ID)
 //   watch app        $(CHRONOTAROT_BUNDLE_ID).watchkitapp
 //   watch UI tests   $(CHRONOTAROT_BUNDLE_ID).watchkitapp.uitests
+//   App Group        $(CHRONOTAROT_APP_GROUP), the watch app's entitlement
 //
-// The value is the one docs/SPEC.md section 5 assumes from Wrist Arcana's
-// pattern. The owner has not confirmed it yet (docs/SPEC.md section 15); to
-// change it, edit the line below. Nothing needs regenerating.
+// The owner confirmed the bundle identifier on #13, and ruled on #37
+// (2026-12-12) that the App Group derives from it. The app's code names the
+// group too, in Packages/ChronoTarotKit/Sources/AppShell/Live/
+// CompositionRoot+Live.swift; change both together (docs/adr/0024).
+// scripts/xcodeproj/check.py fails the gate when the two differ. Nothing
+// needs regenerating.
 CHRONOTAROT_BUNDLE_ID = com.creekmasons.ChronoTarot
+CHRONOTAROT_APP_GROUP = group.$(CHRONOTAROT_BUNDLE_ID)
