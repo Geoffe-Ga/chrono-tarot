@@ -1,7 +1,6 @@
 import DesignSystem
 import Journal
 import Testing
-import TestSupport
 @testable import DrawFeature
 
 /// The card's turn, `.revealing`, however it was entered: by the morph's
