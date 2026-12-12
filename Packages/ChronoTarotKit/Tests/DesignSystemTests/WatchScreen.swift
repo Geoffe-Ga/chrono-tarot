@@ -1,4 +1,3 @@
-import Foundation
 import Testing
 
 /// A watch screen watchOS 26 runs on, in points, with the navigation bar over
