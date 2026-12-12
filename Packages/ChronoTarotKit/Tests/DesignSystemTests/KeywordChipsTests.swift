@@ -1,5 +1,5 @@
+import CoreGraphics
 import Foundation
-import SwiftUI
 import Testing
 @testable import DesignSystem
 

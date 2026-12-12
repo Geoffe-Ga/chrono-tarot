@@ -1,4 +1,4 @@
-import XCTest
+import XCUIAutomation
 
 /// The one way a test that counts interactions touches the app: each tap and
 /// each turn of the Digital Crown goes through here, and is counted and
