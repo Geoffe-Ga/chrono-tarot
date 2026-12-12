@@ -66,6 +66,23 @@ struct MotionTests {
     }
   }
 
+  /// Card detail shows a reversed card's art lying as the reveal landed it,
+  /// turned a half turn in its own plane, and an upright card's as it is
+  /// (owner ruling 3 on #29, re: #128).
+  @Test
+  func `card detail lays the art the way the reveal lands it, in either style`() {
+    for style in [RevealStyle.turnOver, .crossFade] {
+      for isReversed in [true, false] {
+        #expect(
+          CardFace.planeRotation(isReversed: isReversed) == Self.plane(angle: 0, style: style, isReversed: isReversed),
+          "reversed \(isReversed), \(style)",
+        )
+      }
+    }
+    #expect(CardFace.planeRotation(isReversed: true) == 180)
+    #expect(CardFace.planeRotation(isReversed: false) == 0)
+  }
+
   @Test
   func `the card corner is a positive radius`() {
     #expect(Corner.card > 0)

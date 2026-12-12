@@ -49,6 +49,24 @@ struct DrawRevealTests {
     #expect(await clock.sleeps == [Motion.reveal])
   }
 
+  /// The card's turn waits on a clock of its own, so a Debug hook can hold
+  /// the turn and leave the morph alone, whatever either lasts (re: #134).
+  @Test
+  func `the morph waits on the reveal clock and the card's turn on the turn clock`() async throws {
+    let clock = RecordingClock()
+    let turnClock = RecordingClock()
+    let model = try DrawModels.fixture(clock: clock, turnClock: turnClock)
+    await model.draw()
+    await model.finishReveal()
+    #expect(model.phase == .revealed)
+    // A draw from the revealed card turns over at once, on the turn clock.
+    await model.draw()
+    await model.finishReveal()
+    #expect(model.phase == .revealed)
+    #expect(await clock.sleeps == [Motion.morph])
+    #expect(await turnClock.sleeps == [Motion.reveal, Motion.reveal])
+  }
+
   @Test
   func `finishing the reveal when no card is turning over does not wait`() async throws {
     let clock = RecordingClock()

@@ -16,11 +16,19 @@ struct CardDetailView: View {
   /// Closes detail and returns to the revealed card.
   let done: () -> Void
 
+  /// The card's art, lying the way the card was drawn: a reversed card's
+  /// turned a half turn, as the reveal left it, and still (owner ruling 3 on
+  /// #29). The art is hidden from VoiceOver; the heading below reads the
+  /// name and the orientation.
+  var face: CardFace {
+    CardFace(imageURL: detail.imageURL, aspectRatio: detail.aspectRatio, isReversed: detail.isReversed)
+  }
+
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: Spacing.medium) {
         doneAction
-        CardFace(imageURL: detail.imageURL, aspectRatio: detail.aspectRatio)
+        face
           .frame(maxWidth: .infinity)
         heading
         meaning

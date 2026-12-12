@@ -1,42 +1,42 @@
 #if DEBUG
-import DesignSystem
+/// The clock the card's turn waits on in a Debug build launched with
+/// `DebugLaunchHooks.holdReveal`: it tells the time by the clock it wraps,
+/// and every wait on it lasts a day, so the turn waits until the wearer
+/// skips it and the UI test's skipping tap lands while the card itself is
+/// turning over, however slow the simulator is. The morph waits on the
+/// reveal clock and runs at its own length. Release builds never have it.
+///
+/// It holds every wait, however short, because the model, not the clock,
+/// says which wait is the turn: the turn alone waits on this clock (#134).
+struct HeldClock<Base: Clock>: Clock where Base.Duration == Duration {
+  // MARK: Lifecycle
 
-/// The real clock, except that a wait longer than the orb's morph lasts a
-/// day: the morph runs at its own length, and the card's turn then waits
-/// until the wearer skips it. Debug builds use it when launched with
-/// `DebugLaunchHooks.holdReveal`, so the UI test's skipping tap lands while
-/// the card itself is turning over, however slow the simulator is. Release
-/// builds never have it.
-struct HeldClock: Clock {
+  /// A clock that holds every wait on `base`.
+  init(base: Base) {
+    self.base = base
+  }
+
   // MARK: Internal
 
-  var now: ContinuousClock.Instant {
-    clock.now
+  /// How long a held wait lasts.
+  static var hold: Duration {
+    .seconds(86400)
+  }
+
+  var now: Base.Instant {
+    base.now
   }
 
   var minimumResolution: Duration {
-    clock.minimumResolution
+    base.minimumResolution
   }
 
-  /// Whether a wait of `duration` is held: the card's turn is, and the
-  /// morph, which is shorter, is not.
-  static func holds(_ duration: Duration) -> Bool {
-    duration > Motion.morph
-  }
-
-  func sleep(until deadline: ContinuousClock.Instant, tolerance: Duration?) async throws {
-    if Self.holds(clock.now.duration(to: deadline)) {
-      try await clock.sleep(for: Self.hold, tolerance: tolerance)
-    } else {
-      try await clock.sleep(until: deadline, tolerance: tolerance)
-    }
+  func sleep(until _: Base.Instant, tolerance: Duration?) async throws {
+    try await base.sleep(for: Self.hold, tolerance: tolerance)
   }
 
   // MARK: Private
 
-  /// How long a held wait lasts.
-  private static let hold = Duration.seconds(86400)
-
-  private let clock = ContinuousClock()
+  private let base: Base
 }
 #endif

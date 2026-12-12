@@ -27,7 +27,8 @@ public extension CompositionRoot {
       generator: SystemRandomNumberGenerator(),
       deckSource: liveDeckSource(),
       settings: DefaultsSettingsStore(defaults: .standard),
-      clock: revealClock(),
+      clock: ContinuousClock(),
+      turnClock: turnClock(),
       makeID: { UUID() },
       now: { Date.now },
     )
@@ -45,11 +46,12 @@ public extension CompositionRoot {
     #endif
   }
 
-  /// The clock the reveal waits on. A Debug build launched by a UI test may
-  /// hold the reveal until it is skipped (QE-8); Release has no such hook.
-  private static func revealClock() -> any Clock<Duration> {
+  /// The clock the card's turn waits on. A Debug build launched by a UI
+  /// test may hold the turn until it is skipped (QE-8); Release has no such
+  /// hook.
+  private static func turnClock() -> any Clock<Duration> {
     #if DEBUG
-    DebugLaunchHooks.revealClock(ContinuousClock(), arguments: ProcessInfo.processInfo.arguments)
+    DebugLaunchHooks.turnClock(ContinuousClock(), arguments: ProcessInfo.processInfo.arguments)
     #else
     ContinuousClock()
     #endif

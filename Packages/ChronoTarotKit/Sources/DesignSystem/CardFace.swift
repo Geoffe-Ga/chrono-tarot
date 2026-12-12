@@ -7,27 +7,46 @@ public import SwiftUI
 /// It shows a placeholder while the art decodes, and keeps it, with an
 /// emblem, if the art cannot be decoded. The view never fetches anything:
 /// the art is a file in the app bundle (no networking).
+///
+/// A reversed card's art lies turned a half turn in its own plane, as the
+/// reveal lands it, and does not move: nothing animates the turn here.
 public struct CardFace: View {
   // MARK: Lifecycle
 
-  /// The art in `imageURL`, framed at `aspectRatio` (width over height).
-  public init(imageURL: URL, aspectRatio: Double) {
-    self.init(imageURL: imageURL, aspectRatio: aspectRatio, loader: nil)
+  /// The art in `imageURL`, framed at `aspectRatio` (width over height),
+  /// turned a half turn when `isReversed`, as card detail shows it.
+  public init(imageURL: URL, aspectRatio: Double, isReversed: Bool) {
+    self.init(imageURL: imageURL, aspectRatio: aspectRatio, isReversed: isReversed, loader: nil)
   }
 
-  /// The art in `imageURL`, decoded and kept by `loader` if one is given, so
-  /// it outlives this view; otherwise by a loader of the view's own.
-  init(imageURL: URL, aspectRatio: Double, loader: CardArtLoader?) {
+  /// The art in `imageURL`, turned when `isReversed`, decoded and kept by
+  /// `loader` if one is given, so it outlives this view; otherwise by a
+  /// loader of the view's own.
+  init(imageURL: URL, aspectRatio: Double, isReversed: Bool, loader: CardArtLoader?) {
     self.imageURL = imageURL
     self.aspectRatio = aspectRatio
+    self.isReversed = isReversed
     self.sharedLoader = loader
   }
 
   // MARK: Public
 
+  /// Whether the art lies reversed, turned a half turn in its own plane.
+  public let isReversed: Bool
+
   public var body: some View {
     CardArt(imageURL: imageURL, loader: sharedLoader ?? ownLoader)
+      .rotationEffect(.degrees(Self.planeRotation(isReversed: isReversed)))
       .cardFrame(aspectRatio: aspectRatio)
+  }
+
+  // MARK: Internal
+
+  /// How far the art is turned in its own plane, in degrees: a half turn
+  /// for a reversed card, which is where the reveal's turn leaves it, and
+  /// none for an upright one.
+  nonisolated static func planeRotation(isReversed: Bool) -> Double {
+    isReversed ? TurningCard<EmptyView, EmptyView>.halfTurn : 0
   }
 
   // MARK: Private

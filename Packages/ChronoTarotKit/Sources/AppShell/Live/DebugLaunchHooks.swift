@@ -15,8 +15,8 @@ enum DebugLaunchHooks {
 
   /// Lets the orb's morph run at its own length and makes the card's turn
   /// last a day, so the turn waits until it is skipped and a UI test's
-  /// skipping tap lands while the card itself is turning over (UX-1). The archive guard searches for this exact
-  /// text.
+  /// skipping tap lands while the card itself is turning over (UX-1). The
+  /// archive guard searches for this exact text.
   static let holdReveal = "-ChronoTarotUITestHoldReveal"
 
   /// `source`, or `source` wrapped to fail its first read when the app was
@@ -25,10 +25,10 @@ enum DebugLaunchHooks {
     arguments.contains(failFirstDeckLoad) ? FailFirstReadDeckSource(wrapping: source) : source
   }
 
-  /// `clock`, or a clock that holds the reveal when the app was launched
-  /// with `holdReveal`.
-  static func revealClock(_ clock: ContinuousClock, arguments: [String]) -> any Clock<Duration> {
-    arguments.contains(holdReveal) ? HeldClock() : clock
+  /// The clock the card's turn waits on: `clock`, or `clock` held, so every
+  /// wait on it lasts a day, when the app was launched with `holdReveal`.
+  static func turnClock(_ clock: ContinuousClock, arguments: [String]) -> any Clock<Duration> {
+    arguments.contains(holdReveal) ? HeldClock(base: clock) : clock
   }
 }
 #endif

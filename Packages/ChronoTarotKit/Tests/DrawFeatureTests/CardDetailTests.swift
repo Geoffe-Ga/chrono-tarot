@@ -1,4 +1,5 @@
 import DeckLibrary
+import DesignSystem
 import DrawService
 import Foundation
 import Journal
@@ -67,7 +68,26 @@ struct CardDetailTests {
     #expect(try await upright != CardDetail(draw: Self.draw(.reversed)))
   }
 
+  /// The detail art of a reversed card lies turned a half turn, as the
+  /// reveal left it, and an upright card's lies as it is (re: #128).
+  @Test
+  func `card detail turns a reversed card's art and leaves an upright card's as it is`() async throws {
+    let reversed = try await CardDetail(draw: Self.draw(.reversed))
+    let upright = try await CardDetail(draw: Self.draw())
+    #expect(reversed.isReversed)
+    #expect(!upright.isReversed)
+    #expect(Self.view(of: reversed).face.isReversed)
+    #expect(!Self.view(of: upright).face.isReversed)
+  }
+
   // MARK: Private
+
+  /// Card detail for `detail`, whose Done does nothing.
+  private static func view(of detail: CardDetail) -> CardDetailView {
+    CardDetailView(detail: detail) {
+      // A test of what detail shows closes nothing.
+    }
+  }
 
   /// The first card seed 7 draws from the fixture pack, lying `orientation`.
   private static func draw(_ orientation: Orientation = .upright) async throws -> CardDraw {

@@ -1,4 +1,5 @@
 import DecksFeature
+import DesignSystem
 import DrawFeature
 import Foundation
 import Journal
@@ -19,6 +20,7 @@ struct CompositionRootTests {
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
+      turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
     ) { now }
     await root.journal.load()
@@ -39,6 +41,7 @@ struct CompositionRootTests {
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
+      turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
     ) { Date(timeIntervalSince1970: 0) }
     // The swipe to the Journal was reported before the draw was saved.
@@ -56,6 +59,7 @@ struct CompositionRootTests {
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
+      turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
     ) { Date(timeIntervalSince1970: 0) }
     let onDraw = root.journalReloadKey
@@ -63,20 +67,25 @@ struct CompositionRootTests {
     #expect(root.journalReloadKey != onDraw, "a change of page still reloads the journal")
   }
 
+  /// The root hands Draw both clocks: the morph waits on `clock` and the
+  /// card's turn on `turnClock`, which a Debug launch may hold (re: #134).
   @Test
-  func `the Draw area waits out the reveal on the injected clock`() async throws {
+  func `the Draw area waits out the morph on the clock and the card's turn on the turn clock`() async throws {
     let clock = RecordingClock()
+    let turnClock = RecordingClock()
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
       settings: InMemorySettingsStore(),
       clock: clock,
+      turnClock: turnClock,
       makeID: SequentialIDs().next,
     ) { Date(timeIntervalSince1970: 0) }
     await root.draw.draw()
     await root.draw.finishReveal()
     #expect(root.draw.phase == .revealed)
-    #expect(await clock.sleeps.count == 2, "the morph, then the turn")
+    #expect(await clock.sleeps == [Motion.morph])
+    #expect(await turnClock.sleeps == [Motion.reveal])
   }
 
   @Test
@@ -86,6 +95,7 @@ struct CompositionRootTests {
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
+      turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
     ) { Date(timeIntervalSince1970: 0) }
     #expect(root.navigation.selectedArea == .draw)
@@ -99,6 +109,7 @@ struct CompositionRootTests {
       deckSource: FixtureDeckSource(packs: []),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
+      turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
     ) {
       Date(timeIntervalSince1970: 0)
@@ -115,6 +126,7 @@ struct CompositionRootTests {
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
       settings: settings,
       clock: ImmediateClock(),
+      turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
     ) { Date(timeIntervalSince1970: 0) }
     await root.settings.load()

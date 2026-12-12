@@ -10,8 +10,8 @@ import DrawService
 /// when tapped or from the info button; Done returns to it, and a swipe
 /// returns to the draw control.
 public extension DrawModel {
-  /// Waits out the morph and then the turn on the clock, and shows the card
-  /// face up. The view runs it in a task keyed on `phase`, so leaving Draw
+  /// Waits out the morph on the clock and then the turn on the turn clock,
+  /// and shows the card face up. The view runs it in a task keyed on `phase`, so leaving Draw
   /// cancels the wait (ARCH-8) and the card is where it was when Draw
   /// returns; the morph's end changes the phase, which restarts the task for
   /// the turn. A tap that skips ends the wait. Outside the morph and the turn
@@ -20,7 +20,7 @@ public extension DrawModel {
     while let wait = phase.wait {
       let waiting = phase
       do {
-        try await clock.sleep(for: wait)
+        try await clock(for: waiting).sleep(for: wait)
       } catch {
         return
       }
@@ -137,6 +137,12 @@ extension DrawModel {
       drawFeedback += 1
       phase = fromRevealedCard ? .revealing : .morphing
     }
+  }
+
+  /// The clock `phase`'s wait is waited out on: the turn clock for the
+  /// card's turn, and the clock for the orb's morph.
+  private func clock(for phase: RevealPhase) -> any Clock<Duration> {
+    phase == .revealing ? turnClock : clock
   }
 
   /// Lands the card face up, and plays the reveal's haptic once for it.
