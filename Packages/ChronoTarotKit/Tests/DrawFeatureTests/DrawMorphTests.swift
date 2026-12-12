@@ -55,12 +55,15 @@ struct DrawMorphTests {
     let model = try DrawModels.fixture(clock: clock)
     await model.draw()
     async let waiting: Void = model.finishReveal()
-    while await !clock.isHeld {
+    // Bounded, so a model that never waits fails here rather than hanging.
+    for _ in 0 ..< 10000 where await !clock.isHeld {
       await Task.yield()
     }
+    let held = await clock.isHeld
     model.tapCard()
     await clock.release()
     await waiting
+    #expect(held, "the morph should be waited out on the clock")
     #expect(model.phase == .revealed, "the morph's end must not turn a skipped card over again")
     #expect(await clock.sleeps == 1, "nothing is left to wait out after the skip")
   }
