@@ -113,6 +113,23 @@ struct SettingsMigrationTests {
     }
   }
 
+  /// The marker is read as the new defaults answer it, not only from their
+  /// own stored domain, so a marker they answer from anywhere stops the
+  /// copy. Modelled, as above, by another suite in their search list.
+  @Test
+  func `a marker the new defaults answer for stops the copy`() async throws {
+    try await Self.withSuites("MarkerAnswered") { old, oldName, new, newName in
+      try await Self.withSuites("MarkerAnswered.searched") { searched, searchedName, _, _ in
+        searched.set(true, forKey: SettingsMigration.doneKey)
+        new.addSuite(named: searchedName)
+        old.set(true, forKey: "reversals")
+        let copied = SettingsMigration.copyOnce(from: old, domain: oldName, to: new, domain: newName)
+        #expect(copied.isEmpty)
+        #expect(new.persistentDomain(forName: newName) == nil)
+      }
+    }
+  }
+
   // MARK: Private
 
   /// This checkout's own part of every suite name, as in

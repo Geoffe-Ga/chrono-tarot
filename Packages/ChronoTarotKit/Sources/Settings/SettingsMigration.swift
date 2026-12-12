@@ -9,10 +9,12 @@ public import Foundation
 /// removes anything from the old defaults, and never overwrites a value the
 /// new defaults already hold.
 ///
-/// It reads only what each suite has stored on disk, its persistent domain,
-/// never what a launch argument says: a UI test pins every setting with
-/// `-<key> NO` (QE-8), and copying a pin would store it for every later
-/// launch.
+/// For the settings it reads only what each suite has stored on disk, its
+/// persistent domain, never what a launch argument says: a UI test pins
+/// every setting with `-<key> NO` (QE-8), and copying a pin would store it
+/// for every later launch. The marker is read as the new defaults answer
+/// it, from any domain, since it is the only thing the copy asks of them
+/// before deciding to run.
 public enum SettingsMigration {
   /// The key, in the new defaults, that says the copy has been made. No
   /// ``Setting`` or ``SettingList`` may use it.
@@ -36,11 +38,11 @@ public enum SettingsMigration {
     to destination: UserDefaults,
     domain destinationDomain: String,
   ) -> [String] {
-    let present = destination.persistentDomain(forName: destinationDomain) ?? [:]
-    guard present[doneKey] == nil else {
+    guard destination.object(forKey: doneKey) == nil else {
       return []
     }
 
+    let present = destination.persistentDomain(forName: destinationDomain) ?? [:]
     let stored = source.persistentDomain(forName: sourceDomain) ?? [:]
     var copied: [String] = []
     for key in keys where present[key] == nil {
