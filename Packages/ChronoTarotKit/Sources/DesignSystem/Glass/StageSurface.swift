@@ -14,8 +14,9 @@ import SwiftUI
 /// opaque. Every glass API here is available from watchOS 26.0, the app's
 /// minimum (docs/SPEC.md Appendix B), so the watch always draws glass.
 ///
-/// Which finish is drawn, and whether the glass answers touch, is
-/// ``SurfaceFinish``'s decision: glass stops answering touch while the
+/// Which finish is drawn, and whether the glass reacts to touch (its own
+/// visual response; what a touch hits is the view's, not the glass's), is
+/// ``SurfaceFinish``'s decision: glass stops reacting to touch while the
 /// screen is dimmed in Always On.
 struct StageSurface<SurfaceShape: InsettableShape>: ViewModifier {
   // MARK: Internal
@@ -30,8 +31,9 @@ struct StageSurface<SurfaceShape: InsettableShape>: ViewModifier {
   let appearance: GlassAppearance
   let style: MorphStyle
 
-  /// Whether the glass answers touch, as the orb does and the outline does
-  /// not, while the screen is lit.
+  /// Whether the glass reacts visually to touch, as the orb's does and the
+  /// outline's does not, while the screen is lit. It decides nothing about
+  /// what a touch hits.
   let isInteractive: Bool
 
   let namespace: Namespace.ID
@@ -44,9 +46,9 @@ struct StageSurface<SurfaceShape: InsettableShape>: ViewModifier {
       isLuminanceReduced: isLuminanceReduced,
     )
     // Applied after the content's other appearance modifiers (DS-3).
-    if #available(macOS 26.0, *), case let .glass(answersTouch) = finish {
+    if #available(macOS 26.0, *), case let .glass(reactsToTouch) = finish {
       content
-        .glassEffect(.regular.tint(fill).interactive(answersTouch), in: shape)
+        .glassEffect(.regular.tint(fill).interactive(reactsToTouch), in: shape)
         .glassEffectID(style == .morph ? Self.id : nil, in: namespace)
         .glassEffectTransition(glassEffectTransition)
     } else if style == .morph {
