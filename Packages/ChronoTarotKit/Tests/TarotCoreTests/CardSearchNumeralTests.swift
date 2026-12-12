@@ -42,6 +42,14 @@ struct CardSearchNumeralTests {
     ])
   }
 
+  @Test
+  func `a minor a deck numbers is found by its numeral as written, never by value`() throws {
+    let search = try CardSearch(cards: [CardSearchTests.card("wands.04", title: "Quatre", numeral: "IIII")])
+    #expect(search.results(for: "IIII").map(\.position.rawValue) == ["wands.04"])
+    #expect(search.results(for: "IV").isEmpty)
+    #expect(search.results(for: "4").map(\.position.rawValue) == ["wands.04"])
+  }
+
   // MARK: Private
 
   /// The numerals of majors 4, 9, 14 and 19 as a Tarot de Marseille prints them.

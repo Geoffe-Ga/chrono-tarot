@@ -8,6 +8,8 @@
 struct SearchNumber: Hashable {
   // MARK: Lifecycle
 
+  /// A number already read: `value`, written in digits if `isDigits`, or
+  /// as a Roman numeral if not. It is not checked against ``highest``.
   init(value: Int, isDigits: Bool) {
     self.value = value
     self.isDigits = isDigits

@@ -44,8 +44,11 @@ struct RunningOrderTests {
     let listed = CardGroup.allCases.flatMap { deck.cards(in: $0) }
     let found = CardSearch(cards: deck.cards.reversed()).results(for: "dusk")
     #expect(found == listed.filter { $0.position.rawValue != "cups.02" })
-    #expect(listed.map(\.position.rawValue).contains(["major.12", "major.13"]))
-    #expect(listed.map(\.position.rawValue).contains(["major.02", "major.03"]))
+    // The rewrite took: each pair shares one place, so ties are exercised.
+    let orders = try ["major.02", "major.03", "major.12", "major.13", "cups.05", "cups.09"].map { raw in
+      try deck.card(#require(CardPosition(rawValue: raw))).order
+    }
+    #expect(orders == [3, 3, 12, 12, 9, 9])
   }
 
   // MARK: Private
