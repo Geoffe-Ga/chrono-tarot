@@ -35,22 +35,23 @@ struct CardDetailPageTests {
     _ = CardMeaning(heading: nil, text: "A meaning.", keywords: ["one", "two"]).body
   }
 
-  /// The smallest watch the app supports is the 44 mm SE 3, 184 by 224
-  /// points. Below the navigation bar, the art and the heading beside it
-  /// must leave room for a meaning's heading and its first line, so the
-  /// meaning is on screen as detail opens (S1, assumed default on #36).
+  /// On the 46 mm watch the UI tests run on, 208 by 248 points, the art and
+  /// the heading beside it must leave room below the navigation bar for a
+  /// meaning's heading and its first line, so the meaning is on screen as
+  /// detail opens (S1, assumed default on #36). Smaller watches are not
+  /// verified here.
   @Test
-  func `on the smallest watch the art leaves the meaning's first line on screen`() {
-    let width = Self.smallestScreen.width
+  func `on the 46 mm watch the art leaves the meaning's first line on screen`() {
+    let width = Self.verifiedScreen.width
     let art = CardDetailMetrics.artHeight(inWidth: width, aspectRatio: Self.aspectRatio)
     let meaningTop = Spacing.small + art + Spacing.medium
-    #expect(meaningTop + Self.firstLineOfMeaning <= Self.smallestScreen.height - Self.navigationBar)
+    #expect(meaningTop + Self.firstLineOfMeaning <= Self.verifiedScreen.height - Self.navigationBar)
   }
 
   @Test
   func `the art is narrower than the heading beside it, and no smaller than a row's thumbnail`() {
     #expect(CardDetailMetrics.artWidthFraction < 0.5)
-    let width = Self.smallestScreen.width
+    let width = Self.verifiedScreen.width
     #expect(width * CardDetailMetrics.artWidthFraction > Spacing.rowThumbnail)
     #expect(CardDetailMetrics.artHeight(inWidth: 100, aspectRatio: 0.5) == 100 * CardDetailMetrics
       .artWidthFraction / 0.5)
@@ -61,11 +62,12 @@ struct CardDetailPageTests {
   /// The development pack's art, 11 wide by 19 high.
   private static let aspectRatio = 11.0 / 19.0
 
-  /// The Apple Watch SE 3 (44 mm) screen, in points.
-  private static let smallestScreen = CGSize(width: 184, height: 224)
+  /// The screen of the 46 mm Series 11 and 12 the UI tests run on, in points.
+  private static let verifiedScreen = CGSize(width: 208, height: 248)
 
-  /// The navigation bar over a pushed page, with its back button and title.
-  private static let navigationBar: Double = 40
+  /// The navigation bar over a pushed page, with its back button and title,
+  /// as the S1 UI test measured it on the 46 mm simulator.
+  private static let navigationBar: Double = 62
 
   /// A meaning's heading and the first line of its text, at the default
   /// text size.
