@@ -92,6 +92,9 @@ struct ReferenceCopyTests {
     .flip: "Flip",
     .flipHint: "Turns the card the other way up.",
     .cardLabel: "%1$@, %2$@",
+    .searchPrompt: "Search cards",
+    .noResults: "No cards match",
+    .searchResultLabel: "%1$@, %2$@",
   ]
 
   /// What ReferenceFeature's catalog holds.

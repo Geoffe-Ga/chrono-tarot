@@ -1,8 +1,9 @@
 public import SwiftUI
 import TarotCore
 
-/// The Reference area: the deck's groups, a group's cards, and a card's
-/// detail, on one navigation stack bound to the model's path (ARCH-11).
+/// The Reference area: the deck's groups and a search over its cards, a
+/// group's cards, and a card's detail, on one navigation stack bound to the
+/// model's path (ARCH-11).
 ///
 /// The view does not load by itself. AppShell asks the model to load while
 /// Reference is the page on screen, so the deck is never read for a page the
@@ -42,6 +43,18 @@ public struct ReferenceView: View {
       ReferenceFailedView(retry: model.requestRetry)
 
     case .ready:
+      readyPage
+        .searchable(text: $model.query, prompt: ReferenceCopy.searchPrompt.text)
+    }
+  }
+
+  /// The first page once the deck is read: the groups, or while the wearer
+  /// searches, the cards the search finds (FR-REF-5).
+  @ViewBuilder
+  var readyPage: some View {
+    if model.isSearching {
+      ReferenceSearchResults(results: model.results) { model.open($0) }
+    } else {
       ReferenceGroupList(groups: model.groups) { model.open($0) }
     }
   }

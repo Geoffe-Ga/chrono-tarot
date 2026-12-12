@@ -1,4 +1,5 @@
 import Foundation
+import TarotCore
 import Testing
 
 /// Reads the files under `Fixtures/`, which the test target copies as a resource.
@@ -31,6 +32,16 @@ enum Fixture {
   static func packFiles(_ deck: String) throws -> Set<String> {
     let own = try files(in: "decks/\(deck)")
     return own == ["deck.json"] ? try files(in: "decks/fixture-deck") : own
+  }
+
+  /// A fixture pack, by its directory under `Fixtures/decks/`, layered over
+  /// the fixture base text and validated.
+  static func deck(_ deck: String) throws -> ResolvedDeck {
+    try ResolvedDeck(
+      manifest: DeckManifest.decode(from: data("decks/\(deck)/deck.json")),
+      base: BaseText.decode(from: data("base-text/base-text.json")),
+      files: packFiles(deck),
+    )
   }
 
   /// The location of a fixture file or directory, by its path under `Fixtures/`.

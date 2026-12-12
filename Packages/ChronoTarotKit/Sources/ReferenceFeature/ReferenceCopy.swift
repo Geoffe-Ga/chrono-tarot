@@ -48,6 +48,16 @@ enum ReferenceCopy: String, CaseIterable {
   /// take the name, then the orientation.
   case cardLabel = "reference.detail.label"
 
+  /// The search field's prompt, before anything is typed.
+  case searchPrompt = "reference.search.prompt"
+
+  /// Shown in place of results when a search finds no card.
+  case noResults = "reference.search.empty"
+
+  /// What VoiceOver reads for a search result: a format whose placeholders
+  /// take the card's name, then its group's name.
+  case searchResultLabel = "reference.search.result.label"
+
   // MARK: Internal
 
   /// The bundle that holds ReferenceFeature's String Catalog.
