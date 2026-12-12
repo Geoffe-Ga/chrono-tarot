@@ -9,11 +9,8 @@ public extension ReferenceModel {
   /// Always On (``noteAlwaysOn(_:)``). Focus only moves: it opens no card
   /// and records none as viewed.
   ///
-  /// The list binds `$model.focusedCard`, a binding of the same identity on
-  /// every redraw. A binding made afresh on each redraw let the scroll view
-  /// pull back to the focused card while a Crown turn was still running,
-  /// and on watchOS 27 a turn to the end of the Major Arcana stopped at its
-  /// eighth card (CI run 48985749951, re: #36).
+  /// The list binds `$model.focusedCard`, a key-path binding of the same
+  /// identity on every redraw, as Draw binds its own focus.
   var focusedCard: CardPosition? {
     get { focus.current }
     set { focus.move(to: newValue, isAlwaysOn: isAlwaysOn) }

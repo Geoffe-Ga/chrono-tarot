@@ -79,10 +79,8 @@ struct ReferenceCrownTests {
   }
 
   /// The list's scroll position is the model's focus through a key-path
-  /// binding, the same binding on every redraw. A binding built afresh on
-  /// each redraw let the scroll view pull back to the focused card during
-  /// a Crown turn: on watchOS 27 a turn to the end of the Major Arcana
-  /// stopped at its eighth card (CI run 48985749951). Pinned in the source.
+  /// binding, the same binding on every redraw, as Draw binds its own.
+  /// Pinned in the source.
   @Test
   func `the list binds the model's focus directly, never through a binding rebuilt on each redraw`() throws {
     let source = try Self.source(of: "ReferenceView.swift")
