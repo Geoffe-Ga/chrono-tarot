@@ -35,6 +35,8 @@ struct CompositionRootTests {
     await root.journal.load()
     #expect(root.journal.entries.map(\.position) == [revealed.position])
     #expect(root.journal.entries.map(\.drawnAt) == [now])
+    #expect(root.journal.entries.map(\.timeZoneID) == ["GMT"], "the entry records the injected zone")
+    #expect(root.journal.entries.map(\.deckName) == ["Fixture Deck"])
     #expect(root.journal.entries.map(\.id) == [SequentialIDs.id(1)], "the entry is named by the injected ids")
   }
 
