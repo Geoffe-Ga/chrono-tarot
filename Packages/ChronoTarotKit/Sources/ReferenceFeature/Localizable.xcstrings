@@ -1,0 +1,126 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "reference.detail.reversed" : {
+      "comment" : "Card detail in the Reference area: the heading over the card's meaning when it lies upside down.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reversed"
+          }
+        }
+      }
+    },
+    "reference.detail.upright" : {
+      "comment" : "Card detail in the Reference area: the heading over the card's meaning when it lies the way it is printed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upright"
+          }
+        }
+      }
+    },
+    "reference.failed.message" : {
+      "comment" : "The explanation under the heading when the deck cannot be opened in the Reference area.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The deck's cards couldn't be read. Try again."
+          }
+        }
+      }
+    },
+    "reference.failed.title" : {
+      "comment" : "The heading shown in the Reference area when the deck's cards cannot be read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't open the deck"
+          }
+        }
+      }
+    },
+    "reference.group.count" : {
+      "comment" : "Under a group's name in the Reference area: how many cards the group holds. %lld is the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "reference.loading" : {
+      "comment" : "Shown in the Reference area while the deck's cards are read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading the deck…"
+          }
+        }
+      }
+    },
+    "reference.retry" : {
+      "comment" : "The button that tries to read the deck again after it failed to open in the Reference area.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry"
+          }
+        }
+      }
+    },
+    "reference.retry.hint" : {
+      "comment" : "VoiceOver's hint on Retry in the Reference area: what the button does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reads the deck again."
+          }
+        }
+      }
+    },
+    "reference.title" : {
+      "comment" : "The Reference area's title, over the list of the deck's groups of cards.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reference"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

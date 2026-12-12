@@ -1,12 +1,10 @@
 import DecksFeature
-import DesignSystem
 import DrawFeature
 import JournalFeature
+import ReferenceFeature
 public import SwiftUI
 
 /// The app's root: the three areas as pages, side by side, opening on Draw.
-///
-/// Reference is a placeholder until its epic replaces it.
 public struct RootView: View {
   // MARK: Lifecycle
 
@@ -15,6 +13,7 @@ public struct RootView: View {
     self.root = root
     self.navigation = root.navigation
     self.draw = root.draw
+    self.reference = root.reference
     self.journal = root.journal
     self.settings = root.settings
   }
@@ -37,6 +36,10 @@ public struct RootView: View {
     // nothing depends on when the swipe is reported. A key change cancels the
     // last load, which then changes nothing (`JournalModel.load()`).
     .task(id: root.journalReloadKey) { await journal.load() }
+    // Load Reference's deck only while its page is on screen, and again on
+    // each Retry. The paged view may build the neighbouring page at launch,
+    // and a load there would read the deck for a page nobody opened.
+    .task(id: root.referenceLoadKey) { await root.loadReferenceIfShown() }
   }
 
   // MARK: Private
@@ -45,6 +48,7 @@ public struct RootView: View {
 
   private let root: CompositionRoot
   private let draw: DrawModel
+  private let reference: ReferenceModel
   private let journal: JournalModel
   private let settings: SettingsModel
 
@@ -52,8 +56,7 @@ public struct RootView: View {
   private func page(for area: Area) -> some View {
     switch area {
     case .reference:
-      Text(area.title)
-        .font(Typography.placeholder)
+      ReferenceView(model: reference)
 
     case .draw:
       // Draw presents Settings from its gear; the screen is DecksFeature's,

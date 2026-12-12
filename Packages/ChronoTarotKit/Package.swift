@@ -25,9 +25,11 @@ let features = ["DrawFeature", "ReferenceFeature", "JournalFeature", "DecksFeatu
 /// draw-then-save path, and Journal lists through Journal's `JournalStore`
 /// protocol (docs/adr/0012). Draw reads quick reveal and the swipe hint, and
 /// Decks shows the Settings screen, through Settings' `SettingsStore`
-/// (docs/adr/0020).
+/// (docs/adr/0020). Reference browses the active deck through DeckLibrary's
+/// read-only `DeckBrowsing`, which has no draw and no journal (docs/adr/0021).
 let services: [String: [String]] = [
   "DrawFeature": ["DrawService", "Settings"],
+  "ReferenceFeature": ["DeckLibrary"],
   "JournalFeature": ["Journal"],
   "DecksFeature": ["Settings"],
 ]
@@ -55,7 +57,8 @@ let modules: [(name: String, dependencies: [String])] = [
 
 /// The modules whose test targets link TestSupport.
 let testSupported: Set = [
-  "DeckLibrary", "DrawService", "DesignSystem", "DrawFeature", "JournalFeature", "DecksFeature", "AppShell",
+  "DeckLibrary", "DrawService", "DesignSystem", "DrawFeature", "ReferenceFeature", "JournalFeature", "DecksFeature",
+  "AppShell",
 ]
 
 /// The modules that ship resources. Each feature with words on screen has its
@@ -63,6 +66,7 @@ let testSupported: Set = [
 /// its code (NFR-7, docs/adr/0019).
 let sourceResources: [String: [Resource]] = [
   "DrawFeature": [.process("Localizable.xcstrings")],
+  "ReferenceFeature": [.process("Localizable.xcstrings")],
   "DecksFeature": [.process("Localizable.xcstrings")],
 ]
 

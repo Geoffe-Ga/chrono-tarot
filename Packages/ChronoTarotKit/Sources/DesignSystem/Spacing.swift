@@ -12,4 +12,7 @@ public enum Spacing {
   /// The smallest side of anything the wearer taps, such as a small icon
   /// button: Apple's minimum hit target.
   public static let tapTarget: Double = 44
+
+  /// The width of a card's thumbnail beside its name in a list row.
+  public static let rowThumbnail: Double = 28
 }
