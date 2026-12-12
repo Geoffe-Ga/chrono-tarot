@@ -1,16 +1,21 @@
-import Foundation
+public import Foundation
 
 /// Settings in `UserDefaults`, kept between launches (DATA-5).
 ///
-/// The app uses the standard defaults until #37 moves the settings into the
-/// App Group's suite with a one-time migration (docs/adr/0020). It is an
-/// actor so the defaults it holds never cross an isolation boundary.
+/// It reads and writes the defaults it is given, and never chooses them:
+/// only Live/ does, which passes the standard defaults until #37 moves the
+/// settings into the App Group's suite with a one-time migration
+/// (docs/adr/0020). That move changes only Live/ and the migration, not this
+/// store. The `no_standard_defaults` lint rule keeps the standard defaults
+/// out of every module but Live/ (#126). It is an actor so the defaults it
+/// holds never cross an isolation boundary.
 public actor DefaultsSettingsStore: SettingsStore {
   // MARK: Lifecycle
 
-  /// The store the app uses: the standard defaults.
-  public init() {
-    self.defaults = .standard
+  /// A store over `defaults`, which it then holds alone: the caller passes
+  /// the defaults in and keeps no use of them.
+  public init(defaults: sending UserDefaults) {
+    self.defaults = defaults
   }
 
   /// A store over the suite named `suiteName`, or `nil` if `UserDefaults`
@@ -20,7 +25,7 @@ public actor DefaultsSettingsStore: SettingsStore {
       return nil
     }
 
-    self.defaults = suite
+    self.init(defaults: suite)
   }
 
   // MARK: Public

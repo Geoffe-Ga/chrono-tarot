@@ -67,6 +67,7 @@ Each rule bans one thing Wrist Arcana did and names the replacement.
 | `no_dispatch_queue` | `DispatchQueue`, `OperationQueue`, locks | `async`/`await`, actors, task groups |
 | `no_unstructured_sleep` | `Task.sleep` | An injected `Clock` |
 | `no_wall_clock` | `Date()`, `Date.now`, `Calendar.current`, `Locale.current` outside `Live/` | The date and calendar passed in |
+| `no_standard_defaults` | `UserDefaults.standard`, `UserDefaults()`, `@AppStorage`, and `.standard` passed or assigned as the defaults, outside `Live/` | The defaults passed in: `DefaultsSettingsStore(defaults:)`, built in `Live/` ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)) |
 | `no_insecure_random` | `.random()`, `.randomElement()`, `.shuffled()` without `using:` | The injected `RandomNumberGenerator` |
 | `no_networking` | `URLSession`, `AsyncImage`, `WCSession`, and friends | Nothing: the app is offline |
 | `no_singletons` | `static let shared` | Build once in the composition root and inject |

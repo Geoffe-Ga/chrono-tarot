@@ -191,6 +191,12 @@ custom_rules:
     excluded_match_kinds: *prose
     excluded: '.*/Live/.*\.swift'
     message: "Take the date, calendar and locale as inputs. Only a type under Live/ reads the wall clock."
+  no_standard_defaults:
+    name: "Inject the defaults"
+    regex: '\bUserDefaults\.standard\b|\bUserDefaults\(\s*\)|\bUserDefaults\(\s*suiteName:\s*nil\b|\bUserDefaults\s*=\s*\.standard\b|\bdefaults(:|\s*=)\s*\.standard\b|\bAppStorage\b'
+    excluded_match_kinds: *prose
+    excluded: '.*/Live/.*\.swift'
+    message: "Take the defaults as an input (`DefaultsSettingsStore(defaults:)`). Only Live/ chooses the standard defaults (ARCH-6, docs/adr/0020)."
   no_insecure_random:
     name: "One source of randomness"
     regex: '\b(arc4random(_uniform|_buf)?|drand48|srand48)\b|\.random\(\)|\.random\(in:(?![^)]*using:)[^)]*\)|\.randomElement\(\)|\.shuffled\(\)|\.shuffle\(\)'

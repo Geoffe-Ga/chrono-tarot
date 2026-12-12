@@ -13,4 +13,14 @@ public enum LiveEnvironment {
   public static func calendar() -> Calendar {
     Calendar.autoupdatingCurrent
   }
+
+  /// The defaults the app keeps its settings in.
+  public static func defaults() -> UserDefaults {
+    UserDefaults.standard
+  }
+
+  /// The defaults, chosen here by an implicit member.
+  public static func implicitDefaults() -> UserDefaults {
+    .standard
+  }
 }
