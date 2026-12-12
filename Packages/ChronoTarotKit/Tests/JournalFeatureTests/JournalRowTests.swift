@@ -31,7 +31,10 @@ struct JournalRowTests {
   func `a reversed entry reads to VoiceOver as its name, then reversed`() {
     let row = JournalRow(entry: Self.entry(.reversed))
     // The catalog's English format, given explicitly: the host's bundle
-    // holds the catalog uncompiled, where the format would be its key.
+    // holds the catalog uncompiled, where the format would be its key. For
+    // the same reason the orientation's `string` is its key here: these
+    // tests pin which line is read and where, and JournalCopyTests pins the
+    // English words.
     #expect(row.accessibilityLabel(format: "%1$@, %2$@") == "The Fool, \(JournalCopy.reversed.string)")
     #expect(row.accessibilityLabel == row.accessibilityLabel(format: JournalCopy.entryLabel.string))
   }
@@ -42,13 +45,21 @@ struct JournalRowTests {
     #expect(row.accessibilityLabel(format: "%1$@, %2$@") == "The Fool, \(JournalCopy.upright.string)")
   }
 
+  /// The "Reversed" word is drawn, not only decided: a reversed row draws a
+  /// line under the name that an upright row does not, so it stands taller
+  /// (A11Y-4). On the Mac host the catalog is uncompiled and the line reads
+  /// as its key, which still takes a line; the catalog test pins the words.
   @Test
-  func `a row lays out either way up`() {
-    _ = JournalRow(entry: Self.entry(.reversed)).body
-    _ = JournalRow(entry: Self.entry(.upright)).body
+  func `a reversed row draws a line under the name that an upright row does not`() throws {
+    let reversed = try #require(Rendered.size(of: JournalRow(entry: Self.entry(.reversed)), width: Self.width))
+    let upright = try #require(Rendered.size(of: JournalRow(entry: Self.entry(.upright)), width: Self.width))
+    #expect(reversed.height > upright.height)
   }
 
   // MARK: Private
+
+  /// About the width of a Journal row on a 40 mm watch.
+  private static let width = 160.0
 
   /// The Fool, drawn lying `orientation`.
   private static func entry(_ orientation: Orientation) -> JournalEntry {
