@@ -1,5 +1,6 @@
 import Foundation
 import Settings
+import SwiftUI
 import TarotCore
 import Testing
 import TestSupport
@@ -61,6 +62,15 @@ struct ReferenceCrownTests {
     model.noteAlwaysOn(false)
     model.focusedCard = try Self.position("major.02")
     #expect(model.stepFeedback == 1)
+  }
+
+  @Test(arguments: [true, false])
+  func `the Reference page tells its model whether the screen is dimmed in Always On`(isDimmed: Bool) async throws {
+    let model = try await ReferenceModels.loaded()
+    model.noteAlwaysOn(!isDimmed)
+    let page = ReferenceView(model: model).environment(\.isLuminanceReduced, isDimmed)
+    _ = Rendered.size(of: page, width: 208, height: 248)
+    #expect(model.isAlwaysOn == isDimmed)
   }
 
   @Test
