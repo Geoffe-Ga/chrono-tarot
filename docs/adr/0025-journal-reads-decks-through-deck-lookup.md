@@ -19,6 +19,7 @@ Issue #38 gives each Journal row its card's thumbnail (FR-JRN-1), and #39 will g
 - `DeckLibrary` defines a `DeckLookup` protocol with three reads: `deck(id:)`, which returns the resolved deck, whose manifest carries the deck's name, theme and aspect ratio; `images(inDeck:)`, which returns a `DeckImages` value that finds every card's image and thumbnail without another trip; and `imageURL(_:at:inDeck:)`, for one card. `DeckLibrary` conforms with the methods it already had. The protocol has no draw, no journal and no active deck.
 - `Package.swift` gives `JournalFeature` a second service edge, `["Journal", "DeckLibrary"]`. `JournalModel` takes only `any DeckLookup`.
 - The composition root hands its one `DeckLibrary` to the Journal as well, so every pack is still read once per launch (section 2.3).
+- The Journal reads decks only while its page is on screen (`CompositionRoot.reloadJournal()`), as Reference does (`pageChanged()`). The Journal is reloaded at launch and on every page and save, so without this its lookup could use up a deck read meant for Draw, such as the UI tests' failing first read (QE-8).
 - The Journal's model looks each deck up once per load, through `deck(id:)` and `images(inDeck:)`, and keeps the result for that load's pages. A deck it cannot find gives its rows a placeholder; it is not a journal failure (FR-JRN-10).
 - #39 reads entry detail's art and the deck's colours through the same protocol, with `imageURL(_:at:inDeck:)` and `deck(id:)`, and adds no edge.
 

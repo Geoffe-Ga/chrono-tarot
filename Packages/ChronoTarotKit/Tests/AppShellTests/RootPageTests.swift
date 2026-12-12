@@ -59,6 +59,38 @@ struct RootPageTests {
     #expect(await source.loads == 1)
   }
 
+  /// The Journal is reloaded at launch and on every page and save, but it
+  /// reads the decks for its thumbnails only while its page is shown, so a
+  /// failure meant for Draw's first read is never used up by a Journal no
+  /// one opened (QE-8, the deck-failure UI test).
+  @Test
+  func `the Journal reads the decks only while it is shown`() async throws {
+    let source = try CountingDeckSource(wrapping: FixtureDeckSource.fixtures("fixture-deck"))
+    let journal = InMemoryJournalStore()
+    try await journal.append(JournalEntry.fixture())
+    let root = Self.root(deckSource: source, journal: journal)
+    for area in [Area.draw, .reference] {
+      root.navigation.selectedArea = area
+      await root.reloadJournal()
+    }
+    #expect(root.journal.entries == [JournalEntry.fixture()], "the entries are read on any page")
+    #expect(await source.loads == 0, "a Journal nobody opened must not read the decks")
+    #expect(root.journal.thumbnail(for: JournalEntry.fixture()) == nil)
+    root.navigation.selectedArea = .journal
+    await root.reloadJournal()
+    #expect(await source.loads == 1)
+    #expect(root.journal.thumbnail(for: JournalEntry.fixture()) != nil)
+  }
+
+  /// The Journal's reloads are decided in `reloadJournal()`, which the test
+  /// above proves; the root view must call it, keyed on the reload key.
+  @Test
+  func `the root view reloads the Journal through reloadJournal`() throws {
+    let source = try String(contentsOf: Self.rootViewSource, encoding: .utf8)
+    #expect(source.contains(".task(id: root.journalReloadKey) { await root.reloadJournal() }"))
+    #expect(!source.contains("journal.load("), "the view never loads the Journal directly")
+  }
+
   @Test
   func `every change of page and every Retry on Reference changes the page key`() async {
     let root = Self.root(deckSource: FixtureDeckSource(packs: []))
@@ -99,12 +131,15 @@ struct RootPageTests {
     return gregorian
   }()
 
-  /// A root over `deckSource`, with every other dependency fixed.
-  private static func root(deckSource: any DeckSource) -> CompositionRoot {
+  /// A root over `deckSource` and `journal`, with every other dependency fixed.
+  private static func root(
+    deckSource: any DeckSource,
+    journal: any JournalStore = InMemoryJournalStore(),
+  ) -> CompositionRoot {
     CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: deckSource,
-      journal: InMemoryJournalStore(),
+      journal: journal,
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
       turnClock: ImmediateClock(),

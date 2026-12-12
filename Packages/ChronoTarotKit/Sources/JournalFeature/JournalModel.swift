@@ -61,18 +61,24 @@ public final class JournalModel {
   /// entries as are loaded, whichever is more. Call it whenever the Journal
   /// area may have become stale, such as when the wearer navigates or a draw
   /// is saved, so a draw saved since the last load shows up (docs/SPEC.md
-  /// 6.1). Each deck the entries come from is looked up again.
+  /// 6.1).
+  ///
+  /// When `findingArt`, each deck the entries come from is looked up again.
+  /// Otherwise no deck is read: the decks already found are kept, and rows
+  /// of any other deck show a placeholder until a load that finds art. The
+  /// composition root finds art only while the Journal's page is on screen,
+  /// so a page the wearer has not opened never reads the decks.
   ///
   /// A load whose task was cancelled, or that a newer load started after,
   /// changes nothing when its read answers: a store need not answer reads in
   /// the order they were made, and an older answer must not replace a newer.
-  public func load() async {
+  public func load(findingArt: Bool = true) async {
     let load = begin()
     defer { running -= 1 }
     let count = max(entries.count, Self.pageSize)
     switch await read(from: 0, limit: count) {
     case let .success(page):
-      let found = await art(for: page, known: [:])
+      let found = findingArt ? await art(for: page, known: [:]) : art
       guard isCurrent(load) else {
         return
       }
