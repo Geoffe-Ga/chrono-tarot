@@ -1896,6 +1896,57 @@ CASES = [
         all_of(expect(status="zero", tests=1), double_tap_left_out(left_out=True), lacks("Double Tap UI tests ran")),
         runtimes=[WATCH_27_2],
     ),
+    # CI's watchOS 27 leg runs as the watchOS 26 leg does, in a build job and
+    # a test job, with Xcode 27.2 in both (ADR-0023).
+    Case(
+        "the watchOS 27 split runs only the UI tests, less the Double Tap UI tests",
+        ["scripts/test-watch.sh", "27", "--without-building"],
+        all_of(
+            expect(status="zero", tests=1),
+            ran_built_products(XCTESTRUN),
+            ran_targets(["ChronoTarotUITests"]),
+            double_tap_left_out(left_out=True),
+            lacks("Double Tap UI tests ran"),
+        ),
+        runtimes=[WATCH_27_2],
+        xctestruns=[XCTESTRUN],
+    ),
+    Case(
+        "a failing UI test fails the watchOS 27 split",
+        ["scripts/test-watch.sh", "27", "--without-building"],
+        expect(status="65", contains=("recorded an issue in ChronoTarotUITests",), tests=1),
+        runtimes=[WATCH_27_2],
+        extra_state={"failing_target": "ChronoTarotUITests"},
+        xctestruns=[XCTESTRUN],
+    ),
+    Case(
+        "the watchOS 27 package tests build with Xcode 27 from the package scheme and run every package target",
+        ["scripts/test-watch.sh", "27", "--package-tests"],
+        all_of(
+            expect(status="zero", contains=("Xcode 27.2", f"run {len(PACKAGE_TEST_TARGETS)} test targets"), tests=1),
+            built_package_tests_then_ran_them(created_id(1)),
+            booted_before_test(created_id(1)),
+            ran_targets(PACKAGE_TEST_TARGETS),
+        ),
+        runtimes=[WATCH_27_2],
+    ),
+    Case(
+        "a failing package unit test fails the watchOS 27 package tests",
+        ["scripts/test-watch.sh", "27", "--package-tests"],
+        expect(status="65", contains=("recorded an issue in TarotCoreTests", "TEST FAILED"), tests=1),
+        runtimes=[WATCH_27_2],
+        extra_state={"failing_target": "TarotCoreTests"},
+    ),
+    Case(
+        "the watchOS 27 package tests refuse to build with an Xcode other than 27",
+        ["scripts/test-watch.sh", "27", "--package-tests"],
+        all_of(
+            expect(status="nonzero", contains=("with Xcode 27", "Xcode 26.6", "ADR-0017"), tests=0),
+            lambda result: [f"built {builds(result)}"] if builds(result) else [],
+        ),
+        runtimes=[WATCH_27_2],
+        extra_state=XCODE_26,
+    ),
     Case(
         "the watchOS 26 split runs the Double Tap UI tests and says so",
         ["scripts/test-watch.sh", "26", "--without-building"],
@@ -2179,13 +2230,24 @@ def job_block(text: str, job: str) -> str:
 # Each job, and text its block must contain.
 REQUIRED_JOBS = {
     "domain-tests": ["name: Domain tests", "runs-on: ubuntu-latest", "scripts/test-package.sh"],
-    "build-and-test": [
-        "name: Build and test (watchOS 27)",
+    "strict-build-watchos-27": [
+        "name: Strict build (watchOS 27)",
         "runs-on: xcode-27",
-        "scripts/generate-project.sh --check",
-        "scripts/test-package.sh",
-        "scripts/strict-build.sh",
-        "run: scripts/test-watch.sh 27\n",
+        "run: scripts/generate-project.sh --check\n",
+        "run: scripts/test-package.sh\n",
+        "run: scripts/strict-build.sh\n",
+    ],
+    "build-for-testing-watchos-27": [
+        "name: Build for testing (watchOS 27)",
+        "runs-on: xcode-27",
+        "run: scripts/watch-sim.sh build-for-testing\n",
+    ],
+    "test-watchos-27": [
+        "name: Test (watchOS 27)",
+        "needs: build-for-testing-watchos-27\n",
+        "runs-on: xcode-27\n",
+        "run: scripts/test-watch.sh 27 --without-building\n",
+        "run: scripts/test-watch.sh 27 --package-tests\n",
     ],
     "build-for-testing-watchos-26": [
         "name: Build for testing (watchOS 26)",
@@ -2206,30 +2268,31 @@ PINNED_UPLOAD = r"uses: actions/upload-artifact@[0-9a-f]{40} # v\S+\n"
 PINNED_DOWNLOAD = r"uses: actions/download-artifact@[0-9a-f]{40} # v\S+\n"
 
 
-def check_handoff(build: str, test: str) -> list[str]:
-    """Check that the watchOS 26 build hands its test products, packed in a tar, to the test job (ADR-0013).
+def check_handoff(build: str, test: str, leg: str) -> list[str]:
+    """Check that a watchOS leg's build hands its test products, packed in a tar, to its test job (ADR-0013, ADR-0023).
 
     A tar, because an artifact's zip drops the executable bits the app and the
     test runner need. The upload always runs: it has no `if:`, so a build that
     made no products fails the job instead of passing on an empty hand-off.
     """
     problems: list[str] = []
-    tar = ".build/watchos-26-test-products.tar"
+    products = f"watchos-{leg}-test-products"
+    tar = f".build/{products}.tar"
+    build_job, test_job = f"build-for-testing-watchos-{leg}", f"test-watchos-{leg}"
     if f"tar -C .build/DerivedData/Build -cf {tar} Products" not in build:
-        problems.append(f"ci.yml: build-for-testing-watchos-26 must pack .build/DerivedData/Build/Products into {tar}")
+        problems.append(f"ci.yml: {build_job} must pack .build/DerivedData/Build/Products into {tar}")
     upload = re.search(rf"(?m)^      - name: .*\n +{PINNED_UPLOAD}(?: +.*\n)*? +path: {re.escape(tar)}\n", build + "\n")
     if not upload or "if-no-files-found: error" not in build[upload.start() :]:
         problems.append(
-            f"ci.yml: build-for-testing-watchos-26 must always upload {tar} with actions/upload-artifact"
+            f"ci.yml: {build_job} must always upload {tar} with actions/upload-artifact"
             " pinned to a commit SHA, and fail if it is missing"
         )
-    if not re.search(rf"(?m)^ +{PINNED_DOWNLOAD} +with:\n +name: watchos-26-test-products\n", test):
+    if not re.search(rf"(?m)^ +{PINNED_DOWNLOAD} +with:\n +name: {products}\n", test):
         problems.append(
-            "ci.yml: test-watchos-26 must download watchos-26-test-products with actions/download-artifact"
-            " pinned to a commit SHA"
+            f"ci.yml: {test_job} must download {products} with actions/download-artifact pinned to a commit SHA"
         )
     if f"tar -C .build/DerivedData/Build -xf {tar}" not in test:
-        problems.append(f"ci.yml: test-watchos-26 must unpack {tar} into .build/DerivedData/Build")
+        problems.append(f"ci.yml: {test_job} must unpack {tar} into .build/DerivedData/Build")
     return problems
 
 
@@ -2250,15 +2313,21 @@ def check_jobs(blocks: dict[str, str]) -> list[str]:
     return problems
 
 
-# Both builds use the watchOS 27 SDK (ADR-0001); the watchOS 26 tests run with
+# Every build uses the watchOS 27 SDK (ADR-0001); the watchOS 26 tests run with
 # the macos-26 image's Xcode 26 (ADR-0013). Each is pinned, never the image's
 # moving default.
 XCODE_PINS = {
-    "build-and-test": "27",
+    "strict-build-watchos-27": "27",
+    "build-for-testing-watchos-27": "27",
+    "test-watchos-27": "27",
     "build-for-testing-watchos-26": "27",
     "test-watchos-26": "26",
     "archive-guard": "27",
 }
+
+# The watch test jobs, each with the Xcode major version its package tests must
+# be built with (ADR-0017, ADR-0023).
+TEST_JOBS = {"test-watchos-27": "27", "test-watchos-26": "26"}
 
 
 def check_watch_jobs(blocks: dict[str, str]) -> list[str]:
@@ -2278,18 +2347,20 @@ def check_watch_jobs(blocks: dict[str, str]) -> list[str]:
     problems += [
         f"ci.yml: {job} must upload .build/DerivedData/Logs/Test/*.xcresult on `failure() || cancelled()`,"
         " with actions/upload-artifact pinned to a commit SHA"
-        for job in ("build-and-test", "test-watchos-26")
+        for job in TEST_JOBS
         if not re.search(keeps_results, blocks[job])
     ]
-    # The watchOS 26 package tests build with the job's Xcode 26 (ADR-0017):
-    # one DEVELOPER_DIR, the job's, that no step overrides with Xcode 27.
-    if blocks["test-watchos-26"].count("DEVELOPER_DIR:") != 1:
-        problems.append(
-            "ci.yml: test-watchos-26 must set DEVELOPER_DIR once, for the job, so its package tests use Xcode 26"
-        )
-    # The package tests' result bundle is kept as the UI test's is.
-    if not re.search(r"(?m)^ +\.build/PackageDerivedData/Logs/Test/\*\.xcresult$", blocks["test-watchos-26"]):
-        problems.append("ci.yml: test-watchos-26 must also keep .build/PackageDerivedData/Logs/Test/*.xcresult")
+    for job, major in TEST_JOBS.items():
+        # Each leg's package tests build with the job's Xcode of the leg's
+        # major version (ADR-0017): one DEVELOPER_DIR, the job's, that no step
+        # overrides with another Xcode.
+        if blocks[job].count("DEVELOPER_DIR:") != 1:
+            problems.append(
+                f"ci.yml: {job} must set DEVELOPER_DIR once, for the job, so its package tests use Xcode {major}"
+            )
+        # The package tests' result bundle is kept as the UI test's is.
+        if not re.search(r"(?m)^ +\.build/PackageDerivedData/Logs/Test/\*\.xcresult$", blocks[job]):
+            problems.append(f"ci.yml: {job} must also keep .build/PackageDerivedData/Logs/Test/*.xcresult")
     return problems
 
 
@@ -2333,7 +2404,8 @@ def check_workflow() -> list[str]:
     # The watchOS 26 leg never downloads a runtime onto xcode-27 again (#88).
     if re.search(r"-downloadPlatform|-importPlatform|install-watch-runtime", text):
         problems.append("ci.yml: no job may download or import a simulator runtime; macos-26 has watchOS 26 (ADR-0013)")
-    problems += check_handoff(blocks["build-for-testing-watchos-26"], blocks["test-watchos-26"])
+    for leg in TEST_JOBS.values():
+        problems += check_handoff(blocks[f"build-for-testing-watchos-{leg}"], blocks[f"test-watchos-{leg}"], leg)
     banned = r"(?i)continue-on-error|retry|retries|\bsleep\b|-test-iterations|nick-fields|wretry"
     problems += [
         f"ci.yml:{number}: {line.strip()!r} retries, sleeps or continues on error (QE-11)"

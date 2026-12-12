@@ -15,7 +15,7 @@ readonly ROOT
 readonly APP_DIR="${ROOT}/App"
 readonly PROJECT="${APP_DIR}/ChronoTarot.xcodeproj"
 # XcodeGen writes the entitlements files from App/project.yml too, so the
-# check covers them as it covers the project (docs/adr/0023).
+# check covers them as it covers the project (docs/adr/0024).
 readonly ENTITLEMENTS_DIR="${APP_DIR}/Config"
 
 usage() {
@@ -41,7 +41,7 @@ if [[ ${os} != "Darwin" ]]; then
   if "${check}"; then
     # Said out loud rather than passed quietly: this check did not run here.
     echo "SKIPPED: the regeneration check needs macOS, where XcodeGen runs."
-    echo "         It runs on every Mac through this script, and CI's \"Build and test\" job enforces it."
+    echo "         It runs on every Mac through this script, and CI's \"Strict build (watchOS 27)\" job enforces it."
     exit 0
   fi
   echo "generate-project.sh: XcodeGen runs on macOS only." >&2

@@ -4,7 +4,7 @@ import Testing
 @testable import Settings
 
 /// The one-time copy of the settings into the App Group's defaults (DATA-5,
-/// docs/adr/0023). Each test uses two suites of its own, the old and the
+/// docs/adr/0024). Each test uses two suites of its own, the old and the
 /// new, named for the test and for this checkout, and removes them
 /// afterwards, as `DefaultsSettingsStoreTests` does (#129, #142).
 struct SettingsMigrationTests {

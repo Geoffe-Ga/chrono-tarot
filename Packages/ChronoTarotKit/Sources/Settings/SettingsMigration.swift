@@ -1,7 +1,7 @@
 public import Foundation
 
 /// The one-time copy of the settings from the defaults they used to live in
-/// into the App Group's (DATA-5, docs/adr/0020, docs/adr/0023).
+/// into the App Group's (DATA-5, docs/adr/0020, docs/adr/0024).
 ///
 /// It copies every ``Setting`` and every ``SettingList`` (docs/adr/0022) that
 /// the old defaults hold and the new ones do not, then writes

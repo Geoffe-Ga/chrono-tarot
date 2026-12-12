@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted |
+| **Status** | Accepted; amended by ADR-0022 and ADR-0024 |
 | **Date** | 2026-12-11 |
 | **Decided by** | The owner, on #29 (2026-12-09: a new Settings module, `UserDefaults.standard` behind a `SettingsStore` protocol, quick reveal skips the whole reveal, a reversed card is turned and labelled, a gear on Draw opens Settings as a sheet, and the swipe hint stays retired across launches); the implementer of #29 (the module's shape, where the reversals are read, and how UI tests keep settings from leaking) |
 

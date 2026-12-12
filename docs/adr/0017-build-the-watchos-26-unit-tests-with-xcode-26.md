@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted; the owner may reverse it |
+| **Status** | Accepted; amended by [ADR-0023](0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md), which builds the watchOS 27 package tests the same way, with Xcode 27.2. The owner may reverse it |
 | **Date** | 2026-12-03 |
 | **Decided by** | The owner, on 2026-12-03 ([#73, rulings comment](https://github.com/Geoffe-Ga/chrono-tarot/issues/73#issuecomment-7393588042)); the details are the implementer's |
 | **Amends** | [ADR-0013](0013-test-watchos-26-on-the-macos-26-image.md) |

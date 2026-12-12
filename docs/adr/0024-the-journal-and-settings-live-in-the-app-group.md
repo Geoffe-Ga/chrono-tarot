@@ -1,4 +1,4 @@
-# ADR-0023: The journal is a versioned SwiftData store in the App Group, and the settings move there with a one-time copy
+# ADR-0024: The journal is a versioned SwiftData store in the App Group, and the settings move there with a one-time copy
 
 | | |
 | --- | --- |

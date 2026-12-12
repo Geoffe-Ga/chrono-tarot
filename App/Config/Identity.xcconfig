@@ -10,7 +10,7 @@
 // The owner confirmed the bundle identifier on #13, and ruled on #37
 // (2026-12-12) that the App Group derives from it. The app's code names the
 // group too, in Packages/ChronoTarotKit/Sources/AppShell/Live/
-// CompositionRoot+Live.swift; change both together (docs/adr/0023).
+// CompositionRoot+Live.swift; change both together (docs/adr/0024).
 // scripts/xcodeproj/check.py fails the gate when the two differ. Nothing
 // needs regenerating.
 CHRONOTAROT_BUNDLE_ID = com.creekmasons.ChronoTarot

@@ -63,7 +63,7 @@ targets:
         product: AppShell
     # The App Group the journal and the settings live in, so the widget
     # extension and intents can read them (docs/SPEC.md 5, DATA-5,
-    # docs/adr/0023). XcodeGen writes the file from these properties and
+    # docs/adr/0024). XcodeGen writes the file from these properties and
     # sets CODE_SIGN_ENTITLEMENTS; never edit the file by hand. The group's
     # identifier is set once, in Config/Identity.xcconfig. Only the watch
     # app has it: the iOS container holds no code (REL-9) and reads nothing.

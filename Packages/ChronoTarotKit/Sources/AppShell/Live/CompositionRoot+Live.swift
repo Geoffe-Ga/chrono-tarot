@@ -15,7 +15,7 @@ public extension CompositionRoot {
   /// The App Group the watch app, and later its widget extension and
   /// intents, share (docs/SPEC.md 5, owner ruling on #37, 2026-12-12). It
   /// must match the watch app's entitlement, which App/project.yml sets as
-  /// `group.$(CHRONOTAROT_BUNDLE_ID)` (docs/adr/0023);
+  /// `group.$(CHRONOTAROT_BUNDLE_ID)` (docs/adr/0024);
   /// scripts/xcodeproj/check.py fails the gate when they differ.
   private static let appGroup = "group.com.creekmasons.ChronoTarot"
 
@@ -27,7 +27,7 @@ public extension CompositionRoot {
   /// The defaults are chosen here and nowhere else (#126): the settings
   /// store is handed the App Group's defaults (DATA-5), after the one-time
   /// copy of each setting and list from the standard defaults, where the
-  /// app kept them before #37 (docs/adr/0020, docs/adr/0023). A UI test
+  /// app kept them before #37 (docs/adr/0020, docs/adr/0024). A UI test
   /// pins each setting off for its launch with `-<key> NO` arguments, and
   /// each list empty with `-<key> ()`, which the App Group's defaults read
   /// first, as the standard defaults do (QE-8, docs/adr/0022).

@@ -39,7 +39,7 @@ What it checks (docs/SPEC.md sections 5, 9.1 and 13.5):
 * The App Group the watch app's entitlement names, ``CHRONOTAROT_APP_GROUP``
   in App/Config/Identity.xcconfig with its settings expanded, is the very
   string the app's code opens, ``appGroup`` in AppShell's
-  Live/CompositionRoot+Live.swift (docs/adr/0023). The two are written in two
+  Live/CompositionRoot+Live.swift (docs/adr/0024). The two are written in two
   languages and nothing at build time joins them, so a rename of one alone
   would build, sign and ship an app that cannot reach its own journal.
 * The project format is one Xcode 16 and later can read, and no file in the
