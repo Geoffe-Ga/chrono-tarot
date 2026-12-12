@@ -1,12 +1,13 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import Settings
 
 /// The live store, over `UserDefaults` (DATA-5). There is no in-memory
 /// `UserDefaults`, so each test uses a suite named for the test and for this
-/// run, and removes it afterwards, and none touches the standard defaults,
-/// which belong to the host running the tests (#129, #142). Every other test
-/// uses `InMemorySettingsStore`.
+/// checkout, and removes it afterwards, and none touches the standard
+/// defaults, which belong to the host running the tests (#129, #142). Every
+/// other test uses `InMemorySettingsStore`.
 struct DefaultsSettingsStoreTests {
   // MARK: Internal
 
@@ -72,15 +73,27 @@ struct DefaultsSettingsStoreTests {
 
   // MARK: Private
 
-  /// This test run's own part of every suite name. Two `swift test`
-  /// processes on one Mac, such as parallel lanes, would otherwise share a
-  /// suite, and each would delete the other's with `removePersistentDomain`
-  /// (#142).
-  private static let run = UUID().uuidString
+  /// This checkout's own part of every suite name: the first 8 hex digits
+  /// of the SHA-256 of this file's path, as `scripts/watch-sim.sh` names a
+  /// checkout's simulators. Parallel lanes run in different checkouts, so
+  /// they never share a suite or delete each other's with
+  /// `removePersistentDomain` (#142).
+  ///
+  /// It is fixed per checkout rather than new per run because a suite's
+  /// file outlives it. `removePersistentDomain` leaves an empty plist, and
+  /// the preferences daemon writes it again after the test deletes it, so a
+  /// name new each run would leave a file per suite per run, without bound.
+  /// A name per checkout leaves one file per suite per checkout, reused by
+  /// every run. Run one test process per checkout at a time, as the gate
+  /// does (docs/linting.md).
+  private static let checkout = SHA256.hash(data: Data(#filePath.utf8))
+    .prefix(4)
+    .map { String(format: "%02x", $0) }
+    .joined()
 
-  /// A suite name that no app, no other test and no other test run uses.
+  /// A suite name that no app, no other test and no other checkout uses.
   private static func suiteName(_ test: String) -> String {
-    "ChronoTarotKit.SettingsTests.\(run).\(test)"
+    "ChronoTarotKit.SettingsTests.\(checkout).\(test)"
   }
 
   /// Runs `body` over a store and the defaults of a fresh suite named for
