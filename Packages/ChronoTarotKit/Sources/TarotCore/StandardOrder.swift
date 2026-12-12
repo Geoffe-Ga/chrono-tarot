@@ -8,7 +8,8 @@ enum StandardOrder {
 
   /// `number` in Roman numerals, or "0" for zero. Written in the standard
   /// form from 0 to 39, enough for the 22 Major Arcana; above that the tens
-  /// simply repeat. Search reads it to match a number to a deck's numeral.
+  /// simply repeat. Search reads a deck's numeral back to its value with
+  /// ``SearchNumber``, which also reads the additive form.
   static func roman(_ number: Int) -> String {
     var remaining = number
     var numeral = ""
