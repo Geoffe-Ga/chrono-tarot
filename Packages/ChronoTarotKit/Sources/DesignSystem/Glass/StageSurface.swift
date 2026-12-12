@@ -6,13 +6,16 @@ import SwiftUI
 /// Both carry one identity in the stage's namespace, so with
 /// ``MorphStyle/morph`` the orb's surface flows into the outline's: glass
 /// through `glassEffectID`, an opaque fill through `matchedGeometryEffect`.
-/// With ``MorphStyle/crossFade`` neither is matched, and each fades.
+/// With ``MorphStyle/crossFade`` neither is matched: the glass materializes
+/// and dematerializes in place, and an opaque fill fades.
 ///
 /// Glass is new in macOS 26, and the package's tests run on a macOS 15 host,
 /// so glass is drawn only where it is available; elsewhere the surface is
 /// opaque. Every glass API here is available from watchOS 26.0, the app's
 /// minimum (docs/SPEC.md Appendix B), so the watch always draws glass.
-struct StageSurface<SurfaceShape: Shape>: ViewModifier {
+struct StageSurface<SurfaceShape: InsettableShape>: ViewModifier {
+  // MARK: Internal
+
   /// The one identity the orb and the outline share.
   static var id: String {
     "draw"
@@ -34,13 +37,32 @@ struct StageSurface<SurfaceShape: Shape>: ViewModifier {
       content
         .glassEffect(.regular.tint(fill).interactive(isInteractive), in: shape)
         .glassEffectID(style == .morph ? Self.id : nil, in: namespace)
-        .glassEffectTransition(style == .morph ? .matchedGeometry : .identity)
+        .glassEffectTransition(glassEffectTransition)
     } else if style == .morph {
-      content
-        .background(fill, in: shape)
-        .matchedGeometryEffect(id: Self.id, in: namespace)
+      opaque(content).matchedGeometryEffect(id: Self.id, in: namespace)
     } else {
-      content.background(fill, in: shape)
+      opaque(content)
+    }
+  }
+
+  // MARK: Private
+
+  /// SwiftUI's transition for the style's ``GlassTransition``.
+  @available(macOS 26.0, *)
+  private var glassEffectTransition: GlassEffectTransition {
+    switch style.glassTransition {
+    case .matchedGeometry: .matchedGeometry
+    case .materialize: .materialize
+    }
+  }
+
+  /// `content` on an opaque fill with an edge that reaches 3:1 against the
+  /// screen, whatever the fill (WCAG 1.4.11).
+  private func opaque(_ content: Content) -> some View {
+    content.background {
+      shape
+        .fill(fill)
+        .overlay { shape.strokeBorder(Palette.orbEdge, lineWidth: OrbMetrics.edgeWidth) }
     }
   }
 }

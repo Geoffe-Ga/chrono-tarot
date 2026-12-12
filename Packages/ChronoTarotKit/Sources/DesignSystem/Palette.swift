@@ -32,6 +32,11 @@ public enum Palette {
   /// ground (assumed default on #28).
   public static let neutralOrb = cardBack
 
+  /// The edge of an opaque orb, the card back's edge colour, so the control's
+  /// boundary reaches 3:1 against the black screen however dark its fill
+  /// (WCAG 1.4.11).
+  public static let orbEdge = cardBackEdge
+
   /// A glyph on a dark accent: white.
   public static let onAccentLight = Color.white
 

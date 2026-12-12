@@ -15,4 +15,16 @@ public enum MorphStyle: Hashable, Sendable {
   public init(reduceMotion: Bool) {
     self = reduceMotion ? .crossFade : .morph
   }
+
+  // MARK: Internal
+
+  /// How the glass comes and goes in this style: matched from the orb into
+  /// the outline, or, for the cross-fade, materializing and dematerializing
+  /// in place.
+  var glassTransition: GlassTransition {
+    switch self {
+    case .morph: .matchedGeometry
+    case .crossFade: .materialize
+    }
+  }
 }

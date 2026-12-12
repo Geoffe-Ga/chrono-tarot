@@ -46,11 +46,24 @@ public struct DrawStage<Prompt: View, Card: View>: View {
     ZStack {
       switch phase {
       case .orb:
-        VStack(spacing: Spacing.medium) {
-          prompt
-          GeometryReader { proxy in
-            orbButton(fitting: proxy.size, appearance: appearance, style: style)
-              .frame(width: proxy.size.width, height: proxy.size.height)
+        // The orb takes the height the words leave, but never less than
+        // its smallest size: where the words leave less, at large Dynamic
+        // Type, the words and the smallest orb scroll instead, so the orb
+        // never lies over the words.
+        ViewThatFits(in: .vertical) {
+          VStack(spacing: Spacing.medium) {
+            prompt
+            GeometryReader { proxy in
+              orbButton(width: proxy.size.width, height: proxy.size.height, appearance: appearance, style: style)
+                .frame(width: proxy.size.width, height: proxy.size.height)
+            }
+            .frame(minHeight: OrbMetrics.minimumDiameter)
+          }
+          ScrollView {
+            VStack(spacing: Spacing.medium) {
+              prompt
+              orbButton(width: .zero, height: .zero, appearance: appearance, style: style)
+            }
           }
         }
 
@@ -87,11 +100,12 @@ public struct DrawStage<Prompt: View, Card: View>: View {
     tint?.color ?? Palette.neutralOrb
   }
 
-  /// The orb, sized for an area of `size`.
-  private func orbButton(fitting size: CGSize, appearance: GlassAppearance, style: MorphStyle) -> some View {
+  /// The orb, sized for an area `width` by `height`; the smallest orb for
+  /// an area of none.
+  private func orbButton(width: Double, height: Double, appearance: GlassAppearance, style: MorphStyle) -> some View {
     DrawOrb(
       orb: orb,
-      diameter: OrbMetrics.diameter(width: size.width, height: size.height),
+      diameter: OrbMetrics.diameter(width: width, height: height),
       fill: fill,
       foreground: foreground,
       appearance: appearance,
