@@ -10,6 +10,7 @@ public import SwiftUI
 /// - Reduce Transparency or Increase Contrast make the orb and outline
 ///   opaque (``GlassAppearance``).
 /// - Reduce Motion makes the morph a cross-fade (``MorphStyle``).
+/// - Always On, when the screen dims, moves nothing (UX-6).
 ///
 /// The outline is glass only while it is the outline. Once the stage shows
 /// the card, nothing glass is left on it (DS-1), and glass never sits on
@@ -66,7 +67,7 @@ public struct DrawStage<Prompt: View, Card: View>: View {
       }
     }
     .modifier(GlassStage(appearance: appearance))
-    .animation(Motion.animation(into: phase, style: style), value: phase)
+    .animation(Motion.animation(into: phase, style: style, isLuminanceReduced: isLuminanceReduced), value: phase)
   }
 
   // MARK: Private
@@ -74,6 +75,7 @@ public struct DrawStage<Prompt: View, Card: View>: View {
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @Namespace private var namespace
 
   private let phase: DrawStagePhase
