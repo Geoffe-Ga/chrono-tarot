@@ -60,7 +60,11 @@ final class SmokeUITests: XCTestCase {
 
     let entry = app.staticTexts.matching(identifier: "journal.entry").firstMatch
     XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "the Journal should list the draw")
-    XCTAssertEqual(entry.label, cardName)
+    // VoiceOver reads the entry as its name, then its orientation (owner
+    // ruling 3 on #29). Reversals are pinned off here, so it lies upright,
+    // and carries no "Reversed" label.
+    XCTAssertEqual(entry.label, "\(cardName), Upright")
+    XCTAssertFalse(app.staticTexts["journal.reversed"].exists, "an upright entry should show no Reversed label")
     keepScreenshot(of: app, named: "Journal")
   }
 

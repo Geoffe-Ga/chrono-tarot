@@ -20,11 +20,13 @@ public struct JournalView: View {
   public var body: some View {
     List {
       if model.loadFailed {
-        Text("The journal could not be opened")
+        JournalCopy.loadFailed
+          .text
           .font(Typography.caption)
           .foregroundStyle(Palette.warning)
       } else if model.entries.isEmpty {
-        Text("Draw a card and it appears here")
+        JournalCopy.empty
+          .text
           .font(Typography.body)
           .foregroundStyle(Palette.secondaryText)
           .accessibilityIdentifier("journal.empty")
