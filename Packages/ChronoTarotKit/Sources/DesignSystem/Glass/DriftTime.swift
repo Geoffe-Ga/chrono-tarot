@@ -1,8 +1,11 @@
 /// How far the gradient's drift has run, in seconds: a stopwatch that holds
 /// its reading while the drift pauses and carries on from it when the drift
 /// resumes, so the mesh freezes where it is rather than jumping (UX-6,
-/// re: #152). Nothing on screen then depends on when a pause is reported
-/// (docs/SPEC.md 6.1).
+/// re: #152). A pause the gradient is told of, such as a change of page, the
+/// Settings sheet or Always On, moves nothing when it is reported a frame
+/// early or late (docs/SPEC.md 6.1). The app going to the background, or the
+/// wrist dropping with Always On off, is not reported as a pause, so this
+/// covers neither.
 ///
 /// It reads no clock. Every reading, pause and frame is given the time, the
 /// gradient timeline's date in seconds, so a test drives it with numbers.
@@ -39,6 +42,17 @@ struct DriftTime: Equatable {
     }
 
     return held + (time - anchor)
+  }
+
+  /// Whether the gradient drifts, as the view reports it at `time`, when it
+  /// first shows and whenever it changes: a stop pauses the drift there, and
+  /// a start resumes it.
+  mutating func note(isDrifting: Bool, at time: Double) {
+    if isDrifting {
+      resume()
+    } else {
+      pause(at: time)
+    }
   }
 
   /// Pauses the drift at `time`, holding the reading it shows then. A pause

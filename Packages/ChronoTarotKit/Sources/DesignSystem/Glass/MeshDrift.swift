@@ -21,11 +21,18 @@ enum MeshDrift {
   static let amplitude = 0.08
 
   /// Whether the mesh rests on its even grid rather than drifting: under
-  /// Reduce Motion, which stops ambient motion, and in Always On, while the
-  /// screen is dimmed (UX-6, #30). A pause does not rest it; it freezes it
-  /// where it is (``DriftTime``).
-  static func rests(reduceMotion: Bool, isLuminanceReduced: Bool) -> Bool {
-    reduceMotion || isLuminanceReduced
+  /// Reduce Motion, which stops ambient motion. Nothing else rests it: a
+  /// pause, Always On included, freezes it where it is (``DriftTime``,
+  /// UX-6, re: #152).
+  static func rests(reduceMotion: Bool) -> Bool {
+    reduceMotion
+  }
+
+  /// Whether the mesh drifts: while its caller animates it, Reduce Motion is
+  /// off, and the screen is lit. In Always On, while the screen is dimmed,
+  /// it freezes on the frame it dimmed on (UX-6, #30).
+  static func drifts(isAnimating: Bool, reduceMotion: Bool, isLuminanceReduced: Bool) -> Bool {
+    isAnimating && !rests(reduceMotion: reduceMotion) && !isLuminanceReduced
   }
 
   /// The points, row by row, at `time` on `drift`: frozen where they were

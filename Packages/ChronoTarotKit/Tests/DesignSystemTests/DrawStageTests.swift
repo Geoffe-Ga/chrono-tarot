@@ -55,8 +55,8 @@ struct DrawStageTests {
 
   /// Each value below is decided, and tested, elsewhere; the view must apply
   /// it, or the decision changes nothing on screen. Building a body cannot
-  /// tell, so each application is pinned in the source, outside comments
-  /// (re: #149, #152).
+  /// tell, so each application is pinned in the source as a whole line of
+  /// code, so nothing can be added to it unseen (re: #149, #152).
   @Test(arguments: [
     // OrbStageFit's room for the orb: without it the stage never falls back
     // to scrolling.
@@ -67,20 +67,27 @@ struct DrawStageTests {
     ("Glass/StageSurface.swift", "isLuminanceReduced: isLuminanceReduced,"),
     // A reversed card's art, turned a half turn in card detail.
     ("CardFace.swift", ".rotationEffect(.degrees(Self.planeRotation(isReversed: isReversed)))"),
-    // The gradient rests under Reduce Motion and in Always On.
-    ("Glass/DeckGradient.swift", "MeshDrift.rests(reduceMotion: reduceMotion, isLuminanceReduced: isLuminanceReduced)"),
+    // The gradient rests under Reduce Motion alone.
+    ("Glass/DeckGradient.swift", "let isResting = MeshDrift.rests(reduceMotion: reduceMotion)"),
+    // It drifts as MeshDrift decides, freezing in Always On on the frame
+    // the screen dims.
+    ("Glass/DeckGradient.swift", "let isDrifting = MeshDrift.drifts("),
+    ("Glass/DeckGradient.swift", "isLuminanceReduced: isLuminanceReduced,"),
     // It draws the drift's points, frozen while paused.
     ("Glass/DeckGradient.swift", "points: MeshDrift.points(of: drift, at: time, isResting: isResting),"),
-    // It pauses the drift when it stops, and resumes it when it starts.
-    ("Glass/DeckGradient.swift", "drift.pause(at: time)"),
-    ("Glass/DeckGradient.swift", "drift.resume()"),
+    // It reports whether it drifts, its first state included, so a gradient
+    // first shown paused holds where it first drew.
+    (
+      "Glass/DeckGradient.swift",
+      ".onChange(of: isDrifting, initial: true) { drift.note(isDrifting: isDrifting, at: time) }",
+    ),
     // And anchors a resumed run at its first frame.
     ("Glass/DeckGradient.swift", "drift.noteFrame(at: time)"),
   ])
   func `the views apply what the tests decide`(file: String, application: String) throws {
     let source = try String(contentsOf: Self.sources.appending(path: file), encoding: .utf8)
-    let code = source.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
-    #expect(code.contains { $0.contains(application) }, "\(file) must apply \(application)")
+    let lines = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+    #expect(lines.contains(application), "\(file) must apply \(application), as a line of its own")
   }
 
   // MARK: Private

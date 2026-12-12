@@ -90,18 +90,88 @@ struct DriftTimeTests {
     #expect(drift.seconds(at: 41) == 11)
   }
 
-  /// Reduce Motion and Always On rest the mesh on its even grid, as before
-  /// the drift could pause (UX-6, #30): what rests it is unchanged.
+  /// Reduce Motion, which stops ambient motion, rests the mesh on its even
+  /// grid, paused or not.
   @Test
-  func `under Reduce Motion or in Always On the mesh rests on the grid, paused or not`() {
+  func `under Reduce Motion the mesh rests on the grid, paused or not`() {
     var drift = DriftTime()
+    #expect(MeshDrift.rests(reduceMotion: true))
+    #expect(!MeshDrift.rests(reduceMotion: false))
+    #expect(!MeshDrift.drifts(isAnimating: true, reduceMotion: true, isLuminanceReduced: false))
     #expect(MeshDrift.points(of: drift, at: 7.3, isResting: true) == Self.grid)
     drift.pause(at: 7.3)
     #expect(MeshDrift.points(of: drift, at: 9, isResting: true) == Self.grid)
-    #expect(MeshDrift.rests(reduceMotion: true, isLuminanceReduced: false))
-    #expect(MeshDrift.rests(reduceMotion: false, isLuminanceReduced: true))
-    #expect(MeshDrift.rests(reduceMotion: true, isLuminanceReduced: true))
-    #expect(!MeshDrift.rests(reduceMotion: false, isLuminanceReduced: false))
+  }
+
+  /// In Always On the gradient freezes where it is, as UX-6 says: it stops
+  /// drifting, does not rest on the grid, and holds the points it showed as
+  /// the screen dimmed. When the screen brightens it carries on from there
+  /// (#30, re: #152).
+  @Test
+  func `in Always On the mesh freezes where it is, and carries on when the screen brightens`() {
+    var drift = DriftTime()
+    let dimmed = MeshDrift.drifts(isAnimating: true, reduceMotion: false, isLuminanceReduced: true)
+    #expect(!dimmed, "nothing drifts while the screen is dimmed")
+    let isResting = MeshDrift.rests(reduceMotion: false)
+    let atDim = MeshDrift.points(of: drift, at: 12.5, isResting: isResting)
+    #expect(atDim != Self.grid, "the mesh was drifting, off the grid")
+    drift.note(isDrifting: dimmed, at: 12.5)
+    #expect(MeshDrift.points(of: drift, at: 60, isResting: isResting) == atDim, "frozen, not rested")
+    let lit = MeshDrift.drifts(isAnimating: true, reduceMotion: false, isLuminanceReduced: false)
+    #expect(lit)
+    drift.note(isDrifting: lit, at: 90)
+    drift.noteFrame(at: 90)
+    #expect(MeshDrift.points(of: drift, at: 90, isResting: isResting) == atDim, "no jump as it brightens")
+  }
+
+  /// The gradient drifts only while its caller animates it, Reduce Motion
+  /// is off and the screen is lit.
+  @Test(arguments: [
+    (true, false, false, true),
+    (false, false, false, false),
+    (true, true, false, false),
+    (true, false, true, false),
+  ])
+  func `the gradient drifts only while animated, with Reduce Motion off and the screen lit`(
+    isAnimating: Bool,
+    reduceMotion: Bool,
+    isLuminanceReduced: Bool,
+    drifts: Bool,
+  ) {
+    let decided = MeshDrift.drifts(
+      isAnimating: isAnimating,
+      reduceMotion: reduceMotion,
+      isLuminanceReduced: isLuminanceReduced,
+    )
+    #expect(decided == drifts)
+  }
+
+  /// The view only forwards whether the gradient drifts: a stop pauses the
+  /// drift where it is, and a start resumes it.
+  @Test
+  func `a stop pauses the drift where it is, and a start resumes it`() {
+    var drift = DriftTime()
+    drift.note(isDrifting: false, at: 12.5)
+    #expect(!drift.isRunning)
+    #expect(drift.seconds(at: 40) == 12.5)
+    drift.note(isDrifting: true, at: 40)
+    #expect(drift.isRunning)
+    #expect(drift.awaitsFrame)
+    drift.noteFrame(at: 40)
+    #expect(drift.seconds(at: 41) == 13.5)
+  }
+
+  /// A gradient first shown paused, as behind the Settings sheet or in
+  /// Always On, holds where it first drew, and resuming carries on from
+  /// there: the view reports the first state too (`initial: true`).
+  @Test
+  func `a gradient first shown paused holds where it first drew, and resumes from there`() {
+    var drift = DriftTime()
+    drift.note(isDrifting: false, at: 500)
+    #expect(drift.seconds(at: 900) == 500)
+    drift.note(isDrifting: true, at: 900)
+    drift.noteFrame(at: 900)
+    #expect(drift.seconds(at: 901) == 501)
   }
 
   // MARK: Private

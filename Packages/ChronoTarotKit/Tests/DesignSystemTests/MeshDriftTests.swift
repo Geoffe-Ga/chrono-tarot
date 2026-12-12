@@ -3,7 +3,7 @@ import Testing
 
 /// The slow gradient behind the orb (docs/SPEC.md 6.3): a 3×3 mesh in the
 /// deck's colours whose points drift a little over a 20 second period, and
-/// rest under Reduce Motion and in Always On. A pause freezes them where they
+/// rest under Reduce Motion. A pause, Always On included, freezes them where they
 /// are instead: DriftTimeTests'.
 struct MeshDriftTests {
   // MARK: Internal
