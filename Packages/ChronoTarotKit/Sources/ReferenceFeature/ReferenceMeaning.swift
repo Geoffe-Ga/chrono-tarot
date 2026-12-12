@@ -34,17 +34,6 @@ public struct ReferenceMeaning: Hashable, Sendable, Identifiable {
     }
   }
 
-  /// Whether there are keywords to show. A meaning without any shows no
-  /// keyword line, not an empty one.
-  var hasKeywords: Bool {
-    !keywords.isEmpty
-  }
-
-  /// The keywords as one line of plain text. Glass chips replace it in #36.
-  var keywordLine: String {
-    keywords.joined(separator: " · ")
-  }
-
   /// Both of `card`'s meanings, in the order detail shows them: the one for
   /// `leading`, the way the card lies, first, and the other second. Both are
   /// always there, whatever the reversals setting (FR-REF-3, ADR-0003).

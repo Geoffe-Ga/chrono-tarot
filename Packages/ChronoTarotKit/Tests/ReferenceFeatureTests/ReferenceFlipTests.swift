@@ -48,9 +48,9 @@ struct ReferenceFlipTests {
       "Fixture reversed meaning for cups.02.",
       "Fixture upright meaning for cups.02.",
     ])
-    #expect(detail.meanings.map(\.keywordLine) == [
-      "imbalance · a broken promise · distance",
-      "union · mutual regard · a fair exchange",
+    #expect(detail.meanings.map(\.keywords) == [
+      ["imbalance", "a broken promise", "distance"],
+      ["union", "mutual regard", "a fair exchange"],
     ])
     #expect(detail.meanings.map(\.identifier) == [
       "reference.detail.meaning.reversed",
@@ -138,7 +138,7 @@ struct ReferenceFlipTests {
       detail: #require(model.detail(for: position)),
       flip: { model.flip(position) },
     )
-    #expect(!upright.face.isReversed)
+    #expect(!upright.art.isReversed)
     _ = upright.body
     upright.flip()
     #expect(model.orientation(of: position) == .reversed)
@@ -146,7 +146,7 @@ struct ReferenceFlipTests {
       detail: #require(model.detail(for: position)),
       flip: { model.flip(position) },
     )
-    #expect(reversed.face.isReversed)
+    #expect(reversed.art.isReversed)
     _ = reversed.body
   }
 
