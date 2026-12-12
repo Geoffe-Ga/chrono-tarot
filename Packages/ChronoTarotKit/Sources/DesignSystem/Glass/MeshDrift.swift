@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// The mesh of the gradient behind the draw orb: where its points lie at a
 /// moment of the drift, and which deck colour each one takes (docs/SPEC.md
@@ -29,10 +30,19 @@ enum MeshDrift {
   }
 
   /// Whether the mesh drifts: while its caller animates it, Reduce Motion is
-  /// off, and the screen is lit. In Always On, while the screen is dimmed,
-  /// it freezes on the frame it dimmed on (UX-6, #30).
-  static func drifts(isAnimating: Bool, reduceMotion: Bool, isLuminanceReduced: Bool) -> Bool {
-    isAnimating && !rests(reduceMotion: reduceMotion) && !isLuminanceReduced
+  /// off, the screen is lit, and the app is active. In Always On, while the
+  /// screen is dimmed, it freezes on the frame it dimmed on (UX-6, #30).
+  /// With Always On off it freezes as the wrist drops, which makes the app
+  /// inactive, and stays frozen in the background, so on waking it carries
+  /// on from where it was rather than from wherever the time has got to
+  /// (re: #160).
+  static func drifts(
+    isAnimating: Bool,
+    reduceMotion: Bool,
+    isLuminanceReduced: Bool,
+    scenePhase: ScenePhase,
+  ) -> Bool {
+    isAnimating && !rests(reduceMotion: reduceMotion) && !isLuminanceReduced && scenePhase == .active
   }
 
   /// The points, row by row, at `time` on `drift`: frozen where they were

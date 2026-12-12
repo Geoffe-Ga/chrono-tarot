@@ -38,7 +38,9 @@ struct DrawScreen: Equatable {
     // still behind the card, which covers the stage once it shows; in Always
     // On, where nothing moves (UX-6); behind a sheet; and while another page
     // is on screen (re: #134). Held still, it freezes where it is rather
-    // than snapping to rest (DeckGradient, re: #152).
+    // than snapping to rest (DeckGradient, re: #152). While the app is not
+    // active, wrist down or in the background, DeckGradient freezes it
+    // itself, from the scene's phase (re: #160).
     self.isGradientDrifting = stagePhase != .card
       && !model.isAlwaysOn
       && model.destination == nil

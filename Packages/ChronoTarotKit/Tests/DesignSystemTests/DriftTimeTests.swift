@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 @testable import DesignSystem
 
@@ -97,7 +98,7 @@ struct DriftTimeTests {
     var drift = DriftTime()
     #expect(MeshDrift.rests(reduceMotion: true))
     #expect(!MeshDrift.rests(reduceMotion: false))
-    #expect(!MeshDrift.drifts(isAnimating: true, reduceMotion: true, isLuminanceReduced: false))
+    #expect(!MeshDrift.drifts(isAnimating: true, reduceMotion: true, isLuminanceReduced: false, scenePhase: .active))
     #expect(MeshDrift.points(of: drift, at: 7.3, isResting: true) == Self.grid)
     drift.pause(at: 7.3)
     #expect(MeshDrift.points(of: drift, at: 9, isResting: true) == Self.grid)
@@ -110,14 +111,14 @@ struct DriftTimeTests {
   @Test
   func `in Always On the mesh freezes where it is, and carries on when the screen brightens`() {
     var drift = DriftTime()
-    let dimmed = MeshDrift.drifts(isAnimating: true, reduceMotion: false, isLuminanceReduced: true)
+    let dimmed = MeshDrift.drifts(isAnimating: true, reduceMotion: false, isLuminanceReduced: true, scenePhase: .active)
     #expect(!dimmed, "nothing drifts while the screen is dimmed")
     let isResting = MeshDrift.rests(reduceMotion: false)
     let atDim = MeshDrift.points(of: drift, at: 12.5, isResting: isResting)
     #expect(atDim != Self.grid, "the mesh was drifting, off the grid")
     drift.note(isDrifting: dimmed, at: 12.5)
     #expect(MeshDrift.points(of: drift, at: 60, isResting: isResting) == atDim, "frozen, not rested")
-    let lit = MeshDrift.drifts(isAnimating: true, reduceMotion: false, isLuminanceReduced: false)
+    let lit = MeshDrift.drifts(isAnimating: true, reduceMotion: false, isLuminanceReduced: false, scenePhase: .active)
     #expect(lit)
     drift.note(isDrifting: lit, at: 90)
     drift.noteFrame(at: 90)
@@ -125,25 +126,71 @@ struct DriftTimeTests {
   }
 
   /// The gradient drifts only while its caller animates it, Reduce Motion
-  /// is off and the screen is lit.
+  /// is off, the screen is lit and the app is active: not in the
+  /// background, nor while the wrist is down with Always On off (re: #160).
   @Test(arguments: [
-    (true, false, false, true),
-    (false, false, false, false),
-    (true, true, false, false),
-    (true, false, true, false),
+    (true, false, false, ScenePhase.active, true),
+    (false, false, false, ScenePhase.active, false),
+    (true, true, false, ScenePhase.active, false),
+    (true, false, true, ScenePhase.active, false),
+    (true, false, false, ScenePhase.inactive, false),
+    (true, false, false, ScenePhase.background, false),
   ])
-  func `the gradient drifts only while animated, with Reduce Motion off and the screen lit`(
+  func `the gradient drifts only while animated, with Reduce Motion off, the screen lit and the app active`(
     isAnimating: Bool,
     reduceMotion: Bool,
     isLuminanceReduced: Bool,
+    scenePhase: ScenePhase,
     drifts: Bool,
   ) {
     let decided = MeshDrift.drifts(
       isAnimating: isAnimating,
       reduceMotion: reduceMotion,
       isLuminanceReduced: isLuminanceReduced,
+      scenePhase: scenePhase,
     )
     #expect(decided == drifts)
+  }
+
+  /// With Always On off, the wrist dropping makes the app inactive, and in
+  /// time sends it to the background, while the timeline's date moves on.
+  /// The drift pauses as the app leaves the active state, so raising the
+  /// wrist shows the mesh where it was left, and it carries on from there
+  /// with no jump (re: #160).
+  @Test(arguments: [ScenePhase.inactive, .background])
+  func `with the wrist down the mesh freezes where it is, and carries on with no jump when raised`(
+    away: ScenePhase,
+  ) {
+    var drift = DriftTime()
+    let isResting = MeshDrift.rests(reduceMotion: false)
+    let atDrop = MeshDrift.points(of: drift, at: 12.5, isResting: isResting)
+    let down = MeshDrift.drifts(isAnimating: true, reduceMotion: false, isLuminanceReduced: false, scenePhase: away)
+    drift.note(isDrifting: down, at: 12.5)
+    #expect(!drift.isRunning, "the drift pauses as the app leaves the active state")
+    #expect(MeshDrift.points(of: drift, at: 72.5, isResting: isResting) == atDrop, "a minute later it has not moved")
+    let raised = MeshDrift.drifts(
+      isAnimating: true,
+      reduceMotion: false,
+      isLuminanceReduced: false,
+      scenePhase: .active,
+    )
+    drift.note(isDrifting: raised, at: 72.5)
+    #expect(drift.isRunning)
+    drift.noteFrame(at: 72.5)
+    #expect(
+      MeshDrift.points(of: drift, at: 72.5, isResting: isResting) == atDrop,
+      "the first frame back is the frozen one",
+    )
+    #expect(drift.seconds(at: 73.5) == 13.5, "one second after the wrist is raised, one second further")
+  }
+
+  /// The app's state changes neither of the other stills: in Always On the
+  /// mesh freezes rather than rests, and under Reduce Motion it rests on
+  /// the grid, whether the app is active or not (re: #160).
+  @Test(arguments: [ScenePhase.active, .inactive, .background])
+  func `the app's state changes neither Always On's freeze nor Reduce Motion's rest`(scenePhase: ScenePhase) {
+    #expect(!MeshDrift.drifts(isAnimating: true, reduceMotion: false, isLuminanceReduced: true, scenePhase: scenePhase))
+    #expect(!MeshDrift.drifts(isAnimating: true, reduceMotion: true, isLuminanceReduced: false, scenePhase: scenePhase))
   }
 
   /// The view only forwards whether the gradient drifts: a stop pauses the

@@ -73,6 +73,10 @@ struct DrawStageTests {
     // the screen dims.
     ("Glass/DeckGradient.swift", "let isDrifting = MeshDrift.drifts("),
     ("Glass/DeckGradient.swift", "isLuminanceReduced: isLuminanceReduced,"),
+    // And pausing while the app is inactive or in the background, so the
+    // wrist dropping with Always On off freezes it too (re: #160).
+    ("Glass/DeckGradient.swift", "scenePhase: scenePhase,"),
+    ("Glass/DeckGradient.swift", "@Environment(\\.scenePhase) private var scenePhase"),
     // It draws the drift's points, frozen while paused.
     ("Glass/DeckGradient.swift", "points: MeshDrift.points(of: drift, at: time, isResting: isResting),"),
     // It reports whether it drifts, its first state included, so a gradient
