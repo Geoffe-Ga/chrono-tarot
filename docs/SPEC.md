@@ -209,7 +209,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 - **FR-REF-3.** Card detail shows art, name, number (Roman numerals for Major Arcana), group, upright meaning, reversed meaning, and keywords.
 - **FR-REF-4.** A control flips the detail between upright and reversed. The art rotates and the matching meaning comes first.
 - **FR-REF-5.** Search finds cards by name, number, or keyword using dictation, scribble, or the keyboard. Results appear as the wearer types.
-- **FR-REF-6.** The top of Reference shows the last few cards viewed, for returning to a card mid-reading: the last five whose detail was opened in Reference, most recent first, each once, and nothing when there are none. They are kept as position identifiers, so they show in the active deck's names ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)).
+- **FR-REF-6.** The top of Reference shows the last few cards viewed, for returning to a card mid-reading.
 - **FR-REF-7.** Reference never writes to the journal.
 - **FR-REF-8.** In a locked premium deck, Reference shows the preview cards only ([section 10](#10-premium-decks)).
 
@@ -411,7 +411,7 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `now` and `Calendar` | the system's | fixed values |
 | `DeckLibrary` | deck packs in the bundle | fixture packs |
 | `JournalStore` | SwiftData on disk | SwiftData in memory |
-| `SettingsStore` | `UserDefaults` (ADR-0020) | `InMemorySettingsStore` |
+| `SettingsStore`, `ListSettingsStore` | `UserDefaults` (ADR-0020, ADR-0022) | `InMemorySettingsStore` |
 | `EntitlementProvider` | StoreKit | a fake |
 
 ### 9.4 Concurrency and errors
@@ -632,6 +632,15 @@ Also open, for the owner: how Reference search matches and ranks, and whether FR
 - **Group names.** Searching a group's name returns no group. A suit's name still finds that suit's cards, through the words of their titles.
 
 The platform limits the promise. On watchOS the system keyboard is full-screen and modal, so results appear when the text input commits, not on every keystroke. "As the wearer types" holds for the model, which follows the query with no submit step, but not for the watch keyboard. The owner decides whether to reword FR-REF-5.
+
+Also open, for the owner: how many cards Reference's recents keep, and which views count (7.2, #35). Recently viewed cards shipped on these defaults, which the owner may revise:
+
+- **How many.** The last 5 cards, most recent first, each once. Viewing a sixth drops the oldest.
+- **Which views count.** Only opening a card's detail in Reference, from a group, a search result or the recents themselves. Cards viewed in Draw do not count, and neither does a Crown step.
+- **No way to clear them.** Reference offers no control to clear the list.
+- **What is kept.** Position identifiers only, never a journal entry, an orientation or a deck, so each card shows in the active deck's names ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)).
+- **When empty.** With no card viewed there is no recents section, and no empty-state line.
+- **Orientation.** Each card opened from the recents, as from anywhere, starts upright.
 
 ## 16. Suggested epics
 

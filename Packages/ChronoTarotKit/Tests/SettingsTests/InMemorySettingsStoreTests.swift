@@ -36,5 +36,3 @@ struct InMemorySettingsStoreTests {
     #expect(await !store.isOn(.reversals))
   }
 }
-
-// MARK: - InMemoryListSettingsTests

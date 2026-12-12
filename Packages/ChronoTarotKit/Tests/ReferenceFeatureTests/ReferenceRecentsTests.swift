@@ -144,7 +144,7 @@ struct ReferenceRecentsTests {
   }
 
   @Test
-  func `the root lists the recent cards above the groups, and a recent row opens its card`() async throws {
+  func `the first page lays out the recent cards with the groups, and a recent row opens its card`() async throws {
     let store = InMemorySettingsStore(lists: [.recentCards: ["cups.02"]])
     let model = try await ReferenceModels.loaded(recents: store)
     _ = ReferenceView(model: model).readyPage
