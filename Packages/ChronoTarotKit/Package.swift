@@ -26,10 +26,12 @@ let features = ["DrawFeature", "ReferenceFeature", "JournalFeature", "DecksFeatu
 /// protocol (docs/adr/0012). Draw reads quick reveal and the swipe hint, and
 /// Decks shows the Settings screen, through Settings' `SettingsStore`
 /// (docs/adr/0020). Reference browses the active deck through DeckLibrary's
-/// read-only `DeckBrowsing`, which has no draw and no journal (docs/adr/0021).
+/// read-only `DeckBrowsing`, which has no draw and no journal (docs/adr/0021),
+/// and keeps the cards last viewed through Settings' `ListSettingsStore`
+/// alone, never its switches (docs/adr/0022).
 let services: [String: [String]] = [
   "DrawFeature": ["DrawService", "Settings"],
-  "ReferenceFeature": ["DeckLibrary"],
+  "ReferenceFeature": ["DeckLibrary", "Settings"],
   "JournalFeature": ["Journal"],
   "DecksFeature": ["Settings"],
 ]

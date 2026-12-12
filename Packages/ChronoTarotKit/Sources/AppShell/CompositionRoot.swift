@@ -20,7 +20,9 @@ public import Settings
 /// deck. Reference gets it only as read-only browsing, so it can never write
 /// the journal (FR-REF-7, docs/adr/0021). So
 /// is the one settings store: the Settings screen writes it, and the draw
-/// service and Draw read it on every draw.
+/// service and Draw read it on every draw. Reference gets it only as a store
+/// of lists, for the cards last viewed, so it can never read a switch such
+/// as reversals (docs/adr/0022).
 @MainActor
 public final class CompositionRoot {
   // MARK: Lifecycle
@@ -32,7 +34,7 @@ public final class CompositionRoot {
   public init(
     generator: any RandomNumberGenerator & Sendable,
     deckSource: any DeckSource,
-    settings: any SettingsStore,
+    settings: any SettingsStore & ListSettingsStore,
     clock: any Clock<Duration>,
     turnClock: any Clock<Duration>,
     makeID: @escaping @Sendable () -> UUID,
@@ -50,7 +52,7 @@ public final class CompositionRoot {
     )
     self.navigation = RootModel()
     self.draw = DrawModel(service: service, settings: settings, clock: clock, turnClock: turnClock)
-    self.reference = ReferenceModel(library: library)
+    self.reference = ReferenceModel(library: library, recents: settings)
     self.journal = JournalModel(store: store)
     self.settings = SettingsModel(store: settings)
   }

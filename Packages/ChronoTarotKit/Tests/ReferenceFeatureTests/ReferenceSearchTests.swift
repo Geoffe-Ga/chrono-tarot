@@ -66,11 +66,11 @@ struct ReferenceSearchTests {
     let model = try await ReferenceModels.loaded()
     model.query = "XVI"
     let result = try #require(model.results.first)
-    model.flip()
+    model.flip(result.position)
     let row = ReferenceSearchResultRow(result: result) { model.open($0) }
     row.activate()
     #expect(model.path == [.card(result.position)])
-    #expect(model.orientation == .upright)
+    #expect(model.orientation(of: result.position) == .upright)
     #expect(model.query == "XVI", "going back returns to the same results")
     row.activate()
     #expect(model.path == [.card(result.position)], "a second tap does not stack the card twice")

@@ -1,6 +1,8 @@
 import Testing
 @testable import Settings
 
+// MARK: - InMemorySettingsStoreTests
+
 /// The in-memory store every test of the features uses (QE-7).
 struct InMemorySettingsStoreTests {
   @Test(arguments: Setting.allCases)

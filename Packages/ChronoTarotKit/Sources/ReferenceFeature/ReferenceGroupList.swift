@@ -1,26 +1,44 @@
 import SwiftUI
 import TarotCore
 
-/// The deck's groups, each with its name and count (FR-REF-1).
+/// Reference's first page: the cards last viewed, when there are any
+/// (FR-REF-6), then the deck's groups, each with its name and count
+/// (FR-REF-1).
 struct ReferenceGroupList: View {
+  /// The cards last viewed, most recent first.
+  let recents: [ReferenceCardRow]
+
   /// The groups, in group order.
   let groups: [ReferenceGroup]
 
+  /// Opens a card's detail.
+  let openCard: @MainActor (CardPosition) -> Void
+
   /// Opens a group's cards.
-  let open: @MainActor (CardGroup) -> Void
+  let openGroup: @MainActor (CardGroup) -> Void
 
   var body: some View {
-    List(groups) { ReferenceGroupRow(group: $0, open: open) }
-      .accessibilityIdentifier("reference.groups")
+    List {
+      ReferenceRecentsSection(rows: recents, open: openCard)
+      ForEach(groups) { ReferenceGroupRow(group: $0, open: openGroup) }
+    }
+    .accessibilityIdentifier("reference.groups")
   }
 }
 
 #Preview("Groups") {
-  ReferenceGroupList(groups: [
-    ReferenceGroup(group: .major, name: "Major Arcana", count: 22),
-    ReferenceGroup(group: .wands, name: "Wands", count: 14),
-    ReferenceGroup(group: .cups, name: "Cups", count: 14),
-  ]) { _ in
-    // The preview opens nothing.
-  }
+  ReferenceGroupList(
+    recents: [],
+    groups: [
+      ReferenceGroup(group: .major, name: "Major Arcana", count: 22),
+      ReferenceGroup(group: .wands, name: "Wands", count: 14),
+      ReferenceGroup(group: .cups, name: "Cups", count: 14),
+    ],
+    openCard: { _ in
+      // The preview opens nothing.
+    },
+    openGroup: { _ in
+      // The preview opens nothing.
+    },
+  )
 }

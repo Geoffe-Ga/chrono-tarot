@@ -27,6 +27,7 @@ public struct ReferenceView: View {
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("reference.page")
+    .task(id: model.recents) { await model.saveRecents() }
   }
 
   // MARK: Internal
@@ -48,14 +49,20 @@ public struct ReferenceView: View {
     }
   }
 
-  /// The first page once the deck is read: the groups, or while the wearer
-  /// searches, the cards the search finds (FR-REF-5).
+  /// The first page once the deck is read: the cards last viewed above the
+  /// groups (FR-REF-6), or while the wearer searches, the cards the search
+  /// finds (FR-REF-5).
   @ViewBuilder
   var readyPage: some View {
     if model.isSearching {
       ReferenceSearchResults(results: model.results) { model.open($0) }
     } else {
-      ReferenceGroupList(groups: model.groups) { model.open($0) }
+      ReferenceGroupList(
+        recents: model.recentRows,
+        groups: model.groups,
+        openCard: { model.open($0) },
+        openGroup: { model.open($0) },
+      )
     }
   }
 
@@ -74,10 +81,10 @@ public struct ReferenceView: View {
     }
   }
 
-  /// The detail page for the card at `position`, whose Flip turns the
-  /// model's card, or `nil` until the deck is read.
+  /// The detail page for the card at `position`, whose Flip turns that
+  /// card in the model, or `nil` until the deck is read.
   func detailView(for position: CardPosition) -> ReferenceCardDetailView? {
-    model.detail(for: position).map { ReferenceCardDetailView(detail: $0, flip: model.flip) }
+    model.detail(for: position).map { ReferenceCardDetailView(detail: $0) { model.flip(position) } }
   }
 
   // MARK: Private

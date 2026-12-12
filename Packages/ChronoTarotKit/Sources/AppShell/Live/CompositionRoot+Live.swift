@@ -11,17 +11,18 @@ public extension CompositionRoot {
   private static let deckDirectories = ["Decks", "DevelopmentDecks"]
 
   /// The composition root the app runs on: the operating system's secure
-  /// generator (RNG-1), the deck packs in the app bundle, the settings in
-  /// the standard defaults, a new random id for each journal entry
-  /// (docs/SPEC.md 8.6), and the real clocks.
+  /// generator (RNG-1), the deck packs in the app bundle, the settings and
+  /// Reference's recently viewed cards in the standard defaults, a new random
+  /// id for each journal entry (docs/SPEC.md 8.6), and the real clocks.
   ///
   /// The defaults are chosen here and nowhere else (#126): the settings
   /// store is handed the standard defaults, and the `no_standard_defaults`
   /// lint rule keeps every other module from naming them. The settings move
   /// to the App Group's defaults (DATA-5) with #37, which changes only this
-  /// line and adds a one-time migration of each setting from the standard
+  /// line and adds a one-time migration of each setting and list from the standard
   /// defaults (docs/adr/0020). A UI test pins each setting off for its
-  /// launch with `-<key> NO` arguments, which the defaults read first (QE-8).
+  /// launch with `-<key> NO` arguments, and each list empty with `-<key> ()`,
+  /// which the defaults read first (QE-8, docs/adr/0022).
   static func live() -> CompositionRoot {
     CompositionRoot(
       generator: SystemRandomNumberGenerator(),
