@@ -60,6 +60,18 @@ struct CardFocusTests {
     #expect(focus.steps == 1, "the first move after the screen lights plays its step")
   }
 
+  @Test
+  func `clearing focus forgets the card but keeps the count, so the next card plays no step`() throws {
+    var focus = CardFocus()
+    try focus.move(to: Self.position("major.00"), isAlwaysOn: false)
+    try focus.move(to: Self.position("major.01"), isAlwaysOn: false)
+    focus.clear()
+    #expect(focus.current == nil)
+    #expect(focus.steps == 1)
+    try focus.move(to: Self.position("cups.01"), isAlwaysOn: false)
+    #expect(focus.steps == 1)
+  }
+
   // MARK: Private
 
   private static func position(_ raw: String) throws -> CardPosition {

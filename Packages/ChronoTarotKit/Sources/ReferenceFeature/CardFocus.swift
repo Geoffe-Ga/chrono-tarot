@@ -23,4 +23,10 @@ struct CardFocus: Equatable {
     }
     current = position
   }
+
+  /// Clears focus, as a new list opens with no card settled yet. The count
+  /// of detents runs on, so the next change of it is always a new detent.
+  mutating func clear() {
+    current = nil
+  }
 }
