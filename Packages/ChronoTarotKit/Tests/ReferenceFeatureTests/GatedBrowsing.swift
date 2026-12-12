@@ -1,8 +1,6 @@
 import DeckLibrary
-import Foundation
 import TarotCore
 import TestSupport
-@testable import ReferenceFeature
 
 /// Browsing that holds each request for the active deck until the test
 /// releases it, then answers it with the fixture deck or, when the script

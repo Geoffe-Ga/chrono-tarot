@@ -1,8 +1,5 @@
 import DeckLibrary
-import Foundation
 import TarotCore
-import TestSupport
-@testable import ReferenceFeature
 
 /// Browsing that counts the requests for the active deck, and passes them to
 /// a library.

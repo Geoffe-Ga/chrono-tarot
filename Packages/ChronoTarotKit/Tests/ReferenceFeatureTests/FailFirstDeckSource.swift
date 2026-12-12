@@ -1,8 +1,5 @@
 import DeckLibrary
-import Foundation
-import TarotCore
 import TestSupport
-@testable import ReferenceFeature
 
 /// A source whose first read fails, and whose later reads serve the fixture
 /// deck: a deck that a Retry recovers.

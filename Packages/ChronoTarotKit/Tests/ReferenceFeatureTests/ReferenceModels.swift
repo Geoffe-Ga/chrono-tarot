@@ -1,6 +1,4 @@
 import DeckLibrary
-import Foundation
-import TarotCore
 import TestSupport
 @testable import ReferenceFeature
 

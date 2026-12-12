@@ -1,4 +1,3 @@
-import DesignSystem
 public import SwiftUI
 
 /// The Reference area: the deck's groups, a group's cards, and a card's

@@ -1,6 +1,4 @@
 import DeckLibrary
-import Foundation
-import SwiftUI
 import TarotCore
 import Testing
 import TestSupport
