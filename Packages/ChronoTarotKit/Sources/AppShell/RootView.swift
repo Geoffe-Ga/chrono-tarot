@@ -56,6 +56,7 @@ public struct RootView: View {
     case .reference:
       Text(area.title)
         .font(Typography.placeholder)
+        .accessibilityIdentifier("reference.placeholder")
 
     case .draw:
       // Draw presents Settings from its gear; the screen is DecksFeature's,
