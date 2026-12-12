@@ -30,6 +30,7 @@ public struct CardDetailPage<Top: View, Heading: View, Content: View>: View {
     @ViewBuilder content: () -> Content,
   ) {
     self.face = FlippableCardFace(imageURL: art.imageURL, aspectRatio: art.aspectRatio, isReversed: art.isReversed)
+    self.aspectRatio = art.aspectRatio
     self.top = top()
     self.heading = heading()
     self.content = content()
@@ -41,6 +42,7 @@ public struct CardDetailPage<Top: View, Heading: View, Content: View>: View {
     ScrollView {
       VStack(alignment: .leading, spacing: Spacing.medium) {
         top
+          .onGeometryChange(for: Double.self) { $0.size.height } action: { topHeight = $0 }
         HStack(alignment: .top, spacing: Spacing.medium) {
           artView
           heading
@@ -50,6 +52,9 @@ public struct CardDetailPage<Top: View, Heading: View, Content: View>: View {
       }
       .padding(Spacing.small)
     }
+    .onGeometryChange(for: Double.self) { proxy in
+      CardDetailMetrics.visibleHeight(proxy.size.height, insets: proxy.safeAreaInsets)
+    } action: { visibleHeight = $0 }
     .modifier(TopScrollEdge())
   }
 
@@ -60,15 +65,35 @@ public struct CardDetailPage<Top: View, Heading: View, Content: View>: View {
 
   // MARK: Private
 
+  @ScaledMetric(relativeTo: .body)
+  private var firstLine = CardDetailMetrics.firstMeaningLine
+
+  /// The page's height within its safe area, once measured.
+  @State private var visibleHeight: Double?
+
+  /// The height of what sits above the art, once measured.
+  @State private var topHeight: Double = 0
+
+  /// The art's width over its height.
+  private let aspectRatio: Double
   private let top: Top
   private let heading: Heading
   private let content: Content
 
-  /// The art, a fixed fraction of the screen's width, extending under the
-  /// bars above it.
+  /// The height the art and heading may take, once the page is measured.
+  private var budget: Double? {
+    visibleHeight.map { height in
+      CardDetailMetrics.rowBudget(visibleHeight: height, topHeight: topHeight, firstLine: firstLine)
+    }
+  }
+
+  /// The art, beside the heading, as wide as the screen's height allows,
+  /// extending under the bars above it.
   private var artView: some View {
     face
-      .containerRelativeFrame(.horizontal) { width, _ in width * CardDetailMetrics.artWidthFraction }
+      .containerRelativeFrame(.horizontal) { width, _ in
+        CGFloat(CardDetailMetrics.artWidth(screenWidth: width, budget: budget, aspectRatio: aspectRatio))
+      }
       .modifier(BackgroundExtension())
   }
 }

@@ -2,9 +2,13 @@ import DesignSystem
 import SwiftUI
 
 /// Card detail (FR-DRAW-6), on the detail page Draw shares with Reference
-/// (owner ruling 4 on #27): Done, then the art beside the name and the
-/// orientation, then the meaning for that orientation with its keywords as
-/// glass chips, and the note action.
+/// (owner ruling 4 on #27): the art beside the name and the orientation,
+/// then the meaning for that orientation with its keywords as glass chips,
+/// the note action, and Done.
+///
+/// Done sits at the foot, not above the art: there it would push the meaning
+/// below the screen on the 40 mm watch (S1, owner ruling on #36,
+/// 2026-12-12), and the sheet's own close button already sits at the top.
 ///
 /// The note action is disabled until notes arrive with #40.
 struct CardDetailView: View {
@@ -26,12 +30,13 @@ struct CardDetailView: View {
 
   var body: some View {
     CardDetailPage(art: art) {
-      doneAction
-    } heading: {
       heading
     } content: {
       CardMeaning(heading: nil, text: detail.meaning, keywords: detail.keywords)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("draw.detail.meaning")
       noteAction
+      doneAction
     }
     .accessibilityIdentifier("draw.detail")
   }
@@ -49,17 +54,10 @@ struct CardDetailView: View {
 
   /// The card's name and which way up it lies.
   private var heading: some View {
-    VStack(alignment: .leading, spacing: Spacing.small) {
+    CardDetailHeading(details: [CardDetailHeadingDetail(detail.orientationCopy.text)]) {
       Text(verbatim: detail.name)
-        .font(Typography.cardTitle)
-        .foregroundStyle(Palette.primaryText)
-        .fixedSize(horizontal: false, vertical: true)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("draw.detail.title")
-      detail.orientationCopy
-        .text
-        .font(Typography.caption)
-        .foregroundStyle(Palette.secondaryText)
     }
   }
 

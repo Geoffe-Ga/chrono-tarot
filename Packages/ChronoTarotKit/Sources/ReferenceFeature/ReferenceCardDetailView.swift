@@ -58,33 +58,21 @@ struct ReferenceCardDetailView: View {
     #endif
   }
 
+  /// The heading's line: the way the card lies, which the title's label
+  /// already reads, then its numeral, if it has one, and its group.
+  private var headingDetails: [CardDetailHeadingDetail] {
+    [CardDetailHeadingDetail(detail.orientationCopy.text, isSpoken: false)]
+      + (detail.numeral.map { [CardDetailHeadingDetail(Text(verbatim: $0))] } ?? [])
+      + [CardDetailHeadingDetail(Text(verbatim: detail.groupName))]
+  }
+
   /// The card's name and the way it lies, its numeral, and its group.
   private var heading: some View {
-    VStack(alignment: .leading, spacing: Spacing.small) {
+    CardDetailHeading(details: headingDetails) {
       Text(verbatim: detail.name)
-        .font(Typography.cardTitle)
-        .foregroundStyle(Palette.primaryText)
-        .fixedSize(horizontal: false, vertical: true)
         .accessibilityLabel(Text(verbatim: detail.accessibilityLabel))
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("reference.detail.title")
-      // The heading's label already reads the way the card lies.
-      detail.orientationCopy
-        .text
-        .font(Typography.caption)
-        .foregroundStyle(Palette.secondaryText)
-        .accessibilityHidden(true)
-      if let numeral = detail.numeral {
-        Text(verbatim: numeral)
-          .font(Typography.caption)
-          .foregroundStyle(Palette.secondaryText)
-          .accessibilityIdentifier("reference.detail.numeral")
-      }
-      Text(verbatim: detail.groupName)
-        .font(Typography.caption)
-        .foregroundStyle(Palette.secondaryText)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityIdentifier("reference.detail.group")
     }
   }
 

@@ -89,7 +89,7 @@ Each item is something found in the Wrist Arcana source. Each is now prevented b
 
 | ID | Criterion | How it is measured |
 | --- | --- | --- |
-| S1 | Any card's meaning is on screen within three interactions of opening Reference | UI test that counts interactions for the worst-case card |
+| S1 | Any card's meaning is on screen within three interactions of opening Reference, on every watch watchOS 26 runs on, at the default text size. One turn of the Crown, of any length, counts as one interaction. The meaning is on screen when its first line shows as detail opens, with no scroll (owner ruling on #36, 2026-12-12) | UI test that counts interactions for the worst-case card, the last card of the largest group (`major.21` in the development pack), on the 46 mm and the 40 mm simulators |
 | S2 | From launch, one tap or one Double Tap produces a revealed card | UI test |
 | S3 | Every feature except buying and restoring works in Airplane Mode | manual test on a device in Airplane Mode, recorded per release |
 | S4 | The repository contains no lint suppressions, and `scripts/check-all.sh` passes | CI |
@@ -642,17 +642,28 @@ Also open, for the owner: how many cards Reference's recents keep, and which vie
 - **When empty.** With no card viewed there is no recents section, and no empty-state line.
 - **Orientation.** Each card opened from the recents, as from anywhere, starts upright.
 
-Also open, for the owner: how S1 counts a turn of the Crown, and how Crown stepping and card detail look (S1, UX-4, 6.3, #36). The S1 UI test reads the criterion this way, which the owner may reject:
+S1 is settled (owner ruling on #36, 2026-12-12; its row in section 3 says how it is read). The S1 UI test turns the Crown by 4 rotations, about 11.5 s on the watchOS 26.2 simulator, so S1 reads tap on the group, turn, tap on the card. It must hold on every watch watchOS 26 runs on: Series 6 or later, SE (2nd generation) or later, and every Ultra ([Apple Newsroom, June 2025](https://www.apple.com/newsroom/2025/06/watchos-26-delivers-more-personalized-ways-to-stay-active-and-connected/)). Their screens, in points, from the simulator device types' `profile.plist`:
 
-- **The worst-case card.** The last card of the largest group in the bundled deck's running order, `major.21` in the development pack.
-- **A Crown turn is one interaction.** A turn of any length counts once. The test turns the Crown by 4 rotations, about 11.5 s on the watchOS 26.2 simulator, so S1 reads tap on the group, turn, tap on the card.
-- **On screen.** The meaning's first line is on screen as detail opens, with no scroll. This is verified on the 46 mm simulator only.
+| Case | Watches | Points |
+| --- | --- | --- |
+| 40 mm | Series 6, SE (2nd generation), SE 3 | 162 × 197 |
+| 41 mm | Series 7, 8 and 9 | 176 × 215 |
+| 42 mm | Series 10 and 11 | 187 × 223 |
+| 44 mm | Series 6, SE (2nd generation), SE 3 | 184 × 224 |
+| 45 mm | Series 7, 8 and 9 | 198 × 242 |
+| 46 mm | Series 10, 11 and 12 | 208 × 248 |
+| 49 mm | Ultra and Ultra 2; Ultra 3 and 4 | 205 × 251; 211 × 257 |
+
+CI runs the S1 UI test on the 46 mm and the 40 mm simulators, the smallest screen. A unit test checks the art's height against every screen above, with the navigation bar the S1 UI test measured on each.
 
 Crown stepping and card detail shipped on these defaults, which the owner may revise:
 
 - **Haptic.** Each move from one card to another plays the selection haptic. None plays as a list first settles, for the same card, or while the screen is dimmed in Always On.
 - **Snapping.** The list settles card by card, with a card aligned.
-- **Art.** Draw and Reference share one detail page. The art, 0.36 of the screen's width, sits beside the card's heading, so the first meaning is on screen as the page opens.
+- **Art.** Draw and Reference share one detail page. The art sits beside the card's heading, at 0.36 of the screen's width where the screen is tall enough. On a shorter screen it narrows until the first meaning's heading and first line fit below it within the page's safe area, and never below 44 pt wide, so it stays a card rather than a swatch. On the 40 mm simulator it is about 49.5 pt wide, against 75 on the 46 mm.
+- **Heading.** The card's name is set in the headline style, bold, rather than Draw's larger card title, and its details (orientation, numeral, group) share one line separated by middle dots, so the heading fits beside the narrowed art.
+- **Draw's Done.** In Draw's detail sheet, Done sits at the foot of the page, below the note action, not above the art, where on the 40 mm watch it pushed the meaning below the screen (y 188.5 of 197). The sheet's own close button stays at its top. With Done at the foot, Draw's meaning starts at y 143.5 on the 40 mm simulator.
+- **Text size.** S1 is measured at the default text size. At the largest accessibility sizes (AX5) the meaning cannot be on screen without a scroll on any watch, and the page scrolls to it; the art keeps its minimum width.
 - **Chips.** Keyword chips merge when closer than 6 pt. Under Reduce Transparency or Increase Contrast they are filled with the card-back colour and edged like the orb.
 - **Flip.** Reference's Flip sits in the toolbar's top trailing slot.
 - **VoiceOver.** The keywords read as one list, with no heading.

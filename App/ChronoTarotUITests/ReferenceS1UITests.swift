@@ -12,6 +12,10 @@ import XCTest
 ///
 /// Every element is found by an identifier keyed on a position or a group,
 /// never by a card's words, so the test holds whichever deck is bundled.
+///
+/// S1 holds on every watch watchOS 26 runs on (owner ruling on #36,
+/// 2026-12-12): CI runs this test on the 46 mm simulator and again on the 40
+/// mm one, the smallest screen (`WATCH_SIM_SCREEN=40mm`).
 final class ReferenceS1UITests: XCTestCase {
   // MARK: Internal
 
@@ -46,10 +50,11 @@ final class ReferenceS1UITests: XCTestCase {
     let meaning = app.descendants(matching: .any)["reference.detail.meaning.upright"]
     XCTAssertTrue(meaning.waitForExistence(timeout: Self.timeout), "\(Self.worstCase) should open its detail")
     keepScreenshot(of: app, named: "S1, \(Self.worstCase) detail")
+    let frames = "meaning at \(meaning.frame), screen \(app.frame), bar \(app.navigationBars.firstMatch.frame)"
+    keep(frames, named: "S1, frames")
     XCTAssertTrue(
       isOnScreen(meaning, in: app),
-      "\(Self.worstCase)'s meaning should be on screen as its detail opens, not below it: "
-        + "meaning at \(meaning.frame), screen \(app.frame)",
+      "\(Self.worstCase)'s meaning should be on screen as its detail opens, not below it: \(frames)",
     )
     XCTAssertEqual(counter.log, [.tap, .crown, .tap], "every interaction should be counted")
     XCTAssertLessThanOrEqual(
@@ -132,6 +137,16 @@ final class ReferenceS1UITests: XCTestCase {
   private func waitUntilHittable(_ element: XCUIElement) -> Bool {
     let hittable = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: element)
     return XCTWaiter().wait(for: [hittable], timeout: Self.timeout) == .completed
+  }
+
+  /// Keeps `text` in the test results, pass or fail: the frames S1 measured,
+  /// on whichever watch it ran.
+  @MainActor
+  private func keep(_ text: String, named name: String) {
+    let attachment = XCTAttachment(string: text)
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    add(attachment)
   }
 
   /// Keeps a screenshot in the test results, pass or fail.
