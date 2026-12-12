@@ -1,6 +1,7 @@
 import DecksFeature
 import DesignSystem
 import DrawFeature
+import Foundation
 import JournalFeature
 public import SwiftUI
 
@@ -21,6 +22,28 @@ public struct RootView: View {
   // MARK: Public
 
   public var body: some View {
+    // DIAGNOSTIC for #30 on watchOS 27, removed before merge: Draw alone,
+    // with no paged TabView around it.
+    #if DEBUG
+    if ProcessInfo.processInfo.arguments.contains("-ChronoTarotDiagNoPager") {
+      page(for: .draw)
+    } else {
+      pager
+    }
+    #else
+    pager
+    #endif
+  }
+
+  // MARK: Private
+
+  @Bindable private var navigation: RootModel
+
+  private let draw: DrawModel
+  private let journal: JournalModel
+  private let settings: SettingsModel
+
+  private var pager: some View {
     TabView(selection: $navigation.selectedArea) {
       ForEach(Area.allCases, id: \.self) { page(for: $0).tag($0) }
     }
@@ -34,14 +57,6 @@ public struct RootView: View {
     // the Journal page never shows a list built before the draw.
     .task(id: navigation.selectedArea) { await journal.load() }
   }
-
-  // MARK: Private
-
-  @Bindable private var navigation: RootModel
-
-  private let draw: DrawModel
-  private let journal: JournalModel
-  private let settings: SettingsModel
 
   @ViewBuilder
   private func page(for area: Area) -> some View {
