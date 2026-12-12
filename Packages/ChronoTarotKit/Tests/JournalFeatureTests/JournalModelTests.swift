@@ -114,17 +114,15 @@ struct JournalModelTests {
 
   // MARK: Private
 
-  private static let fool = JournalEntry(
+  private static let fool = JournalEntry.fixture(
     id: SequentialIDs.id(1),
     position: CardPosition.allCases[0],
-    orientation: .upright,
     cardTitle: "The Fool",
     drawnAt: Date(timeIntervalSince1970: 1_800_000_000),
   )
-  private static let magician = JournalEntry(
+  private static let magician = JournalEntry.fixture(
     id: SequentialIDs.id(2),
     position: CardPosition.allCases[1],
-    orientation: .upright,
     cardTitle: "The Magician",
     drawnAt: Date(timeIntervalSince1970: 1_800_000_060),
   )

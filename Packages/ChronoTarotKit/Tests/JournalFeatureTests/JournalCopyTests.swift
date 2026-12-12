@@ -64,7 +64,7 @@ struct JournalCopyTests {
   private static let drafted: [JournalCopy: String] = [
     .loadFailed: "The journal could not be opened",
     .empty: "Draw a card and it appears here",
-    .entryLabel: "%1$@, %2$@",
+    .entryLabel: "%1$@, %2$@, %3$@",
     .upright: "Upright",
     .reversed: "Reversed",
   ]

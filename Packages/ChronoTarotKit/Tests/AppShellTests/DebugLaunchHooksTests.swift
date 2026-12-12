@@ -1,6 +1,7 @@
 #if DEBUG
 import DeckLibrary
 import DesignSystem
+import Journal
 import Testing
 import TestSupport
 @testable import AppShell
@@ -32,6 +33,20 @@ struct DebugLaunchHooksTests {
     // where the archive guard's text search could not find it.
     #expect(DebugLaunchHooks.failFirstDeckLoad.utf8.count > 15)
     #expect(DebugLaunchHooks.holdReveal.utf8.count > 15)
+    #expect(DebugLaunchHooks.inMemoryJournal.utf8.count > 15)
+  }
+
+  @Test
+  func `without the in-memory argument the app opens its journal on disk`() {
+    #expect(DebugLaunchHooks.journal(arguments: ["ChronoTarot", DebugLaunchHooks.holdReveal]) == nil)
+  }
+
+  /// A UI test starts from an empty journal, so it counts only its own draws.
+  @Test
+  func `with the in-memory argument the journal is an empty SwiftData store in memory`() async throws {
+    let journal = try #require(DebugLaunchHooks.journal(arguments: ["ChronoTarot", DebugLaunchHooks.inMemoryJournal]))
+    #expect(journal is SwiftDataJournalStore)
+    #expect(try await journal.entries().isEmpty)
   }
 
   @Test

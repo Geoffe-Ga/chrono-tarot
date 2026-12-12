@@ -2,6 +2,7 @@ import DeckLibrary
 import Foundation
 import Journal
 import Settings
+import Synchronization
 import TarotCore
 import Testing
 import TestSupport
@@ -30,8 +31,14 @@ struct LibraryDrawServiceTests {
         id: SequentialIDs.id(UInt64(index + 1)),
         position: draw.card.position,
         orientation: .upright,
-        cardTitle: draw.card.name,
         drawnAt: Self.now,
+        timeZoneID: "GMT",
+        deckID: "fixture-deck",
+        deckName: "Fixture Deck",
+        cardTitle: draw.card.name,
+        meaning: draw.card.upright.text,
+        kind: .ordinary,
+        note: nil,
       )
     }
     #expect(entries == expected)
@@ -54,7 +61,9 @@ struct LibraryDrawServiceTests {
       generator: SeededGenerator(seed: 7),
       settings: InMemorySettingsStore(),
       makeID: SequentialIDs().next,
-    ) { Self.now }
+      timeZone: { .gmt },
+      now: { Self.now },
+    )
     let draw = try await service.draw()
     let deck = try await library.defaultDeck()
     #expect(try await draw.imageURL == library.imageURL(.card, at: draw.card.position, inDeck: deck.manifest.id))
@@ -80,7 +89,9 @@ struct LibraryDrawServiceTests {
       generator: SeededGenerator(seed: 7),
       settings: InMemorySettingsStore(),
       makeID: SequentialIDs().next,
-    ) { Self.now }
+      timeZone: { .gmt },
+      now: { Self.now },
+    )
     await #expect(throws: DrawServiceError.deckUnavailable(.noFreeDeck)) {
       try await service.draw()
     }
@@ -100,7 +111,9 @@ struct LibraryDrawServiceTests {
       generator: SeededGenerator(seed: 7),
       settings: InMemorySettingsStore(),
       makeID: SequentialIDs().next,
-    ) { Self.now }
+      timeZone: { .gmt },
+      now: { Self.now },
+    )
     #expect(try await service.activeDeck().manifest.name == "Fixture Deck")
     _ = try await service.activeDeck()
     _ = try await service.draw()
@@ -121,6 +134,36 @@ struct LibraryDrawServiceTests {
     let entries = await journal.entries()
     #expect(entries.map(\.orientation) == draws.map(\.orientation))
     #expect(entries.map(\.position) == draws.map(\.card.position))
+    // The meaning kept is the one the way up the card was drawn (FR-JRN-10).
+    #expect(entries.map(\.meaning) == draws.map { $0.card.meaning($0.orientation).text })
+    #expect(entries[1].meaning == draws[1].card.reversed.text)
+    #expect(entries[1].meaning != draws[1].card.upright.text)
+  }
+
+  /// The zone is read on every draw, so a draw made after travel records
+  /// the zone it was made in (docs/SPEC.md 8.6).
+  @Test
+  func `each entry records the zone it was drawn in, read at the time of the draw`() async throws {
+    let auckland = try #require(TimeZone(identifier: "Pacific/Auckland"))
+    let london = try #require(TimeZone(identifier: "Europe/London"))
+    let zone = Mutex(auckland)
+    let journal = InMemoryJournalStore()
+    let service = try LibraryDrawService(
+      library: DeckLibrary(source: FixtureDeckSource.fixtures("fixture-deck")),
+      journal: journal,
+      generator: SeededGenerator(seed: 7),
+      settings: InMemorySettingsStore(),
+      makeID: SequentialIDs().next,
+      timeZone: { zone.withLock { $0 } },
+      now: { Self.now },
+    )
+    _ = try await service.draw()
+    zone.withLock { $0 = london }
+    _ = try await service.draw()
+    let entries = await journal.entries()
+    #expect(entries.map(\.timeZoneID) == ["Pacific/Auckland", "Europe/London"])
+    #expect(entries.allSatisfy { $0.kind == .ordinary && $0.note == nil }, "a draw is ordinary and has no note")
+    #expect(entries.allSatisfy { $0.deckID == "fixture-deck" && $0.deckName == "Fixture Deck" })
   }
 
   @Test
@@ -148,7 +191,9 @@ struct LibraryDrawServiceTests {
       generator: SameCardGenerator(),
       settings: InMemorySettingsStore(),
       makeID: SequentialIDs().next,
-    ) { Self.now }
+      timeZone: { .gmt },
+      now: { Self.now },
+    )
     let first = try await service.draw()
     let second = try await service.draw()
     #expect(first.card.position == second.card.position, "the generator turns up one card every time")
@@ -187,6 +232,8 @@ struct LibraryDrawServiceTests {
       generator: SeededGenerator(seed: 7),
       settings: settings,
       makeID: SequentialIDs().next,
-    ) { now }
+      timeZone: { .gmt },
+      now: { now },
+    )
   }
 }

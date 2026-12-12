@@ -15,14 +15,18 @@ struct CompositionRootTests {
   @Test
   func `a draw from the deck source shows up in the journal through the shared store`() async throws {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
+    // The app's store, in memory (docs/SPEC.md 9.3, QE-7).
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      journal: SwiftDataJournalStore.inMemory(),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
       turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
-    ) { now }
+      timeZone: { .gmt },
+      now: { now },
+    )
     await root.journal.load()
     #expect(root.journal.entries.isEmpty)
     await root.draw.draw()
@@ -39,11 +43,14 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      journal: InMemoryJournalStore(),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
       turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
-    ) { Date(timeIntervalSince1970: 0) }
+      timeZone: { .gmt },
+      now: { Date(timeIntervalSince1970: 0) },
+    )
     // The swipe to the Journal was reported before the draw was saved.
     root.navigation.selectedArea = .journal
     let before = root.journalReloadKey
@@ -57,11 +64,14 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      journal: InMemoryJournalStore(),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
       turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
-    ) { Date(timeIntervalSince1970: 0) }
+      timeZone: { .gmt },
+      now: { Date(timeIntervalSince1970: 0) },
+    )
     let onDraw = root.journalReloadKey
     root.navigation.selectedArea = .journal
     #expect(root.journalReloadKey != onDraw, "a change of page still reloads the journal")
@@ -76,11 +86,14 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      journal: InMemoryJournalStore(),
       settings: InMemorySettingsStore(),
       clock: clock,
       turnClock: turnClock,
       makeID: SequentialIDs().next,
-    ) { Date(timeIntervalSince1970: 0) }
+      timeZone: { .gmt },
+      now: { Date(timeIntervalSince1970: 0) },
+    )
     await root.draw.draw()
     await root.draw.finishReveal()
     #expect(root.draw.phase == .revealed)
@@ -93,11 +106,14 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      journal: InMemoryJournalStore(),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
       turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
-    ) { Date(timeIntervalSince1970: 0) }
+      timeZone: { .gmt },
+      now: { Date(timeIntervalSince1970: 0) },
+    )
     #expect(root.navigation.selectedArea == .draw)
     #expect(root.draw.revealed == nil)
   }
@@ -110,11 +126,14 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      journal: InMemoryJournalStore(),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
       turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
-    ) { Date(timeIntervalSince1970: 0) }
+      timeZone: { .gmt },
+      now: { Date(timeIntervalSince1970: 0) },
+    )
     for area in [Area.journal, .draw, .reference, .draw] {
       root.navigation.selectedArea = area
       await root.pageChanged()
@@ -127,13 +146,14 @@ struct CompositionRootTests {
     let root = CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource(packs: []),
+      journal: InMemoryJournalStore(),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
       turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
-    ) {
-      Date(timeIntervalSince1970: 0)
-    }
+      timeZone: { .gmt },
+      now: { Date(timeIntervalSince1970: 0) },
+    )
     await root.draw.loadDeck()
     #expect(root.draw.deckStatus == .failed)
   }
@@ -144,11 +164,14 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      journal: InMemoryJournalStore(),
       settings: settings,
       clock: ImmediateClock(),
       turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,
-    ) { Date(timeIntervalSince1970: 0) }
+      timeZone: { .gmt },
+      now: { Date(timeIntervalSince1970: 0) },
+    )
     await root.settings.load()
     root.settings.change(.quickReveal, to: true)
     root.settings.change(.reversals, to: true)

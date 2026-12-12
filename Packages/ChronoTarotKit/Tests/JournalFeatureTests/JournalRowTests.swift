@@ -28,21 +28,25 @@ struct JournalRowTests {
   }
 
   @Test
-  func `a reversed entry reads to VoiceOver as its name, then reversed`() {
+  func `a reversed entry reads to VoiceOver as its name, reversed, and its deck`() {
     let row = JournalRow(entry: Self.entry(.reversed))
     // The catalog's English format, given explicitly: the host's bundle
     // holds the catalog uncompiled, where the format would be its key. For
     // the same reason the orientation's `string` is its key here: these
     // tests pin which line is read and where, and JournalCopyTests pins the
     // English words.
-    #expect(row.accessibilityLabel(format: "%1$@, %2$@") == "The Fool, \(JournalCopy.reversed.string)")
+    #expect(
+      row.accessibilityLabel(format: "%1$@, %2$@, %3$@") == "The Fool, \(JournalCopy.reversed.string), Fixture Deck",
+    )
     #expect(row.accessibilityLabel == row.accessibilityLabel(format: JournalCopy.entryLabel.string))
   }
 
   @Test
-  func `an upright entry reads to VoiceOver as its name, then upright`() {
-    let row = JournalRow(entry: Self.entry(.upright))
-    #expect(row.accessibilityLabel(format: "%1$@, %2$@") == "The Fool, \(JournalCopy.upright.string)")
+  func `an upright entry reads to VoiceOver as its name, upright, and its deck as it was when drawn`() {
+    let row = JournalRow(entry: JournalEntry.fixture(orientation: .upright, deckName: "A Renamed Deck"))
+    #expect(
+      row.accessibilityLabel(format: "%1$@, %2$@, %3$@") == "The Fool, \(JournalCopy.upright.string), A Renamed Deck",
+    )
   }
 
   /// The "Reversed" word is drawn, not only decided: a reversed row draws a
@@ -63,12 +67,6 @@ struct JournalRowTests {
 
   /// The Fool, drawn lying `orientation`.
   private static func entry(_ orientation: Orientation) -> JournalEntry {
-    JournalEntry(
-      id: SequentialIDs.id(1),
-      position: CardPosition.allCases[0],
-      orientation: orientation,
-      cardTitle: "The Fool",
-      drawnAt: Date(timeIntervalSince1970: 0),
-    )
+    JournalEntry.fixture(orientation: orientation)
   }
 }

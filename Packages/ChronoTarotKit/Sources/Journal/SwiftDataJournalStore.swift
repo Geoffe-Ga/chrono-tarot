@@ -1,0 +1,123 @@
+public import Foundation
+import OSLog
+public import SwiftData
+
+/// The journal the app keeps: SwiftData, versioned from the first release
+/// (docs/SPEC.md 8.6, DATA-4).
+///
+/// It is a model actor, so its model context is used only on the actor's own
+/// executor and never crosses an isolation boundary (ARCH-7). Features never
+/// see it or any SwiftData type; they save and list through ``JournalStore``
+/// (ARCH-2).
+///
+/// It never deletes or resets a store it cannot open or read (NFR-9). A
+/// store that cannot be opened is reported as ``JournalError/unavailable``
+/// and its file is left as it is.
+@ModelActor
+public actor SwiftDataJournalStore: JournalStore {
+  // MARK: Lifecycle
+
+  /// A store over `configuration`, opened through the migration plan, so a
+  /// store written by an older schema is carried to the newest (DATA-4).
+  ///
+  /// - Throws: ``JournalError/unavailable`` if SwiftData cannot open it.
+  init(opening configuration: ModelConfiguration) throws(JournalError) {
+    let container = try Self.reporting("The journal could not be opened") {
+      try ModelContainer(for: Self.schema, migrationPlan: JournalMigrationPlan.self, configurations: [configuration])
+    }
+    self.init(modelContainer: container)
+  }
+
+  // MARK: Public
+
+  /// The name of the store's file in the directory it is opened in.
+  public static let fileName = "Journal.store"
+
+  /// A store held in memory, gone when it is released. Tests use it (QE-7),
+  /// and so do UI tests, through a Debug-only launch argument (QE-8). Each
+  /// one is empty and shares nothing with any other.
+  ///
+  /// - Throws: ``JournalError/unavailable`` if SwiftData cannot make it.
+  public static func inMemory() throws(JournalError) -> SwiftDataJournalStore {
+    try SwiftDataJournalStore(opening: ModelConfiguration(
+      schema: schema,
+      isStoredInMemoryOnly: true,
+      groupContainer: .none,
+      cloudKitDatabase: .none,
+    ))
+  }
+
+  /// The store in the file ``fileName`` in `directory`, which is made if it
+  /// is missing, as is the file. The app passes its App Group container's
+  /// Application Support directory, so the widget and intents can read the
+  /// same store (docs/SPEC.md 5).
+  ///
+  /// - Throws: ``JournalError/unavailable`` if the directory cannot be made
+  ///   or the store cannot be opened. The file is left as it is.
+  public static func onDisk(in directory: URL) throws(JournalError) -> SwiftDataJournalStore {
+    do {
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    } catch {
+      logger.error("The journal's directory could not be made: \(error)")
+      throw .unavailable
+    }
+    return try SwiftDataJournalStore(opening: ModelConfiguration(
+      schema: schema,
+      url: directory.appending(path: fileName, directoryHint: .notDirectory),
+      cloudKitDatabase: .none,
+    ))
+  }
+
+  public func append(_ entry: JournalEntry) throws(JournalError) {
+    // Each write has a context of its own, used here and dropped on return,
+    // so a save that fails leaves nothing pending: no later read shows the
+    // entry as saved, and no later save writes it by surprise. Neither
+    // `rollback()` nor `delete(_:)` takes an insert back from a context's
+    // reads.
+    let write = ModelContext(modelContainer)
+    write.insert(JournalRecord.row(for: entry))
+    try Self.reporting("A journal entry could not be saved") {
+      try write.save()
+    }
+  }
+
+  public func entries() throws(JournalError) -> [JournalEntry] {
+    let order = FetchDescriptor<JournalSchema.Entry>(sortBy: [SortDescriptor(\.drawnAt), SortDescriptor(\.id)])
+    let rows = try Self.reporting("The journal could not be read") {
+      try modelContext.fetch(order)
+    }
+    var entries: [JournalEntry] = []
+    entries.reserveCapacity(rows.count)
+    for row in rows {
+      try entries.append(JournalRecord.entry(from: row))
+    }
+    return entries
+  }
+
+  // MARK: Internal
+
+  /// The schema the store opens with: the newest in the migration plan.
+  static var schema: Schema {
+    Schema(versionedSchema: JournalSchema.self)
+  }
+
+  // MARK: Private
+
+  private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "Journal")
+
+  /// What `work` returns. If it throws, the error is logged after `failure`
+  /// and reported as ``JournalError/unavailable`` (ARCH-9, ARCH-10). The
+  /// error is logged private: a failed save can describe the entry, note
+  /// and all.
+  private static func reporting<Value>(
+    _ failure: String,
+    _ work: () throws -> Value,
+  ) throws(JournalError) -> Value {
+    do {
+      return try work()
+    } catch {
+      logger.error("\(failure, privacy: .public): \(error)")
+      throw .unavailable
+    }
+  }
+}

@@ -3,7 +3,7 @@ public import DecksFeature
 public import DrawFeature
 import DrawService
 public import Foundation
-import Journal
+public import Journal
 public import JournalFeature
 public import ReferenceFeature
 public import Settings
@@ -11,8 +11,8 @@ public import Settings
 /// Builds every long-lived object once and hands each to what needs it (ARCH-5).
 ///
 /// The app makes one with `live()`; tests pass a seeded generator, fixture
-/// decks, clocks that answer at once, sequential entry ids and a fixed
-/// `now`. The draw service saves to the same journal store the Journal area
+/// decks, a journal in memory, clocks that answer at once, sequential entry
+/// ids, a fixed zone and a fixed `now`. The draw service saves to the same journal store the Journal area
 /// lists, which is how a draw reaches the Journal area without either
 /// feature knowing the other (ARCH-1). The one deck library is
 /// built here and shared by the draw service and Reference, so every pack is
@@ -28,19 +28,21 @@ public final class CompositionRoot {
   // MARK: Lifecycle
 
   /// Builds the app's objects around `generator`, the decks in `deckSource`,
-  /// `settings`, `clock`, which the orb's morph is waited out on,
+  /// `journal`, `settings`, `clock`, which the orb's morph is waited out on,
   /// `turnClock`, which the card's turn is waited out on, `makeID`, which
-  /// names each journal entry, and `now`.
+  /// names each journal entry, `timeZone`, which each entry records, and
+  /// `now`.
   public init(
     generator: any RandomNumberGenerator & Sendable,
     deckSource: any DeckSource,
+    journal store: any JournalStore,
     settings: any SettingsStore & ListSettingsStore,
     clock: any Clock<Duration>,
     turnClock: any Clock<Duration>,
     makeID: @escaping @Sendable () -> UUID,
+    timeZone: @escaping @Sendable () -> TimeZone,
     now: @escaping @Sendable () -> Date,
   ) {
-    let store = InMemoryJournalStore()
     let library = DeckLibrary(source: deckSource)
     let service = LibraryDrawService(
       library: library,
@@ -48,6 +50,7 @@ public final class CompositionRoot {
       generator: generator,
       settings: settings,
       makeID: makeID,
+      timeZone: timeZone,
       now: now,
     )
     self.navigation = RootModel()

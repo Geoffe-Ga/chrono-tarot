@@ -1,0 +1,89 @@
+import Foundation
+import SwiftData
+import TarotCore
+import Testing
+@testable import Journal
+
+/// The migration plan and its harness (DATA-4).
+///
+/// Every released schema gets a test here that writes a store with that
+/// schema alone, as that release did, then opens it with the store, through
+/// the plan, and reads every entry back. When `JournalSchemaV2` arrives, its
+/// stage gets the same test from V1, with the fields V2 adds checked.
+struct JournalMigrationTests {
+  // MARK: Internal
+
+  @Test
+  func `the plan lists every schema oldest first, and the store writes the newest`() throws {
+    let versions = JournalMigrationPlan.schemas.map(Self.version(of:))
+    #expect(versions == [Schema.Version(1, 0, 0)])
+    #expect(versions == versions.sorted(), "the plan lists its schemas oldest first")
+    #expect(Set(versions).count == versions.count, "no two schemas share a version")
+    let newest = try #require(JournalMigrationPlan.schemas.last)
+    #expect(newest.versionIdentifier == JournalSchema.versionIdentifier)
+    #expect(SwiftDataJournalStore.schema.version == JournalSchema.versionIdentifier)
+  }
+
+  @Test
+  func `the plan has one stage between each pair of neighbouring schemas`() {
+    #expect(JournalMigrationPlan.stages.count == JournalMigrationPlan.schemas.count - 1)
+  }
+
+  @Test
+  func `version 1 stores the fields of docs SPEC 8_6, and nothing else`() {
+    let entity = Schema(versionedSchema: JournalSchemaV1.self).entities.first
+    let fields = Set(entity?.properties.map(\.name) ?? [])
+    #expect(fields == [
+      "id", "drawnAt", "timeZoneID", "deckID", "cardID", "orientation",
+      "deckName", "cardTitle", "meaning", "kind", "note",
+    ])
+  }
+
+  /// A store version 1 wrote, without the plan, opens through the plan
+  /// with every entry intact.
+  @Test
+  func `a store written by version 1 opens through the plan with every entry intact`() async throws {
+    try await Entries.inDirectory { directory in
+      let entries = [Entries.entry(1), Entries.entry(2, orientation: .reversed, kind: .daily, note: "Kept.")]
+      try Self.write(entries, as: JournalSchemaV1.self, in: directory)
+      let store = try SwiftDataJournalStore.onDisk(in: directory)
+      #expect(try await store.entries() == entries)
+    }
+  }
+
+  // MARK: Private
+
+  /// The version of `schema`. A function rather than the key path
+  /// `\.versionIdentifier`, which crashes the Swift 6.2 compiler when taken
+  /// over an existential metatype.
+  private static func version(of schema: any VersionedSchema.Type) -> Schema.Version {
+    schema.versionIdentifier
+  }
+
+  /// Writes `entries` into a store in `directory` with `version` alone, as
+  /// the release that shipped `version` would have, and closes it.
+  ///
+  /// Each later version adds a branch that builds its own rows; for version
+  /// 1 they are ``JournalRecord``'s, which writes version 1's rows.
+  private static func write(
+    _ entries: [JournalEntry],
+    as version: any VersionedSchema.Type,
+    in directory: URL,
+  ) throws {
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let schema = Schema(versionedSchema: version)
+    let container = try ModelContainer(
+      for: schema,
+      configurations: [ModelConfiguration(
+        schema: schema,
+        url: directory.appending(path: SwiftDataJournalStore.fileName),
+        cloudKitDatabase: .none,
+      )],
+    )
+    let context = ModelContext(container)
+    for entry in entries {
+      context.insert(JournalRecord.row(for: entry))
+    }
+    try context.save()
+  }
+}

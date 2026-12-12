@@ -15,8 +15,8 @@ enum JournalCopy: String, CaseIterable {
   case empty = "journal.empty"
 
   /// VoiceOver's label for an entry: a format whose placeholders take the
-  /// card's name and its orientation (`JournalRow.accessibilityLabel`,
-  /// A11Y-1, owner ruling 3 on #29).
+  /// card's name, its orientation and the deck's name
+  /// (`JournalRow.accessibilityLabel`, A11Y-1, owner ruling 3 on #29).
   case entryLabel = "journal.entry.label"
 
   /// The card was drawn the way up it is printed. Read by VoiceOver only.

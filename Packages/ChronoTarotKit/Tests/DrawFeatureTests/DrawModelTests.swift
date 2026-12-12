@@ -60,13 +60,7 @@ struct DrawModelTests {
     let revealed = try #require(model.revealed)
     let title = try #require(model.revealedTitle)
     #expect(title == revealed.name)
-    #expect(await journal.entries() == [JournalEntry(
-      id: SequentialIDs.id(1),
-      position: revealed.position,
-      orientation: .upright,
-      cardTitle: title,
-      drawnAt: DrawModels.now,
-    )])
+    #expect(await journal.entries() == [DrawModels.entry(1, of: revealed)])
     #expect(model.saveStatus == .saved)
     #expect(model.deckStatus == .ready(name: "Fixture Deck"))
     #expect(!model.isDrawing)
