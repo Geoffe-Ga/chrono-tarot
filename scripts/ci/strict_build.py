@@ -22,12 +22,17 @@ Three checks, one per subcommand:
 
 ``analyzed``
     ``swiftlint analyze`` analyzed as many files as the repository has Swift
-    files, so it cannot pass by finding no compiler arguments (QE-5).
+    files, so it cannot pass by finding no compiler arguments, and the
+    compiler log it read has no compile error, so it cannot pass on code the
+    compiler never built (QE-5, #161). Diagnostics SourceKit prints into
+    analyze's own output are not compile errors: on Xcode 26 the unused_import
+    rule's requests type-check code inside inactive ``#if`` blocks, and
+    SourceKit reports what fails there, while the file is still analysed.
 
 Usage:
     scripts/ci/strict_build.py warnings RESULTS.json...
     scripts/ci/strict_build.py flags BUILD.log --package PACKAGE.json --manifest Package.swift [--module NAME]...
-    scripts/ci/strict_build.py analyzed SWIFTLINT.txt --files N
+    scripts/ci/strict_build.py analyzed SWIFTLINT.txt --files N --log BUILD.log
 """
 
 from __future__ import annotations
@@ -55,6 +60,13 @@ FORBIDDEN_FLAGS = ("-no-warnings-as-errors", "-suppress-warnings", "-disable-upc
 LANGUAGE_MODE_FLAGS = ("-swift-version", "-language-mode")
 
 _DRIVER = "builtin-SwiftDriver -- "
+# A compile error in an xcodebuild log: a diagnostic at the start of a line,
+# with or without a location ("<file>:<line>:<column>: error: ...", "error:
+# ...", "<unknown>:0: fatal error: ..."), or the banner of a failed build.
+# Indented lines are commands xcodebuild echoes, not diagnostics.
+_COMPILE_ERROR = re.compile(r"^(?:\S.*?: )?(?:fatal )?error: .*$|^\*\* (?:[A-Z]+ )*FAILED \*\*$", re.MULTILINE)
+# How many compile errors a failure names; it counts them all.
+_ERRORS_SHOWN = 10
 _ANALYZED = re.compile(r"Done analyzing! Found (?P<violations>\d+) violations?, \d+ serious in (?P<files>\d+) files?\.")
 
 
@@ -161,12 +173,22 @@ def package_targets(package: dict[str, Any]) -> set[str]:
     return {str(target.get("name")) for target in targets if isinstance(target, dict)}
 
 
-def analyzed_problems(output: str, expected_files: int) -> list[str]:
-    """Problems with a swiftlint analyze run: no summary, violations, or fewer files than expected."""
+def analyzed_problems(output: str, expected_files: int, log: str) -> list[str]:
+    """Problems with a swiftlint analyze run over a compiler log.
+
+    No summary, violations, fewer files than expected, or a compile error in
+    the log it read: code that did not compile gives SourceKit nothing to
+    index, so analyze can pass over it without a word (#161).
+    """
+    problems: list[str] = []
+    errors = [match.group(0).strip() for match in _COMPILE_ERROR.finditer(log)]
+    if errors:
+        count = "a compile error" if len(errors) == 1 else f"{len(errors)} compile errors"
+        shown = "; ".join(errors[:_ERRORS_SHOWN]) + ("; ..." if len(errors) > _ERRORS_SHOWN else "")
+        problems.append(f"the compiler log swiftlint analyze read has {count}, so it may have skipped code: {shown}")
     match = _ANALYZED.search(output)
     if match is None:
-        return ["swiftlint analyze printed no summary line; did it run?"]
-    problems: list[str] = []
+        return [*problems, "swiftlint analyze printed no summary line; did it run?"]
     if int(match["violations"]) != 0:
         problems.append(f"swiftlint analyze found {match['violations']} violations")
     if int(match["files"]) != expected_files:
@@ -185,7 +207,7 @@ def run(options: argparse.Namespace) -> list[str]:
     if options.check == "flags":
         modules = package_targets(_load_json(options.package)) | set(options.module)
         return manifest_problems(_read(options.manifest)) + flag_problems(_read(options.log), modules)
-    return analyzed_problems(_read(options.output), options.files)
+    return analyzed_problems(_read(options.output), options.files, _read(options.log))
 
 
 def _read(path: Path) -> str:
@@ -210,6 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     analyzed = checks.add_parser("analyzed", help="swiftlint analyze covered every Swift file")
     analyzed.add_argument("output", type=Path)
     analyzed.add_argument("--files", type=int, required=True, help="how many Swift files the repository has")
+    analyzed.add_argument("--log", type=Path, required=True, help="the compiler log swiftlint analyze read")
     options = arguments.parse_args(argv)
     try:
         problems = run(options)
