@@ -119,9 +119,10 @@ struct DrawMorphTests {
 
   @Test
   func `the card shows at full height while it turns over`() async throws {
-    let model = try DrawModels.fixture(clock: RecordingClock())
+    let model = try DrawModels.fixture(turnClock: InterruptedClock())
     await model.draw()
-    model.phase = .revealing
+    await model.finishReveal()
+    #expect(model.phase == .revealing, "the morph is over and the turn under way")
     #expect(DrawScreen(model: model).stage == .card)
     #expect(RevealScreen(model: model)?.showsOutline == false)
   }
@@ -164,13 +165,14 @@ struct DrawMorphTests {
   }
 
   @Test
-  func `the gradient drifts behind the orb and the outline, and rests behind the card`() async throws {
-    let model = try DrawModels.fixture()
+  func `the gradient drifts behind the orb and the outline, and holds still behind the card`() async throws {
+    let model = try DrawModels.fixture(turnClock: InterruptedClock())
     await model.loadDeck()
     #expect(DrawScreen(model: model).isGradientDrifting, "behind the orb")
     await model.draw()
     #expect(DrawScreen(model: model).isGradientDrifting, "behind the outline")
-    model.phase = .revealing
+    await model.finishReveal()
+    #expect(model.phase == .revealing)
     #expect(!DrawScreen(model: model).isGradientDrifting, "the card covers the stage while it turns")
     model.tapCard()
     #expect(!DrawScreen(model: model).isGradientDrifting, "and once it is revealed")
@@ -180,10 +182,11 @@ struct DrawMorphTests {
 
   @Test
   func `UI tests tell the outline from the card`() async throws {
-    let model = try DrawModels.fixture()
+    let model = try DrawModels.fixture(turnClock: InterruptedClock())
     await model.draw()
     #expect(RevealScreen(model: model)?.cardIdentifier == "draw.outline")
-    model.phase = .revealing
+    await model.finishReveal()
+    #expect(model.phase == .revealing)
     #expect(RevealScreen(model: model)?.cardIdentifier == "draw.card")
     model.tapCard()
     #expect(RevealScreen(model: model)?.cardIdentifier == "draw.card")

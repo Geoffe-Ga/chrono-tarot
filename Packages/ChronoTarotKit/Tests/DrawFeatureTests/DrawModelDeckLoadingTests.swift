@@ -63,7 +63,8 @@ struct DrawModelDeckLoadingTests {
     model.requestRetry()
     #expect(model.isRetrying, "Retry should show that it is working")
     #expect(model.deckLoadAttempt == 1, "Retry should restart the view's load task")
-    // The view's `.task(id: model.deckLoadAttempt)` runs this when the attempt changes.
+    // The view's `.task(id: model.deckLoadAttempt)` runs this when the
+    // attempt changes.
     await model.loadDeck()
 
     #expect(!model.isRetrying)

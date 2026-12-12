@@ -1,3 +1,4 @@
+import DesignSystem
 import Journal
 import Testing
 import TestSupport
@@ -9,22 +10,22 @@ import TestSupport
 struct DrawTurnTests {
   /// The card's turn is entered two ways: by the morph's end, and by a draw
   /// from a revealed card, which has no orb to morph from. Either way a
-  /// cancelled wait leaves the card turning over, for the view's next task
-  /// to finish, and waits out nothing (re: #133, #137). A cancelled morph is
-  /// DrawMorphTests'.
+  /// cancelled wait leaves the card turning over, and the view's next task
+  /// waits out the whole turn and lands it (re: #133, #137). A cancelled
+  /// morph is DrawMorphTests'.
   @Test(arguments: [false, true])
   func `a turn whose task is cancelled leaves the card turning over, after the morph or from a revealed card`(
     fromRevealedCard: Bool,
   ) async throws {
-    let turnClock = RecordingClock()
+    // After the morph, the turn's first wait is cancelled, as when Draw
+    // leaves the screen; from a revealed card, the first turn runs out.
+    let turnClock = InterruptedClock(cancels: fromRevealedCard ? 0 : 1)
     let model = try DrawModels.fixture(turnClock: turnClock)
     await model.draw()
+    await model.finishReveal()
     if fromRevealedCard {
-      await model.finishReveal()
+      #expect(model.phase == .revealed)
       await model.draw()
-    } else {
-      // The morph is over, as the view's task finds it when it restarts.
-      model.phase = .revealing
     }
     #expect(model.phase == .revealing)
     let before = await turnClock.sleeps
@@ -36,7 +37,12 @@ struct DrawTurnTests {
     }
     #expect(model.phase == .revealing, "the turn resumes when Draw appears again")
     #expect(model.revealFeedback == revealsBefore, "a cancelled turn lands nothing")
-    #expect(await turnClock.sleeps == before, "a cancelled wait waits out nothing")
+
+    // Draw appears again, and the view's new task waits out the turn.
+    await model.finishReveal()
+    #expect(model.phase == .revealed)
+    #expect(model.revealFeedback == revealsBefore + 1, "the resumed turn lands the card once")
+    #expect(await turnClock.sleeps == before + [Motion.reveal], "the resumed turn waits out the whole turn")
   }
 
   /// A second activation while a card drawn from a revealed one is turning
