@@ -56,4 +56,10 @@ public final class CompositionRoot {
 
   /// The Settings screen's model, which Draw presents from its gear.
   public let settings: SettingsModel
+
+  /// What the Journal reloads on: the page on screen and the draws saved.
+  /// The root view keys the Journal's load task on it (ARCH-8).
+  public var journalReloadKey: JournalReload {
+    JournalReload(area: navigation.selectedArea, saves: draw.savedDraws)
+  }
 }

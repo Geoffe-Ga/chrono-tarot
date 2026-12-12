@@ -31,6 +31,35 @@ struct CompositionRootTests {
   }
 
   @Test
+  func `a draw saved while the Journal is selected changes the journal reload key`() async throws {
+    let root = try CompositionRoot(
+      generator: SeededGenerator(seed: 7),
+      deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      settings: InMemorySettingsStore(),
+      clock: ImmediateClock(),
+    ) { Date(timeIntervalSince1970: 0) }
+    // The swipe to the Journal was reported before the draw was saved.
+    root.navigation.selectedArea = .journal
+    let before = root.journalReloadKey
+    await root.draw.draw()
+    #expect(root.journalReloadKey != before, "a saved draw must reload the journal whatever the page (SPEC 6.1)")
+    #expect(root.navigation.selectedArea == .journal)
+  }
+
+  @Test
+  func `a change of page changes the journal reload key`() throws {
+    let root = try CompositionRoot(
+      generator: SeededGenerator(seed: 7),
+      deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      settings: InMemorySettingsStore(),
+      clock: ImmediateClock(),
+    ) { Date(timeIntervalSince1970: 0) }
+    let onDraw = root.journalReloadKey
+    root.navigation.selectedArea = .journal
+    #expect(root.journalReloadKey != onDraw, "a change of page still reloads the journal")
+  }
+
+  @Test
   func `the Draw area waits out the reveal on the injected clock`() async throws {
     let clock = RecordingClock()
     let root = try CompositionRoot(

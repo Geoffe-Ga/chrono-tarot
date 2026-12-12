@@ -12,6 +12,7 @@ public struct RootView: View {
 
   /// Creates the root view over the objects the composition root built.
   public init(root: CompositionRoot) {
+    self.root = root
     self.navigation = root.navigation
     self.draw = root.draw
     self.journal = root.journal
@@ -28,17 +29,21 @@ public struct RootView: View {
     #if os(watchOS)
     .tabViewStyle(.page)
     #endif
-    // Reload the journal on every change of page, whenever the platform
-    // reports it (docs/SPEC.md 6.1): a draw is saved before the wearer can
-    // swipe away from it, so any reload after the swipe begins sees it, and
-    // the Journal page never shows a list built before the draw.
-    .task(id: navigation.selectedArea) { await journal.load() }
+    // Reload the journal on every change of page and on every draw saved
+    // (docs/SPEC.md 6.1). The wearer can swipe away while a draw is still
+    // being saved, and the platform may report the swipe before the save
+    // ends, so a reload on the page alone could read the journal too early.
+    // Keyed on both, the Journal reloads once more when the save lands, and
+    // nothing depends on when the swipe is reported. A key change cancels the
+    // last load, which then changes nothing (`JournalModel.load()`).
+    .task(id: root.journalReloadKey) { await journal.load() }
   }
 
   // MARK: Private
 
   @Bindable private var navigation: RootModel
 
+  private let root: CompositionRoot
   private let draw: DrawModel
   private let journal: JournalModel
   private let settings: SettingsModel
