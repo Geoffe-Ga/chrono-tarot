@@ -30,7 +30,7 @@ struct DrawSettingsTests {
     let settings = InMemorySettingsStore()
     let model = try DrawModels.fixture(settings: settings)
     await model.draw()
-    #expect(model.phase == .revealing, "with quick reveal off the card turns over")
+    #expect(model.phase == .morphing, "with quick reveal off the card turns over")
     model.returnToDrawControl()
     await settings.set(.quickReveal, to: true)
     await model.draw()
@@ -38,7 +38,7 @@ struct DrawSettingsTests {
     model.returnToDrawControl()
     await settings.set(.quickReveal, to: false)
     await model.draw()
-    #expect(model.phase == .revealing, "and turning it off brings the turn back")
+    #expect(model.phase == .morphing, "and turning it off brings the turn back")
   }
 
   @Test
@@ -188,7 +188,7 @@ struct DrawSettingsTests {
     model.destination = nil
     await model.draw()
     #expect(model.destination == nil)
-    #expect(model.phase == .revealing)
+    #expect(model.phase == .morphing)
   }
 
   @Test
@@ -200,7 +200,7 @@ struct DrawSettingsTests {
     model.showSettings()
     #expect(model.destination == nil, "Settings must not open while the draw is in progress")
     await model.completeRequestedDraw()
-    #expect(model.phase == .revealing)
+    #expect(model.phase == .morphing)
   }
 
   @Test
