@@ -6,7 +6,14 @@ import Testing
 /// while its save is still writing (#142). `HeldSettingsStore` holds each
 /// read or write until the test lets it return, so every interleaving here
 /// is exact, with no sleeps.
+///
+/// Each caller runs in a task group of its own, so `cancelAll()` on that
+/// group cancels that caller and no other, and the end of a group's scope
+/// waits for it (structured concurrency only, ARCH-8). The groups nest, and
+/// the innermost body drives the order of events. A held call that is never
+/// released would hang, so the suite has a time limit and fails instead.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct SettingsModelOverlapTests {
   /// One model serves the whole app and loads each time the screen appears,
   /// so a quick dismiss and reopen overlaps two loads (#142). The first to
@@ -18,18 +25,23 @@ struct SettingsModelOverlapTests {
     let store = HeldSettingsStore(on: [])
     store.holdsReads = true
     let model = SettingsModel(store: store)
-    let first = Task { await model.load() } // the screen appears
-    await store.untilHolding(1)
-    let second = Task { await model.load() } // it is dismissed and appears again
-    await store.untilHolding(2)
-    store.holdsReads = false
-    store.releaseOldest() // the first load's read returns
-    await first.value
-    #expect(!SettingsScreen(model: model).isEnabled, "the first load enabled the toggles mid-way through the second")
-    model.change(.reversals, to: true) // the wearer taps, if the toggle lets them
-    let shown = model.reversals
-    store.releaseOldest() // the second load's read returns
-    await second.value
+    let shown = await withTaskGroup(of: Void.self) { second in
+      await withTaskGroup(of: Void.self) { first in
+        first.addTask { await model.load() } // the screen appears
+        await store.untilHolding(1)
+        second.addTask { await model.load() } // it is dismissed and appears again
+        await store.untilHolding(2)
+        store.holdsReads = false
+        store.releaseOldest() // the first load's read returns
+        await first.next()
+      }
+      #expect(!SettingsScreen(model: model).isEnabled, "the first load enabled the toggles mid-way through the second")
+      model.change(.reversals, to: true) // the wearer taps, if the toggle lets them
+      let shown = model.reversals
+      store.releaseOldest() // the second load's read returns
+      await second.next()
+      return shown
+    }
     await model.save()
     #expect(model.reversals == shown, "the second load overwrote the toggle the wearer had just flipped")
     #expect(store.stored.contains(.reversals) == shown, "the store does not hold what the toggle showed")
@@ -41,14 +53,16 @@ struct SettingsModelOverlapTests {
     let store = HeldSettingsStore(on: [])
     store.holdsReads = true
     let model = SettingsModel(store: store)
-    let first = Task { await model.load() }
-    await store.untilHolding(1) // the first load has read reversals as off
-    store.holdsReads = false
-    await store.set(.reversals, to: true) // another writer
-    await model.load() // the screen appears again, and reads it on
-    #expect(model.reversals)
-    store.releaseOldest() // the first load's stale read returns
-    await first.value
+    await withTaskGroup(of: Void.self) { first in
+      first.addTask { await model.load() }
+      await store.untilHolding(1) // the first load has read reversals as off
+      store.holdsReads = false
+      await store.set(.reversals, to: true) // another writer
+      await model.load() // the screen appears again, and reads it on
+      #expect(model.reversals)
+      store.releaseOldest() // the first load's stale read returns
+      await first.next()
+    }
     #expect(model.reversals, "the overtaken load put back the stale value it had read")
     #expect(SettingsScreen(model: model).isEnabled)
   }
@@ -60,12 +74,14 @@ struct SettingsModelOverlapTests {
     await model.load()
     store.holdsWrites = true
     model.change(.reversals, to: true)
-    let saving = Task { await model.save() }
-    await store.untilHolding(1) // the write of "on" has reached the store
-    model.change(.reversals, to: false) // the wearer flips it back
-    store.holdsWrites = false
-    store.releaseOldest()
-    await saving.value
+    await withTaskGroup(of: Void.self) { saving in
+      saving.addTask { await model.save() }
+      await store.untilHolding(1) // the write of "on" has reached the store
+      model.change(.reversals, to: false) // the wearer flips it back
+      store.holdsWrites = false
+      store.releaseOldest()
+      await saving.next()
+    }
     await model.save()
     #expect(!model.reversals)
     #expect(!store.stored.contains(.reversals), "the flip back made during the write was never saved")
@@ -81,12 +97,14 @@ struct SettingsModelOverlapTests {
     await model.load()
     store.holdsWrites = true
     model.change(.reversals, to: true)
-    let saving = Task { await model.save() }
-    await store.untilHolding(1)
-    saving.cancel()
-    store.holdsWrites = false
-    store.releaseOldest()
-    await saving.value
+    await withTaskGroup(of: Void.self) { saving in
+      saving.addTask { await model.save() }
+      await store.untilHolding(1)
+      saving.cancelAll()
+      store.holdsWrites = false
+      store.releaseOldest()
+      await saving.next()
+    }
     #expect(!store.stored.contains(.reversals), "the store drops a write into a cancelled task")
     await model.save()
     #expect(store.stored.contains(.reversals), "the cancelled save forgot the change, so it was never written")
