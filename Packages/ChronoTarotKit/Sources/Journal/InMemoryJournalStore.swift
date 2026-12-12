@@ -14,7 +14,11 @@ public actor InMemoryJournalStore: JournalStore {
 
   // MARK: Public
 
-  public func append(_ entry: JournalEntry) {
+  public func append(_ entry: JournalEntry) throws(JournalError) {
+    guard !saved.contains(where: { $0.id == entry.id }) else {
+      throw .duplicate
+    }
+
     saved.append(entry)
   }
 

@@ -74,6 +74,18 @@ public actor SwiftDataJournalStore: JournalStore {
     // entry as saved, and no later save writes it by surprise. Neither
     // `rollback()` nor `delete(_:)` takes an insert back from a context's
     // reads.
+    //
+    // The id is checked first because `@Attribute(.unique)` makes an insert
+    // with a held id an upsert, which would write over the entry already
+    // saved (``JournalStore/append(_:)``).
+    let id = entry.id
+    let held = try Self.reporting("The journal could not be read") {
+      try modelContext.fetchCount(FetchDescriptor<JournalSchema.Entry>(predicate: #Predicate { $0.id == id }))
+    }
+    guard held == 0 else {
+      throw .duplicate
+    }
+
     let write = ModelContext(modelContainer)
     write.insert(JournalRecord.row(for: entry))
     try Self.reporting("A journal entry could not be saved") {

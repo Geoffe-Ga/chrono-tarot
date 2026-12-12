@@ -4,6 +4,10 @@ public enum JournalError: Error, Equatable {
   /// write to it failed.
   case unavailable
 
+  /// An entry with the same id is already saved. Nothing was written, and
+  /// the entry already saved is unchanged.
+  case duplicate
+
   /// The store holds an entry this version cannot read: it names a card,
   /// an orientation or a kind that this version does not know. The entry is
   /// left as it is (NFR-9).

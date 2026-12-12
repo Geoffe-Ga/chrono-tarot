@@ -3,7 +3,13 @@
 /// Where saved draws live. Features save and list through this protocol, never
 /// through a storage type (ARCH-2).
 public protocol JournalStore: Sendable {
-  /// Saves `entry`.
+  /// Saves `entry` as a new entry.
+  ///
+  /// It only ever adds. An entry whose `id` the journal already holds is
+  /// refused with ``JournalError/duplicate``, and the entry already held is
+  /// left as it was: a journal never loses an entry by having another
+  /// written over it. Changing an entry, such as its note (#40), is an
+  /// operation of its own, never `append` (#40, #54).
   func append(_ entry: JournalEntry) async throws(JournalError)
 
   /// Every saved entry, oldest first: in order of `drawnAt`, and entries
