@@ -16,10 +16,13 @@ public actor LibraryDrawService: CardDrawing {
 
   /// A service that draws from `library`'s active deck with `generator`,
   /// reversed only while `settings` has reversals on, saves to `journal`
-  /// under an id from `makeID()`, and stamps each draw with `now()`.
+  /// under an id from `makeID()`, and stamps each draw with `now()` and the
+  /// zone `timeZone()` gives at the time.
   ///
-  /// `now` stamps the journal entry and nothing else: the engine never reads
-  /// the time (RNG-6). `makeID` names the journal entry and nothing else:
+  /// `now` and `timeZone` stamp the journal entry and nothing else: the
+  /// engine never reads the time (RNG-6). The zone is read on every draw,
+  /// so a draw made after travel records the zone it was made in
+  /// (docs/SPEC.md 8.6). `makeID` names the journal entry and nothing else:
   /// the id is never taken from `generator`, so it cannot change which
   /// cards a seeded generator draws.
   public init(
@@ -28,6 +31,7 @@ public actor LibraryDrawService: CardDrawing {
     generator: any RandomNumberGenerator & Sendable,
     settings: any SettingsStore,
     makeID: @escaping @Sendable () -> UUID,
+    timeZone: @escaping @Sendable () -> TimeZone,
     now: @escaping @Sendable () -> Date,
   ) {
     self.library = library
@@ -35,6 +39,7 @@ public actor LibraryDrawService: CardDrawing {
     self.generator = generator
     self.settings = settings
     self.makeID = makeID
+    self.timeZone = timeZone
     self.now = now
   }
 
@@ -47,6 +52,10 @@ public actor LibraryDrawService: CardDrawing {
   /// Reversals are read from the settings on every draw, here and not by
   /// the caller, so the interface and, later, intents draw the same way
   /// (docs/SPEC.md 2.3), and a change applies from the next draw.
+  ///
+  /// The entry saved is an ordinary draw with no note, and keeps the deck's
+  /// name, the card's name and its meaning the way up it was drawn, as they
+  /// are now (FR-JRN-10).
   public func draw() async throws(DrawServiceError) -> CardDraw {
     let deck = try await activeDeck()
     let reversals = await settings.isOn(.reversals)
@@ -63,8 +72,14 @@ public actor LibraryDrawService: CardDrawing {
         id: makeID(),
         position: card.position,
         orientation: drawn.orientation,
-        cardTitle: card.name,
         drawnAt: drawnAt,
+        timeZoneID: timeZone().identifier,
+        deckID: deck.manifest.id,
+        deckName: deck.manifest.name,
+        cardTitle: card.name,
+        meaning: card.meaning(drawn.orientation).text,
+        kind: .ordinary,
+        note: nil,
       ))
     } catch {
       saveError = error
@@ -88,6 +103,7 @@ public actor LibraryDrawService: CardDrawing {
   private var generator: any RandomNumberGenerator & Sendable
   private let settings: any SettingsStore
   private let makeID: @Sendable () -> UUID
+  private let timeZone: @Sendable () -> TimeZone
   private let now: @Sendable () -> Date
 
   /// What `read` gets from the library, with a library failure reported as

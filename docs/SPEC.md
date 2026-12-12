@@ -116,10 +116,10 @@ Both expect the watch to work with no phone nearby and no signal.
 | App structure | One watch app target, one widget extension, and the empty iOS container target the App Store requires for watch-only apps ([13.5](#135-distribution)) |
 | Third-party code | None at runtime. Apple frameworks only |
 | Network | None from app code. StoreKit talks to Apple on the app's behalf |
-| Persistence | SwiftData for the journal, in an App Group container so the widget extension and intents can read it |
+| Persistence | SwiftData for the journal, in an App Group container so the widget extension and intents can read it. The group is `group.com.creekmasons.ChronoTarot` (owner ruling on #37), and the store is `Journal.store` in the container's `Library/Application Support/` ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)) |
 | Purchases | StoreKit 2 |
 | Size | 75 MB, uncompressed and after app thinning, is App Store Connect's limit for watchOS apps; see NFR-4 |
-| Bundle identifiers | `com.creekmasons.ChronoTarot` (container) and `com.creekmasons.ChronoTarot.watchkitapp` (watch app). *Assumed from Wrist Arcana's pattern; confirm before Epic 1 creates the project* |
+| Bundle identifiers | `com.creekmasons.ChronoTarot` (container) and `com.creekmasons.ChronoTarot.watchkitapp` (watch app), confirmed by the owner on #13 |
 
 ## 6. Experience
 
@@ -355,8 +355,10 @@ One SwiftData model, versioned from the first release.
 | `kind` | ordinary draw or card of the day |
 | `note` | optional, at most 500 characters |
 
+The journal lists entries oldest first by `drawnAt`, and entries drawn at the same instant by `id`; the Journal area shows them newest first. The orientation and kind are stored as fixed names, never a Swift encoding ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)).
+
 - **DATA-4.** The schema is a `VersionedSchema` with a `SchemaMigrationPlan` from version 1, and every later change ships with a migration and a migration test.
-- **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper. Until #37 moves them there, with a one-time migration, they are in the standard defaults ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)).
+- **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper. Before #37 they were in the standard defaults ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)); on its first launch after #37 the app copies each setting and list from there into the App Group's defaults, once, and after that reads only the App Group's, unless the App Group's defaults cannot be opened, when it falls back to the standard defaults for that launch rather than lose the settings ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)).
 
 ## 9. Architecture
 
@@ -410,8 +412,9 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `any Clock<Duration>` | `ContinuousClock` | a clock that advances instantly (`ImmediateClock`), or one that also records each wait (`RecordingClock`) |
 | `now` and `Calendar` | the system's | fixed values |
 | `DeckLibrary` | deck packs in the bundle | fixture packs |
-| `JournalStore` | SwiftData on disk | SwiftData in memory |
-| `SettingsStore`, `ListSettingsStore` | `UserDefaults` (ADR-0020, ADR-0022) | `InMemorySettingsStore` |
+| `JournalStore` | SwiftData on disk, in the App Group | SwiftData in memory for the journal's own tests and the composition root; `InMemoryJournalStore` for the rest |
+| the time zone | the system's, read on every draw | a fixed zone |
+| `SettingsStore`, `ListSettingsStore` | the App Group's `UserDefaults` (ADR-0020, ADR-0022, ADR-0024) | `InMemorySettingsStore` |
 | `EntitlementProvider` | StoreKit | a fake |
 
 ### 9.4 Concurrency and errors
@@ -504,7 +507,7 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 
 - **QE-6.** Unit tests use Swift Testing. Suites are structs, names are sentences, and a missing value fails through `#require`, not a force unwrap.
 - **QE-7.** Tests are deterministic: seeded randomness, an instant clock, a fixed date and calendar, an in-memory store. No sleeps and no dependence on test order.
-- **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed: the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. Each UI test also pins every setting off with `-<key> NO`, and every list setting empty with `-<key> ()`, which `UserDefaults` reads ahead of anything stored, so no setting left on the simulator leaks into a run (ADR-0020, ADR-0022). Two more arguments exist in Debug builds only: `-ChronoTarotUITestFailFirstDeckLoad` makes the deck source fail its first read, so a UI test can drive the deck-failure screen and its Retry (FR-DRAW-8), and `-ChronoTarotUITestHoldReveal` lets the orb's morph run and holds the card's turn until it is skipped, so a UI test can tap the card while it is still turning over (UX-1). Both are compiled out of Release with `#if DEBUG`, and the archive guard fails a Release archive whose watch app contains either argument's text. A UI test that fails intermittently is fixed or deleted, never retried.
+- **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed: the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. Each UI test also pins every setting off with `-<key> NO`, and every list setting empty with `-<key> ()`, which `UserDefaults` reads ahead of anything stored, so no setting left on the simulator leaks into a run (ADR-0020, ADR-0022). Three more arguments exist in Debug builds only: `-ChronoTarotUITestFailFirstDeckLoad` makes the deck source fail its first read, so a UI test can drive the deck-failure screen and its Retry (FR-DRAW-8); `-ChronoTarotUITestHoldReveal` lets the orb's morph run and holds the card's turn until it is skipped, so a UI test can tap the card while it is still turning over (UX-1); and `-ChronoTarotUITestInMemoryJournal` keeps the journal in memory for the launch, so a UI test counts only its own draws (ADR-0024). All three are compiled out of Release with `#if DEBUG`, and the archive guard fails a Release archive whose watch app contains any argument's text. The App Group's defaults read the pins ahead of what they store, as the standard defaults do. A UI test that fails intermittently is fixed or deleted, never retried.
 - **QE-9.** Coverage thresholds are enforced per module in CI and are never lowered to merge. `scripts/test-package.sh` enforces them through `scripts/ci/coverage_gate.py`, which counts lines by source path (`Sources/<Module>/`). A module with a threshold that is missing from the report or has no executable lines fails, and so does a report with no file under `Sources`, which is what a path mismatch looks like. Every module `Package.swift` declares must have a threshold or be listed as unmeasured (`AppShell`, `DesignSystem`), and on macOS every thresholded module must be declared, so a new, renamed or removed module cannot go unmeasured. For now each feature module is measured as a whole, views included. How a feature module keeps its views out of the count is still open (#76).
 - **QE-10.** Mutation testing on `TarotCore` runs before each release, aiming for at least 80% of mutants killed. It is not a merge gate.
 
@@ -514,7 +517,9 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 | --- | --- | --- |
 | Static (exists) | `ubuntu-latest` | `scripts/check-all.sh` |
 | Domain tests | `ubuntu-latest`, pinned Swift image | `swift test` for `TarotCore` |
-| Build and test (watchOS 27) | `xcode-27` (GitHub's macOS 27 image: Xcode 27.1 by default, watchOS 27 simulators), with Xcode 27.2 pinned through `DEVELOPER_DIR` | package tests on the Mac host, the coverage thresholds' source; `xcodebuild test` of the UI tests and every package test target on a watchOS 27 simulator ("Apple Watch Series 12 (46mm)"); `swiftlint analyze`; coverage thresholds |
+| Strict build (watchOS 27) | `xcode-27` (GitHub's macOS 27 image: Xcode 27.1 by default, watchOS 27 simulators), with Xcode 27.2 pinned through `DEVELOPER_DIR` | the project check; package tests on the Mac host, the coverage thresholds' source; coverage thresholds; the strict build and `swiftlint analyze` ([ADR-0023](adr/0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md)) |
+| Build for testing (watchOS 27) | `xcode-27`, Xcode 27.2 pinned | `xcodebuild build-for-testing` of the watch app and its UI test with the watchOS 27 SDK for any watchOS simulator; hands the test products to the next job ([ADR-0023](adr/0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md)) |
+| Test (watchOS 27) | `xcode-27`, Xcode 27.2 pinned | builds every package test target with Xcode 27.2 from the package's own scheme and runs them, then runs the UI tests from those products with `xcodebuild test-without-building`, on a watchOS 27 simulator ("Apple Watch Series 12 (46mm)") ([ADR-0023](adr/0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md)) |
 | Build for testing (watchOS 26) | `xcode-27`, Xcode 27.2 pinned | `xcodebuild build-for-testing` of the watch app and its UI test with the watchOS 27 SDK for any watchOS simulator; hands the test products to the next job ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md)) |
 | Test (watchOS 26) | `macos-26` (preinstalled watchOS 26 simulators), Xcode 26.6 pinned | builds every package test target with Xcode 26.6 and the watchOS 26 SDK from the package's own scheme and runs them, then runs the UI test from those products with `xcodebuild test-without-building`, on a watchOS 26 simulator ("Apple Watch Series 11 (46mm)", runtime 26.2 (23S303), preinstalled on the image and pinned in `scripts/tools/versions.env`; no fallback to another 26.x) ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), [ADR-0017](adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md)) |
 | Archive guard | `xcode-27` | archives the container scheme unsigned and checks that the watch app is embedded and under the size budget |
@@ -617,7 +622,7 @@ Two calls were not questions on the sheet. Both follow from the brief and were s
 - **Pricing.** The app and the base deck are free, and each premium deck is a one-time purchase (10.2).
 - **Sync.** The journal stays on the watch, with no sync (3.2, 8.6).
 
-Still to confirm: the bundle identifiers (section 5) and a new App Store record (REL-3).
+Still to confirm: a new App Store record (REL-3). The bundle identifiers were confirmed on #13, and the App Group on #37.
 
 The licence is settled (ADR-0018, the owner's ruling on #23, 2026-12-04). The code is under the MIT licence in `LICENSE`. The original card text, `Decks/base-text.json` and `docs/content-style-guide.md`, is under CC BY 4.0 in `LICENSE-TEXT`. Neither covers deck scans and art, which follow each deck's provenance record (DATA-6, ADR-0007), or the skills vendored under `.claude/skills/`, which keep their upstream terms.
 

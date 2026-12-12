@@ -62,19 +62,69 @@ jobs:
       - name: Run the domain tests
         run: scripts/test-package.sh
 
-  # The app on watchOS 27, built with the watchOS 27 SDK (ADR-0001) on the
-  # xcode-27 image, whose watchOS 27 simulators are preinstalled.
-  build-and-test:
-    name: Build and test (watchOS 27)
+  # The watchOS 27 leg, in three jobs on the xcode-27 image, whose watchOS 27
+  # simulators are preinstalled, all with the watchOS 27 SDK (ADR-0001) and
+  # Xcode 27.2. It was one job, "Build and test (watchOS 27)", until its
+  # 15 to 23 minutes ran into its 25-minute cap mid-test (run 49012740314).
+  # Now the build and the tests are split as the watchOS 26 leg's are, and
+  # the strict build runs beside them (ADR-0023).
+  #
+  # The strict build, the host tests that feed the coverage gate, and the
+  # project check.
+  strict-build-watchos-27:
+    name: Strict build (watchOS 27)
     runs-on: xcode-27
-    # Measured on run 46926752436: 6 min. About three times that, so a hung
-    # simulator does not hold a runner.
-    timeout-minutes: 25
+    # Measured on the 14 green runs before the split (48962588443 to
+    # 49008767434): host tests 1.3 to 2.5 min, strict build and analyze 6.7 to
+    # 11.4 min, so 8.5 to 14 min with set-up. 30 is twice the slowest, so a
+    # slow runner still finishes and a hung build does not hold a runner.
+    timeout-minutes: 30
     permissions:
       contents: read # check out the repository
     env:
       # Pinned, not the image's moving default: a new default Xcode would change
       # the SDK and the simulators under every build.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show the toolchain
+        run: xcodebuild -version
+
+      - name: Check the Xcode project matches App/project.yml
+        run: scripts/generate-project.sh --check
+
+      # The package's unit tests on the Mac host, with coverage. Fails below a
+      # module's coverage threshold (docs/SPEC.md 12.3, QE-9). The same tests
+      # run again on each watchOS simulator, from the package's own scheme
+      # (#73), but this run is the coverage gate's source: swift test
+      # --enable-code-coverage writes the report scripts/ci/coverage_gate.py
+      # reads. It runs in this job only.
+      - name: Run the package tests on the Mac host, with the coverage gate
+        run: scripts/test-package.sh
+
+      # A clean build of every Swift file: no warnings from any tool (QE-2),
+      # the strict compiler flags on every module, which confirms the setting
+      # names on Xcode 27 (QE-1 to QE-3), and swiftlint analyze (QE-5).
+      - name: Strict build and swiftlint analyze
+        run: scripts/strict-build.sh
+
+  # Builds the app and its UI tests for any watchOS simulator, as
+  # build-for-testing-watchos-26 does, and hands the test products to
+  # test-watchos-27.
+  build-for-testing-watchos-27:
+    name: Build for testing (watchOS 27)
+    runs-on: xcode-27
+    # The same build as build-for-testing-watchos-26, on the same image and
+    # Xcode: 1.9 to 4.2 min on the 14 green runs before the split. 15 is over
+    # three times the slowest.
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the repository
+    env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app
       # scripts/watch-sim.sh refuses to build below 3 GB of available memory,
       # to protect a development Mac running other work. The runner is a
@@ -87,32 +137,74 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Show the toolchain and simulator runtimes
+      - name: Show the toolchain
+        run: xcodebuild -version
+
+      # The app, its UI tests and every package test target (#73); the script
+      # fails if the .xctestrun file leaves any of them out.
+      - name: Build the watch app and its tests
+        run: scripts/watch-sim.sh build-for-testing
+
+      # A tar keeps the executable bits that an artifact's zip drops; the app
+      # and the test runner do not launch without them.
+      - name: Pack the test products
+        run: tar -C .build/DerivedData/Build -cf .build/watchos-27-test-products.tar Products
+
+      - name: Hand the test products to the test job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: watchos-27-test-products
+          path: .build/watchos-27-test-products.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  # Runs the package tests and the UI tests on a watchOS 27 simulator, the way
+  # test-watchos-26 runs them on watchOS 26.
+  test-watchos-27:
+    name: Test (watchOS 27)
+    needs: build-for-testing-watchos-27
+    runs-on: xcode-27
+    # Before the split, building and running these tests took 5.4 to 10.6 min
+    # on the 14 green runs, and over 10.7 min on the run that hit the cap;
+    # test-watchos-26, which runs the same two steps, took 7.8 to 11.6 min. 35,
+    # as test-watchos-26 has, is three times the slowest, so a slow first boot
+    # still finishes and a hung simulator does not hold a runner.
+    timeout-minutes: 35
+    permissions:
+      contents: read # check out the repository
+    env:
+      # The Xcode that built the UI test, and that builds the package's unit
+      # tests with the watchOS 27 SDK. Set once, for every step;
+      # scripts_selftest.py fails if a step overrides it.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+      WATCH_SIM_MIN_RAM_MB: "0"
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the test products
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: watchos-27-test-products
+          path: .build
+
+      - name: Unpack the test products
         run: |
-          xcodebuild -version
-          xcrun simctl list runtimes
+          mkdir -p .build/DerivedData/Build
+          tar -C .build/DerivedData/Build -xf .build/watchos-27-test-products.tar
 
-      - name: Check the Xcode project matches App/project.yml
-        run: scripts/generate-project.sh --check
+      # Every package test target, built from the package's own scheme and run
+      # on the newest watchOS 27 simulator. Fails if the .xctestrun file leaves
+      # out a test target or a target runs no test.
+      - name: Build and run the package tests on watchOS 27
+        run: scripts/test-watch.sh 27 --package-tests
 
-      # The package's unit tests on the Mac host, with coverage. Fails below a
-      # module's coverage threshold (docs/SPEC.md 12.3, QE-9). The same tests
-      # run again on each watchOS simulator through the watch scheme (#73), but
-      # this run is the coverage gate's source: swift test
-      # --enable-code-coverage writes the report scripts/ci/coverage_gate.py
-      # reads. It runs on this leg only; the watchOS 26 leg has no host step.
-      - name: Run the package tests on the Mac host, with the coverage gate
-        run: scripts/test-package.sh
-
-      # A clean build of every Swift file: no warnings from any tool (QE-2),
-      # the strict compiler flags on every module, which confirms the setting
-      # names on Xcode 27 (QE-1 to QE-3), and swiftlint analyze (QE-5).
-      - name: Strict build and swiftlint analyze
-        run: scripts/strict-build.sh
-
-      # The watch scheme's tests: the UI tests and every package test target.
-      - name: Build and run the watch app's tests
-        run: scripts/test-watch.sh 27
+      # The UI tests from the handed-over products, less the Double Tap tests,
+      # whose gesture the watchOS 27 simulator does not deliver (#30, #139).
+      - name: Run the watch app's UI tests on watchOS 27
+        run: scripts/test-watch.sh 27 --without-building
 
       # A failed UI test is diagnosed from its result bundle: the screenshots,
       # the accessibility hierarchy the test attaches and the app's log (#87).
@@ -124,13 +216,15 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-watchos-27
-          path: .build/DerivedData/Logs/Test/*.xcresult
+          path: |
+            .build/DerivedData/Logs/Test/*.xcresult
+            .build/PackageDerivedData/Logs/Test/*.xcresult
           retention-days: 14
           if-no-files-found: ignore
 
   # The watchOS 26 leg, in two jobs (ADR-0013). This one builds the app and its
-  # UI test with the watchOS 27 SDK, as the watchOS 27 leg does, and hands the
-  # test products to test-watchos-26. The scheme builds the package's test
+  # UI test with the watchOS 27 SDK, as build-for-testing-watchos-27 does, and
+  # hands the test products to test-watchos-26. The scheme builds the package's test
   # targets too, but test-watchos-26 runs only the UI test from these products:
   # Xcode 26.6 cannot load Swift Testing bundles Xcode 27.2 built, so it builds
   # its own (ADR-0017). The xcode-27 image has no watchOS 26
@@ -139,7 +233,8 @@ jobs:
   build-for-testing-watchos-26:
     name: Build for testing (watchOS 26)
     runs-on: xcode-27
-    # The watch build alone; the watchOS 27 leg's measured 6 min includes it.
+    # Measured: 1.9 to 4.2 min on the 14 green runs from 48962588443 to
+    # 49008767434.
     timeout-minutes: 25
     permissions:
       contents: read # check out the repository
@@ -227,7 +322,7 @@ jobs:
           WATCH_SIM_SCREEN: 40mm
         run: scripts/test-watch.sh 26 --without-building
 
-      # As on the watchOS 27 leg (#87, #89): the result bundle of a failed,
+      # As on test-watchos-27 (#87, #89): the result bundle of a failed,
       # timed-out or cancelled run. This uploads evidence and does not change
       # the verdict.
       - name: Keep the test results of a failed run
@@ -254,7 +349,7 @@ jobs:
     permissions:
       contents: read # check out the repository
     env:
-      # The same pinned Xcode as "Build and test" (docs/SPEC.md 12.4).
+      # The same pinned Xcode as the watchOS 27 leg (docs/SPEC.md 12.4).
       DEVELOPER_DIR: /Applications/Xcode_27.2.app
     steps:
       - name: Check out

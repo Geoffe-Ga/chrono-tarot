@@ -71,7 +71,28 @@ enum DrawModels {
       generator: SeededGenerator(seed: 7),
       settings: settings,
       makeID: SequentialIDs().next,
-    ) { now }
+      timeZone: { .gmt },
+      now: { now },
+    )
+  }
+
+  /// The journal entry the service saves as its draw number `number`, of
+  /// `card` lying upright from the fixture deck: every field of
+  /// docs/SPEC.md 8.6, as the draw left it.
+  static func entry(_ number: UInt64, of card: ResolvedCard) -> JournalEntry {
+    JournalEntry(
+      id: SequentialIDs.id(number),
+      position: card.position,
+      orientation: .upright,
+      drawnAt: now,
+      timeZoneID: "GMT",
+      deckID: "fixture-deck",
+      deckName: "Fixture Deck",
+      cardTitle: card.name,
+      meaning: card.upright.text,
+      kind: .ordinary,
+      note: nil,
+    )
   }
 
   /// A model with no deck to draw from: the source holds no pack.

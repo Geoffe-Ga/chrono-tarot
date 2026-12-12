@@ -38,15 +38,25 @@ struct TestSupportTests {
   }
 
   @Test
+  func `a fixture entry is an ordinary draw of the Fool from the fixture deck, with no note`() {
+    let entry = JournalEntry.fixture()
+    #expect(entry.id == SequentialIDs.id(1))
+    #expect(entry.position == CardPosition.allCases[0])
+    #expect(entry.orientation == .upright)
+    #expect(entry.cardTitle == "The Fool")
+    #expect(entry.drawnAt == Date(timeIntervalSince1970: 0))
+    #expect(entry.deckName == "Fixture Deck")
+    #expect(entry.deckID == "fixture-deck")
+    #expect(entry.timeZoneID == "GMT")
+    #expect(entry.meaning == "The meaning of The Fool.")
+    #expect(entry.kind == .ordinary)
+    #expect(entry.note == nil)
+  }
+
+  @Test
   func `the failing journal fails every write`() async {
     let store: any JournalStore = FailingJournalStore()
-    let entry = JournalEntry(
-      id: SequentialIDs.id(1),
-      position: CardPosition.allCases[0],
-      orientation: .upright,
-      cardTitle: "The Fool",
-      drawnAt: Date(timeIntervalSince1970: 0),
-    )
+    let entry = JournalEntry.fixture()
     await #expect(throws: JournalError.unavailable) {
       try await store.append(entry)
     }
@@ -63,13 +73,7 @@ struct TestSupportTests {
   @Test
   func `the recovering journal fails its first calls, then keeps what it is given`() async throws {
     let store: any JournalStore = RecoveringJournalStore(failures: 2)
-    let entry = JournalEntry(
-      id: SequentialIDs.id(1),
-      position: CardPosition.allCases[0],
-      orientation: .upright,
-      cardTitle: "The Fool",
-      drawnAt: Date(timeIntervalSince1970: 0),
-    )
+    let entry = JournalEntry.fixture()
     await #expect(throws: JournalError.unavailable) {
       try await store.entries()
     }

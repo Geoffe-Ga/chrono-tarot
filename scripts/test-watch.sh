@@ -11,13 +11,16 @@
 # --without-building runs the UI test that `scripts/watch-sim.sh build-for-testing`
 # built, possibly with another Xcode on another machine, instead of building
 # it. CI's watchOS 26 leg builds on the xcode-27 image and tests this way on
-# the macos-26 image (docs/adr/0013-test-watchos-26-on-the-macos-26-image.md).
+# the macos-26 image (docs/adr/0013-test-watchos-26-on-the-macos-26-image.md);
+# its watchOS 27 leg builds and tests this way in two jobs on xcode-27
+# (docs/adr/0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md).
 #
 # --package-tests builds ChronoTarotKit's test targets with the selected Xcode,
 # which must be the same major version as the runtime, and runs them. CI's
 # watchOS 26 leg runs them this way on macos-26 with Xcode 26.6, because Swift
 # Testing bundles Xcode 27.2 builds do not load under Xcode 26.6
-# (docs/adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md).
+# (docs/adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md). CI's
+# watchOS 27 leg runs them this way with Xcode 27.2.
 #
 # It prints the selected Xcode and the installed simulator runtimes first, so a
 # CI log shows which toolchain and runtime the result belongs to. It fails, and

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Prove that scripts/xcodeproj/check.py catches what it claims to catch.
 
-Each case copies the committed project and the App/Config xcconfig files into a
-scratch directory, breaks one invariant, and runs the checker. A case passes
+Each case copies the committed project, the App/Config xcconfig files and the
+Swift file that names the App Group into a scratch directory, breaks one invariant, and runs the checker. A case passes
 only if the checker reports a failure containing that case's message. The
 untouched copy must pass, so the checker is shown to tell the two apart.
 
@@ -31,6 +31,8 @@ if TYPE_CHECKING:
 PBXPROJ = Path(check.PROJECT_NAME) / "project.pbxproj"
 SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.SCHEME_NAME}.xcscheme"
 CONTAINER_SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.CONTAINER_SCHEME_NAME}.xcscheme"
+# The Swift file that names the App Group, from the scratch App directory.
+LIVE = Path("..") / check.LIVE_SOURCE
 # One test target's TestableReference in the scheme, whole; and the same with
 # its `skipped` value split out. A BuildableReference's attributes hold no '>'.
 TESTABLE = (
@@ -185,6 +187,36 @@ CASES = [
         "the project configurations are not based on Project.xcconfig",
         substitute(PBXPROJ, r"\t*baseConfigurationReference = [0-9A-F]+ /\* Project\.xcconfig \*/;\n", ""),
         "every project configuration must be based on Project.xcconfig",
+    ),
+    Case(
+        "the code opens an App Group the entitlement does not name",
+        replace(LIVE, '"group.com.creekmasons.ChronoTarot"', '"group.com.creekmasons.ChronoTarot.old"'),
+        "the App Group drifted",
+    ),
+    Case(
+        "the entitlement's App Group is renamed without the code",
+        replace(Path(check.IDENTITY_CONFIG), "= group.$(", "= group.renamed.$("),
+        "the App Group drifted",
+    ),
+    Case(
+        "the bundle ID changes, and with it the derived App Group, without the code",
+        replace(Path(check.IDENTITY_CONFIG), "= com.creekmasons.ChronoTarot", "= com.example.ChronoTarot"),
+        "the App Group drifted",
+    ),
+    Case(
+        "Identity.xcconfig does not set the App Group",
+        substitute(Path(check.IDENTITY_CONFIG), rf"(?m)^{check.APP_GROUP_SETTING} = .*$", ""),
+        f"does not set {check.APP_GROUP_SETTING}",
+    ),
+    Case(
+        "the App Group names a setting that is not set",
+        replace(Path(check.IDENTITY_CONFIG), "group.$(CHRONOTAROT_BUNDLE_ID)", "group.$(CHRONOTAROT_MISSING)"),
+        "names a setting that is not set",
+    ),
+    Case(
+        "the code no longer names the App Group",
+        substitute(LIVE, r"static let appGroup = ", "static let groupName = "),
+        "must name appGroup exactly once, found 0",
     ),
     Case(
         "Identity.xcconfig does not set the bundle ID",
@@ -429,12 +461,15 @@ CASES = [
 
 
 def copy_app(source: Path, destination: Path) -> Path:
-    """Copy the project and the xcconfig files into a scratch App directory."""
+    """Copy the project, the xcconfig files and the Swift file naming the App Group into scratch."""
     app_dir = destination / "App"
     shutil.copytree(
         source / check.PROJECT_NAME, app_dir / check.PROJECT_NAME, ignore=shutil.ignore_patterns("xcuserdata")
     )
     shutil.copytree(source / check.CONFIG_DIR, app_dir / check.CONFIG_DIR)
+    live = destination / check.LIVE_SOURCE
+    live.parent.mkdir(parents=True)
+    shutil.copy2(source.parent / check.LIVE_SOURCE, live)
     return app_dir
 
 

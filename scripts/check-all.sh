@@ -5,7 +5,7 @@
 # Usage: scripts/check-all.sh
 #
 # On Linux it runs the static checks only, and says so: the package and watch
-# tests need macOS, and CI's "Domain tests" and "Build and test" jobs run them.
+# tests need macOS, and CI's "Domain tests" and watchOS jobs run them.
 # On macOS it also runs the package tests with their coverage thresholds, the
 # strict build (no warnings, the strict compiler flags, swiftlint analyze), and
 # the watch scheme's tests (the UI tests and the package's unit tests) on a

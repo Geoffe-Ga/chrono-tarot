@@ -14,6 +14,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT
 readonly APP_DIR="${ROOT}/App"
 readonly PROJECT="${APP_DIR}/ChronoTarot.xcodeproj"
+# XcodeGen writes the entitlements files from App/project.yml too, so the
+# check covers them as it covers the project (docs/adr/0024).
+readonly ENTITLEMENTS_DIR="${APP_DIR}/Config"
 
 usage() {
   sed -n '5,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -38,7 +41,7 @@ if [[ ${os} != "Darwin" ]]; then
   if "${check}"; then
     # Said out loud rather than passed quietly: this check did not run here.
     echo "SKIPPED: the regeneration check needs macOS, where XcodeGen runs."
-    echo "         It runs on every Mac through this script, and CI's \"Build and test\" job enforces it."
+    echo "         It runs on every Mac through this script, and CI's \"Strict build (watchOS 27)\" job enforces it."
     exit 0
   fi
   echo "generate-project.sh: XcodeGen runs on macOS only." >&2
@@ -67,14 +70,18 @@ if [[ -d ${PROJECT} ]]; then
 else
   mkdir "${snapshot}/before"
 fi
+mkdir "${snapshot}/entitlements-before" "${snapshot}/entitlements-after"
+find "${ENTITLEMENTS_DIR}" -maxdepth 1 -name '*.entitlements' -exec cp {} "${snapshot}/entitlements-before/" \;
 
 generate
 
-if ! diff -r -x xcuserdata "${snapshot}/before" "${PROJECT}"; then
+find "${ENTITLEMENTS_DIR}" -maxdepth 1 -name '*.entitlements' -exec cp {} "${snapshot}/entitlements-after/" \;
+if ! diff -r -x xcuserdata "${snapshot}/before" "${PROJECT}" ||
+  ! diff -r "${snapshot}/entitlements-before" "${snapshot}/entitlements-after"; then
   echo >&2
-  echo "generate-project.sh: App/ChronoTarot.xcodeproj did not match App/project.yml." >&2
-  echo "It has been regenerated in place; review the diff above and commit it." >&2
-  echo "Change the project through App/project.yml, never by editing the project file." >&2
+  echo "generate-project.sh: App/ChronoTarot.xcodeproj or an entitlements file did not match App/project.yml." >&2
+  echo "They have been regenerated in place; review the diff above and commit it." >&2
+  echo "Change the project through App/project.yml, never by editing the project or entitlements files." >&2
   exit 1
 fi
-echo "App/ChronoTarot.xcodeproj matches App/project.yml."
+echo "App/ChronoTarot.xcodeproj and its entitlements match App/project.yml."
