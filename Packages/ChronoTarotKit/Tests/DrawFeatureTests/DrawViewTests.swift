@@ -1,7 +1,6 @@
 import Foundation
 import Settings
 import SwiftUI
-import TarotCore
 import Testing
 import TestSupport
 @testable import DrawFeature
