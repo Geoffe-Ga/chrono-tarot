@@ -92,6 +92,13 @@ struct RootPageTests {
   private static let rootViewSource = Repository.root
     .appending(path: "Packages/ChronoTarotKit/Sources/AppShell/RootView.swift")
 
+  /// A fixed gregorian calendar in GMT (ARCH-6, QE-7).
+  private static let calendar: Calendar = {
+    var gregorian = Calendar(identifier: .gregorian)
+    gregorian.timeZone = .gmt
+    return gregorian
+  }()
+
   /// A root over `deckSource`, with every other dependency fixed.
   private static func root(deckSource: any DeckSource) -> CompositionRoot {
     CompositionRoot(
@@ -104,6 +111,7 @@ struct RootPageTests {
       makeID: SequentialIDs().next,
       timeZone: { .gmt },
       now: { Date(timeIntervalSince1970: 0) },
+      calendar: calendar,
     )
   }
 }

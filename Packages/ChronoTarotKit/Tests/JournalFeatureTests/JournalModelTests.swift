@@ -10,9 +10,10 @@ struct JournalModelTests {
   // MARK: Internal
 
   @Test
-  func `the list is empty before it loads`() {
-    let model = JournalModel(store: InMemoryJournalStore())
+  func `the list is empty before it loads`() throws {
+    let model = try JournalModels.model(InMemoryJournalStore())
     #expect(model.entries.isEmpty)
+    #expect(model.days.isEmpty)
     #expect(!model.loadFailed)
   }
 
@@ -21,16 +22,35 @@ struct JournalModelTests {
     let store: any JournalStore = InMemoryJournalStore()
     try await store.append(Self.fool)
     try await store.append(Self.magician)
-    let model = JournalModel(store: store)
+    let model = try JournalModels.model(store)
     await model.load()
     #expect(model.entries == [Self.magician, Self.fool])
     #expect(!model.loadFailed)
   }
 
+  /// FR-JRN-1: the loaded entries are grouped by the day each was drawn,
+  /// in its own zone, through the injected calendar.
+  @Test
+  func `the loaded entries are grouped by day through the injected calendar`() async throws {
+    let tokyo = JournalEntry.fixture(
+      id: SequentialIDs.id(3),
+      drawnAt: Date(timeIntervalSince1970: 1_797_089_400),
+      timeZoneID: "Asia/Tokyo",
+    )
+    let store = try await JournalModels.store(holding: [Self.fool, tokyo])
+    let model = try JournalModels.model(store)
+    await model.load()
+    #expect(try model.days == JournalDay.group(model.entries, calendar: JournalModels.london()))
+    #expect(model.days.map(\.key) == [
+      JournalDay.Key(year: 2027, month: 1, day: 15),
+      JournalDay.Key(year: 2026, month: 12, day: 13),
+    ])
+  }
+
   @Test
   func `loading again shows a draw saved after the first load`() async throws {
     let store: any JournalStore = InMemoryJournalStore()
-    let model = JournalModel(store: store)
+    let model = try JournalModels.model(store)
     await model.load()
     #expect(model.entries.isEmpty)
     try await store.append(Self.fool)
@@ -39,8 +59,8 @@ struct JournalModelTests {
   }
 
   @Test
-  func `a journal that cannot be read is reported`() async {
-    let model = JournalModel(store: FailingJournalStore())
+  func `a journal that cannot be read is reported`() async throws {
+    let model = try JournalModels.model(FailingJournalStore())
     await model.load()
     #expect(model.loadFailed)
     #expect(model.entries.isEmpty)
@@ -49,7 +69,7 @@ struct JournalModelTests {
   @Test
   func `a journal that could not be read and then can be clears the failure`() async throws {
     let store = RecoveringJournalStore(failures: 1)
-    let model = JournalModel(store: store)
+    let model = try JournalModels.model(store)
     await model.load()
     #expect(model.loadFailed)
     try await store.append(Self.fool)
@@ -59,9 +79,9 @@ struct JournalModelTests {
   }
 
   @Test
-  func `a load that a newer load overtook does not overwrite the newer list`() async {
+  func `a load that a newer load overtook does not overwrite the newer list`() async throws {
     let store = GatedReadJournalStore()
-    let model = JournalModel(store: store)
+    let model = try JournalModels.model(store)
     await store.holdNextRead(answering: [])
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
@@ -78,10 +98,10 @@ struct JournalModelTests {
   }
 
   @Test
-  func `a load whose task was cancelled changes nothing`() async {
+  func `a load whose task was cancelled changes nothing`() async throws {
     let store = GatedReadJournalStore()
     await store.append(Self.fool)
-    let model = JournalModel(store: store)
+    let model = try JournalModels.model(store)
     await model.load()
     await store.holdNextRead(answering: [])
     await withTaskGroup(of: Void.self) { group in
@@ -96,20 +116,30 @@ struct JournalModelTests {
     #expect(model.entries == [Self.fool], "a cancelled load must not replace the list")
   }
 
+  /// A row's time is the time of the draw in the zone it was drawn in, in
+  /// the locale's short style (NFR-7), whatever zone the watch is in now.
   @Test
-  func `the journal view lays out every state of its model`() async throws {
-    let empty = JournalModel(store: InMemoryJournalStore())
-    _ = JournalView(model: empty).body
-    let failed = JournalModel(store: FailingJournalStore())
-    await failed.load()
-    _ = JournalView(model: failed).body
-    let store: any JournalStore = InMemoryJournalStore()
-    try await store.append(Self.fool)
-    let listed = JournalModel(store: store)
-    await listed.load()
-    _ = JournalView(model: listed).body
-    _ = JournalRow(entry: Self.fool).body
-    #expect(listed.entries.count == 1)
+  func `a row's time is the draw's time in its own zone, formatted for the locale`() throws {
+    let model = try JournalModels.model(InMemoryJournalStore())
+    let tokyo = JournalEntry.fixture(drawnAt: Date(timeIntervalSince1970: 1_797_089_400), timeZoneID: "Asia/Tokyo")
+    let london = JournalEntry.fixture(drawnAt: tokyo.drawnAt, timeZoneID: "Europe/London")
+    let tokyoTime = model.time(of: tokyo, locale: Locale(identifier: "en_US"))
+    let londonTime = model.time(of: london, locale: Locale(identifier: "en_US"))
+    // The locale's style puts a narrow no-break space before AM and PM.
+    #expect(tokyoTime.replacing("\u{202F}", with: " ") == "12:30 AM")
+    #expect(londonTime.replacing("\u{202F}", with: " ") == "3:30 PM")
+  }
+
+  @Test
+  func `a day's title is read through the model's calendar`() async throws {
+    let model = try await JournalModels.model(JournalModels.store(holding: [Self.fool]))
+    await model.load()
+    let day = try #require(model.days.first)
+    #expect(try model.title(of: day, locale: Locale(identifier: "en_US")) == day.title(
+      locale: Locale(identifier: "en_US"),
+      calendar: JournalModels.london(),
+    ))
+    #expect(model.title(of: day, locale: Locale(identifier: "en_US")) == "Jan 15, 2027")
   }
 
   // MARK: Private
