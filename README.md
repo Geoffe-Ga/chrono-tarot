@@ -15,9 +15,36 @@ It does two things, each in a few seconds:
 - **Not online.** Card art, meanings, and your journal are on the watch. The app makes no network requests of its own. The single exception is buying an optional deck, which goes through Apple's in-app purchase.
 - **Not a data collector.** No analytics, no tracking, no sign-in. Your draws and notes never leave the watch.
 
-## Status
+## The design
 
-Pre-development. This repository currently holds the engineering foundation and the product specification; the app itself has not been written yet.
+Three areas sit side by side, and the wearer swipes between them. Draw is in the middle and is where the app opens.
+
+- **Reference** lists the active deck's Major Arcana and four suits. Each card has a detail page with its art, upright and reversed meanings, and keywords. Search finds a card by name, number, or keyword.
+- **Draw** draws one card, turns it over at full height, and saves it to the journal. A tap or a Double Tap draws. Card detail adds a note.
+- **Journal** lists every saved draw, newest first and grouped by day. Each entry keeps the card's name, meaning, and orientation as they were when it was drawn. Notes can be edited, and entries can be deleted.
+
+A gear on Draw opens **Decks and Settings**. Settings holds reversals and quick reveal, both off until turned on. Around the app, a card of the day, complications, a Smart Stack widget, and App Intents for Siri and Shortcuts use the same draw and the same journal.
+
+The specification, [`docs/SPEC.md`](docs/SPEC.md), is the full design and the source of truth.
+
+## What the code does
+
+The app is a thin watchOS target over one local Swift package, `Packages/ChronoTarotKit`, split into the modules the specification lays out. What runs:
+
+- **Paging.** The app opens on Draw, between the Reference and Journal pages. The Reference page is a placeholder.
+- **Drawing.** Tapping the draw control, or a Double Tap, draws a card with the system's secure random number generator.
+  - The card turns over in place. Quick reveal shows it at once, and with Reduce Motion on the back cross-fades into the face.
+  - With reversals on, a card is upright or reversed with equal odds.
+  - Haptics mark the draw and the reveal.
+- **Card detail.** Tapping the revealed card, or its info button, opens card detail: the card's name, orientation, deck, meaning, and keywords.
+- **Drawing again.** A Double Tap on a revealed card draws again.
+- **Failures.** A deck that fails to load shows an explanation and a Retry button. A draw that could not be saved is still shown, with a notice that it was not saved.
+- **Always On.** The background stops drifting, a reveal under way completes at once, and the card on show stays on show.
+- **Saving.** Each draw is saved before its reveal finishes. The Journal page lists saved draws, newest first, and reloads when a draw is saved. The journal store the app runs on keeps entries in memory, for the life of the process.
+- **Settings.** The gear opens Settings, whose reversals and quick reveal switches are kept between launches.
+- **Decks.** Deck packs are read from the app bundle. Debug builds bundle a development deck.
+
+## Documentation
 
 | What | Where |
 | --- | --- |
@@ -31,7 +58,7 @@ ChronoTarot is a from-scratch rewrite of [Wrist Arcana](https://github.com/Geoff
 
 ## Platform
 
-- watchOS 26 and later, built with Xcode 27 and Swift 6
+- watchOS 26 and later, built with the watchOS 27 SDK, in Swift 6 language mode
 - SwiftUI with Liquid Glass
 - Apple Watch only
 
@@ -44,7 +71,7 @@ scripts/bootstrap.sh    # once per clone: virtualenv, git hooks, pinned lint too
 scripts/check-all.sh    # every check, exactly as CI runs it
 ```
 
-Requirements today: Python 3.13 exactly (the deck tool pins its Unicode version; see docs/linting.md, "Deck packs"), and either macOS or Linux with Docker (SwiftLint needs a Swift toolchain, and on Linux the scripts get it from a pinned container image). Building the app needs a Mac with Xcode.
+Requirements: Python 3.13 exactly (the deck tool pins its Unicode version; see docs/linting.md, "Deck packs"), and either macOS or Linux with Docker (SwiftLint needs a Swift toolchain, and on Linux the scripts get it from a pinned container image). Building the app needs a Mac with Xcode.
 
 ### Opening and building
 
@@ -87,13 +114,13 @@ xcodebuild build -project App/ChronoTarot.xcodeproj -scheme "ChronoTarot Watch A
 
 To change a compiler setting, edit `App/Config/Compiler.xcconfig` and the `strict` settings in `Package.swift` together; the project file holds none (`scripts/xcodeproj/check.py` fails if it does). To change a target, another build setting or the scheme, edit `App/project.yml` and run `scripts/generate-project.sh`, which regenerates the project with a pinned XcodeGen ([ADR-0010](docs/adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md)). Commit both files. `scripts/check-all.sh` regenerates the project and fails if the committed one differs. Adding or removing a source file needs no regeneration: the app's folders are synchronized folders.
 
-Toolchains: the package declares `swift-tools-version: 6.2`, so Xcode 26.3 (Swift 6.2) builds it today. Xcode 27, which the App Store will require from April 2027, includes Swift 6.4 and SDKs for watchOS 27 ([Xcode 27 release notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-27-release-notes)); it needs macOS Tahoe 26.6 or later.
+Toolchains: the package declares `swift-tools-version: 6.2`, so Xcode 26.3 (Swift 6.2) or later builds it and runs the watchOS 26 legs. The watchOS 27 SDK and simulators, which the `--os 27` commands and CI's watchOS 27 leg use, come with Xcode 27 (Swift 6.4), which needs macOS Tahoe 26.6 or later ([Xcode 27 release notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-27-release-notes)).
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/); a hook checks the message.
 
 ## Card art
 
-The free deck is the tarot Pamela Colman Smith illustrated for A. E. Waite, first published in 1909 and commonly known as the Rider–Waite–Smith deck. A Tarot de Marseille is planned as an in-app purchase.
+The free deck is the tarot Pamela Colman Smith illustrated for A. E. Waite, first published in 1909 and commonly known as the Rider–Waite–Smith deck. The design adds a Tarot de Marseille, sold as an optional in-app purchase.
 
 Every deck uses public-domain art, and each records where its scans came from and why they may be used.
 
