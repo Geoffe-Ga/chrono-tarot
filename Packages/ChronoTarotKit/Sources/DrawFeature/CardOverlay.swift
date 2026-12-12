@@ -50,11 +50,9 @@ struct CardOverlay: View {
       .accessibilityIdentifier("draw.reversed")
   }
 
-  // MARK: Private
-
   /// The info button, which opens card detail: a small icon with a hit
   /// target of the full minimum size.
-  private var infoButton: some View {
+  var infoButton: some View {
     Button(action: showInfo) {
       Image(systemName: "info.circle.fill")
         .font(Typography.cardTitle)
@@ -66,6 +64,8 @@ struct CardOverlay: View {
     .accessibilityLabel(DrawCopy.infoButton.text)
     .accessibilityIdentifier("draw.info")
   }
+
+  // MARK: Private
 
   /// The foot of the card: the "Reversed" label, when the card is reversed,
   /// and the info button. Side by side, or at the accessibility text sizes
@@ -98,17 +98,19 @@ struct CardOverlay: View {
     }
   }
 
-  /// A notice over the card, on the scrim in a capsule, that no touch hits:
-  /// a tap or a swipe on it reaches the card beneath (#121). VoiceOver still
-  /// finds it, which hit-testing does not decide. It takes every line its
-  /// words need, so at the accessibility text sizes it wraps rather than
-  /// truncates where the card leaves it too little height (A11Y-2, re: #146).
+  /// A notice over the card, on the scrim, that no touch hits: a tap or a
+  /// swipe on it reaches the card beneath (#121). VoiceOver still finds it,
+  /// which hit-testing does not decide. It takes every line its words need,
+  /// so at the accessibility text sizes it wraps rather than truncates where
+  /// the card leaves it too little height (A11Y-2, re: #146). Its backing's
+  /// corners are ``Corner/notice``, not a capsule's, so a wrapped line's
+  /// words stay on the scrim rather than spill onto the art.
   private func cardNotice(_ notice: some View) -> some View {
     notice
       .font(Typography.caption)
       .fixedSize(horizontal: false, vertical: true)
       .padding(Spacing.small)
-      .background(Palette.scrim, in: Capsule())
+      .background(Palette.scrim, in: RoundedRectangle(cornerRadius: Corner.notice))
       .allowsHitTesting(false)
   }
 }

@@ -3,8 +3,11 @@ public import SwiftUI
 
 /// The size a view lays itself out at, found by drawing it off screen, so a
 /// layout test can compare what a view draws rather than the values it is
-/// built from (re: #146, #152). It runs the same on the Mac host and on the
-/// watch simulator.
+/// built from (re: #146, #152). It runs on the Mac host and on the watch
+/// simulator, but on the Mac `ImageRenderer` does not scale text for Dynamic
+/// Type: a view measured at `.dynamicTypeSize(.accessibility5)` is drawn at
+/// the default size there. A test of the accessibility text sizes is real
+/// only on the watch simulator legs.
 @MainActor
 public enum Rendered {
   // MARK: Public

@@ -23,7 +23,9 @@ struct OrbGlyphTests {
   /// What the orb draws, not only the point size it asks for: the sparkle's
   /// drawn bounds fit well inside the circle at every orb size, and at the
   /// largest text size are the same as at the default, so Dynamic Type never
-  /// grows it (re: #133, #152).
+  /// grows it (re: #133, #152). The AX5 comparison is real only on the
+  /// watch simulator legs: on the Mac host `ImageRenderer` draws text at the
+  /// default size whatever the Dynamic Type size, so there it cannot fail.
   @MainActor
   @Test(arguments: [OrbMetrics.minimumDiameter, 70, 180])
   func `the glyph's drawn bounds fit inside the orb, at every text size`(diameter: Double) throws {

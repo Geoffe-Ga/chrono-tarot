@@ -12,37 +12,46 @@ import TestSupport
 /// its 44 pt target (#130, A11Y-2), the notices wrap rather than truncate
 /// when space runs short, and every notice passes touches through to the
 /// card (#121). Re: #146.
+///
+/// Every size is measured at `.accessibility5`, but `ImageRenderer` on the
+/// Mac host does not scale text for Dynamic Type, so the largest text size
+/// is real only on the watch simulator legs, which run these tests too. On
+/// the Mac they check the same layout at the default text size, on a card
+/// narrow enough that the words still wrap.
 @MainActor
 struct CardOverlayTests {
   // MARK: Internal
 
   /// Stacked, the "Reversed" label sits on a line of its own above the info
-  /// button, across the card's full width: a reversed card's foot is exactly
-  /// the label taller than an upright card's, which is the button alone.
-  /// Side by side the two share a line, so it is not. Either way the button
-  /// keeps its 44 pt target.
+  /// button, across the card's full width, so a reversed card's foot is
+  /// exactly the label's height plus the button's. Side by side the two
+  /// share a line, the label in the width the button leaves, so the foot is
+  /// exactly the taller of the two. Either way the button keeps its 44 pt
+  /// target.
   @Test
   func `stacked, the label sits above the info button, which keeps its 44 pt target`() async throws {
     let reversed = try await Self.revealed(reversed: true)
     let upright = try await Self.revealed(reversed: false)
     #expect(reversed.showsReversedLabel && !upright.showsReversedLabel)
-    for foot in [CardFoot.beside, .stacked] {
-      let button = try #require(Self.size(of: upright, foot: foot)).height
-      #expect(button >= Spacing.tapTarget, "the info button keeps its 44 pt target, \(foot)")
-    }
     let overlay = CardOverlay(reveal: reversed, showsNotSaved: false, foot: .stacked) {
       // A layout test opens nothing.
     }
-    let label = try #require(Rendered.size(
-      of: overlay.reversedLabel.dynamicTypeSize(.accessibility5),
-      width: Self.width,
-    ))
-    let button = try #require(Self.size(of: upright, foot: .stacked)).height
-    let stacked = try #require(Self.size(of: reversed, foot: .stacked)).height
-    let beside = try #require(Self.size(of: reversed, foot: .beside)).height
-    #expect(label.height > 0)
-    #expect(stacked == button + label.height, "stacked, the label takes a line of its own above the button")
-    #expect(beside != button + label.height, "side by side, the label and the button share a line")
+    let button = try #require(Self.measure(overlay.infoButton))
+    #expect(button.width >= Spacing.tapTarget && button.height >= Spacing.tapTarget, "a 44 pt target: \(button)")
+    // Compared in Double, the type of the Spacing tokens, never mixed with
+    // CGFloat inside an expectation.
+    let buttonHeight = Double(button.height)
+    for foot in [CardFoot.beside, .stacked] {
+      let uprightFoot = try Double(#require(Self.size(of: upright, foot: foot)).height)
+      #expect(uprightFoot == Self.footAbove + buttonHeight, "an upright card's foot is the button alone, \(foot)")
+    }
+    let fullWidth = try Double(#require(Self.measure(overlay.reversedLabel)).height)
+    let besideWidth = Self.width - Double(button.width)
+    let besideButton = try Double(#require(Self.measure(overlay.reversedLabel, width: besideWidth)).height)
+    let stacked = try Double(#require(Self.size(of: reversed, foot: .stacked)).height)
+    let beside = try Double(#require(Self.size(of: reversed, foot: .beside)).height)
+    #expect(stacked == Self.footAbove + fullWidth + buttonHeight, "stacked, the label takes a line of its own")
+    #expect(beside == Self.footAbove + max(besideButton, buttonHeight), "side by side, the two share a line")
   }
 
   /// Offered too little height, as on a 40 mm watch at the largest text
@@ -79,6 +88,10 @@ struct CardOverlayTests {
     let body = helper[..<helperEnd.upperBound]
     #expect(body.contains(".allowsHitTesting(false)"), "a notice passes touches through to the card")
     #expect(body.contains(".fixedSize(horizontal: false, vertical: true)"), "a notice wraps, never truncates")
+    #expect(
+      body.contains(".background(Palette.scrim, in: RoundedRectangle(cornerRadius: Corner.notice))"),
+      "a wrapped notice's words stay on its backing, which a capsule would cut into",
+    )
   }
 
   // MARK: Private
@@ -90,6 +103,16 @@ struct CardOverlayTests {
   /// A narrow card: about the width of the reveal on a 40 mm watch, less
   /// the overlay's padding.
   private static let width = 70.0
+
+  /// The gap the overlay's stack leaves above its foot, after the spacer,
+  /// which takes no height when the overlay is offered its ideal height.
+  private static let footAbove = Spacing.small
+
+  /// The size of one part of the overlay, at the largest text size, offered
+  /// `width` and its ideal height.
+  private static func measure(_ part: some View, width: Double = width) -> CGSize? {
+    Rendered.size(of: part.dynamicTypeSize(.accessibility5), width: width)
+  }
 
   /// The first revealed card the seeded draws turn up `reversed` or upright,
   /// with the swipe hint showing or retired.
