@@ -1,4 +1,3 @@
-import Journal
 import Settings
 import Testing
 import TestSupport

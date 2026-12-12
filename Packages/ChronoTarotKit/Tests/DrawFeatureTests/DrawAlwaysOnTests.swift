@@ -1,5 +1,4 @@
 import DesignSystem
-import Settings
 import Testing
 import TestSupport
 @testable import DrawFeature
