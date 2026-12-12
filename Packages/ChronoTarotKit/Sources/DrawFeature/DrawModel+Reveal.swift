@@ -11,16 +11,16 @@ import DrawService
 /// returns to the draw control.
 public extension DrawModel {
   /// Waits out the morph on the clock and then the turn on the turn clock,
-  /// and shows the card face up. The view runs it in a task keyed on `phase`, so leaving Draw
-  /// cancels the wait (ARCH-8) and the card is where it was when Draw
-  /// returns; the morph's end changes the phase, which restarts the task for
-  /// the turn. A tap that skips ends the wait. Outside the morph and the turn
-  /// it returns at once.
+  /// and shows the card face up. The view runs it in a task keyed on
+  /// `phase`, so leaving Draw cancels the wait (ARCH-8) and the card is where
+  /// it was when Draw returns; the morph's end changes the phase, which
+  /// restarts the task for the turn. A tap that skips ends the wait. Outside
+  /// the morph and the turn it returns at once.
   func finishReveal() async {
     while let wait = phase.wait {
       let waiting = phase
       do {
-        try await clock(for: waiting).sleep(for: wait)
+        try await waitClock(for: waiting).sleep(for: wait)
       } catch {
         return
       }
@@ -105,9 +105,10 @@ public extension DrawModel {
   }
 
   /// The Draw area's page coming on screen, or another page replacing it,
-  /// as AppShell reads it from the paged areas. Only the gradient heeds it:
-  /// a reveal under way is waited out by the view's task, which leaving the
-  /// page already cancels (ARCH-8).
+  /// as AppShell reads it from the paged areas. Only the gradient heeds it,
+  /// freezing where it is while Draw is away (re: #152). A reveal under way
+  /// is waited out by the view's task, which leaving the page already
+  /// cancels (ARCH-8).
   func noteOnScreen(_ isOn: Bool) {
     isOnScreen = isOn
   }
@@ -141,7 +142,7 @@ extension DrawModel {
   /// screen changes. It still lands, and so plays the reveal haptic: that is
   /// the one sign the draw happened and was saved, and a change made only to
   /// be seen would move something where quick reveal and Always On promise
-  /// that nothing moves (assumed default on #137, A11Y-4).
+  /// that nothing moves (assumed default on #137, UX-5).
   func beginReveal(of draw: CardDraw, quickly: Bool) {
     let fromRevealedCard = phase == .revealed
     revealedCard = CardDetail(draw: draw)
@@ -156,7 +157,7 @@ extension DrawModel {
 
   /// The clock `phase`'s wait is waited out on: the turn clock for the
   /// card's turn, and the clock for the orb's morph.
-  private func clock(for phase: RevealPhase) -> any Clock<Duration> {
+  private func waitClock(for phase: RevealPhase) -> any Clock<Duration> {
     phase == .revealing ? turnClock : clock
   }
 
