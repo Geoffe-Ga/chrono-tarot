@@ -1,5 +1,4 @@
 import Foundation
-import TarotCore
 import Testing
 @testable import Journal
 

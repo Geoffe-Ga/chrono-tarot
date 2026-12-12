@@ -1,4 +1,4 @@
-import Foundation
+import CoreFoundation
 import Journal
 import TarotCore
 import Testing

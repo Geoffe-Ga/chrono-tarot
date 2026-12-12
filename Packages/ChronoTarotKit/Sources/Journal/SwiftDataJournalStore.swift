@@ -1,5 +1,5 @@
 public import Foundation
-import OSLog
+import os
 public import SwiftData
 
 /// The journal the app keeps: SwiftData, versioned from the first release

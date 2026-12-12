@@ -1,7 +1,7 @@
 import DeckLibrary
 import Foundation
 import Journal
-import OSLog
+import os
 import Settings
 
 /// The real world, read here and nowhere else (ARCH-6).

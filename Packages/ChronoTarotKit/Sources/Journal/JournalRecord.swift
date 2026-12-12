@@ -1,4 +1,3 @@
-import Foundation
 import TarotCore
 
 /// How an entry's typed fields are written in the stored row, and read back.
