@@ -13,10 +13,12 @@ struct DrawViewTests {
   // MARK: Internal
 
   @Test
-  func `the draw view lays out the card turning over, revealed, and put away`() async throws {
+  func `the draw view lays out the orb morphing, the card turning over, revealed, and put away`() async throws {
     let model = try DrawModels.fixture(journal: FailingJournalStore())
     await model.draw()
-    #expect(model.phase == .revealing)
+    #expect(model.phase == .morphing)
+    _ = DrawView(model: model) { EmptyView() }.body
+    model.phase = .revealing
     _ = DrawView(model: model) { EmptyView() }.body
     await model.finishReveal()
     #expect(model.phase == .revealed)
@@ -38,7 +40,7 @@ struct DrawViewTests {
     let bodyStart = try #require(source.range(of: "  public var body: some View {"))
     let bodyEnd = try #require(source.range(of: "\n  }\n", range: bodyStart.upperBound ..< source.endIndex))
     let body = String(source[bodyStart.lowerBound ..< bodyEnd.upperBound])
-    #expect(body.contains("ZStack { content(DrawScreen(model: model).content) }"))
+    #expect(body.contains("ZStack { content(screen) }"))
     for modifier in [".task(", ".sheet("] {
       let inBody = body.components(separatedBy: modifier).count - 1
       let inFile = source.components(separatedBy: modifier).count - 1

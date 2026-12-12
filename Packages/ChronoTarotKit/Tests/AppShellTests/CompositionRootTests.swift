@@ -42,7 +42,7 @@ struct CompositionRootTests {
     await root.draw.draw()
     await root.draw.finishReveal()
     #expect(root.draw.phase == .revealed)
-    #expect(await clock.sleeps.count == 1)
+    #expect(await clock.sleeps.count == 2, "the morph, then the turn")
   }
 
   @Test

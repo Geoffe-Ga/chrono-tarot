@@ -40,6 +40,10 @@ public final class DrawModel {
   /// Whether the deck has loaded, and its name once it has.
   public private(set) var deckStatus = DeckStatus.loading
 
+  /// The loaded deck's colours: its accent tints the draw orb and its
+  /// gradient lies behind it (DS-6). `nil` until the deck loads.
+  public private(set) var theme: DeckTheme?
+
   /// The card on show, or `nil` before the first draw.
   public private(set) var revealed: ResolvedCard?
 
@@ -100,7 +104,9 @@ public final class DrawModel {
       }
     }
     do {
-      deckStatus = try await .ready(name: service.activeDeck().manifest.name)
+      let manifest = try await service.activeDeck().manifest
+      deckStatus = .ready(name: manifest.name)
+      theme = manifest.theme
     } catch {
       if noteDeckFailure(), retrying {
         announce(.retryFailed)
@@ -122,11 +128,11 @@ public final class DrawModel {
   }
 
   /// Asks for a draw. A request while a draw is in progress, or while the
-  /// last card is still turning over, is ignored (FR-DRAW-7), and so is one
-  /// after the deck failed to load (FR-DRAW-8). The view answers it with
-  /// `completeRequestedDraw()`.
+  /// orb is still morphing or the last card still turning over, is ignored
+  /// (FR-DRAW-7), and so is one after the deck failed to load (FR-DRAW-8).
+  /// The view answers it with `completeRequestedDraw()`.
   public func requestDraw() {
-    guard canDraw, !isDrawing, phase != .revealing else {
+    guard canDraw, !isDrawing, !phase.isUnderway else {
       return
     }
 
@@ -162,6 +168,7 @@ public final class DrawModel {
     do {
       let draw = try await service.draw()
       deckStatus = .ready(name: draw.deckName)
+      theme = draw.theme
       revealed = draw.card
       saveStatus = draw.saved ? .saved : .notSaved
       beginReveal(of: draw, quickly: quickReveal)

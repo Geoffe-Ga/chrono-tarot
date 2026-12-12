@@ -23,7 +23,7 @@ struct DrawRevealTests {
   func `a draw starts the reveal rather than finishing it`() async throws {
     let model = try DrawModels.fixture()
     await model.draw()
-    #expect(model.phase == .revealing, "a draw should start the reveal, not finish it")
+    #expect(model.phase == .morphing, "a draw should start the reveal, not finish it")
     let card = try #require(model.revealedCard)
     #expect(card.name == model.revealedTitle)
   }
@@ -38,10 +38,12 @@ struct DrawRevealTests {
   }
 
   @Test
-  func `the reveal finishes after sleeping exactly Motion.reveal on the injected clock`() async throws {
+  func `the turn finishes after sleeping exactly Motion.reveal on the injected clock`() async throws {
     let clock = RecordingClock()
     let model = try DrawModels.fixture(clock: clock)
     await model.draw()
+    // The morph is over; DrawMorphTests covers waiting it out.
+    model.phase = .revealing
     await model.finishReveal()
     #expect(model.phase == .revealed)
     #expect(await clock.sleeps == [Motion.reveal])
@@ -69,7 +71,7 @@ struct DrawRevealTests {
       group.cancelAll()
       group.addTask { await model.finishReveal() }
     }
-    #expect(model.phase == .revealing, "the reveal resumes when Draw appears again")
+    #expect(model.phase == .morphing, "the reveal resumes when Draw appears again")
   }
 
   @Test
@@ -140,7 +142,7 @@ struct DrawRevealTests {
     let first = model.revealedCard
     await model.draw()
     #expect(model.destination == nil)
-    #expect(model.phase == .revealing)
+    #expect(model.phase == .morphing)
     #expect(model.revealedCard != first)
   }
 
@@ -151,7 +153,7 @@ struct DrawRevealTests {
     await model.draw()
     await model.draw()
     #expect(await journal.entries().count == 1, "a second activation during the reveal must be ignored")
-    #expect(model.phase == .revealing)
+    #expect(model.phase == .morphing)
   }
 
   @Test
@@ -166,7 +168,7 @@ struct DrawRevealTests {
     #expect(model.revealedCard == nil)
     await journal.release()
     await drawing
-    #expect(model.phase == .revealing)
+    #expect(model.phase == .morphing)
     #expect(await journal.entries().count == 1)
   }
 
@@ -183,7 +185,7 @@ struct DrawRevealTests {
   func `a draw that was not saved still reveals`() async throws {
     let model = try DrawModels.fixture(journal: FailingJournalStore())
     await model.draw()
-    #expect(model.phase == .revealing)
+    #expect(model.phase == .morphing)
     #expect(model.saveStatus == .notSaved)
   }
 
@@ -199,7 +201,7 @@ struct DrawRevealTests {
     await model.loadDeck()
     await model.draw()
     await model.loadDeck()
-    #expect(model.phase == .revealing)
+    #expect(model.phase == .morphing)
     await model.finishReveal()
     model.swipeCard(width: 0, height: -60)
     await model.loadDeck()
@@ -207,7 +209,7 @@ struct DrawRevealTests {
     await model.loadDeck()
     #expect(await source.loads == 1, "the deck is read once however often the screens swap")
     #expect(model.deckStatus == .ready(name: "Fixture Deck"))
-    #expect(model.phase == .revealing)
+    #expect(model.phase == .morphing)
     #expect(log.posted.isEmpty)
   }
 }

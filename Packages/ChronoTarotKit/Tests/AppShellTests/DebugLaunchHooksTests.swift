@@ -1,5 +1,6 @@
 #if DEBUG
 import DeckLibrary
+import DesignSystem
 import Testing
 import TestSupport
 @testable import AppShell
@@ -37,6 +38,15 @@ struct DebugLaunchHooksTests {
   func `without the hold argument the reveal waits on the clock it is given`() {
     let clock = DebugLaunchHooks.revealClock(ContinuousClock(), arguments: ["ChronoTarot"])
     #expect(clock is ContinuousClock)
+  }
+
+  /// The held clock lets the orb's morph run at its own length and holds the
+  /// card's turn, so a UI test's skipping tap lands while the card itself is
+  /// turning over, after the morph (UX-1).
+  @Test
+  func `the held clock holds the turn but not the morph`() {
+    #expect(!HeldClock.holds(Motion.morph))
+    #expect(HeldClock.holds(Motion.reveal))
   }
 
   @Test

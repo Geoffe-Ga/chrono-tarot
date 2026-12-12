@@ -10,7 +10,14 @@ struct TokenTests {
 
   @Test
   func `each type role has its own style`() {
-    let styles = [Typography.cardTitle, Typography.heading, Typography.body, Typography.caption, Typography.placeholder]
+    let styles = [
+      Typography.cardTitle,
+      Typography.heading,
+      Typography.body,
+      Typography.caption,
+      Typography.placeholder,
+      Typography.orbGlyph,
+    ]
     #expect(Set(styles).count == styles.count)
   }
 

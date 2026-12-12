@@ -2,13 +2,13 @@
   "sourceLanguage" : "en",
   "strings" : {
     "draw.button" : {
-      "comment" : "The title of the button that draws a card.",
+      "comment" : "VoiceOver's label for the glass orb that draws a card. The orb shows only a sparkle.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Draw"
+            "value" : "Draw a card"
           }
         }
       }
@@ -182,13 +182,13 @@
       }
     },
     "draw.prompt" : {
-      "comment" : "Shown above the Draw button before the first card is drawn.",
+      "comment" : "Shown above the glass orb that draws a card.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap Draw for a card"
+            "value" : "Tap the orb for a card"
           }
         }
       }

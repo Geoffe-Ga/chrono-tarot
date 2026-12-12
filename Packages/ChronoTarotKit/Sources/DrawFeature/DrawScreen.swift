@@ -1,3 +1,6 @@
+import DesignSystem
+import TarotCore
+
 /// What the Draw area shows for the model's state (FR-DRAW-1, FR-DRAW-4,
 /// FR-DRAW-5, FR-DRAW-8).
 ///
@@ -23,6 +26,17 @@ struct DrawScreen: Equatable {
       }
     self.content = screen
     self.showsSettingsButton = model.canOpenSettings && !Self.isReveal(screen)
+    let stagePhase = Self.stage(of: screen)
+    self.stage = stagePhase
+    // The deck's colours once it has loaded (DS-6); until then the orb
+    // wears the neutral token, on which a light glyph reads.
+    let accent = model.theme?.accent
+    self.orbTint = accent.map(DeckTint.init)
+    self.orbForeground = accent.map { OrbForeground(Contrast.readableShade(on: $0)) } ?? .light
+    self.gradient = model.theme?.gradient.map(DeckTint.init) ?? []
+    // The card covers the stage once it shows, so the gradient rests
+    // behind it rather than redraw where no one sees it move.
+    self.isGradientDrifting = stagePhase != .card
   }
 
   // MARK: Internal
@@ -51,7 +65,36 @@ struct DrawScreen: Equatable {
   /// not while a draw runs, whose reveal would shut the sheet.
   let showsSettingsButton: Bool
 
+  /// What the draw stage shows: the orb at the draw control, the card's
+  /// outline while the orb morphs into it, then the card; `nil` on the
+  /// deck-failure screen, which replaces the stage.
+  let stage: DrawStagePhase?
+
+  /// The orb's tint: the deck's accent, or `nil` for the neutral token
+  /// before the deck has loaded.
+  let orbTint: DeckTint?
+
+  /// The shade of the orb's glyph that reads at 4.5:1 on its tint (A11Y-3).
+  let orbForeground: OrbForeground
+
+  /// The stops of the gradient behind the orb, in the deck's colours; none
+  /// before the deck has loaded.
+  let gradient: [DeckTint]
+
+  /// Whether the gradient drifts: behind the orb and the outline, not behind
+  /// the card.
+  let isGradientDrifting: Bool
+
   // MARK: Private
+
+  /// The stage for `content`.
+  private static func stage(of content: Content) -> DrawStagePhase? {
+    switch content {
+    case .draw: .orb
+    case let .reveal(reveal, _): reveal.showsOutline ? .outline : .card
+    case .deckFailed: nil
+    }
+  }
 
   /// Whether `content` is the card at full height.
   private static func isReveal(_ content: Content) -> Bool {

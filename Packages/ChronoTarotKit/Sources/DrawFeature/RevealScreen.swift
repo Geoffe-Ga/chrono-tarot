@@ -22,6 +22,8 @@ struct RevealScreen: Equatable {
 
     let settled = model.phase == .revealed
     self.card = drawn
+    self.showsOutline = model.phase == .morphing
+    self.cardIdentifier = model.phase == .morphing ? "draw.outline" : "draw.card"
     self.isSettled = settled
     self.showsInfoButton = settled
     self.showsSwipeHint = settled && !model.isSwipeHintRetired
@@ -34,6 +36,15 @@ struct RevealScreen: Equatable {
 
   /// The card at full height.
   let card: CardDetail
+
+  /// Whether the orb is still becoming the card's outline, so the outline is
+  /// shown in the card's place and the card has not begun to turn.
+  let showsOutline: Bool
+
+  /// How UI tests find the card: `draw.outline` while the orb morphs into
+  /// it, and `draw.card` once the card itself shows, so a test can tap the
+  /// card while it turns over rather than the outline.
+  let cardIdentifier: String
 
   /// Whether the card has finished turning over.
   let isSettled: Bool

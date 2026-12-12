@@ -81,6 +81,7 @@ struct CardDetailTests {
       card: drawn.card,
       orientation: orientation,
       deckName: drawn.deckName,
+      theme: drawn.theme,
       imageURL: drawn.imageURL,
       aspectRatio: drawn.aspectRatio,
       drawnAt: drawn.drawnAt,

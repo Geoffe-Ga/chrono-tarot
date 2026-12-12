@@ -13,9 +13,9 @@ enum DebugLaunchHooks {
   /// recovers (FR-DRAW-8). The archive guard searches for this exact text.
   static let failFirstDeckLoad = "-ChronoTarotUITestFailFirstDeckLoad"
 
-  /// Makes every sleep on the reveal's clock last a day, so the reveal waits
-  /// until it is skipped and a UI test's skipping tap lands while the card is
-  /// still turning over (UX-1). The archive guard searches for this exact
+  /// Lets the orb's morph run at its own length and makes the card's turn
+  /// last a day, so the turn waits until it is skipped and a UI test's
+  /// skipping tap lands while the card itself is turning over (UX-1). The archive guard searches for this exact
   /// text.
   static let holdReveal = "-ChronoTarotUITestHoldReveal"
 

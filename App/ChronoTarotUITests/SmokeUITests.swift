@@ -4,9 +4,11 @@ import XCTest
 /// open its detail, close it, swipe to the Journal, and find the same card
 /// there.
 ///
-/// It launches with `-ChronoTarotUITestHoldReveal`, which Debug builds answer by holding the
-/// reveal until it is skipped, so the skipping tap lands while the card is
-/// still turning over however slow the simulator is.
+/// It launches with `-ChronoTarotUITestHoldReveal`, which Debug builds answer by
+/// letting the orb's morph run and then holding the card's turn until it is
+/// skipped. The outline the orb morphs into is `draw.outline`, and the card is
+/// `draw.card` only once it shows, so the skipping tap lands while the card
+/// itself is turning over, however slow the simulator is.
 ///
 /// It needs no fixed seed: it reads whichever card was drawn from its detail
 /// and looks for that name in the Journal. The journal is in memory on every launch until
@@ -39,7 +41,8 @@ final class SmokeUITests: XCTestCase {
       return
     }
 
-    // The reveal is held, so the card is still turning over: no info button.
+    // The morph has run and the turn is held, so the card is still turning
+    // over: no info button.
     let info = app.buttons["draw.info"]
     XCTAssertFalse(info.exists, "the info button should wait until the card is revealed")
     keepScreenshot(of: app, named: "Draw, turning over")
