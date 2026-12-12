@@ -210,7 +210,8 @@ def xctestrun(targets: list[str], *, configurations: bool = False) -> bytes:
 # wrote into that result bundle, or, from its second call on, the case's
 # "result_tree_later_raw" when the case gives one. `list -j devices` lists every device, as
 # `list -j devices available` does here. `shutdown <id>` shuts a booted device
-# down and, as simctl does, fails on one already shut down; `delete <id>`
+# down and, as simctl does, fails on one already shut down, or fails with the
+# case's "shutdown_status"; `install`, `launch` and `io` succeed; `delete <id>`
 # removes a shut-down device and, as simctl does, fails on a booted one. Both
 # record the id, in "shutdown" and "deleted". A simctl command whose
 # arguments, joined by spaces, are a key of the case's "raw_output" prints that
@@ -284,6 +285,9 @@ elif args[:1] == ["shutdown"] and len(args) == 2:
     found = next((d for devices in state["devices"].values() for d in devices if d["id"] == args[1]), None)
     if found is None:
         sys.exit(f"Invalid device: {args[1]}")
+    if state.get("shutdown_status"):
+        print("Failed to shut down", file=sys.stderr)
+        sys.exit(state["shutdown_status"])
     if found["state"] == "Shutdown":
         print("Unable to shutdown device in current state: Shutdown", file=sys.stderr)
         sys.exit(149)
@@ -302,6 +306,8 @@ elif args[:1] == ["delete"] and len(args) == 2:
     }
     state["deleted"].append(args[1])
     save()
+elif args[:1] in (["install"], ["launch"], ["io"]):
+    pass
 else:
     sys.exit(f"fake xcrun: unexpected simctl {args}")
 """
@@ -471,6 +477,9 @@ class Case:
     xctestruns: list[str] = field(default_factory=list)
     xctestrun_targets: list[str] = field(default_factory=lambda: list(SCHEME_TARGETS))
     xctestrun_configurations: bool = False
+    # The watch app already built into the build products, as the build step
+    # leaves it, for the steps that install it.
+    built_app: bool = False
     # The watch scripts run from a checkout made for the case: the main
     # checkout, whose .git is a directory as CI's is, or, given a path, a linked
     # worktree in that directory of the scratch directory, whose .git is a file
@@ -606,6 +615,8 @@ def run(case: Case) -> Result:
         derived_data = Path(scratch) / "DerivedData"
         products = derived_data / "Build" / "Products"
         products.mkdir(parents=True)
+        if case.built_app:
+            (products / "Debug-watchsimulator" / "ChronoTarot Watch App.app").mkdir(parents=True)
         for name in case.xctestruns:
             (products / name).write_bytes(
                 xctestrun(case.xctestrun_targets, configurations=case.xctestrun_configurations)
@@ -826,6 +837,18 @@ def shut_down_after_test(device_id: str) -> Callable[[Result], list[str]]:
         tests = [i for i, call in enumerate(calls) if call[:2] == ["xcodebuild", "test-without-building"]]
         if not tests or shutdown < tests[-1]:
             return [f"the shutdown of {device_id} should follow the test run: {calls}"]
+        return []
+
+    return check
+
+
+def tried_to_shut_down(device_id: str) -> Callable[[Result], list[str]]:
+    """Check that the script asked simctl to shut `device_id` down, as its last simctl call."""
+
+    def check(result: Result) -> list[str]:
+        simctl = [call for call in result.state["calls"] if call[:1] == ["simctl"]]
+        if not simctl or simctl[-1] != ["simctl", "shutdown", device_id]:
+            return [f"the last simctl call should shut {device_id} down: {simctl}"]
         return []
 
     return check
@@ -1337,6 +1360,38 @@ CASES = [
         runtimes=[WATCH_26],
         extra_state={"xcodebuild_status": 65},
         xctestruns=[XCTESTRUN],
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    Case(
+        "a 40 mm simulator that fails to boot is still shut down, and the run fails",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(
+            expect(status="nonzero", contains=("did not finish booting",), tests=0),
+            tried_to_shut_down(created_id(1)),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"bootstatus_status": 1},
+        xctestruns=[XCTESTRUN],
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    Case(
+        "a shutdown that fails after a passing 40 mm run is reported, and the run still passes",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(
+            expect(status="zero", contains=("could not shut down simulator",), tests=1),
+            tried_to_shut_down(created_id(1)),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"shutdown_status": 1, "double_tap_tests": 0},
+        xctestruns=[XCTESTRUN],
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    Case(
+        "a 40 mm launch shuts its simulator down as the script exits",
+        ["scripts/watch-sim.sh", "--os", "26", "launch"],
+        all_of(expect(status="zero", tests=0), tried_to_shut_down(created_id(1))),
+        runtimes=[WATCH_26],
+        built_app=True,
         env={"WATCH_SIM_SCREEN": "40mm"},
     ),
     Case(

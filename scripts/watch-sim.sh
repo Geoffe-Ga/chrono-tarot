@@ -434,8 +434,23 @@ print("none" if not devices else f"id {ids[0]}" if len(ids) == 1 else f"fields {
 # booting, first-boot data migration included. simctl bootstatus waits for
 # the simulator's own boot-finished signal, not for a set time, so this waits
 # on a state, never on a sleep. It gives up after BOOT_TIMEOUT_S seconds.
+# Shuts the 40 mm simulator down as the script exits. A shutdown that fails
+# is reported and never changes the run's verdict: an EXIT trap that does not
+# call exit leaves the script's exit status as it was.
+shut_down_small_screen() {
+  if xcrun simctl shutdown "${DEVICE_ID}" 2>/dev/null; then
+    echo "Shut down simulator ${DEVICE_NAME}"
+  else
+    echo "watch-sim.sh: warning: could not shut down simulator ${DEVICE_NAME} (${DEVICE_ID}); scripts/watch-sim.sh clean deletes it" >&2
+  fi
+}
+
 boot_device() {
   local started="${SECONDS}" status=0
+  # The 40 mm simulator is booted for one run, so from its boot on it is shut
+  # down as the script exits, whatever ends it: a boot that fails or times
+  # out, a launch, a test that passes or fails (headless, shut down after).
+  [[ ${SCREEN} != "40mm" ]] || trap shut_down_small_screen EXIT
   python3 -c '
 import subprocess, sys
 try:
@@ -646,21 +661,13 @@ step_test_without_building() {
   local only="${UI_TESTS}"
   [[ ${SCREEN} == "46mm" ]] || only="${UI_TESTS}/${S1_TESTS}"
   echo "Testing ${only} in ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
-  local status=0
   xcodebuild test-without-building \
     -xctestrun "${xctestrun}" \
     -only-testing:"${only}" \
     -destination "${DESTINATION}" \
     -derivedDataPath "${DERIVED_DATA}" \
     -resultBundlePath "${results}" \
-    ${scope:+"${scope}"} || status=$?
-  # The 40 mm simulator runs this one step, so it is shut down after it,
-  # passed or failed, never left booted (headless, shut down after).
-  if [[ ${SCREEN} == "40mm" ]]; then
-    xcrun simctl shutdown "${DEVICE_ID}"
-    echo "Shut down simulator ${DEVICE_NAME}"
-  fi
-  ((status == 0)) || exit "${status}"
+    ${scope:+"${scope}"}
   check_test_targets "${results}" ui
   check_double_tap_ran "${results}"
 }
