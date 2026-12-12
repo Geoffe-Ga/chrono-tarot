@@ -52,6 +52,17 @@ struct CardDetailPageTests {
     #expect(unmeasured.height == roomy.height, "until it is measured, the art takes its full fraction")
   }
 
+  /// A larger text size keeps more room for the first line: given 50
+  /// instead of 40 at the same measured height, the row's budget is 80
+  /// rather than 90, so the art, already narrowed to the budget and still
+  /// above its minimum (80 × 11 / 19 = 46.3 wide), is 10 shorter.
+  @Test
+  func `the column keeps the first line's room at the text size it is given`() throws {
+    let base = try #require(Rendered.size(of: Self.page(visibleHeight: 142), width: 208))
+    let larger = try #require(Rendered.size(of: Self.page(visibleHeight: 142, firstLine: 50), width: 208))
+    #expect(abs((base.height - larger.height) - 10) < 0.5, "base \(base.height), larger \(larger.height)")
+  }
+
   /// On every screen watchOS 26 runs on, the row of the art and the longest
   /// heading the development pack has fits the height the page leaves it
   /// below the navigation bar the S1 UI test measured there. The page is
@@ -190,12 +201,19 @@ struct CardDetailPageTests {
   }
 
   /// What a page with a one-letter heading scrolls, when its safe height is
-  /// `visibleHeight`.
-  private static func page(visibleHeight: Double?) -> some View {
+  /// `visibleHeight`, with the first line at `firstLine`, by default its
+  /// base size of 40. The page scales that to the wearer's text size, which
+  /// on the watch simulator is not the base size (it drew 38.14 there), so
+  /// the column is given it.
+  private static func page(
+    visibleHeight: Double?,
+    firstLine: Double = CardDetailMetrics.firstMeaningLine,
+  ) -> some View {
     CardDetailColumn(
       face: FlippableCardFace(imageURL: art().imageURL, aspectRatio: aspectRatio, isReversed: false),
       aspectRatio: aspectRatio,
       visibleHeight: visibleHeight,
+      firstLine: firstLine,
       heading: Text(verbatim: "A"),
       content: Text(verbatim: "A meaning."),
     )

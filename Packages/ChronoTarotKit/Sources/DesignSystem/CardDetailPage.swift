@@ -44,6 +44,7 @@ public struct CardDetailPage<Heading: View, Content: View>: View {
         face: face,
         aspectRatio: aspectRatio,
         visibleHeight: visibleHeight,
+        firstLine: firstLine,
         heading: heading,
         content: content,
       )
@@ -63,6 +64,12 @@ public struct CardDetailPage<Heading: View, Content: View>: View {
 
   /// The page's height within its safe area, once measured.
   @State private var visibleHeight: Double?
+
+  /// The first meaning's heading and first line, at the wearer's text size.
+  /// The column takes it as a value, so a test can give it the base size
+  /// whatever size the host draws text at.
+  @ScaledMetric(relativeTo: .body)
+  private var firstLine = CardDetailMetrics.firstMeaningLine
 
   /// The art's width over its height.
   private let aspectRatio: Double

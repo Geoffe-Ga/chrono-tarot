@@ -12,6 +12,10 @@ struct CardDetailColumn<Heading: View, Content: View>: View {
 
   /// The page's height within its safe area, or `nil` before it is measured.
   let visibleHeight: Double?
+
+  /// The height kept below the row for the first meaning's heading and
+  /// first line, scaled by the page to the wearer's text size.
+  let firstLine: Double
   let heading: Heading
   let content: Content
 
@@ -27,9 +31,6 @@ struct CardDetailColumn<Heading: View, Content: View>: View {
   }
 
   // MARK: Private
-
-  @ScaledMetric(relativeTo: .body)
-  private var firstLine = CardDetailMetrics.firstMeaningLine
 
   /// The height the art and heading may take, once the page is measured.
   private var budget: Double? {
