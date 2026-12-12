@@ -45,7 +45,7 @@ public struct DrawView<SettingsContent: View>: View {
     // it reaches every edge.
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     // Behind everything, never hit and hidden from VoiceOver.
-    .background { DeckGradient(stops: screen.gradient) }
+    .background { DeckGradient(stops: screen.gradient, isAnimating: screen.isGradientDrifting) }
     // The draw runs in the view's task, so it is structured (ARCH-8). The
     // task restarts when a request arrives, and returns at once when there
     // is none.
@@ -222,7 +222,7 @@ public struct DrawView<SettingsContent: View>: View {
     .buttonStyle(.plain)
     .accessibilityLabel(Text(verbatim: reveal.card.accessibilityLabel))
     .accessibilityHint(reveal.cardHint.text)
-    .accessibilityIdentifier("draw.card")
+    .accessibilityIdentifier(reveal.cardIdentifier)
     .accessibilityAction(named: DrawCopy.backToDraw.text, model.returnToDrawControl)
     .simultaneousGesture(DragGesture(minimumDistance: Spacing.large).onEnded(swiped))
     .overlay(alignment: .top) { cardNotices(reveal, showsNotSaved: showsNotSaved) }

@@ -22,7 +22,7 @@ public struct DeckGradient: View {
     let colors = MeshDrift.colors(stops).map(\.color)
     let isDrifting = isAnimating && !reduceMotion
     if !colors.isEmpty {
-      TimelineView(.animation(minimumInterval: nil, paused: !isDrifting)) { context in
+      TimelineView(.animation(minimumInterval: Motion.gradientFrameInterval, paused: !isDrifting)) { context in
         MeshGradient(
           width: MeshDrift.columns,
           height: MeshDrift.rows,

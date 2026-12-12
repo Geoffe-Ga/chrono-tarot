@@ -26,13 +26,17 @@ struct DrawScreen: Equatable {
       }
     self.content = screen
     self.showsSettingsButton = model.canOpenSettings && !Self.isReveal(screen)
-    self.stage = Self.stage(of: screen)
+    let stagePhase = Self.stage(of: screen)
+    self.stage = stagePhase
     // The deck's colours once it has loaded (DS-6); until then the orb
     // wears the neutral token, on which a light glyph reads.
     let accent = model.theme?.accent
     self.orbTint = accent.map(DeckTint.init)
     self.orbForeground = accent.map { OrbForeground(Contrast.readableShade(on: $0)) } ?? .light
     self.gradient = model.theme?.gradient.map(DeckTint.init) ?? []
+    // The card covers the stage once it shows, so the gradient rests
+    // behind it rather than redraw where no one sees it move.
+    self.isGradientDrifting = stagePhase != .card
   }
 
   // MARK: Internal
@@ -76,6 +80,10 @@ struct DrawScreen: Equatable {
   /// The stops of the gradient behind the orb, in the deck's colours; none
   /// before the deck has loaded.
   let gradient: [DeckTint]
+
+  /// Whether the gradient drifts: behind the orb and the outline, not behind
+  /// the card.
+  let isGradientDrifting: Bool
 
   // MARK: Private
 

@@ -24,6 +24,11 @@ public enum Motion {
   /// mesh (docs/SPEC.md 6.3, assumed default on #28: 20 seconds).
   public static let gradientPeriod = Duration.seconds(20)
 
+  /// The shortest time between two frames of the gradient, in seconds: 30 a
+  /// second is smooth for a drift this slow, and spares the battery the
+  /// display's full rate (NFR-3).
+  public static let gradientFrameInterval = 1.0 / 30
+
   /// `duration` in seconds, as SwiftUI's animations take it.
   public static func seconds(_ duration: Duration) -> Double {
     let (seconds, attoseconds) = duration.components
