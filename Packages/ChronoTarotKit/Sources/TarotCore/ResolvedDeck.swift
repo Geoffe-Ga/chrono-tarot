@@ -44,10 +44,8 @@ public struct ResolvedDeck: Hashable, Sendable {
   }
 
   /// A group's cards in the deck's running order. Cards with the same order
-  /// keep position order.
+  /// keep position order (``RunningOrder``).
   public func cards(in group: CardGroup) -> [ResolvedCard] {
-    cards
-      .filter { $0.position.group == group }
-      .sorted { ($0.order, $0.position.index) < ($1.order, $1.position.index) }
+    RunningOrder.cards(of: group, in: cards)
   }
 }

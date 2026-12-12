@@ -17,9 +17,9 @@ import Foundation
 ///    at any of its words.
 ///
 /// A card appears once, at its best rank. Cards that rank alike keep group
-/// order and then the deck's running order, as Reference lists them. A
-/// numeral matches only whole, and a card the deck prints untitled has no
-/// title to match.
+/// order and then the deck's running order, as Reference lists them
+/// (``RunningOrder``). A numeral matches only whole, and a card the deck
+/// prints untitled has no title to match.
 public struct CardSearch: Hashable, Sendable {
   // MARK: Lifecycle
 
@@ -30,12 +30,9 @@ public struct CardSearch: Hashable, Sendable {
 
   /// A search over `cards`, in any order.
   init(cards: [ResolvedCard]) {
-    let running = CardGroup.allCases.flatMap { group in
-      cards
-        .filter { $0.position.group == group }
-        .sorted { ($0.order, $0.position.index) < ($1.order, $1.position.index) }
-    }
-    self.entries = running.map(CardSearchEntry.init)
+    self.entries = CardGroup.allCases
+      .flatMap { RunningOrder.cards(of: $0, in: cards) }
+      .map(CardSearchEntry.init)
   }
 
   // MARK: Public
