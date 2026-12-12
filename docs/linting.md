@@ -92,6 +92,9 @@ These two rules read text, not types, so some uses get past them. Each case belo
 - **`no_literal_haptics`**
   - A literal whose type is not written on the same line: a helper `func ding(_ feedback: SensoryFeedback)` called as `ding(.success)`, or a stored literal played on a later line.
   - A literal in a collection, such as `[SensoryFeedback] = [.success]`.
+  - A ternary of literals whose condition holds a string, in the first argument or in a declaration: `.sensoryFeedback(String(x) == "1" ? .success : .error, trigger:)`, or `let f: SensoryFeedback = s == "a" ? .success : .error`. The match spans the string, so it is dropped.
+  - A `switch` in the closure form, such as `{ _, new in switch new { case 1: .success default: nil } }`. `case 1:` has no space before its colon, so it does not read as a ternary branch.
+  - The type spelled `Optional<SensoryFeedback>`, as in `let f: Optional<SensoryFeedback> = .success`.
   - A closure-form body that returns a literal after a nested `{ … }`, or whose match would span a comment or a string. A match that spans prose is dropped, like every match the `prose` kinds exclude.
   - A device held in a variable and played with a haptic held in another variable (`device.play(haptic)`). `device.play(.click)` is caught, because `.play(.…)` with a literal argument is.
 
