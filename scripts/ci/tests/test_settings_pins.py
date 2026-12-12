@@ -157,9 +157,23 @@ def test_a_case_line_that_starts_with_an_attribute_fails_closed(tmp_path: Path) 
     for name, line in {
         "attribute": "  @available(*, deprecated) case oldKey\n",
         "modifier": "  indirect case oldKey\n",
+        "attribute-with-arguments": '  @available(*, deprecated, message: "gone") case oldKey\n',
+        "two-attributes": "  @objc @available(*, deprecated) case oldKey\n",
     }.items():
         root = write_tree(tmp_path / name, setting_enum(cases(KEYS) + line), pins_file(pin_array(KEYS)))
         expect_failure(run_check(root), "cannot read", "oldKey")
+
+
+def test_the_word_case_elsewhere_in_the_enum_is_not_a_case(tmp_path: Path) -> None:
+    """``case`` in a string, an ``if case`` and a one-line ``switch`` declare nothing, so the check passes."""
+    members = (
+        '  var label: String { "just in case" }\n'
+        "  var isReversals: Bool { if case .reversals = self { true } else { false } }\n"
+        "  var order: Int { switch self { case .reversals: 0 default: 1 } }\n"
+    )
+    root = write_tree(tmp_path, setting_enum(cases(KEYS) + members), pins_file(pin_array(KEYS)))
+    result = run_check(root)
+    expect(result.returncode == 0, f"expected exit 0, got {result.returncode}: {result.stderr}")
 
 
 def test_comments_in_the_enum_are_not_cases(tmp_path: Path) -> None:

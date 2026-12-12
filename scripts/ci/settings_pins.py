@@ -39,7 +39,7 @@ PREFIX = "settings_pins:"
 ENUM_HEAD = re.compile(r"\benum\s+Setting\s*:\s*(?P<inherits>[^{]*)\{")
 BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 CASE_LINE = re.compile(r"^case\s+(?P<items>.*)$")
-CASE_WORD = re.compile(r"\bcase\b")
+PREFIXED_CASE = re.compile(r"^(@\w+(\([^)]*\))?\s+|indirect\s+)+case\b")
 CASE_ITEM = re.compile(r'^(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?:\s*=\s*"(?P<raw>[^"\\]*)")?$')
 SETTINGS_OFF = re.compile(r"\bstatic\s+let\s+settingsOff\s*=\s*\[(?P<body>[^\]]*)\]")
 STRING_LITERAL = re.compile(r'"(?P<text>[^"\\]*)"')
@@ -83,7 +83,8 @@ def setting_keys(text: str) -> list[str]:
         if not (match := CASE_LINE.match(line)):
             # A case after an attribute or a modifier (`@available(...) case
             # oldKey`) still declares a setting, so it is refused, not skipped.
-            if CASE_WORD.search(line):
+            # `case` elsewhere (a string, `if case`, a one-line `switch`) is not.
+            if PREFIXED_CASE.match(line):
                 message = f"{SETTING}: cannot read the case line `{line}`"
                 raise PinError(message)
             continue
