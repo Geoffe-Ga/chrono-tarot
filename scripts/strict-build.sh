@@ -13,7 +13,8 @@
 #      -warnings-as-errors and the three upcoming features (QE-1 to QE-3),
 #      which also confirms the setting names on the Xcode that ran it;
 #   3. swiftlint analyze, run on the compiler log, finds nothing in any of
-#      the repository's Swift files (QE-5).
+#      the repository's Swift files, and that log has no compile error, so
+#      analyze never passes over code the compiler did not build (QE-5, #161).
 #
 # Logs and result bundles stay in .build/strict; the DerivedData it builds into
 # is removed at the end, so the disk does not fill up.
@@ -77,10 +78,20 @@ python3 "${CHECK}" flags "${OUT}/build.log" --package "${OUT}/package.json" \
   --manifest "${PACKAGE}/Package.swift" --module ChronoTarot_Watch_App --module ChronoTarotUITests
 
 echo "==> swiftlint analyze (QE-5)"
+# On Xcode 26 analyze prints "CardFrame.swift:39:58: error: value of type
+# 'GeometryProxy' has no member 'concentricCornerRadii'", and SourceKit's
+# "source location isn't inside this buffer", and still finds nothing. Neither
+# is from the compiler. The unused_import rule asks SourceKit about every
+# reference in a file, inactive #if blocks included, and SourceKit type-checks
+# the watchOS 27 call that ADR-0017 guards against the watchOS 26 SDK; a
+# `#if false` there prints the same. The file is still analysed: an unused
+# private function or import planted in CardFrame.swift is reported (#161).
+# What would skip code is a compile error in the log itself, which the check
+# below fails on, as it fails on fewer files than the repository has.
 # Every Swift file but the package manifest, which no target compiles.
 swift_files="$(cd "${ROOT}" && git ls-files --cached --others --exclude-standard -- '*.swift' ':!:**/Package.swift' | wc -l | tr -d ' ')"
 "${ROOT}/scripts/tools/swiftlint.sh" analyze --strict --compiler-log-path "${OUT}/build.log" 2>&1 |
   tee "${OUT}/analyze.txt" | sed -E '/^(Analyzing|Collecting) /d'
-python3 "${CHECK}" analyzed "${OUT}/analyze.txt" --files "${swift_files}"
+python3 "${CHECK}" analyzed "${OUT}/analyze.txt" --files "${swift_files}" --log "${OUT}/build.log"
 
 echo "Strict build passed: no warnings, the strict flags on every module, and a clean swiftlint analyze."

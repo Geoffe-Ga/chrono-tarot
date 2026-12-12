@@ -106,20 +106,95 @@ def test_a_module_missing_from_the_log_fails() -> None:
 
 def test_swiftlint_analyze_over_every_file_passes() -> None:
     """Swiftlint analyze over every file passes."""
-    problems = strict_build.analyzed_problems("Done analyzing! Found 0 violations, 0 serious in 26 files.\n", 26)
+    problems = strict_build.analyzed_problems(SUMMARY, 26, CLEAN_LOG)
     expect(problems == [], f"expected none, got {problems}")
 
 
 def test_swiftlint_analyze_over_fewer_files_fails() -> None:
     """Swiftlint analyze over fewer files fails."""
-    problems = strict_build.analyzed_problems("Done analyzing! Found 0 violations, 0 serious in 25 files.\n", 26)
+    problems = strict_build.analyzed_problems(SUMMARY.replace("26 files", "25 files"), 26, CLEAN_LOG)
     expect(problems == ["swiftlint analyze analyzed 25 files, expected all 26 Swift files"], f"got {problems}")
 
 
 def test_swiftlint_analyze_without_a_summary_fails() -> None:
     """Swiftlint analyze without a summary fails."""
-    problems = strict_build.analyzed_problems("", 26)
+    problems = strict_build.analyzed_problems("", 26, CLEAN_LOG)
     expect(len(problems) == 1 and "no summary line" in problems[0], f"got {problems}")
+
+
+# swiftlint analyze's summary over all 26 files, and a compiler log with no
+# error in it: two modules' driver lines, a file and a module whose names hold
+# "Error", a command xcodebuild echoes, indented, that holds "error: ", and a
+# warning, which the warnings check fails, not this one.
+SUMMARY = "Done analyzing! Found 0 violations, 0 serious in 26 files.\n"
+CLEAN_LOG = "\n".join(
+    (
+        driver_line("TarotCore"),
+        driver_line("CardImageErrorTests"),
+        "SwiftCompile normal arm64 /x/Sources/DesignSystem/CardImageError.swift",
+        "    Run script: error: an echoed command, not a diagnostic",
+        "/x/Sources/DesignSystem/CardFrame.swift:12:5: warning: variable 'a' was never used",
+        "** TEST BUILD SUCCEEDED **",
+        "",
+    )
+)
+# What SwiftLint 0.65.1 printed, beside its summary, while it analysed
+# CardFrame.swift on Xcode 26.3: SourceKit type-checking code inside an
+# inactive #if block for the unused_import rule (#161). The file was analysed.
+SOURCEKIT_NOISE = (
+    "/x/Sources/DesignSystem/CardFrame.swift:39:58: error: value of type 'GeometryProxy' has no member "
+    "'concentricCornerRadii'\n"
+    "    if #available(watchOS 27, *), let concentric = proxy.concentricCornerRadii {\n"
+    "source location isn't inside this buffer\n"
+)
+
+
+def test_a_compile_error_in_the_compiler_log_fails_a_clean_analyze() -> None:
+    """A compile error in the compiler log fails, though analyze found nothing: it may have skipped code (#161)."""
+    error = "/x/Sources/DesignSystem/CardFrame.swift:39:58: error: value of type 'GeometryProxy' has no member 'x'"
+    problems = strict_build.analyzed_problems(SUMMARY, 26, CLEAN_LOG + error + "\n")
+    wanted = f"the compiler log swiftlint analyze read has a compile error, so it may have skipped code: {error}"
+    expect(problems == [wanted], f"got {problems}")
+
+
+def test_a_compiler_log_with_errors_names_each() -> None:
+    """Every kind of compile error is named: a file's, the driver's, a fatal one, and the failed build's banner."""
+    errors = [
+        "/x/A.swift:1:2: error: cannot find 'y' in scope",
+        "error: emit-module command failed with exit code 1 (use -v to see invocation)",
+        "<unknown>:0: fatal error: module map file not found",
+        "** BUILD FAILED **",
+    ]
+    problems = strict_build.analyzed_problems(SUMMARY, 26, CLEAN_LOG + "\n".join(errors) + "\n")
+    expect(len(problems) == 1, f"expected one problem, got {problems}")
+    expect("has 4 compile errors" in problems[0], f"got {problems}")
+    expect(all(error in problems[0] for error in errors), f"not every error is named: {problems}")
+
+
+def test_a_compile_error_is_named_when_analyze_printed_no_summary() -> None:
+    """A run that printed no summary still names the log's compile error, which may be why it stopped."""
+    error = "error: emit-module command failed with exit code 1"
+    problems = strict_build.analyzed_problems("", 26, CLEAN_LOG + error + "\n")
+    named, missing = problems
+    expect(error in named and "no summary line" in missing, f"got {problems}")
+
+
+def test_sourcekit_noise_beside_a_clean_compiler_log_passes() -> None:
+    """SourceKit's diagnostics in analyze's output are not compile errors in its log, which compiled every file."""
+    problems = strict_build.analyzed_problems(SOURCEKIT_NOISE + SUMMARY, 26, CLEAN_LOG)
+    expect(problems == [], f"expected none, got {problems}")
+
+
+def test_the_analyzed_check_reads_the_compiler_log(tmp_path: Path) -> None:
+    """The command line passes the compiler log to the check, so a compile error in it fails the step."""
+    output = tmp_path / "analyze.txt"
+    output.write_text(SUMMARY, encoding="utf-8")
+    log = tmp_path / "build.log"
+    log.write_text(CLEAN_LOG, encoding="utf-8")
+    arguments = ["analyzed", str(output), "--files", "26", "--log", str(log)]
+    expect(strict_build.main(arguments) == 0, "a clean log failed")
+    log.write_text(CLEAN_LOG + "error: emit-module command failed\n", encoding="utf-8")
+    expect(strict_build.main(arguments) == 1, "a log with a compile error passed")
 
 
 def test_a_later_swift_version_5_fails_even_after_swift_version_6() -> None:

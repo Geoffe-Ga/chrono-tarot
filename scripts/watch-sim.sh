@@ -126,11 +126,14 @@ usage() {
 # The Python every parser of simctl, xcresulttool or .xctestrun output starts
 # with: load(raw, what, shape) reads raw bytes as JSON, or as a property list
 # with plist=True, and returns the dictionary, which must have the shape given:
-# every part of it its caller reads (#140). A shape is a type, which the value
-# must be; a string, a regular expression a string value must match whole; a
-# list of one shape, which every item must have; or a dictionary of the keys
-# the value must have, each with its shape, where a key starting "?" may be
-# missing and "*" gives the shape of every value. Anything else stops the
+# every part of it its caller reads (#140). fit(raw, what, value, shape,
+# where) holds one part of it, found at <where>, to a shape of its own, so a
+# caller holds to a strict shape only the entries it reads, the watchOS ones,
+# and an odd entry on another platform cannot stop it (#156). A shape is a
+# type, which the value must be; a string, a regular expression a string value
+# must match whole; a list of one shape, which every item must have; or a
+# dictionary of the keys the value must have, each with its shape, where a key
+# starting "?" may be missing. Anything else stops the
 # script with a message naming what it could not read, where, and how that
 # begins, never with a Python traceback (#111).
 # Python exits 1, so the assignment of the command substitution fails, and set
@@ -150,17 +153,14 @@ def misfit(value, shape, where):
             return where + " is " + kind(value) + ", not a dict"
         for key, inner in shape.items():
             name = key.lstrip("?")
-            if key == "*":
-                found = (misfit(v, inner, where + "[" + json.dumps(k) + "]") for k, v in value.items())
-            elif name in value:
-                found = (misfit(value[name], inner, where + "[" + json.dumps(name) + "]"),)
+            if name in value:
+                problem = misfit(value[name], inner, where + "[" + json.dumps(name) + "]")
             elif key.startswith("?"):
-                found = ()
+                problem = None
             elif where:
-                found = (where + " has no " + json.dumps(name),)
+                problem = where + " has no " + json.dumps(name)
             else:
-                found = ("it has no top-level " + json.dumps(name),)
-            problem = next((p for p in found if p), None)
+                problem = "it has no top-level " + json.dumps(name)
             if problem:
                 return problem
         return None
@@ -173,22 +173,24 @@ def misfit(value, shape, where):
             return None
         return where + " is " + repr(value) + ", not of the form " + shape
     return None if isinstance(value, shape) else where + " is " + kind(value) + ", not a " + shape.__name__
+def fail(raw, what, reason):
+    begins = raw[:200].decode("utf-8", "replace")
+    sys.exit("watch-sim.sh: cannot read " + what + " (" + reason + "); it begins " + repr(begins))
+def fit(raw, what, value, shape, where):
+    reason = misfit(value, shape, where)
+    if reason is not None:
+        fail(raw, what, reason if reason.startswith("it ") else "its " + reason)
 def load(raw, what, shape=None, plist=False):
     try:
         doc = plistlib.loads(raw) if plist else json.loads(raw)
     except Exception as error:
-        reason = "it is empty" if not raw.strip() else type(error).__name__ + ": " + str(error)
+        doc, reason = None, "it is empty" if not raw.strip() else type(error).__name__ + ": " + str(error)
     else:
-        if not isinstance(doc, dict):
-            reason = "it holds " + kind(doc) + ", not a dictionary"
-        else:
-            reason = misfit(doc, shape or {}, "")
-            if reason is None:
-                return doc
-            if not reason.startswith("it "):
-                reason = "its " + reason
-    begins = raw[:200].decode("utf-8", "replace")
-    sys.exit("watch-sim.sh: cannot read " + what + " (" + reason + "); it begins " + repr(begins))
+        reason = None if isinstance(doc, dict) else "it holds " + kind(doc) + ", not a dictionary"
+    if reason is not None:
+        fail(raw, what, reason)
+    fit(raw, what, doc, shape or {}, "")
+    return doc
 # The test tree xcresulttool prints: test nodes, each with any children.
 TEST_NODE = {"?name": str, "?nodeType": str, "?result": str}
 TEST_NODE["?children"] = [TEST_NODE]
@@ -223,6 +225,15 @@ readonly NAME_PREFIX="ChronoTarot Watch "
 # "ChronoTarot Watch <os> (<dir>)", are those that match LEGACY_NAME and not
 # HASHED_NAME. An older copy of the script may still use one, so none is ever
 # this checkout's. Each is a regular expression that bash and Python read alike.
+# A pre-#114 name for a directory whose own name ends in a space and 8 hex
+# digits, "ChronoTarot Watch 26 (lane 0123abcd)", reads as hashed, and no
+# pattern can tell the two apart: such a name is a valid name of today's form
+# too. So clean does not list that simulator as left alone. It deletes it only
+# if the name is also this checkout's own, which takes a checkout of that
+# directory name whose path hashes to those digits (one in 2^32), or if
+# WATCH_SIM_DEVICE_NAME names it, which it may, as it may name another
+# checkout's simulator: set it to such a name only for a simulator clean may
+# delete (#156).
 readonly LEGACY_NAME='^ChronoTarot Watch (26|27)( \(.*\))?$'
 readonly HASHED_NAME='^.* \(.* [0-9a-f]{8}\)$'
 
@@ -307,11 +318,15 @@ runtime() {
   [[ ${WATCH_OS} == "26" ]] && build="${WATCHOS_26_RUNTIME_BUILD}"
   found="$(xcrun simctl list -j runtimes | python3 -c "${LOAD_PY}"'
 major, build = sys.argv[1], sys.argv[2]
-shape = {"runtimes": [{"identifier": str, "version": "[0-9]+([.][0-9]+)*"}]}
-listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j runtimes\x27", shape)
+raw, what = sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j runtimes\x27"
+listed = load(raw, what, {"runtimes": [dict]})
+shape = {"identifier": str, "version": "[0-9]+([.][0-9]+)*"}
+watch = [(index, r) for index, r in enumerate(listed["runtimes"]) if r.get("platform") == "watchOS"]
+for index, r in watch:
+    fit(raw, what, r, shape, "[\"runtimes\"][" + str(index) + "]")
 runtimes = [
-    r for r in listed["runtimes"]
-    if r.get("platform") == "watchOS" and r.get("isAvailable") and r["version"].split(".")[0] == major
+    r for _, r in watch
+    if r.get("isAvailable") and r["version"].split(".")[0] == major
     and (not build or r.get("buildversion") == build)
 ]
 runtimes.sort(key=lambda r: [int(part) for part in r["version"].split(".")])
@@ -359,9 +374,11 @@ ensure_device() {
 import re
 name, runtime = sys.argv[1], sys.argv[2]
 uuid = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
-shape = {"devices": {"*": [{"name": str}]}}
-listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devices available\x27", shape)
-devices = [d for d in listed["devices"].get(runtime, []) if d["name"] == name]
+raw, what = sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devices available\x27"
+listed = load(raw, what, {"devices": dict})
+here = listed["devices"].get(runtime, [])
+fit(raw, what, here, [{"name": str}], "[\"devices\"][" + json.dumps(runtime) + "]")
+devices = [d for d in here if d["name"] == name]
 ids = [value for d in devices[:1] for value in d.values() if isinstance(value, str) and uuid.fullmatch(value)]
 print("none" if not devices else f"id {ids[0]}" if len(ids) == 1 else f"fields {len(ids)}")
 ' "${DEVICE_NAME}" "${identifier}")"
@@ -671,11 +688,13 @@ delete_simulators() {
   listed="$(xcrun simctl list -j devices | python3 -c "${LOAD_PY}"'
 legacy, hashed, names = sys.argv[1], sys.argv[2], set(sys.argv[3:])
 uuid = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
-shape = {"devices": {"*": [{"name": str, "state": str}]}}
-listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devices\x27", shape)
-for runtime, devices in sorted(listed["devices"].items()):
-    if not runtime.startswith("com.apple.CoreSimulator.SimRuntime.watchOS-"):
-        continue
+raw, what = sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devices\x27"
+listed = load(raw, what, {"devices": dict})
+prefix = "com.apple.CoreSimulator.SimRuntime.watchOS-"
+watch = sorted((r, d) for r, d in listed["devices"].items() if r.startswith(prefix))
+for runtime, devices in watch:
+    fit(raw, what, devices, [{"name": str, "state": str}], "[\"devices\"][" + json.dumps(runtime) + "]")
+for runtime, devices in watch:
     for d in devices:
         name = d["name"]
         if name in names:
@@ -735,7 +754,17 @@ main() {
   # Before any simctl call: clean deletes simulators of this name, so a name
   # anyone might give a simulator by hand must never be this checkout's (#114),
   # nor a name this script gave before #114, which a checkout running an older
-  # copy of it may still use (#140).
+  # copy of it may still use (#140). Nor may a name hold a control character:
+  # clean lists each simulator as one line of fields split by 0x1F, so a name
+  # holding a newline and 0x1F could add a line naming another simulator's id
+  # as this checkout's (#156).
+  if [[ -n ${WATCH_SIM_DEVICE_NAME:-} ]]; then
+    [[ ${WATCH_SIM_DEVICE_NAME} != *[[:cntrl:]]* ]] ||
+      die "WATCH_SIM_DEVICE_NAME holds a control character (a newline, a tab or another); a simulator name must not, so clean can list each simulator on one line"
+  else
+    [[ ${CHECKOUT_TAG} != *[[:cntrl:]]* ]] ||
+      die "this checkout's directory name holds a control character (a newline, a tab or another), and its simulators are named for it; move the checkout to a directory whose name has none, or set WATCH_SIM_DEVICE_NAME"
+  fi
   [[ -z ${WATCH_SIM_DEVICE_NAME:-} || ${WATCH_SIM_DEVICE_NAME} == "${NAME_PREFIX}"* ]] ||
     die "WATCH_SIM_DEVICE_NAME is '${WATCH_SIM_DEVICE_NAME}'; it must start with '${NAME_PREFIX}', so clean never deletes a simulator this script did not name"
   [[ -z ${WATCH_SIM_DEVICE_NAME:-} || ! ${WATCH_SIM_DEVICE_NAME} =~ ${LEGACY_NAME} || ${WATCH_SIM_DEVICE_NAME} =~ ${HASHED_NAME} ]] ||
