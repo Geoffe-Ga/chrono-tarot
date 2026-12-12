@@ -155,9 +155,13 @@ public final class ReferenceModel {
     loadAttempt += 1
   }
 
-  /// Pushes a group's list of cards.
+  /// Pushes a group's list of cards, with no card in focus yet, so the list
+  /// settling on its first card plays no detent. The count of detents runs
+  /// on: the list plays one whenever it changes, so it never goes back.
   public func open(_ group: CardGroup) {
-    push(.group(group))
+    if push(.group(group)) {
+      focus.move(to: nil, isAlwaysOn: isAlwaysOn)
+    }
   }
 
   /// Pushes a card's detail, upright, and records it as the card viewed
@@ -248,6 +252,14 @@ public final class ReferenceModel {
 
   /// The cards last viewed. The view keys the task that saves them on it.
   private(set) var recents = RecentCards()
+
+  /// The card in focus in the group's list on screen, and the detents its
+  /// moves have played. ``focusedCard`` reads and moves it.
+  var focus = CardFocus()
+
+  /// Whether the screen is dimmed in Always On, as the view reads it from
+  /// the environment. No detent plays while it is.
+  @ObservationIgnored var isAlwaysOn = false
 
   // MARK: Private
 
