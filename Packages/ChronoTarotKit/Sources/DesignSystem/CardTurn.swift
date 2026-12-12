@@ -21,7 +21,9 @@ struct CardTurn: View {
       angle: isFaceUp ? 0 : Self.faceDown,
       style: style,
       isReversed: isReversed,
-      face: CardFace(imageURL: imageURL, aspectRatio: aspectRatio, loader: art),
+      // The face is upright here: TurningCard turns a reversed card in its
+      // own plane as it turns over, so turning the face too would undo it.
+      face: CardFace(imageURL: imageURL, aspectRatio: aspectRatio, isReversed: false, loader: art),
       back: CardBack(aspectRatio: aspectRatio),
     )
     .onAppear {

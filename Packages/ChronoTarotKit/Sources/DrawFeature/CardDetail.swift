@@ -44,6 +44,11 @@ public struct CardDetail: Hashable, Sendable {
 
   // MARK: Internal
 
+  /// Whether the card lies reversed, so its art is shown turned.
+  var isReversed: Bool {
+    orientation == .reversed
+  }
+
   /// The orientation's line in DrawFeature's catalog.
   var orientationCopy: DrawCopy {
     Self.copy(for: orientation)
