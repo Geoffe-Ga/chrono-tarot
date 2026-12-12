@@ -1,8 +1,44 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "reference.detail.flip" : {
+      "comment" : "Card detail in the Reference area: the button that turns the card the other way up, between upright and reversed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flip"
+          }
+        }
+      }
+    },
+    "reference.detail.flip.hint" : {
+      "comment" : "VoiceOver's hint on Flip in the Reference area's card detail: what the button does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turns the card the other way up."
+          }
+        }
+      }
+    },
+    "reference.detail.label" : {
+      "comment" : "What VoiceOver reads for a card's heading in the Reference area. %1$@ is the card's name; %2$@ is which way up it lies, Upright or Reversed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
     "reference.detail.reversed" : {
-      "comment" : "Card detail in the Reference area: the heading over the card's meaning when it lies upside down.",
+      "comment" : "Card detail in the Reference area: the card lies upside down. Shown under the card's name, on the Flip button for VoiceOver, and as the heading over the card's reversed meaning.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14,7 +50,7 @@
       }
     },
     "reference.detail.upright" : {
-      "comment" : "Card detail in the Reference area: the heading over the card's meaning when it lies the way it is printed.",
+      "comment" : "Card detail in the Reference area: the card lies the way it is printed. Shown under the card's name, on the Flip button for VoiceOver, and as the heading over the card's upright meaning.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

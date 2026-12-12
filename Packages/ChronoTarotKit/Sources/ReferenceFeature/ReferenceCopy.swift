@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import TarotCore
 
 /// Every line of text the Reference area shows, by its key in
 /// ReferenceFeature's own String Catalog, `Localizable.xcstrings` (NFR-7,
@@ -29,11 +30,23 @@ enum ReferenceCopy: String, CaseIterable {
   /// What VoiceOver adds to say what Retry does.
   case retryHint = "reference.retry.hint"
 
-  /// Card detail: the heading over the upright meaning.
+  /// Card detail: the card lies upright. The label under the name, the Flip
+  /// control's value, and the heading over the upright meaning.
   case upright = "reference.detail.upright"
 
-  /// Card detail: the heading over the reversed meaning.
+  /// Card detail: the card lies reversed. The label under the name, the
+  /// Flip control's value, and the heading over the reversed meaning.
   case reversed = "reference.detail.reversed"
+
+  /// Card detail: the title of the control that flips the card.
+  case flip = "reference.detail.flip"
+
+  /// What VoiceOver adds to say what Flip does.
+  case flipHint = "reference.detail.flip.hint"
+
+  /// What VoiceOver reads for a card's heading: a format whose placeholders
+  /// take the name, then the orientation.
+  case cardLabel = "reference.detail.label"
 
   // MARK: Internal
 
@@ -50,5 +63,13 @@ enum ReferenceCopy: String, CaseIterable {
   /// The line as a view, looked up in ReferenceFeature's catalog.
   var text: Text {
     Text(LocalizedStringKey(rawValue), bundle: Self.bundle)
+  }
+
+  /// The word for `orientation`: "Upright" or "Reversed".
+  static func orientation(_ orientation: Orientation) -> ReferenceCopy {
+    switch orientation {
+    case .upright: .upright
+    case .reversed: .reversed
+    }
   }
 }

@@ -89,6 +89,9 @@ struct ReferenceCopyTests {
     .retryHint: "Reads the deck again.",
     .upright: "Upright",
     .reversed: "Reversed",
+    .flip: "Flip",
+    .flipHint: "Turns the card the other way up.",
+    .cardLabel: "%1$@, %2$@",
   ]
 
   /// What ReferenceFeature's catalog holds.

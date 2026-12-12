@@ -10,11 +10,20 @@ struct CardArt: View {
   /// art outlives this view's identity.
   let loader: CardArtLoader
 
+  /// Whether this view asks `loader` to decode. A second view of the same
+  /// art, such as the reversed layer of a cross-fading flip, only shows
+  /// what the first one decoded, so the art is never decoded twice at once.
+  var decodes = true
+
   var body: some View {
     GeometryReader { proxy in
       art
         .frame(width: proxy.size.width, height: proxy.size.height)
         .task(id: Self.pixelSize(of: proxy.size, scale: displayScale)) {
+          guard decodes else {
+            return
+          }
+
           await loader.load(imageURL, maxPixelSize: Self.pixelSize(of: proxy.size, scale: displayScale))
         }
     }
