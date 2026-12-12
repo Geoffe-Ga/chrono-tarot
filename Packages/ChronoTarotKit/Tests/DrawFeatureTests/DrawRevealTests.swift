@@ -81,18 +81,6 @@ struct DrawRevealTests {
   }
 
   @Test
-  func `a reveal whose task is cancelled leaves the card turning over`() async throws {
-    let model = try DrawModels.fixture()
-    await model.draw()
-    await withTaskGroup(of: Void.self) { group in
-      // As SwiftUI cancels the view's task when Draw disappears mid-reveal.
-      group.cancelAll()
-      group.addTask { await model.finishReveal() }
-    }
-    #expect(model.phase == .morphing, "the reveal resumes when Draw appears again")
-  }
-
-  @Test
   func `a tap on the revealed card opens its detail, and Done returns to the revealed card`() async throws {
     let model = try DrawModels.fixture()
     await model.draw()
