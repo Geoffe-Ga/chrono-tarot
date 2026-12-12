@@ -90,7 +90,7 @@ Each item is something found in the Wrist Arcana source. Each is now prevented b
 | ID | Criterion | How it is measured |
 | --- | --- | --- |
 | S1 | Any card's meaning is on screen within three interactions of opening Reference | UI test that counts interactions for the worst-case card |
-| S2 | From launch, one tap or one Double Tap produces a revealed card | UI test |
+| S2 | From launch, one tap or one Double Tap produces a revealed card | UI test; Double Tap's UI test runs on watchOS 26 only, because the watchOS 27.2 simulator delivers the gesture to no app shortcut (CI runs 48917277196 and 48919891663), so watchOS 27 is checked on a device until a runtime does (#139) |
 | S3 | Every feature except buying and restoring works in Airplane Mode | manual test on a device in Airplane Mode, recorded per release |
 | S4 | The repository contains no lint suppressions, and `scripts/check-all.sh` passes | CI |
 | S5 | CI has no retries, no `continue-on-error`, and no sleeps | workflow review; zizmor and actionlint |

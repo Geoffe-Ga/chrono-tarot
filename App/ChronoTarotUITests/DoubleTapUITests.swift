@@ -8,6 +8,15 @@ import XCTest
 /// draw begin and can tell one draw from the next without racing the reveal.
 /// Each test asserts the simulator performs hand gestures rather than skip
 /// when it does not.
+///
+/// These tests run on watchOS 26 only, by design. The watchOS 27.2 simulator
+/// accepts the Double Tap and reports `supportsHandGestures`, but delivers the
+/// gesture to no `handGestureShortcut` in the app: with or without the first
+/// touch, after a wait, twice running, and with Draw outside its paged
+/// TabView (#30, CI runs 48917277196 and 48919891663). So
+/// scripts/watch-sim.sh leaves this class out of its watchOS 27 runs, and fails
+/// any watchOS 26 run in which it ran no test. Double Tap on watchOS 27 is
+/// checked on a device until a runtime delivers the gesture (re: #139).
 final class DoubleTapUITests: XCTestCase {
   // MARK: Internal
 

@@ -235,7 +235,9 @@ else:
 # `-version` prints the case's "xcode_version" (default Xcode 27.2). A test run
 # given -resultBundlePath writes the test tree xcresulttool reads from it: one
 # test per target run, or the case's "executed_tests" and "skipped_tests"
-# counts by target. Like Xcode, it refuses a result bundle path that exists.
+# counts by target. A UI test bundle also holds a DoubleTapUITests suite of one
+# test, or the case's "double_tap_tests", unless -skip-testing names it (#30).
+# Like Xcode, it refuses a result bundle path that exists.
 FAKE_XCODEBUILD = r"""#!/usr/bin/env python3
 import json, os, plistlib, re, sys
 from pathlib import Path
@@ -297,6 +299,10 @@ if args[:1] in (["test"], ["test-without-building"]):
             cases += [case(f"disabled{i}()", "Skipped") for i in range(skipped)]
             kind = "UI test bundle" if name.endswith("UITests") else "Unit test bundle"
             suites = [{"name": f"{name}Suite", "nodeType": "Test Suite", "children": cases}] if cases else []
+            taps = state.get("double_tap_tests", 1)
+            if kind == "UI test bundle" and taps and f"-skip-testing:{name}/DoubleTapUITests" not in args:
+                taps_run = [case(f"testDoubleTap{i}()", "Passed") for i in range(taps)]
+                suites.append({"name": "DoubleTapUITests", "nodeType": "Test Suite", "children": taps_run})
             return {"name": name, "nodeType": kind, "children": suites}
         plan = {"name": "Test Plan", "nodeType": "Test Plan", "children": [target(name) for name in ran]}
         Path(bundle).mkdir(parents=True)
@@ -644,6 +650,23 @@ def ran_targets(targets: list[str]) -> Callable[[Result], list[str]]:
     def check(result: Result) -> list[str]:
         ran = result.state["tested_targets"]
         return [] if [sorted(run) for run in ran] == [sorted(targets)] else [f"ran {ran}, expected [{targets}]"]
+
+    return check
+
+
+def double_tap_left_out(*, left_out: bool) -> Callable[[Result], list[str]]:
+    """Every UI test run passed -skip-testing for the Double Tap UI tests, or none did (#30)."""
+
+    def check(result: Result) -> list[str]:
+        skip = "-skip-testing:ChronoTarotUITests/DoubleTapUITests"
+        runs = [args for args in result.state["xcodebuild"] if args[:1] in (["test"], ["test-without-building"])]
+        if not runs:
+            return ["no test run to check"]
+        wrong = [args for args in runs if (skip in args) != left_out]
+        if wrong:
+            verb = "leave out" if left_out else "run"
+            return [f"each test run should {verb} the Double Tap UI tests, but this one did not: {wrong[0]}"]
+        return []
 
     return check
 
@@ -1193,6 +1216,44 @@ CASES = [
     ),
     # Listed is not executed: a target whose tests were all removed or disabled
     # is still named in the .xctestrun file and passes with none run (#102).
+    # The watchOS 27.2 simulator accepts a Double Tap and delivers it to no
+    # shortcut (#30: runs 48917277196 and 48919891663), so the Double Tap UI
+    # tests run on the watchOS 26 leg only, and that leg fails without them.
+    Case(
+        "the watchOS 27 leg leaves out the Double Tap UI tests, whose gesture its runtime does not deliver",
+        ["scripts/test-watch.sh", "27"],
+        all_of(expect(status="zero", tests=1), double_tap_left_out(left_out=True), lacks("Double Tap UI tests ran")),
+        runtimes=[WATCH_27_2],
+    ),
+    Case(
+        "the watchOS 26 split runs the Double Tap UI tests and says so",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(
+            expect(status="zero", contains=("The Double Tap UI tests ran on watchOS 26: 3 tests",), tests=1),
+            double_tap_left_out(left_out=False),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"double_tap_tests": 3},
+        xctestruns=[XCTESTRUN],
+    ),
+    Case(
+        "a watchOS 26 split that runs no Double Tap UI test fails, since no other leg runs them",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        expect(status="nonzero", contains=("DoubleTapUITests ran no tests on watchOS 26",), tests=1),
+        runtimes=[WATCH_26],
+        extra_state={"double_tap_tests": 0},
+        xctestruns=[XCTESTRUN],
+    ),
+    Case(
+        "a local watchOS 26 run that runs no Double Tap UI test fails too",
+        ["scripts/test-watch.sh", "26"],
+        all_of(
+            expect(status="nonzero", contains=("DoubleTapUITests ran no tests on watchOS 26",), tests=1),
+            double_tap_left_out(left_out=False),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"double_tap_tests": 0},
+    ),
     Case(
         "a package test target that runs no tests fails the watchOS 27 leg",
         ["scripts/test-watch.sh", "27"],
@@ -1212,13 +1273,13 @@ CASES = [
         ["scripts/test-watch.sh", "26", "--without-building"],
         expect(status="nonzero", contains=("ChronoTarotUITests ran no tests",), tests=1),
         runtimes=[WATCH_26],
-        extra_state={"executed_tests": {"ChronoTarotUITests": 0}},
+        extra_state={"executed_tests": {"ChronoTarotUITests": 0}, "double_tap_tests": 0},
         xctestruns=[XCTESTRUN],
     ),
     Case(
         "a second test run replaces the result bundle the first left, which xcodebuild would refuse to overwrite",
         ["scripts/watch-sim.sh", "--os", "26", "test-without-building", "test-without-building"],
-        expect(status="zero", contains=("Every test target ran at least one test: 1 test target, 1 test",), tests=2),
+        expect(status="zero", contains=("Every test target ran at least one test: 1 test target, 2 tests",), tests=2),
         runtimes=[WATCH_26],
         xctestruns=[XCTESTRUN],
     ),
