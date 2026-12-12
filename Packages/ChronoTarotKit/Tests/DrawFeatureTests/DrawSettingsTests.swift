@@ -11,8 +11,6 @@ import TestSupport
 /// stays retired across launches, and the gear opens Settings.
 @MainActor
 struct DrawSettingsTests {
-  // MARK: Internal
-
   @Test
   func `with quick reveal on, a draw shows the card revealed without waiting on the clock`() async throws {
     let clock = RecordingClock()
@@ -78,7 +76,7 @@ struct DrawSettingsTests {
   func `with reversals on, a reversed draw is shown reversed, with its reversed meaning`() async throws {
     let journal = InMemoryJournalStore()
     let model = try DrawModels.fixture(journal: journal, settings: InMemorySettingsStore(on: [.reversals]))
-    let card = try await Self.firstReversed(by: model)
+    let card = try await DrawModels.firstReversed(by: model)
     #expect(card.orientation == .reversed)
     #expect(card.meaning == model.revealed?.reversed.text)
     let entries = await journal.entries()
@@ -88,7 +86,7 @@ struct DrawSettingsTests {
   @Test
   func `a reversed card is turned and labelled only once it is face up, and an upright one never`() async throws {
     let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.reversals]))
-    _ = try await Self.firstReversed(by: model)
+    _ = try await DrawModels.firstReversed(by: model)
     let turning = try #require(RevealScreen(model: model))
     #expect(turning.isReversed)
     #expect(!turning.showsReversedLabel, "the label waits until the face shows")
@@ -108,13 +106,13 @@ struct DrawSettingsTests {
   func `a reversed card skipped mid-turn, or shown by quick reveal, is at once settled, reversed and labelled`(
   ) async throws {
     let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.reversals]))
-    _ = try await Self.firstReversed(by: model)
+    _ = try await DrawModels.firstReversed(by: model)
     #expect(RevealScreen(model: model)?.isReversed == true, "the turn itself carries the half turn")
     model.tapCard()
     let skipped = try #require(RevealScreen(model: model))
     #expect(skipped.isSettled && skipped.isReversed && skipped.showsReversedLabel)
     let quick = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.reversals, .quickReveal]))
-    _ = try await Self.firstReversed(by: quick)
+    _ = try await DrawModels.firstReversed(by: quick)
     let shown = try #require(RevealScreen(model: quick))
     #expect(shown.isSettled && shown.isReversed && shown.showsReversedLabel)
   }
@@ -178,7 +176,7 @@ struct DrawSettingsTests {
   }
 
   @Test
-  func `the gear opens Settings as a sheet, and the sheet's dismissal clears it`() async throws {
+  func `the gear opens Settings as a sheet, and a draw after the sheet is closed presents nothing`() async throws {
     let model = try DrawModels.fixture()
     model.showSettings()
     #expect(model.destination == .settings)
@@ -214,25 +212,9 @@ struct DrawSettingsTests {
     #expect(DrawScreen(model: model).showsSettingsButton)
     let failed = DrawModels.failing()
     await failed.loadDeck()
-    #expect(DrawScreen(model: failed).content == .deckFailed(isRetrying: false))
+    #expect(DrawScreen(model: failed).content == .deckFailed(DeckFailedScreen(isRetrying: false)))
     #expect(DrawScreen(model: failed).showsSettingsButton, "Settings is reachable while the deck has failed")
     failed.showSettings()
     #expect(failed.destination == .settings)
-  }
-
-  // MARK: Private
-
-  /// Draws with `model` until a card comes up reversed, and returns it while
-  /// it is still turning over. Seed 7 turns one up within the first few
-  /// draws.
-  private static func firstReversed(by model: DrawModel) async throws -> CardDetail {
-    for _ in 0 ..< 10 {
-      await model.draw()
-      if let card = model.revealedCard, card.orientation == .reversed {
-        return card
-      }
-      model.returnToDrawControl()
-    }
-    return try #require(nil as CardDetail?, "seed 7 should turn up a reversed card within ten draws")
   }
 }
