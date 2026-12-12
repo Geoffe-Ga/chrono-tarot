@@ -22,10 +22,7 @@ public struct ReferenceMeaning: Hashable, Sendable, Identifiable {
 
   /// The heading over the meaning: "Upright" or "Reversed".
   var heading: ReferenceCopy {
-    switch orientation {
-    case .upright: .upright
-    case .reversed: .reversed
-    }
+    .orientation(orientation)
   }
 
   /// The section's identifier for UI tests:
@@ -46,5 +43,15 @@ public struct ReferenceMeaning: Hashable, Sendable, Identifiable {
   /// The keywords as one line of plain text. Glass chips replace it in #36.
   var keywordLine: String {
     keywords.joined(separator: " · ")
+  }
+
+  /// Both of `card`'s meanings, in the order detail shows them: the one for
+  /// `leading`, the way the card lies, first, and the other second. Both are
+  /// always there, whatever the reversals setting (FR-REF-3, ADR-0003).
+  static func both(of card: ResolvedCard, leading: Orientation) -> [ReferenceMeaning] {
+    [leading, leading.flipped].map { orientation in
+      let meaning = card.meaning(orientation)
+      return ReferenceMeaning(orientation: orientation, text: meaning.text, keywords: meaning.keywords)
+    }
   }
 }

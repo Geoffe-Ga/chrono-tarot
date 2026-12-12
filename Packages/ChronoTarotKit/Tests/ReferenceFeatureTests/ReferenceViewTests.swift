@@ -55,7 +55,7 @@ struct ReferenceViewTests {
     let model = try await ReferenceModels.loaded()
     for raw in ["major.08", "cups.02"] {
       let detail = try #require(try model.detail(for: Self.position(raw)))
-      _ = ReferenceCardDetailView(detail: detail).body
+      _ = ReferenceCardDetailView(detail: detail, flip: model.flip).body
       for meaning in detail.meanings {
         _ = ReferenceMeaningSection(meaning: meaning).body
       }

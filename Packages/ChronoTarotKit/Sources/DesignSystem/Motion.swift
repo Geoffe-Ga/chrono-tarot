@@ -20,6 +20,12 @@ public enum Motion {
   /// #28: 0.35 seconds).
   public static let morph = Duration.milliseconds(350)
 
+  /// How long a card in detail takes to flip between upright and reversed:
+  /// a half turn in its own plane, or with Reduce Motion a cross-fade of the
+  /// same length (FR-REF-4, assumed default on #33: 0.4 seconds). It is
+  /// shorter than ``reveal``, because the wearer asked for it and is waiting.
+  public static let flip = Duration.milliseconds(400)
+
   /// How slowly the gradient behind the orb drifts: one full cycle of its
   /// mesh (docs/SPEC.md 6.3, assumed default on #28: 20 seconds).
   public static let gradientPeriod = Duration.seconds(20)
@@ -63,6 +69,21 @@ public enum Motion {
     switch style {
     case .morph: return .spring(duration: seconds(morph), bounce: morphBounce)
     case .crossFade: return .easeInOut(duration: seconds(morph))
+    }
+  }
+
+  /// The animation a card in detail flips with in `style`: a spring with no
+  /// bounce for the half turn, and an even fade lasting ``flip`` for Reduce
+  /// Motion (UX-2). Nothing moves while the screen is dimmed in Always On
+  /// (`isLuminanceReduced`, UX-6): the card lies the other way at once.
+  public static func animation(forFlip style: RevealStyle, isLuminanceReduced: Bool) -> Animation? {
+    guard !isLuminanceReduced else {
+      return nil
+    }
+
+    switch style {
+    case .turnOver: return .spring(duration: seconds(flip))
+    case .crossFade: return .easeInOut(duration: seconds(flip))
     }
   }
 

@@ -1,10 +1,13 @@
 public import Foundation
 public import TarotCore
 
-/// What Reference's card detail shows (FR-REF-3): the art, the name, the
-/// numeral when the deck gives one, the group's name, and both meanings with
-/// their keywords, upright first.
+/// What Reference's card detail shows (FR-REF-3, FR-REF-4): the art, the
+/// name, the way the card lies, the numeral when the deck gives one, the
+/// group's name, and both meanings with their keywords, the one for the way
+/// the card lies first.
 public struct ReferenceCardDetail: Hashable, Sendable {
+  // MARK: Public
+
   /// Which card it is.
   public let position: CardPosition
 
@@ -18,7 +21,11 @@ public struct ReferenceCardDetail: Hashable, Sendable {
   /// The deck's name for the card's group.
   public let groupName: String
 
-  /// The meanings, in the order they are shown: upright, then reversed.
+  /// Which way up the card lies: upright when it opens, until it is flipped.
+  public let orientation: Orientation
+
+  /// The meanings, in the order they are shown: the one for ``orientation``
+  /// first, then the other.
   public let meanings: [ReferenceMeaning]
 
   /// The file of the card's full image, `cards/<position>.heic`.
@@ -26,4 +33,29 @@ public struct ReferenceCardDetail: Hashable, Sendable {
 
   /// The art's width over its height.
   public let aspectRatio: Double
+
+  /// Whether the art lies reversed, turned a half turn.
+  public var isReversed: Bool {
+    orientation == .reversed
+  }
+
+  // MARK: Internal
+
+  /// The word for the way the card lies, never shown by colour alone (A11Y-4).
+  var orientationCopy: ReferenceCopy {
+    .orientation(orientation)
+  }
+
+  /// What VoiceOver reads for the heading: the name and the way the card
+  /// lies, "The Tower, Reversed". Reference always shows the active deck, so
+  /// it does not name it (assumed default on #33).
+  var accessibilityLabel: String {
+    accessibilityLabel(format: ReferenceCopy.cardLabel.string)
+  }
+
+  /// The heading's label laid out by `format`, whose two placeholders take
+  /// the name and then the orientation.
+  func accessibilityLabel(format: String) -> String {
+    String(format: format, name, orientationCopy.string)
+  }
 }

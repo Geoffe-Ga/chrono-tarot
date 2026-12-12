@@ -4,7 +4,8 @@ import os
 public import TarotCore
 
 /// The Reference area's state: the active deck's groups, each group's cards,
-/// a card's detail, and the path through them (FR-REF-1 to FR-REF-3).
+/// a card's detail and the way it lies, and the path through them (FR-REF-1
+/// to FR-REF-4).
 ///
 /// It reads the deck through ``DeckBrowsing``, which can only read, so
 /// browsing never records a reading (FR-REF-7). The path is a plain value
@@ -34,6 +35,10 @@ public final class ReferenceModel {
   /// How many Retries have been asked for. The load task is keyed on it, so
   /// each Retry starts one load (ARCH-8).
   public private(set) var loadAttempt = 0
+
+  /// Which way up the open card lies (FR-REF-4). Every card opens upright,
+  /// and opening another card sets it upright again (assumed default on #33).
+  public private(set) var orientation = Orientation.upright
 
   /// The deck's five groups, in group order, each with the deck's own name
   /// and its count. Empty until the deck is read.
@@ -101,9 +106,19 @@ public final class ReferenceModel {
     push(.group(group))
   }
 
-  /// Pushes a card's detail. Every way of opening a card comes through here.
+  /// Pushes a card's detail, upright. Every way of opening a card comes
+  /// through here. A tap on the card already on top changes nothing, not
+  /// even the way it lies.
   public func open(_ position: CardPosition) {
-    push(.card(position))
+    if push(.card(position)) {
+      orientation = .upright
+    }
+  }
+
+  /// Turns the open card the other way up: the art turns, and the other
+  /// meaning comes first.
+  public func flip() {
+    orientation = orientation.flipped
   }
 
   /// The deck's name for `group`, or `nil` until the deck is read.
@@ -128,7 +143,8 @@ public final class ReferenceModel {
     }
   }
 
-  /// The detail of the card at `position`, or `nil` until the deck is read.
+  /// The detail of the card at `position`, lying as ``orientation`` says,
+  /// or `nil` until the deck is read.
   public func detail(for position: CardPosition) -> ReferenceCardDetail? {
     guard let browsed else {
       return nil
@@ -140,10 +156,8 @@ public final class ReferenceModel {
       name: card.name,
       numeral: card.numeral,
       groupName: browsed.deck.manifest.groups[position.group],
-      meanings: [
-        ReferenceMeaning(orientation: .upright, text: card.upright.text, keywords: card.upright.keywords),
-        ReferenceMeaning(orientation: .reversed, text: card.reversed.text, keywords: card.reversed.keywords),
-      ],
+      orientation: orientation,
+      meanings: ReferenceMeaning.both(of: card, leading: orientation),
       imageURL: browsed.images.url(.card, at: position),
       aspectRatio: browsed.aspectRatio,
     )
@@ -175,11 +189,14 @@ public final class ReferenceModel {
 
   /// Pushes `route`, unless it is already the page on top: a second tap
   /// that lands before the first push shows must not stack the page twice.
-  private func push(_ route: ReferenceRoute) {
+  /// Answers whether it pushed.
+  @discardableResult
+  private func push(_ route: ReferenceRoute) -> Bool {
     guard path.last != route else {
-      return
+      return false
     }
 
     path.append(route)
+    return true
   }
 }
