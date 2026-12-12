@@ -208,7 +208,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 - **FR-REF-2.** Selecting a group lists its cards in tarot order with a thumbnail and name.
 - **FR-REF-3.** Card detail shows art, name, number (Roman numerals for Major Arcana), group, upright meaning, reversed meaning, and keywords.
 - **FR-REF-4.** A control flips the detail between upright and reversed. The art rotates and the matching meaning comes first.
-- **FR-REF-5.** Search finds cards by name, number, or keyword using dictation, scribble, or the keyboard. Results appear as the wearer types. Matching ignores case, accents, character width, and apostrophe style, and reads the deck's own titles and numerals; results rank an exact title, numeral, or number first, then a title that starts with the query at any word, then a keyword in either orientation, with ties in group order and then the deck's running order.
+- **FR-REF-5.** Search finds cards by name, number, or keyword using dictation, scribble, or the keyboard. Results appear as the wearer types.
 - **FR-REF-6.** The top of Reference shows the last few cards viewed, for returning to a card mid-reading.
 - **FR-REF-7.** Reference never writes to the journal.
 - **FR-REF-8.** In a locked premium deck, Reference shows the preview cards only ([section 10](#10-premium-decks)).
@@ -622,6 +622,16 @@ Still to confirm: the bundle identifiers (section 5) and a new App Store record 
 The licence is settled (ADR-0018, the owner's ruling on #23, 2026-12-04). The code is under the MIT licence in `LICENSE`. The original card text, `Decks/base-text.json` and `docs/content-style-guide.md`, is under CC BY 4.0 in `LICENSE-TEXT`. Neither covers deck scans and art, which follow each deck's provenance record (DATA-6, ADR-0007), or the skills vendored under `.claude/skills/`, which keep their upstream terms.
 
 Also open, for the owner: whether invisible characters count as blank text (8.5). U+200B ZERO WIDTH SPACE, U+2060 WORD JOINER and U+3164 HANGUL FILLER are not White_Space, so today a title or meaning made only of them passes both TarotCore and the deck tool and shows nothing. Counting them as blank would change what the app accepts, so the rule stays as written until the owner decides (#95).
+
+Also open, for the owner: how Reference search matches and ranks, and whether FR-REF-5 needs rewording (7.2, #34). Search shipped on these defaults, which the owner may revise:
+
+- **Folding.** Case, accents, character width and apostrophe style are ignored, and runs of white space count as one space. Folding uses a fixed `nil` locale, so it never depends on the device, and the Turkish dotless ı stays distinct from i.
+- **Ranking.** An exact match comes first: the whole title, the printed numeral, or a number written in digits. Next comes a title that starts with the query at any word (after a space, hyphen or apostrophe). Last comes a keyword, upright or reversed, matched the same way. A card appears once, at its best rank. Ties keep group order, then the deck's running order.
+- **Numerals and numbers.** A numeral matches only whole, never as the start of a longer one. Digits find the majors whose deck numeral has that value, then the minor cards of that rank in group order. A major's position number is never used, and numbers above 39 match no major.
+- **Untitled cards.** A card the deck prints untitled cannot be found by the title it suppresses, only by its numeral and keywords.
+- **Group names.** Searching a group's name returns no group. A suit's name still finds that suit's cards, through the words of their titles.
+
+The platform limits the promise. On watchOS the system keyboard is full-screen and modal, so results appear when the text input commits, not on every keystroke. "As the wearer types" holds for the model, which follows the query with no submit step, but not for the watch keyboard. The owner decides whether to reword FR-REF-5.
 
 ## 16. Suggested epics
 
