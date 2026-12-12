@@ -4,14 +4,14 @@
 #
 # Usage: scripts/watch-sim.sh [--os 26|27] <step>...
 #   --os     the watchOS major version to run on (default 26)
-#   device   find or create this checkout's simulator, "ChronoTarot Watch <os>" (pinned 26.2, or newest 27)
+#   device   find or create this checkout's simulator, "ChronoTarot Watch <os> (<dir> <hash>)" (pinned 26.2, or newest 27)
 #   build    build the "ChronoTarot Watch App" scheme for that simulator
 #   launch   boot it, install the app, launch it, and save a screenshot
 #   test     boot it, then run the scheme's UI tests on it
 #   build-for-testing      build the app and its tests for any watchOS simulator, and run nothing
 #   test-without-building  boot it, then run the UI test that build-for-testing made
 #   package-tests  build ChronoTarotKit's test targets with the selected Xcode, then run them on it
-#   clean    delete the build products this script made, and this checkout's simulators for watchOS 26 and 27
+#   clean    delete the build products this script made, and this checkout's watchOS 26 and 27 simulators
 #
 # Steps run in the order given: scripts/watch-sim.sh --os 27 device build launch
 #
@@ -54,18 +54,23 @@
 # (default 600) instead of hanging until the CI job's timeout cancels it (#89).
 #
 # Every simctl and xcodebuild call addresses the simulator by its unique device
-# id, never its name: a Mac with a "ChronoTarot Watch 26" left on another
+# id, never its name: a Mac with this checkout's simulator left on another
 # runtime from before the pin has two simulators of that name, and simctl could
 # boot one while xcodebuild boots the other, the #85 race again (#89).
 #
-# Each checkout has its own simulator, so two runs at once from two checkouts
-# on one Mac never install, launch or tear down on the same device: one run's
-# teardown killed the other's UI test with "signal kill" (#110). The simulator
-# is named WATCH_SIM_DEVICE_NAME when that is set; otherwise, in a linked git
-# worktree (whose .git is a file), "ChronoTarot Watch <os> (<worktree
-# directory>)"; otherwise "ChronoTarot Watch <os>", the name CI's checkout
-# uses. clean deletes the simulators of this checkout's names, on any runtime,
-# shutting a booted one down first, and leaves every other simulator alone.
+# Each checkout names its simulators for its own path, so runs at once from
+# checkouts at different paths on one Mac never install, launch or tear down
+# on the same device: one run's teardown killed the other's UI test with
+# "signal kill" (#110). The name is "ChronoTarot Watch <os> (<dir> <hash>)",
+# where <dir> is the checkout's directory name and <hash> the first 8 hex
+# digits of the SHA-256 of its physical path, in the main checkout, a linked
+# worktree and CI's checkout alike (#114). WATCH_SIM_DEVICE_NAME replaces it
+# when set, and must start with "ChronoTarot Watch ", so clean can never take
+# a simulator someone named by hand. Two runs in one checkout still share one
+# simulator. clean deletes this checkout's simulators on watchOS runtimes only,
+# shutting a booted one down first. It lists, and never deletes, simulators
+# named as before #114 ("ChronoTarot Watch <os>" or "... (<dir>)", with no
+# hash), which a checkout running an older copy of this script may still use.
 #
 # Before building it checks free disk and available memory, and stops with a
 # message rather than filling the disk. WATCH_SIM_MIN_FREE_MB and
@@ -107,16 +112,53 @@ usage() {
   sed -n '5,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
-# This checkout's simulator for watchOS <os>: WATCH_SIM_DEVICE_NAME if set;
-# in a linked worktree, whose .git is a file, one named for the worktree's
-# directory; otherwise the default, as on CI's checkout (#110).
+# The Python every parser of simctl, xcresulttool or .xctestrun output starts
+# with: load(raw, what, key) reads raw bytes as JSON, or as a property list with
+# plist=True, and returns the dictionary, which must have the top-level key if
+# one is given. Anything else stops the script with a message naming what it
+# could not read, and how that begins, never with a Python traceback (#111).
+# Python exits 1, so the assignment of the command substitution fails, and set
+# -e ends the script there. A function that itself runs inside a command
+# substitution, as runtime and device_type do, is outside set -e's reach (bash
+# does not pass it into the subshell), so those two add `|| exit`; without it
+# the empty answer would go on to a second, wrong error.
+readonly LOAD_PY='
+import json, plistlib, sys
+def load(raw, what, key=None, plist=False):
+    try:
+        doc = plistlib.loads(raw) if plist else json.loads(raw)
+    except Exception as error:
+        reason = "it is empty" if not raw.strip() else f"{type(error).__name__}: {error}"
+    else:
+        if not isinstance(doc, dict):
+            reason = f"it holds a {type(doc).__name__}, not a dictionary"
+        elif key is not None and key not in doc:
+            reason = f"it has no top-level \"{key}\""
+        else:
+            return doc
+    begins = raw[:200].decode("utf-8", "replace")
+    sys.exit(f"watch-sim.sh: cannot read {what} ({reason}); it begins {begins!r}")
+'
+
+# What this checkout's simulator names end with: its directory's name and the
+# first 8 hex digits of the SHA-256 of its physical path, as bytes. Checkouts
+# in directories of one name, two worktrees called lane or two clones, still
+# differ, and one checkout's name never changes from run to run (#114).
+CHECKOUT_TAG="${ROOT##*/} $(python3 -c '
+import hashlib, os, sys
+print(hashlib.sha256(os.fsencode(sys.argv[1])).hexdigest()[:8])
+' "${ROOT}")"
+readonly CHECKOUT_TAG
+# Every simulator this script names starts with this, WATCH_SIM_DEVICE_NAME too.
+readonly NAME_PREFIX="ChronoTarot Watch "
+
+# This checkout's simulator for watchOS <os>: WATCH_SIM_DEVICE_NAME if set,
+# otherwise "ChronoTarot Watch <os> (<CHECKOUT_TAG>)" (#110, #114).
 device_name() {
   if [[ -n ${WATCH_SIM_DEVICE_NAME:-} ]]; then
     echo "${WATCH_SIM_DEVICE_NAME}"
-  elif [[ -f "${ROOT}/.git" ]]; then
-    echo "ChronoTarot Watch $1 (${ROOT##*/})"
   else
-    echo "ChronoTarot Watch $1"
+    echo "${NAME_PREFIX}$1 (${CHECKOUT_TAG})"
   fi
 }
 
@@ -177,7 +219,8 @@ require_resources() {
   disk="$(free_disk_mb)"
   ram="$(available_ram_mb)"
   echo "Free disk ${disk} MB (need ${MIN_FREE_MB}); available memory ${ram} MB (need ${MIN_RAM_MB})"
-  ((disk >= MIN_FREE_MB)) || die "not enough free disk to build; free some space or run 'scripts/watch-sim.sh clean'"
+  ((disk >= MIN_FREE_MB)) ||
+    die "not enough free disk to build; free some space, or run 'scripts/watch-sim.sh clean', which deletes the build products and also this checkout's simulators"
   ((ram >= MIN_RAM_MB)) || die "not enough available memory to build; stop other builds and try again"
 }
 
@@ -188,17 +231,17 @@ require_resources() {
 runtime() {
   local found build=""
   [[ ${WATCH_OS} == "26" ]] && build="${WATCHOS_26_RUNTIME_BUILD}"
-  found="$(xcrun simctl list -j runtimes | python3 -c '
-import json, sys
+  found="$(xcrun simctl list -j runtimes | python3 -c "${LOAD_PY}"'
 major, build = sys.argv[1], sys.argv[2]
+listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j runtimes\x27", "runtimes")
 runtimes = [
-    r for r in json.load(sys.stdin)["runtimes"]
+    r for r in listed["runtimes"]
     if r.get("platform") == "watchOS" and r.get("isAvailable") and r["version"].split(".")[0] == major
     and (not build or r.get("buildversion") == build)
 ]
 runtimes.sort(key=lambda r: [int(part) for part in r["version"].split(".")])
 print(runtimes[-1]["identifier"] + " " + runtimes[-1]["version"] if runtimes else "")
-' "${WATCH_OS}" "${build}")"
+' "${WATCH_OS}" "${build}")" || exit
   if [[ -z ${found} ]]; then
     local hint
     hint="$(install_hint)"
@@ -213,11 +256,11 @@ print(runtimes[-1]["identifier"] + " " + runtimes[-1]["version"] if runtimes els
 # The identifier of the device type, looked up by the name the runner image lists.
 device_type() {
   local found
-  found="$(xcrun simctl list -j devicetypes | python3 -c '
-import json, sys
+  found="$(xcrun simctl list -j devicetypes | python3 -c "${LOAD_PY}"'
 name = sys.argv[1]
-print(next((t["identifier"] for t in json.load(sys.stdin)["devicetypes"] if t["name"] == name), ""))
-' "${DEVICE_TYPE_NAME}")"
+listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devicetypes\x27", "devicetypes")
+print(next((t["identifier"] for t in listed["devicetypes"] if t["name"] == name), ""))
+' "${DEVICE_TYPE_NAME}")" || exit
   [[ -n ${found} ]] || die "this Xcode has no device type \"${DEVICE_TYPE_NAME}\" for watchOS ${WATCH_OS}. Select Xcode 27 (xcode-select -s, or DEVELOPER_DIR)."
   echo "${found}"
 }
@@ -236,11 +279,12 @@ ensure_device() {
   # The id is the one field of a simctl device whose whole value is a UUID.
   # Prints "id <uuid>", "none" when there is no such simulator, or "fields <n>"
   # when there is but n fields other than one hold a UUID.
-  listed="$(xcrun simctl list -j devices available | python3 -c '
-import json, re, sys
+  listed="$(xcrun simctl list -j devices available | python3 -c "${LOAD_PY}"'
+import re
 name, runtime = sys.argv[1], sys.argv[2]
 uuid = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
-devices = [d for d in json.load(sys.stdin)["devices"].get(runtime, []) if d["name"] == name]
+listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devices available\x27", "devices")
+devices = [d for d in listed["devices"].get(runtime, []) if d["name"] == name]
 ids = [value for d in devices[:1] for value in d.values() if isinstance(value, str) and uuid.fullmatch(value)]
 print("none" if not devices else f"id {ids[0]}" if len(ids) == 1 else f"fields {len(ids)}")
 ' "${DEVICE_NAME}" "${identifier}")"
@@ -361,8 +405,7 @@ check_test_targets() {
   if [[ $1 == *.xcresult ]]; then
     tree="$(xcrun xcresulttool get test-results tests --path "$1")"
   fi
-  report="$(python3 -c '
-import json, plistlib, sys
+  report="$(python3 -c "${LOAD_PY}"'
 from pathlib import Path
 source, which, ui = sys.argv[1], sys.argv[3], sys.argv[4]
 package = sorted(p.name for p in Path(sys.argv[2]).iterdir() if p.is_dir())
@@ -372,7 +415,8 @@ if source.endswith(".xcresult"):
         here = node.get("nodeType") == "Test Case" and node.get("result") != "Skipped"
         return int(here) + sum(ran(child) for child in node.get("children", []))
     counts = {}
-    for plan in json.load(sys.stdin)["testNodes"]:
+    what = f"the output of \x27xcrun xcresulttool get test-results tests --path {source}\x27"
+    for plan in load(sys.stdin.buffer.read(), what, "testNodes")["testNodes"]:
         for bundle in plan.get("children", []):
             counts[bundle.get("name")] = counts.get(bundle.get("name"), 0) + ran(bundle)
     idle = [name for name in wanted if counts.get(name, 0) == 0]
@@ -382,7 +426,7 @@ if source.endswith(".xcresult"):
     print("idle " + ", ".join(idle) if idle else f"ran {targets}, {tests}")
     sys.exit(0)
 with open(source, "rb") as handle:
-    run = plistlib.load(handle)
+    run = load(handle.read(), f"the .xctestrun file {source}", plist=True)
 if "TestConfigurations" in run:
     named = {t.get("BlueprintName") for c in run["TestConfigurations"] for t in c.get("TestTargets", [])}
 else:
@@ -489,45 +533,73 @@ step_package_tests() {
 }
 
 # Deletes this checkout's simulators: those named as device_name names them for
-# watchOS 26 and 27, on any runtime, available or not. A booted one is shut
-# down first, as simctl will not delete a booted device. Every simulator of
-# another name, another checkout's among them, is left alone (#110). Like
-# ensure_device, it takes a device's one UUID-valued field as its id, and stops
-# before deleting anything if a matching device has not exactly one.
+# watchOS 26 and 27, on any watchOS runtime, available or not. A simulator on
+# any other platform's runtime is never touched, whatever its name (#114). A
+# booted one is shut down first, as simctl will not delete a booted device.
+# Every simulator of another name, another checkout's among them, is left
+# alone (#110). Like ensure_device, it takes a device's one UUID-valued field
+# as its id, and stops before deleting anything if a matching device has not
+# exactly one.
+#
+# Simulators named as before #114, "ChronoTarot Watch <os>" or "ChronoTarot
+# Watch <os> (<dir>)" with no hash, belong to no checkout's clean now. A
+# checkout still running an older copy of this script may be using one, so
+# they are listed with the command that deletes each, and never deleted.
 delete_simulators() {
-  local listed id state name first second names=()
+  local listed kind id state name first second deleted_any=0 names=()
   first="$(device_name 26)"
   second="$(device_name 27)"
   names=("${first}")
   [[ ${second} == "${first}" ]] || names+=("${second}")
-  # One line per matching device: "<id>\t<state>\t<name>", or
-  # "unclear\t<n>\t<name>" when n fields other than one hold a UUID.
-  listed="$(xcrun simctl list -j devices | python3 -c '
-import json, re, sys
+  # One line per watchOS device of this checkout's ("own") or named as before
+  # #114 ("legacy"): "<kind>\t<id>\t<state>\t<name>", or
+  # "<kind>\tunclear\t<n>\t<name>" when n fields other than one hold a UUID.
+  listed="$(xcrun simctl list -j devices | python3 -c "${LOAD_PY}"'
+import re
 names = set(sys.argv[1:])
 uuid = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
-for runtime, devices in sorted(json.load(sys.stdin)["devices"].items()):
+legacy = re.compile(r"ChronoTarot Watch (?:26|27)(?: \(.*\))?")
+hashed = re.compile(r".* \(.* [0-9a-f]{8}\)")
+listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devices\x27", "devices")
+for runtime, devices in sorted(listed["devices"].items()):
+    if not runtime.startswith("com.apple.CoreSimulator.SimRuntime.watchOS-"):
+        continue
     for d in devices:
-        if d.get("name") in names:
-            ids = [value for value in d.values() if isinstance(value, str) and uuid.fullmatch(value)]
-            first = ids[0] if len(ids) == 1 else "unclear"
-            second = d.get("state", "") if len(ids) == 1 else str(len(ids))
-            print(first, second, d["name"], sep="\t")
+        name = d.get("name", "")
+        if name in names:
+            kind = "own"
+        elif legacy.fullmatch(name) and not hashed.fullmatch(name):
+            kind = "legacy"
+        else:
+            continue
+        ids = [value for value in d.values() if isinstance(value, str) and uuid.fullmatch(value)]
+        first = ids[0] if len(ids) == 1 else "unclear"
+        second = d.get("state", "") if len(ids) == 1 else str(len(ids))
+        print(kind, first, second, name, sep="\t")
 ' "${names[@]}")"
-  if [[ -z ${listed} ]]; then
-    local joined="${names[0]}"
-    ((${#names[@]} == 1)) || joined+=" or ${names[1]}"
-    echo "No simulator named ${joined} to delete"
-    return
-  fi
-  while IFS=$'\t' read -r id state name; do
-    [[ ${id} != "unclear" ]] ||
+  while IFS=$'\t' read -r kind id state name; do
+    [[ ${kind} != "own" || ${id} != "unclear" ]] ||
       die "simctl lists a simulator ${name} with ${state} UUID-valued fields, not one, so its id is unclear; nothing was deleted. Look at 'xcrun simctl list -j devices', and delete it with 'xcrun simctl delete <id>'"
   done <<<"${listed}"
-  while IFS=$'\t' read -r id state name; do
+  while IFS=$'\t' read -r kind id state name; do
+    [[ ${kind} == "own" ]] || continue
+    deleted_any=1
     [[ ${state} == "Shutdown" ]] || xcrun simctl shutdown "${id}"
     xcrun simctl delete "${id}"
     echo "Deleted simulator ${name} (${id})"
+  done <<<"${listed}"
+  if ((deleted_any == 0)); then
+    local joined="${names[0]}"
+    ((${#names[@]} == 1)) || joined+=" or ${names[1]}"
+    echo "No simulator named ${joined} to delete"
+  fi
+  while IFS=$'\t' read -r kind id state name; do
+    [[ ${kind} == "legacy" ]] || continue
+    if [[ ${id} == "unclear" ]]; then
+      echo "Not deleted: ${name}, named as before #114, with ${state} UUID-valued fields; find its id with 'xcrun simctl list -j devices' and, if no checkout still uses it, delete it with 'xcrun simctl delete <id>'"
+    else
+      echo "Not deleted: ${name} (${id}), named as before #114; if no checkout still uses it, delete it with 'xcrun simctl delete ${id}'"
+    fi
   done <<<"${listed}"
 }
 
@@ -548,6 +620,10 @@ main() {
   }
   [[ ${BOOT_TIMEOUT_S} =~ ^[1-9][0-9]*$ ]] ||
     die "WATCH_SIM_BOOT_TIMEOUT_S is '${BOOT_TIMEOUT_S}'; it takes a whole number of seconds (default 600)"
+  # Before any simctl call: clean deletes simulators of this name, so a name
+  # anyone might give a simulator by hand must never be this checkout's (#114).
+  [[ -z ${WATCH_SIM_DEVICE_NAME:-} || ${WATCH_SIM_DEVICE_NAME} == "${NAME_PREFIX}"* ]] ||
+    die "WATCH_SIM_DEVICE_NAME is '${WATCH_SIM_DEVICE_NAME}'; it must start with '${NAME_PREFIX}', so clean never deletes a simulator this script did not name"
   local os step
   os="$(uname -s)"
   [[ ${os} == "Darwin" ]] || die "the watch simulator needs macOS"
