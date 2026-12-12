@@ -18,7 +18,7 @@ The last rule of section 8.5 said that theme colours "meet contrast requirements
 
 - **The rule.** A deck's accent reaches a WCAG 2 contrast ratio of at least **3:1** against **each** stop of its gradient. 3:1 is the WCAG minimum for graphical objects and interface components (success criterion 1.4.11), which is what the accent colours. Text tokens are not involved.
 - **The math.** WCAG 2 relative luminance: each 8-bit sRGB channel `c = v / 255` is linearised as `c / 12.92` when `c <= 0.04045`, else `((c + 0.055) / 1.055) ^ 2.4`; luminance is `0.2126 R + 0.7152 G + 0.0722 B`; the ratio is `(lighter + 0.05) / (darker + 0.05)`.
-- **Where it lives.** The threshold (`Contrast.minimumAccentRatio`) and the math (`Contrast.ratio`) are fixed in `TarotCore`, and run when a deck pack is validated (`ResolvedDeck`). Theme colours are parsed from `deck.json` into `ThemeColor`, a plain RGB value. `TarotCore` names no colour of its own: the values are the deck's data, so DS-7 still holds. DesignSystem turns a `ThemeColor` into a colour to draw with.
+- **Where it lives.** The threshold (`Contrast.minimumAccentRatio`) and the math (`Contrast.ratio`) are fixed in `TarotCore`, and run when a deck pack is validated (`ResolvedDeck`). Theme colours are parsed from `deck.json` into `ThemeColor`, a plain RGB value. `TarotCore` names no colour of its own: the values are the deck's data, so DS-7 still holds. DesignSystem imports SwiftUI only (SPEC 9.2) and cannot see `ThemeColor`, so a feature copies its channels into DesignSystem's `DeckTint`, which turns them into a colour to draw with (corrected with #28; the module graph is unchanged).
 - Validation reports each failing stop by its index in the gradient.
 
 ## Options considered

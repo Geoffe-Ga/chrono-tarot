@@ -158,9 +158,9 @@ Liquid Glass belongs to the control layer, which floats over content. Card art i
 | Moment | Effect | API (available from watchOS 26.0 unless the row says otherwise) |
 | --- | --- | --- |
 | The draw control at rest | A glass orb, tinted by the deck, that responds to touch | `glassEffect(.regular.tint(_:).interactive(), in: .circle)` |
-| Pressing draw | The orb morphs into the card's outline | `GlassEffectContainer`, `glassEffectID(_:in:)`, `glassEffectTransition(_:)` |
+| Pressing draw | The orb morphs into the card's outline, in 0.35 s before the reveal's own 1.2 s (UX-1). A tap, or quick reveal, skips the morph with the reveal | `GlassEffectContainer`, `glassEffectID(_:in:)`, `glassEffectTransition(_:)` |
 | Reveal | The card turns over in 3D with a light sweep and a haptic | `rotation3DEffect`, `sensoryFeedback(_:trigger:)` |
-| Behind the orb | A slow gradient in the deck's colours | `MeshGradient` |
+| Behind the orb | A slow gradient in the deck's colours, drifting over 20 s and at rest under Reduce Motion | `MeshGradient` |
 | Card detail | Art extends under the toolbar; controls blur content at the scroll edge | `backgroundExtensionEffect()`, `scrollEdgeEffectStyle(_:for:)` |
 | Keywords | Glass chips that flow and merge when close | `GlassEffectContainer(spacing:)` |
 | Card frames | Corners concentric with the display | `GeometryProxy.concentricCornerRadii` on watchOS 27; a DesignSystem corner token on watchOS 26 |
