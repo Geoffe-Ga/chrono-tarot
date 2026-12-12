@@ -23,7 +23,9 @@ struct CardDetailColumn<Heading: View, Content: View>: View {
     VStack(alignment: .leading, spacing: Spacing.medium) {
       CardDetailRow(budget: budget, aspectRatio: aspectRatio) {
         face.modifier(BackgroundExtension())
-        heading
+        // The row lays out two views, the art and the heading, so the
+        // heading is one view whatever it holds: several views, or none.
+        VStack(alignment: .leading, spacing: 0) { heading }
       }
       content
     }

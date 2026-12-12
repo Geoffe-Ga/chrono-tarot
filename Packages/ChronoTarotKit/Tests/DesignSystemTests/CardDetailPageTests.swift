@@ -63,6 +63,42 @@ struct CardDetailPageTests {
     #expect(abs((base.height - larger.height) - 10) < 0.5, "base \(base.height), larger \(larger.height)")
   }
 
+  /// The row lays out two views, the art and the heading. A heading of two
+  /// views, or of none, is still one view beside the art, and the art, 90
+  /// high at this height, sets the row as it does beside one letter. Were
+  /// the heading's views laid out as the row's own, the row would draw
+  /// nothing and the column would be shorter.
+  @Test
+  func `a heading of several views, or of none, still sits beside the art`() throws {
+    let single = try #require(Rendered.size(of: Self.page(visibleHeight: 142), width: 208))
+    let pair = try #require(Rendered.size(
+      of: Self.column {
+        Text(verbatim: "A")
+        Text(verbatim: "B")
+      },
+      width: 208,
+    ))
+    let none = try #require(Rendered.size(of: Self.column { EmptyView() }, width: 208))
+    #expect(pair.height == single.height, "two views \(pair.height), one \(single.height)")
+    #expect(none.height == single.height, "no view \(none.height), one \(single.height)")
+  }
+
+  /// The page hands the column the height it measured and the first line at
+  /// the wearer's text size. Drawn off screen, a page's scroll view has a
+  /// fixed height and reports no geometry change, so no test can measure
+  /// this wiring: it is pinned in the source.
+  @Test
+  func `the page gives the column its measured height and its scaled first line`() throws {
+    let path = "Packages/ChronoTarotKit/Sources/DesignSystem/CardDetailPage.swift"
+    let source = try String(contentsOf: Repository.root.appending(path: path), encoding: .utf8)
+    #expect(source.contains("visibleHeight: visibleHeight,"))
+    #expect(source.contains("firstLine: firstLine,"))
+    #expect(source.contains("action: { visibleHeight = $0 }"))
+    #expect(source.contains(
+      "@ScaledMetric(relativeTo: .body)\n  private var firstLine = CardDetailMetrics.firstMeaningLine",
+    ))
+  }
+
   /// On every screen watchOS 26 runs on, the row of the art and the longest
   /// heading the development pack has fits the height the page leaves it
   /// below the navigation bar the S1 UI test measured there. The page is
@@ -215,6 +251,18 @@ struct CardDetailPageTests {
       visibleHeight: visibleHeight,
       firstLine: firstLine,
       heading: Text(verbatim: "A"),
+      content: Text(verbatim: "A meaning."),
+    )
+  }
+
+  /// What a page scrolls beside `heading`, at a measured height of 142.
+  private static func column(@ViewBuilder heading: () -> some View) -> some View {
+    CardDetailColumn(
+      face: FlippableCardFace(imageURL: art().imageURL, aspectRatio: aspectRatio, isReversed: false),
+      aspectRatio: aspectRatio,
+      visibleHeight: 142,
+      firstLine: CardDetailMetrics.firstMeaningLine,
+      heading: heading(),
       content: Text(verbatim: "A meaning."),
     )
   }
