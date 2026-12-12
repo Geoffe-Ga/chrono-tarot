@@ -204,7 +204,8 @@ def test_an_unknown_sourcekit_error_in_analyze_output_fails_and_is_named() -> No
     error = "/x/Sources/DrawFeature/DrawView.swift:12:3: error: cannot find 'shuffle' in scope"
     problems = strict_build.analyzed_problems(f"{SOURCEKIT_NOISE}{error}\n{SUMMARY}", 26, CLEAN_LOG)
     wanted = (
-        f"swiftlint analyze printed an error outside the known SourceKit noise, so it may have skipped code: {error}"
+        f"swiftlint analyze printed an error outside the known SourceKit noise, so it may have skipped code: {error} "
+        "(fix it, or if it is proven noise, add it to KNOWN_ANALYZE_ERRORS in scripts/ci/strict_build.py)"
     )
     expect(problems == [wanted], f"got {problems}")
 
@@ -233,6 +234,40 @@ def test_the_card_frame_message_in_a_file_whose_name_ends_the_same_fails() -> No
     other = CARD_FRAME_NOISE.replace("/CardFrame.swift", "/NotCardFrame.swift")
     problems = strict_build.analyzed_problems(f"{other}\n{SUMMARY}", 26, CLEAN_LOG)
     expect(len(problems) == 1 and other in problems[0], f"got {problems}")
+
+
+def test_the_card_frame_line_glued_after_another_diagnostic_fails() -> None:
+    """A path prefix is a plain path: another error with the known line stuck on after it is not the known line."""
+    glued = f"/a/B.swift:1:1: error: cannot find 'x' in scope {CARD_FRAME_NOISE.removeprefix('/x')}"
+    problems = strict_build.analyzed_problems(f"{glued}\n{SUMMARY}", 26, CLEAN_LOG)
+    expect(len(problems) == 1 and glued in problems[0], f"got {problems}")
+
+
+def test_the_card_frame_line_glued_after_a_progress_line_fails() -> None:
+    """A progress line run into the known line, as interleaved output could print it, fails too."""
+    glued = f"Analyzing 'X.swift' (1/2){CARD_FRAME_NOISE.removeprefix('/x')}"
+    problems = strict_build.analyzed_problems(f"{glued}\n{SUMMARY}", 26, CLEAN_LOG)
+    expect(len(problems) == 1 and glued in problems[0], f"got {problems}")
+
+
+def test_the_card_frame_line_passes_from_any_checkout() -> None:
+    """The known line passes from a worktree, from CI's runner checkout, and with a relative path."""
+    tail = CARD_FRAME_NOISE.removeprefix("/x/")
+    for prefix in (
+        "/Users/me/chrono-tarot/.claude/worktrees/agent-1/",
+        "/Users/runner/work/chrono-tarot/chrono-tarot/",
+        "",
+    ):
+        problems = strict_build.analyzed_problems(f"{prefix}{tail}\n{SUMMARY}", 26, CLEAN_LOG)
+        expect(problems == [], f"{prefix!r} failed: {problems}")
+
+
+def test_an_unknown_error_says_how_to_fix_it() -> None:
+    """The failure says what to do: fix the error, or allowlist proven noise in KNOWN_ANALYZE_ERRORS."""
+    problems = strict_build.analyzed_problems(f"Error: Could not read compiler log\n{SUMMARY}", 26, CLEAN_LOG)
+    expect(
+        len(problems) == 1 and "KNOWN_ANALYZE_ERRORS in scripts/ci/strict_build.py" in problems[0], f"got {problems}"
+    )
 
 
 def test_every_allowlist_entry_matches_a_line_analyze_really_printed() -> None:

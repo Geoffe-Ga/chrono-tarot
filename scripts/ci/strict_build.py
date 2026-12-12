@@ -70,12 +70,16 @@ _ERRORS_SHOWN = 10
 # An error line in swiftlint analyze's output: a SourceKit diagnostic
 # ("<file>:<line>:<column>: error: ..."), a fatal one, or SwiftLint's own
 # "Error: ...". The source line and carets SourceKit echoes under a diagnostic
-# hold no "error:" and are not counted.
+# hold no "error:" and are not counted. Any other line that quotes "error:",
+# a progress line naming such a file, say, fails too: deliberately, since a
+# loud false alarm, fixed by one allowlist entry, costs less than a quiet miss.
 _ANALYZE_ERROR = re.compile(r"\berror:", re.IGNORECASE)
 # The error lines swiftlint analyze is known to print without passing over any
 # code, and why. Each pattern must match a whole line and names the file, the
 # line and column, and the message, so a new error in the same file, the same
 # message in another file, or the same message at another line still fails.
+# A path prefix may only be a plain path, with no space or colon, so another
+# diagnostic or a progress line run into the known line does not match it.
 # Add an entry only with evidence that its line costs no coverage, as #161 has.
 KNOWN_ANALYZE_ERRORS: dict[str, re.Pattern[str]] = {
     # On Xcode 26 (Swift 6.2) the unused_import rule asks SourceKit about every
@@ -90,7 +94,7 @@ KNOWN_ANALYZE_ERRORS: dict[str, re.Pattern[str]] = {
     # Remove this entry with the compiler(>=6.4) guard, when the strict build
     # no longer runs on Xcode 26.
     "CardFrame.swift concentricCornerRadii (ADR-0017)": re.compile(
-        r"(?:.*/)?Packages/ChronoTarotKit/Sources/DesignSystem/CardFrame\.swift:39:58: "
+        r"(?:/[^\s:]*/)?Packages/ChronoTarotKit/Sources/DesignSystem/CardFrame\.swift:39:58: "
         r"error: value of type 'GeometryProxy' has no member 'concentricCornerRadii'"
     ),
 }
@@ -238,7 +242,8 @@ def analyzed_problems(output: str, expected_files: int, log: str) -> list[str]:
         count = "an error" if len(unknown) == 1 else f"{len(unknown)} errors"
         problems.append(
             f"swiftlint analyze printed {count} outside the known SourceKit noise, "
-            f"so it may have skipped code: {_named(unknown)}"
+            f"so it may have skipped code: {_named(unknown)} (fix it, or if it is proven noise, "
+            "add it to KNOWN_ANALYZE_ERRORS in scripts/ci/strict_build.py)"
         )
     match = _ANALYZED.search(output)
     if match is None:
