@@ -8,7 +8,9 @@ struct CardSearchEntry: Hashable {
     case let .titled(title): self.title = CardSearch.fold(title)
     case .untitled: self.title = nil
     }
-    self.numeral = card.numeral.map(CardSearch.fold)
+    let folded = card.numeral.map(CardSearch.fold)
+    self.numeral = folded
+    self.numeralValue = folded.flatMap(SearchNumber.init)?.value
     self.keywords = (card.upright.keywords + card.reversed.keywords).map(CardSearch.fold)
   }
 
@@ -22,12 +24,16 @@ struct CardSearchEntry: Hashable {
   /// The folded numeral; `nil` for a card that prints none.
   let numeral: String?
 
+  /// The value of the numeral, in whichever form the deck prints it; `nil`
+  /// for a card that prints none, or prints one that writes no number.
+  let numeralValue: Int?
+
   /// The folded keywords, upright then reversed.
   let keywords: [String]
 
-  /// How well the card matches `query`, a folded query that writes `number`
-  /// in digits, if it does; or `nil` if it does not match.
-  func rank(for query: String, number: Int?) -> MatchRank? {
+  /// How well the card matches `query`, a folded query that writes
+  /// `number`, if it does; or `nil` if it does not match.
+  func rank(for query: String, number: SearchNumber?) -> MatchRank? {
     if query == title || query == numeral || number.map(hasNumber) == true {
       return .exact
     }
@@ -55,15 +61,12 @@ struct CardSearchEntry: Hashable {
   }
 
   /// Whether the card carries `number`: a major whose numeral has that
-  /// value, or a minor card of that rank.
-  private func hasNumber(_ number: Int) -> Bool {
+  /// value, or, for a number written in digits, a minor card of that rank.
+  private func hasNumber(_ number: SearchNumber) -> Bool {
     guard card.position.group == .major else {
-      return card.position.number == number
-    }
-    guard number <= CardSearch.highestNumeral else {
-      return false
+      return number.isDigits && card.position.number == number.value
     }
 
-    return numeral == CardSearch.fold(StandardOrder.roman(number))
+    return numeralValue == number.value
   }
 }

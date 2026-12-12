@@ -7,6 +7,27 @@ import Testing
 struct CardSearchTests {
   // MARK: Internal
 
+  /// A card built for a test: only the fields search reads carry meaning.
+  static func card(
+    _ raw: String,
+    title: String?,
+    numeral: String? = nil,
+    order: Int? = nil,
+    upright: [String] = [],
+    reversed: [String] = [],
+  ) throws -> ResolvedCard {
+    let position = try position(raw)
+    return ResolvedCard(
+      position: position,
+      title: title.map(CardTitle.titled) ?? .untitled,
+      numeral: numeral,
+      order: order ?? position.number,
+      upright: CardMeaning(text: "Upright.", keywords: upright),
+      reversed: CardMeaning(text: "Reversed.", keywords: reversed),
+      summary: "Summary.",
+    )
+  }
+
   @Test(arguments: [
     ("La Force", "major.08"),
     ("la force", "major.08"),
@@ -53,6 +74,10 @@ struct CardSearchTests {
     ("999999999999999999", []),
     ("+3", []),
     ("99999999999999999999999", []),
+    ("-3", []),
+    ("\u{663}", []),
+    ("\u{969}", []),
+    ("\u{B3}", []),
   ])
   func `a number finds the majors whose numeral has that value, then the minors of that rank`(
     query: String,
@@ -179,27 +204,6 @@ struct CardSearchTests {
 
   private static func position(_ raw: String) throws -> CardPosition {
     try #require(CardPosition(rawValue: raw))
-  }
-
-  /// A card built for a test: only the fields search reads carry meaning.
-  private static func card(
-    _ raw: String,
-    title: String?,
-    numeral: String? = nil,
-    order: Int? = nil,
-    upright: [String] = [],
-    reversed: [String] = [],
-  ) throws -> ResolvedCard {
-    let position = try position(raw)
-    return ResolvedCard(
-      position: position,
-      title: title.map(CardTitle.titled) ?? .untitled,
-      numeral: numeral,
-      order: order ?? position.number,
-      upright: CardMeaning(text: "Upright.", keywords: upright),
-      reversed: CardMeaning(text: "Reversed.", keywords: reversed),
-      summary: "Summary.",
-    )
   }
 
   /// Cards with real-looking titles and keywords, which the fixture text

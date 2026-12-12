@@ -9,9 +9,11 @@ import Foundation
 /// apostrophe and hyphen style, and runs of spaces make no difference.
 /// Results come best first:
 ///
-/// 1. an exact match: the whole title, the printed numeral, or a number
-///    written in digits, which finds the majors whose numeral has that value
-///    and then the minor cards of that rank;
+/// 1. an exact match: the whole title, the printed numeral, or a number up
+///    to 39 (``SearchNumber``). Digits find the majors whose numeral has
+///    that value and then the minor cards of that rank. A Roman numeral
+///    finds the majors whose numeral has its value, in either form, so IV
+///    and IIII both find a card numbered IIII or IV;
 /// 2. a title that starts with the query, at its first word or any later one;
 /// 3. a keyword, upright or reversed, that is the query or starts with it,
 ///    at any of its words.
@@ -44,7 +46,7 @@ public struct CardSearch: Hashable, Sendable {
       return []
     }
 
-    let number = Self.number(in: folded)
+    let number = SearchNumber(folded)
     return entries.indices
       .compactMap { index in entries[index].rank(for: folded, number: number).map { (rank: $0, index: index) } }
       .sorted { ($0.rank, $0.index) < ($1.rank, $1.index) }
@@ -52,10 +54,6 @@ public struct CardSearch: Hashable, Sendable {
   }
 
   // MARK: Internal
-
-  /// The highest number a numeral is matched against: Roman numerals are
-  /// written in their standard form up to 39.
-  static let highestNumeral = 39
 
   /// `text` as search compares it: without case, accents or width; with
   /// every apostrophe straight, the modifier letter U+02BC included; with
@@ -77,14 +75,4 @@ public struct CardSearch: Hashable, Sendable {
   /// The cards in group order and then the deck's running order, each with
   /// its keys folded.
   private let entries: [CardSearchEntry]
-
-  /// The number a folded query writes in ASCII digits, or `nil` if it writes
-  /// anything else.
-  private static func number(in folded: String) -> Int? {
-    guard folded.allSatisfy({ $0.isASCII && $0.isNumber }) else {
-      return nil
-    }
-
-    return Int(folded)
-  }
 }
