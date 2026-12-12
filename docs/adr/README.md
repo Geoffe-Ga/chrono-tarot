@@ -16,16 +16,17 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0010](0010-generate-the-xcode-project-with-pinned-xcodegen.md) | Generate the Xcode project with a pinned XcodeGen | Accepted; the owner may reverse it |
 | [0011](0011-download-the-watchos-26-runtime-in-ci.md) | Download the watchOS 26 simulator runtime in CI | Superseded by ADR-0013 |
 | [0012](0012-features-save-through-journal-and-tests-share-a-support-target.md) | Features reach the journal through Journal's protocol, and tests share a TestSupport target | Accepted; the owner may reverse it |
-| [0013](0013-test-watchos-26-on-the-macos-26-image.md) | Build the watchOS 26 leg on `xcode-27` and test it on `macos-26` | Accepted, amended by ADR-0017; the owner may reverse it |
+| [0013](0013-test-watchos-26-on-the-macos-26-image.md) | Build the watchOS 26 leg on `xcode-27` and test it on `macos-26` | Accepted, amended by ADR-0017 and ADR-0023; the owner may reverse it |
 | [0014](0014-check-the-deck-accent-against-its-gradient-in-tarotcore.md) | Check a deck's accent against its gradient, at 3:1, in TarotCore | Accepted |
 | [0015](0015-encode-deck-images-with-pinned-pillow-heif.md) | Encode deck images with pinned Pillow and pillow-heif | Accepted; the owner may reverse it |
 | [0016](0016-bundle-a-development-pack-in-debug-builds-only.md) | Bundle a development pack in Debug builds only | Accepted |
-| [0017](0017-build-the-watchos-26-unit-tests-with-xcode-26.md) | Build the watchOS 26 unit tests with Xcode 26 on `macos-26` | Accepted; the owner may reverse it |
+| [0017](0017-build-the-watchos-26-unit-tests-with-xcode-26.md) | Build the watchOS 26 unit tests with Xcode 26 on `macos-26` | Accepted; amended by ADR-0023; the owner may reverse it |
 | [0018](0018-code-is-mit-and-card-text-is-cc-by-4.md) | The code is MIT, and the original card text is CC BY 4.0 | Accepted |
 | [0019](0019-each-package-module-has-its-own-string-catalog.md) | Each package module has its own String Catalog | Accepted |
 | [0020](0020-settings-live-in-their-own-module.md) | Settings live in their own module, in the standard defaults for now | Accepted; amended by ADR-0022 |
 | [0021](0021-reference-reads-decks-through-deck-browsing.md) | Reference reads decks through DeckLibrary's read-only DeckBrowsing protocol | Accepted |
 | [0022](0022-list-settings-sit-beside-the-bool-settings.md) | List settings sit beside the Bool settings, and Reference reads only them | Accepted; the owner may revise it |
+| [0023](0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md) | Split the watchOS 27 leg into build, test and strict-build jobs | Accepted; the owner may reverse it |
 
 ADRs 0001 to 0008 were decided by the owner on 2026-12-02, on a decision sheet that laid out the options, trade-offs, costs, and risks for each. Its source is [`../decisions/2026-12-02-chronotarot-scope.json`](../decisions/2026-12-02-chronotarot-scope.json); `.claude/skills/decide/scripts/build.py` turns it back into the page.
 
