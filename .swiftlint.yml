@@ -234,6 +234,12 @@ custom_rules:
     excluded_match_kinds: *prose
     excluded: '.*/DesignSystem/.*\.swift'
     message: "Use a text style. Dynamic Type scales a style; it cannot scale a fixed point size."
+  no_literal_haptics:
+    name: "Design tokens for haptics"
+    regex: '\bSensoryFeedback\b|\.sensoryFeedback\(\s*\.|\.sensoryFeedback\(\s*trigger:|\bWKHapticType\b|\bWKInterfaceDevice\b[^\n]*\.play\('
+    excluded_match_kinds: *prose
+    excluded: '.*/DesignSystem/.*\.swift'
+    message: "Play a DesignSystem Haptics token (`.sensoryFeedback(Haptics.draw, trigger:)`). Features name no haptic of their own (DS-7)."
   no_xctest_unit_tests:
     name: "Swift Testing for unit tests"
     regex: '\bimport\s+XCTest\b'

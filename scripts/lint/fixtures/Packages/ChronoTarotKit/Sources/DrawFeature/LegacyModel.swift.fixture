@@ -27,6 +27,9 @@ final class LegacyModel: ObservableObject { // expect: no_observable_object
     let unnamed = UserDefaults(suiteName: nil) // expect: no_standard_defaults
     let implicit: UserDefaults = .standard // expect: no_standard_defaults
     let store = DefaultsSettingsStore(defaults: .standard) // expect: no_standard_defaults
+    let feedback = SensoryFeedback.impact // expect: no_literal_haptics
+    WKInterfaceDevice.current().play(.click) // expect: no_literal_haptics
+    let haptic = WKHapticType.success // expect: no_literal_haptics
     // swiftlint:disable:next force_cast // expect: no_suppression_comments
     let forced = today as! NSDate
     fatalError("unreachable") // expect: no_fatal_error
@@ -40,6 +43,8 @@ final class LegacyModel: ObservableObject { // expect: no_observable_object
     let suite = UserDefaults(suiteName: "ChronoTarotKit.Tests.Suite")
     let injected = DefaultsSettingsStore(defaults: suite)
     let defaultsProse = "UserDefaults.standard and @AppStorage are only words here"
+    // A comment may name SensoryFeedback.success or .sensoryFeedback(.success, trigger:).
+    let hapticProse = "SensoryFeedback.success and WKInterfaceDevice.current().play( are words here"
   }
 }
 
@@ -54,5 +59,9 @@ struct Legacy_Previews: PreviewProvider { // expect: no_legacy_previews
     Text("Draw")
       .foregroundStyle(Color.purple) // expect: no_hardcoded_colors
       .font(.system(size: 24)) // expect: no_hardcoded_fonts
+      .sensoryFeedback(.success, trigger: 1) // expect: no_literal_haptics
+      .sensoryFeedback( .impact, trigger: 2) // expect: no_literal_haptics
+      .sensoryFeedback(trigger: 3) { _, _ in .start } // expect: no_literal_haptics
+      .sensoryFeedback(Haptics.draw, trigger: 4)
   }
 }

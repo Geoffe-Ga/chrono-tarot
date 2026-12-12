@@ -75,6 +75,7 @@ Each rule bans one thing Wrist Arcana did and names the replacement.
 | `no_legacy_previews` | `PreviewProvider` | `#Preview` |
 | `no_hardcoded_colors` | `Color.purple`, `Color(red:…)` outside `DesignSystem/` | A colour token |
 | `no_hardcoded_fonts` | `.system(size:)`, `Font.custom` outside `DesignSystem/` | A text style |
+| `no_literal_haptics` | `SensoryFeedback`, `.sensoryFeedback(.…)`, the closure form `.sensoryFeedback(trigger:) {…}`, `WKHapticType` and `WKInterfaceDevice….play(` outside `DesignSystem/` | A `Haptics` token: `.sensoryFeedback(Haptics.draw, trigger:)` (DS-7) |
 | `no_xctest_unit_tests` | `import XCTest` outside UI test targets | Swift Testing |
 
 Three of these are what make the product claims true and testable: `no_networking` is the offline guarantee, `no_insecure_random` is the secure-draw guarantee, and `no_wall_clock` with `no_unstructured_sleep` is what lets the test suite run in zero time with no flakiness.
