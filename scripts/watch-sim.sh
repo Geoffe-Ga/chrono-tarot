@@ -107,6 +107,34 @@ usage() {
   sed -n '5,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
+# The Python every parser of simctl, xcresulttool or .xctestrun output starts
+# with: load(raw, what, key) reads raw bytes as JSON, or as a property list with
+# plist=True, and returns the dictionary, which must have the top-level key if
+# one is given. Anything else stops the script with a message naming what it
+# could not read, and how that begins, never with a Python traceback (#111).
+# Python exits 1, so the assignment of the command substitution fails, and set
+# -e ends the script there. A function that itself runs inside a command
+# substitution, as runtime and device_type do, is outside set -e's reach (bash
+# does not pass it into the subshell), so those two add `|| exit`; without it
+# the empty answer would go on to a second, wrong error.
+readonly LOAD_PY='
+import json, plistlib, sys
+def load(raw, what, key=None, plist=False):
+    try:
+        doc = plistlib.loads(raw) if plist else json.loads(raw)
+    except Exception as error:
+        reason = "it is empty" if not raw.strip() else f"{type(error).__name__}: {error}"
+    else:
+        if not isinstance(doc, dict):
+            reason = f"it holds a {type(doc).__name__}, not a dictionary"
+        elif key is not None and key not in doc:
+            reason = f"it has no top-level \"{key}\""
+        else:
+            return doc
+    begins = raw[:200].decode("utf-8", "replace")
+    sys.exit(f"watch-sim.sh: cannot read {what} ({reason}); it begins {begins!r}")
+'
+
 # This checkout's simulator for watchOS <os>: WATCH_SIM_DEVICE_NAME if set;
 # in a linked worktree, whose .git is a file, one named for the worktree's
 # directory; otherwise the default, as on CI's checkout (#110).
@@ -188,17 +216,17 @@ require_resources() {
 runtime() {
   local found build=""
   [[ ${WATCH_OS} == "26" ]] && build="${WATCHOS_26_RUNTIME_BUILD}"
-  found="$(xcrun simctl list -j runtimes | python3 -c '
-import json, sys
+  found="$(xcrun simctl list -j runtimes | python3 -c "${LOAD_PY}"'
 major, build = sys.argv[1], sys.argv[2]
+listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j runtimes\x27", "runtimes")
 runtimes = [
-    r for r in json.load(sys.stdin)["runtimes"]
+    r for r in listed["runtimes"]
     if r.get("platform") == "watchOS" and r.get("isAvailable") and r["version"].split(".")[0] == major
     and (not build or r.get("buildversion") == build)
 ]
 runtimes.sort(key=lambda r: [int(part) for part in r["version"].split(".")])
 print(runtimes[-1]["identifier"] + " " + runtimes[-1]["version"] if runtimes else "")
-' "${WATCH_OS}" "${build}")"
+' "${WATCH_OS}" "${build}")" || exit
   if [[ -z ${found} ]]; then
     local hint
     hint="$(install_hint)"
@@ -213,11 +241,11 @@ print(runtimes[-1]["identifier"] + " " + runtimes[-1]["version"] if runtimes els
 # The identifier of the device type, looked up by the name the runner image lists.
 device_type() {
   local found
-  found="$(xcrun simctl list -j devicetypes | python3 -c '
-import json, sys
+  found="$(xcrun simctl list -j devicetypes | python3 -c "${LOAD_PY}"'
 name = sys.argv[1]
-print(next((t["identifier"] for t in json.load(sys.stdin)["devicetypes"] if t["name"] == name), ""))
-' "${DEVICE_TYPE_NAME}")"
+listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devicetypes\x27", "devicetypes")
+print(next((t["identifier"] for t in listed["devicetypes"] if t["name"] == name), ""))
+' "${DEVICE_TYPE_NAME}")" || exit
   [[ -n ${found} ]] || die "this Xcode has no device type \"${DEVICE_TYPE_NAME}\" for watchOS ${WATCH_OS}. Select Xcode 27 (xcode-select -s, or DEVELOPER_DIR)."
   echo "${found}"
 }
@@ -236,11 +264,12 @@ ensure_device() {
   # The id is the one field of a simctl device whose whole value is a UUID.
   # Prints "id <uuid>", "none" when there is no such simulator, or "fields <n>"
   # when there is but n fields other than one hold a UUID.
-  listed="$(xcrun simctl list -j devices available | python3 -c '
-import json, re, sys
+  listed="$(xcrun simctl list -j devices available | python3 -c "${LOAD_PY}"'
+import re
 name, runtime = sys.argv[1], sys.argv[2]
 uuid = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
-devices = [d for d in json.load(sys.stdin)["devices"].get(runtime, []) if d["name"] == name]
+listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devices available\x27", "devices")
+devices = [d for d in listed["devices"].get(runtime, []) if d["name"] == name]
 ids = [value for d in devices[:1] for value in d.values() if isinstance(value, str) and uuid.fullmatch(value)]
 print("none" if not devices else f"id {ids[0]}" if len(ids) == 1 else f"fields {len(ids)}")
 ' "${DEVICE_NAME}" "${identifier}")"
@@ -361,8 +390,7 @@ check_test_targets() {
   if [[ $1 == *.xcresult ]]; then
     tree="$(xcrun xcresulttool get test-results tests --path "$1")"
   fi
-  report="$(python3 -c '
-import json, plistlib, sys
+  report="$(python3 -c "${LOAD_PY}"'
 from pathlib import Path
 source, which, ui = sys.argv[1], sys.argv[3], sys.argv[4]
 package = sorted(p.name for p in Path(sys.argv[2]).iterdir() if p.is_dir())
@@ -372,7 +400,8 @@ if source.endswith(".xcresult"):
         here = node.get("nodeType") == "Test Case" and node.get("result") != "Skipped"
         return int(here) + sum(ran(child) for child in node.get("children", []))
     counts = {}
-    for plan in json.load(sys.stdin)["testNodes"]:
+    what = f"the output of \x27xcrun xcresulttool get test-results tests --path {source}\x27"
+    for plan in load(sys.stdin.buffer.read(), what, "testNodes")["testNodes"]:
         for bundle in plan.get("children", []):
             counts[bundle.get("name")] = counts.get(bundle.get("name"), 0) + ran(bundle)
     idle = [name for name in wanted if counts.get(name, 0) == 0]
@@ -382,7 +411,7 @@ if source.endswith(".xcresult"):
     print("idle " + ", ".join(idle) if idle else f"ran {targets}, {tests}")
     sys.exit(0)
 with open(source, "rb") as handle:
-    run = plistlib.load(handle)
+    run = load(handle.read(), f"the .xctestrun file {source}", plist=True)
 if "TestConfigurations" in run:
     named = {t.get("BlueprintName") for c in run["TestConfigurations"] for t in c.get("TestTargets", [])}
 else:
@@ -502,11 +531,12 @@ delete_simulators() {
   [[ ${second} == "${first}" ]] || names+=("${second}")
   # One line per matching device: "<id>\t<state>\t<name>", or
   # "unclear\t<n>\t<name>" when n fields other than one hold a UUID.
-  listed="$(xcrun simctl list -j devices | python3 -c '
-import json, re, sys
+  listed="$(xcrun simctl list -j devices | python3 -c "${LOAD_PY}"'
+import re
 names = set(sys.argv[1:])
 uuid = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
-for runtime, devices in sorted(json.load(sys.stdin)["devices"].items()):
+listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devices\x27", "devices")
+for runtime, devices in sorted(listed["devices"].items()):
     for d in devices:
         if d.get("name") in names:
             ids = [value for value in d.values() if isinstance(value, str) and uuid.fullmatch(value)]

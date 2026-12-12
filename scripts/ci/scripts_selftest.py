@@ -139,7 +139,9 @@ def xctestrun(targets: list[str], *, configurations: bool = False) -> bytes:
 # `list -j devices available` does here. `shutdown <id>` shuts a booted device
 # down and, as simctl does, fails on one already shut down; `delete <id>`
 # removes a shut-down device and, as simctl does, fails on a booted one. Both
-# record the id, in "shutdown" and "deleted".
+# record the id, in "shutdown" and "deleted". A simctl command whose
+# arguments, joined by spaces, are a key of the case's "raw_output" prints that
+# value instead, as a simctl that printed something this script cannot read.
 FAKE_XCRUN = r"""#!/usr/bin/env python3
 import json, os, sys, threading
 path = os.environ["FAKE_STATE"]
@@ -164,7 +166,9 @@ def device(ref):
     every = [d for devices in state["devices"].values() for d in devices]
     return next((d for d in every if d["id"] == ref), None) or next((d for d in every if d["name"] == ref), None)
 save()
-if args == ["list", "-j", "runtimes"]:
+if " ".join(args) in state.get("raw_output", {}):
+    print(state["raw_output"][" ".join(args)])
+elif args == ["list", "-j", "runtimes"]:
     print(json.dumps({"runtimes": state["runtimes"]}))
 elif args == ["list", "-j", "devicetypes"]:
     print(json.dumps({"devicetypes": state["devicetypes"]}))
@@ -236,6 +240,9 @@ else:
 # given -resultBundlePath writes the test tree xcresulttool reads from it: one
 # test per target run, or the case's "executed_tests" and "skipped_tests"
 # counts by target. Like Xcode, it refuses a result bundle path that exists.
+# The case's "xctestrun_raw" replaces the .xctestrun files a build writes, and
+# its "result_tree_raw" the test tree, each verbatim, as output this script
+# cannot read.
 FAKE_XCODEBUILD = r"""#!/usr/bin/env python3
 import json, os, plistlib, re, sys
 from pathlib import Path
@@ -272,7 +279,8 @@ if args[:1] == ["build-for-testing"] and not state.get("xcodebuild_status"):
         run = {"__xctestrun_metadata__": {"FormatVersion": 1}, **{n: {"BlueprintName": n} for n in targets}}
         written = state.get("build_writes", ["ChronoTarot Watch App_watchsimulator27.2-arm64.xctestrun"])
     for name in written:
-        (products / name).write_bytes(plistlib.dumps(run))
+        raw = state.get("xctestrun_raw")
+        (products / name).write_bytes(plistlib.dumps(run) if raw is None else raw.encode())
 status = state.get("xcodebuild_status", 0)
 if args[:1] in (["test"], ["test-without-building"]):
     ran = scheme_targets() if args[:1] == ["test"] else xctestrun_targets()
@@ -300,7 +308,8 @@ if args[:1] in (["test"], ["test-without-building"]):
             return {"name": name, "nodeType": kind, "children": suites}
         plan = {"name": "Test Plan", "nodeType": "Test Plan", "children": [target(name) for name in ran]}
         Path(bundle).mkdir(parents=True)
-        (Path(bundle) / "tests.json").write_text(json.dumps({"devices": [], "testNodes": [plan]}), encoding="utf-8")
+        tree = state.get("result_tree_raw", json.dumps({"devices": [], "testNodes": [plan]}))
+        (Path(bundle) / "tests.json").write_text(tree, encoding="utf-8")
 with open(path, "w", encoding="utf-8") as handle:
     json.dump(state, handle)
 if args == ["-version"]:
@@ -521,6 +530,12 @@ def lacks(text: str) -> Callable[[Result], list[str]]:
     return lambda result: [f"output has {text!r}"] if text in result.output else []
 
 
+def one_error(result: Result) -> list[str]:
+    """Check that the script printed exactly one error line: the first error stopped it, and no second one followed."""
+    errors = [line for line in result.output.splitlines() if line.startswith("watch-sim.sh: ")]
+    return [] if len(errors) == 1 else [f"printed {len(errors)} errors, expected one: {errors}"]
+
+
 def verdict_after_not_run(*, not_run: tuple[str, ...], verdict: tuple[str, ...]) -> Callable[[Result], list[str]]:
     """Check check-all's ending: each NOT RUN line, then a last line, the verdict, that names what did not run (#74).
 
@@ -705,6 +720,83 @@ EVERY_CHECKOUT = {
         ],
     }
 }
+
+# Output that watch-sim.sh cannot read: text that is not JSON, and JSON without
+# the top-level key the script reads.
+NOT_JSON = "{not json"
+NO_KEY = "{}"
+# Each simctl listing watch-sim.sh reads, the step that reads it, and its key.
+SIMCTL_LISTINGS = [
+    ("list -j runtimes", ["--os", "26", "device"], "runtimes"),
+    ("list -j devicetypes", ["--os", "26", "device"], "devicetypes"),
+    ("list -j devices available", ["--os", "26", "device"], "devices"),
+    ("list -j devices", ["clean"], "devices"),
+]
+
+
+def unreadable_output_cases() -> list[Case]:
+    """One case per place watch-sim.sh parses a tool's output, given output it cannot read (#111).
+
+    Each must stop the script with a message that names the command, not a
+    Python traceback. A simctl listing or an .xctestrun file it cannot read
+    stops it before it creates, shuts down or deletes anything.
+    """
+    stopped = all_of(one_error, lacks("Traceback"), created_nothing, deleted([], shut_down=[]))
+    cases = [
+        Case(
+            f"unreadable output of simctl {listing} ({raw}) stops {' '.join(step)} with a message naming it",
+            ["scripts/watch-sim.sh", *step],
+            all_of(
+                expect(
+                    status="nonzero",
+                    contains=("watch-sim.sh: ", f"'xcrun simctl {listing}'", *([f'"{key}"'] if raw == NO_KEY else [])),
+                    tests=0,
+                ),
+                stopped,
+            ),
+            runtimes=[WATCH_26],
+            extra_state={"raw_output": {listing: raw}},
+        )
+        for listing, step, key in SIMCTL_LISTINGS
+        for raw in (NOT_JSON, NO_KEY)
+    ]
+    cases += [
+        Case(
+            f"an unreadable xcresulttool test tree ({raw}) fails the test run with a message naming it",
+            ["scripts/watch-sim.sh", "--os", "26", "test-without-building"],
+            all_of(
+                expect(
+                    status="nonzero",
+                    contains=(
+                        "watch-sim.sh: ",
+                        "xcresulttool get test-results tests",
+                        *(['"testNodes"'] if raw == NO_KEY else []),
+                    ),
+                    tests=1,
+                ),
+                one_error,
+                lacks("Traceback"),
+            ),
+            runtimes=[WATCH_26],
+            extra_state={"result_tree_raw": raw},
+            xctestruns=[XCTESTRUN],
+        )
+        for raw in (NOT_JSON, NO_KEY)
+    ]
+    cases += [
+        Case(
+            f"an unreadable .xctestrun file ({reason}) fails build-for-testing with a message naming it",
+            ["scripts/watch-sim.sh", "build-for-testing"],
+            all_of(expect(status="nonzero", contains=("watch-sim.sh: ", ".xctestrun"), tests=0), stopped),
+            extra_state={"xctestrun_raw": raw},
+        )
+        for reason, raw in (
+            ("not a property list", "not a property list"),
+            ("a list, not a dictionary", plistlib.dumps([]).decode()),
+        )
+    ]
+    return cases
+
 
 PACKAGE_SOURCES = ROOT / "Packages" / "ChronoTarotKit" / "Sources"
 EVERY_MODULE_COVERED = dict.fromkeys(coverage_gate.THRESHOLDS, (3, 3))
@@ -1416,6 +1508,7 @@ CASES = [
         expect(status="2", contains=("CHECK_ALL_WATCH_OS",), tests=0),
         env={"CHECK_ALL_WATCH_OS": " "},
     ),
+    *unreadable_output_cases(),
 ]
 
 
