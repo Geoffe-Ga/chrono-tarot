@@ -7,8 +7,9 @@ public struct CardDraw: Equatable, Sendable {
   // MARK: Lifecycle
 
   /// A draw of `card`, lying `orientation`, from the deck named `deckName`
-  /// whose colours are `theme`, at `drawnAt`, whose art is in `imageURL` at the deck's `aspectRatio`. A
-  /// `saveError` says why it was not saved; `nil` means it was.
+  /// whose colours are `theme`, at `drawnAt`, whose art is in `imageURL` at
+  /// the deck's `aspectRatio`. A `saveError` says why it was not saved;
+  /// `nil` means it was.
   public init(
     card: ResolvedCard,
     orientation: Orientation,
