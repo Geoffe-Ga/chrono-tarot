@@ -67,7 +67,7 @@ Each rule bans one thing Wrist Arcana did and names the replacement.
 | `no_dispatch_queue` | `DispatchQueue`, `OperationQueue`, locks | `async`/`await`, actors, task groups |
 | `no_unstructured_sleep` | `Task.sleep` | An injected `Clock` |
 | `no_wall_clock` | `Date()`, `Date.now`, `Calendar.current`, `Locale.current` outside `Live/` | The date and calendar passed in |
-| `no_standard_defaults` | `UserDefaults.standard`, `UserDefaults()`, `@AppStorage`, and `.standard` passed or assigned as the defaults, outside `Live/` | The defaults passed in: `DefaultsSettingsStore(defaults:)`, built in `Live/` ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)) |
+| `no_standard_defaults` | `UserDefaults.standard`, `UserDefaults()`, `@AppStorage`, `kCFPreferencesCurrentApplication`, and `.standard` passed, assigned or returned as the defaults, outside `Sources/AppShell/Live/` | The defaults passed in: `DefaultsSettingsStore(defaults:)`, built in `Live/` ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)) |
 | `no_insecure_random` | `.random()`, `.randomElement()`, `.shuffled()` without `using:` | The injected `RandomNumberGenerator` |
 | `no_networking` | `URLSession`, `AsyncImage`, `WCSession`, and friends | Nothing: the app is offline |
 | `no_singletons` | `static let shared` | Build once in the composition root and inject |
@@ -75,10 +75,29 @@ Each rule bans one thing Wrist Arcana did and names the replacement.
 | `no_legacy_previews` | `PreviewProvider` | `#Preview` |
 | `no_hardcoded_colors` | `Color.purple`, `Color(red:…)` outside `DesignSystem/` | A colour token |
 | `no_hardcoded_fonts` | `.system(size:)`, `Font.custom` outside `DesignSystem/` | A text style |
-| `no_literal_haptics` | `SensoryFeedback`, `.sensoryFeedback(.…)`, the closure form `.sensoryFeedback(trigger:) {…}`, `WKHapticType` and `WKInterfaceDevice….play(` outside `DesignSystem/` | A `Haptics` token: `.sensoryFeedback(Haptics.draw, trigger:)` (DS-7) |
+| `no_literal_haptics` | A literal haptic outside `Sources/DesignSystem/`: `SensoryFeedback.…`, `.sensoryFeedback(.…)` or a ternary of literals in its first argument, a closure form that returns a literal, a `SensoryFeedback` declared as a literal, `WKHapticType`, and `.play(.…)` | A `Haptics` token: `.sensoryFeedback(Haptics.draw, trigger:)` (DS-7) |
 | `no_xctest_unit_tests` | `import XCTest` outside UI test targets | Swift Testing |
 
 Three of these are what make the product claims true and testable: `no_networking` is the offline guarantee, `no_insecure_random` is the secure-draw guarantee, and `no_wall_clock` with `no_unstructured_sleep` is what lets the test suite run in zero time with no flakiness.
+
+The exclusions name one folder each, from `Sources/`: `Sources/AppShell/Live/` for the defaults and `Sources/DesignSystem/` for the haptics. A folder of the same name inside another module, such as `Sources/DrawFeature/Live/`, is not excluded, and a fixture proves it (#143). The older rules `no_wall_clock`, `no_hardcoded_colors` and `no_hardcoded_fonts` still exclude any `Live/` or `DesignSystem/` folder.
+
+### What the defaults and haptics rules cannot see
+
+These two rules read text, not types, so some uses get past them. Each case below needs type information to catch, and a regex broad enough to catch it would fire on legitimate code. Review catches them instead (#143).
+
+- **`no_standard_defaults`**
+  - A bare `.standard` assigned to a variable not named `defaults` (`store = .standard`), or passed to a parameter not named `defaults`. Many types have a `.standard`, `ColorSchemeContrast.standard` among them.
+  - `CFPreferences` calls that name the app's own bundle identifier rather than `kCFPreferencesCurrentApplication`.
+- **`no_literal_haptics`**
+  - A literal whose type is not written on the same line: a helper `func ding(_ feedback: SensoryFeedback)` called as `ding(.success)`, or a stored literal played on a later line.
+  - A literal in a collection, such as `[SensoryFeedback] = [.success]`.
+  - A closure-form body that returns a literal after a nested `{ … }`, or whose match would span a comment or a string. A match that spans prose is dropped, like every match the `prose` kinds exclude.
+  - A device held in a variable and played with a haptic held in another variable (`device.play(haptic)`). `device.play(.click)` is caught, because `.play(.…)` with a literal argument is.
+
+`no_literal_haptics` fires on `.play(.…)` of any type, not only `WKInterfaceDevice`. Nothing else in the app has a `play(_:)` that takes an argument; if something does, name its argument's type at the call.
+
+In the closure form the rule reads as the haptic only the value after `in` or `return`, or a branch of a ternary or `??`. So `{ _, new in new == .done ? Haptics.draw : nil }` passes: `.done` is compared, not returned.
 
 ### SourceKit on Linux
 
@@ -104,6 +123,8 @@ Swift 6 language mode, warnings as errors and the three stricter upcoming featur
   - A Swift module was compiled without `-swift-version 6`, `-warnings-as-errors` or one of the three `-enable-upcoming-feature` flags, or with any language mode but 6 anywhere in its arguments. `Package.swift` may not use `unsafeFlags`, which could pass such a flag.
   - `swiftlint analyze`, run on the build's compiler log, found anything, or analyzed fewer files than the repository has. It runs the four analyzer rules: unused imports and declarations, `capture_variable` and `typesafe_array_init`.
 - `scripts/ci/strict_build.py` does the checking, and `scripts/ci/tests/test_strict_build.py` tests it.
+
+`swiftlint analyze` can crash SourceKit (a segfault, exit 139) on a test file that holds a `@Test` suite and a second declaration, such as a probe type beside the suite. It happened with a `@MainActor` suite and a probe store in `SettingsModelTests.swift` (re: #141). Give each test double a file of its own, as `ProbeSettingsStore.swift` and `HeldSettingsStore.swift` have.
 
 The strict build runs in `scripts/check-all.sh` on a Mac and on CI's watchOS 27 leg, where it runs on Xcode 27.
 
