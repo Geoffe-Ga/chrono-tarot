@@ -62,10 +62,13 @@ final class ReferenceUITests: XCTestCase {
     XCTAssertTrue(reversed.exists, "detail should show the reversed meaning")
     XCTAssertLessThan(upright.frame.minY, reversed.frame.minY, "a card should open upright, its upright meaning first")
 
+    let before = flip.value as? String
+    XCTAssertNotNil(before, "Flip should carry the way the card lies as its value")
     // The tap returns once the app is idle, and the meanings reorder at
     // once: only the art animates.
     flip.tap()
     XCTAssertLessThan(reversed.frame.minY, upright.frame.minY, "once flipped, the reversed meaning should come first")
+    XCTAssertNotEqual(flip.value as? String, before, "Flip's value should name the new way the card lies (re: #158)")
     keepScreenshot(of: app, named: "Reference, card detail reversed")
   }
 
