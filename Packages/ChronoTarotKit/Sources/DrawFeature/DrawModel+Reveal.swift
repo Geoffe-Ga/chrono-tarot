@@ -4,38 +4,45 @@ import DrawService
 /// The reveal and card detail (UX-1, FR-DRAW-4, FR-DRAW-5, FR-DRAW-6).
 ///
 /// A draw that the service has saved, or failed to save, starts the reveal:
-/// the card turns over for ``Motion/reveal`` on the injected clock, and a tap
-/// skips to the end. With quick reveal on, the card shows face up at once.
-/// The revealed card opens its detail when tapped or from the info button;
-/// Done returns to it, and a swipe returns to the draw control.
+/// the draw orb morphs into the card's outline for ``Motion/morph``, then the
+/// card turns over for ``Motion/reveal``, each on the injected clock, and a
+/// tap skips to the end of both. With quick reveal on, the card shows face up
+/// at once, with no morph and no turn. The revealed card opens its detail
+/// when tapped or from the info button; Done returns to it, and a swipe
+/// returns to the draw control.
 public extension DrawModel {
-  /// Waits out the reveal on the clock, then shows the card face up. The
-  /// view runs it in a task keyed on `phase`, so leaving Draw cancels the
-  /// wait (ARCH-8) and the card is still turning over when Draw returns.
-  /// Outside the reveal it returns at once.
+  /// Waits out the morph and then the turn on the clock, and shows the card
+  /// face up. The view runs it in a task keyed on `phase`, so leaving Draw
+  /// cancels the wait (ARCH-8) and the card is where it was when Draw
+  /// returns; the morph's end changes the phase, which restarts the task for
+  /// the turn. A tap that skips ends the wait. Outside the morph and the turn
+  /// it returns at once.
   func finishReveal() async {
-    guard phase == .revealing else {
-      return
-    }
+    while let wait = phase.wait {
+      let waiting = phase
+      do {
+        try await clock.sleep(for: wait)
+      } catch {
+        return
+      }
+      guard phase == waiting else {
+        return
+      }
 
-    do {
-      try await clock.sleep(for: Motion.reveal)
-    } catch {
-      return
-    }
-    if phase == .revealing {
-      phase = .revealed
+      phase = waiting == .morphing ? .revealing : .revealed
     }
   }
 
-  /// A tap on the card: while it turns over, the tap skips to the revealed
-  /// card and opens nothing (UX-1); once revealed, it opens card detail.
+  /// A tap on the card: while the orb morphs or the card turns over, the tap
+  /// skips to the revealed card and opens nothing (UX-1); once revealed, it
+  /// opens card detail.
   func tapCard() {
     switch phase {
     case .idle:
       return
 
-    case .revealing:
+    case .morphing,
+         .revealing:
       phase = .revealed
 
     case .revealed:
@@ -95,14 +102,15 @@ public extension DrawModel {
 }
 
 extension DrawModel {
-  /// Starts turning over the card `draw` turned up, or, `quickly`, shows it
-  /// face up at once with no turn to wait out (UX-1). It is called only
-  /// after the service returned, so the card was saved, or failed to save,
-  /// before its reveal begins (FR-DRAW-4).
+  /// Starts morphing the orb into the card `draw` turned up, which then
+  /// turns over, or, `quickly`, shows it face up at once with no morph and
+  /// no turn to wait out (UX-1). It is called only after the service
+  /// returned, so the card was saved, or failed to save, before its reveal
+  /// begins (FR-DRAW-4).
   func beginReveal(of draw: CardDraw, quickly: Bool) {
     revealedCard = CardDetail(draw: draw)
     destination = nil
-    phase = quickly ? .revealed : .revealing
+    phase = quickly ? .revealed : .morphing
   }
 
   /// Opens the revealed card's detail.

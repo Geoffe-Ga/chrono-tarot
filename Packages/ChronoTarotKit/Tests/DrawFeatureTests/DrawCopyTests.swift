@@ -67,7 +67,7 @@ struct DrawCopyTests {
 
   /// The English wording, as drafted in the SPEC 6.6 voice for the owner.
   private static let drafted: [DrawCopy: String] = [
-    .prompt: "Tap the orb to draw a card",
+    .prompt: "Tap the orb for a card",
     .drawButton: "Draw a card",
     .notSaved: "Not saved to the journal",
     .notSavedAnnouncement: "Card drawn, but not saved to the journal",

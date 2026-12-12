@@ -1,0 +1,61 @@
+import SwiftUI
+
+// MARK: - DrawOrb
+
+/// The draw control at rest (docs/SPEC.md 6.3): a glass circle tinted by the
+/// deck that answers touch, with a sparkle on it. It is a button, so
+/// VoiceOver reads it as one, and its hit target is its whole circle.
+struct DrawOrb: View {
+  let orb: OrbAction
+  let diameter: Double
+  let fill: Color
+  let foreground: OrbForeground
+  let appearance: GlassAppearance
+  let style: MorphStyle
+  let namespace: Namespace.ID
+
+  var body: some View {
+    Button(action: orb.action) {
+      Image(systemName: "sparkles")
+        .font(Typography.orbGlyph)
+        .foregroundStyle(foreground.color)
+        .frame(width: diameter, height: diameter)
+        .contentShape(Circle())
+        .modifier(StageSurface(
+          shape: Circle(),
+          fill: fill,
+          appearance: appearance,
+          style: style,
+          isInteractive: true,
+          namespace: namespace,
+        ))
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(orb.label)
+    .accessibilityIdentifier(orb.identifier)
+  }
+}
+
+// MARK: - Previews
+
+#Preview("Orb, glass and opaque") {
+  @Previewable @Namespace var namespace
+  let orb = OrbAction(label: Text(verbatim: "Draw a card"), identifier: "draw.button") {
+    // A preview draws nothing.
+  }
+  let gold = DeckTint(red: 0xC9, green: 0xA2, blue: 0x27).color
+  HStack {
+    ForEach([GlassAppearance.glass, .opaque], id: \.self) { appearance in
+      DrawOrb(
+        orb: orb,
+        diameter: 70,
+        fill: gold,
+        foreground: .dark,
+        appearance: appearance,
+        style: .morph,
+        namespace: namespace,
+      )
+    }
+  }
+  .background { DeckGradient(stops: [DeckTint(red: 0x2A, green: 0x1B, blue: 0x5E)]) }
+}

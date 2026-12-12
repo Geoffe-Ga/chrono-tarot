@@ -2,6 +2,8 @@ public import SwiftUI
 
 /// Motion tokens (DS-7): how long things move, and how.
 public enum Motion {
+  // MARK: Public
+
   /// How long the drawn card takes to turn over: the owner's 0.8 seconds,
   /// within UX-1's ceiling of 1.2. The model waits this long on the injected
   /// clock, and the animation runs for the same time.
@@ -11,6 +13,16 @@ public enum Motion {
   /// pace, so it is set shorter than ``reveal``: the card is within half a
   /// degree of face up when the reveal ends, and the settle does not snap.
   public static let turnPace = Duration.milliseconds(600)
+
+  /// How long the draw orb takes to become the card's outline. It runs
+  /// before the reveal, outside UX-1's 1.2 second budget for the turn, and
+  /// the model waits this long on the injected clock (assumed default on
+  /// #28: 0.35 seconds).
+  public static let morph = Duration.milliseconds(350)
+
+  /// How slowly the gradient behind the orb drifts: one full cycle of its
+  /// mesh (docs/SPEC.md 6.3, assumed default on #28: 20 seconds).
+  public static let gradientPeriod = Duration.seconds(20)
 
   /// `duration` in seconds, as SwiftUI's animations take it.
   public static func seconds(_ duration: Duration) -> Double {
@@ -27,4 +39,26 @@ public enum Motion {
     case .crossFade: .easeInOut(duration: seconds(reveal))
     }
   }
+
+  /// The animation the draw stage runs as it moves into `phase`: the morph's
+  /// spring, or an even fade for Reduce Motion (UX-2), into the outline;
+  /// nothing elsewhere. The card takes over from the outline at once and
+  /// turns over by itself, and the orb returns at once when the card is put
+  /// away, as it did before the orb.
+  public static func animation(into phase: DrawStagePhase, style: MorphStyle) -> Animation? {
+    guard phase == .outline else {
+      return nil
+    }
+
+    switch style {
+    case .morph: return .spring(duration: seconds(morph), bounce: morphBounce)
+    case .crossFade: return .easeInOut(duration: seconds(morph))
+    }
+  }
+
+  // MARK: Internal
+
+  /// The bounce of the morph's spring: a little, so the outline settles
+  /// with life but without a wobble.
+  static let morphBounce = 0.15
 }

@@ -1,12 +1,15 @@
 import DesignSystem
 public import SwiftUI
 
-/// The Draw area: the draw control with the deck's name and the gear that
-/// opens Settings, then the drawn card turning over at full height with its
-/// detail in a sheet, or, when the deck cannot be loaded, a screen that says
-/// so with a Retry.
+/// The Draw area: the glass orb with the deck's name over the deck's slow
+/// gradient, and the gear that opens Settings; pressed, the orb morphs into
+/// the drawn card's outline, and the card turns over at full height with its
+/// detail in a sheet. When the deck cannot be loaded, a screen says so with a
+/// Retry.
 ///
-/// The draw control is still a plain button; the glass orb arrives with #28.
+/// The orb, its morph and the gradient are DesignSystem's `DrawStage` and
+/// `DeckGradient`, which own the glass and the wearer's accessibility
+/// settings; this view lays out what `DrawScreen` decides (ARCH-12).
 /// Every word comes from DrawFeature's String Catalog through `DrawCopy`
 /// (NFR-7, docs/adr/0019). The Settings screen belongs to another feature,
 /// so AppShell hands it in as `settings` (ARCH-1).
@@ -30,13 +33,16 @@ public struct DrawView<SettingsContent: View>: View {
     // The gear gets a row of its own above the screen, so it never covers
     // the deck's name or the failure heading, and the row goes with the
     // gear while the card is shown at full height.
+    let screen = DrawScreen(model: model)
     VStack(spacing: .zero) {
-      if DrawScreen(model: model).showsSettingsButton {
+      if screen.showsSettingsButton {
         HStack { Spacer(); settingsButton }
       }
-      ZStack { content(DrawScreen(model: model).content) }
+      ZStack { content(screen) }
     }
     .padding(Spacing.small)
+    // Behind everything, never hit and hidden from VoiceOver.
+    .background { DeckGradient(stops: screen.gradient) }
     // The draw runs in the view's task, so it is structured (ARCH-8). The
     // task restarts when a request arrives, and returns at once when there
     // is none.
@@ -131,19 +137,46 @@ public struct DrawView<SettingsContent: View>: View {
     .accessibilityIdentifier("draw.info")
   }
 
+  /// The draw control and the card share one branch, the stage, so the orb
+  /// keeps its identity and can morph into the card's outline. The failure
+  /// screen replaces the stage.
   @ViewBuilder
-  private func content(_ content: DrawScreen.Content) -> some View {
-    switch content {
-    case let .draw(deckName, showsNotSaved):
-      draw(deckName: deckName, showsNotSaved: showsNotSaved)
-    case let .reveal(reveal, showsNotSaved):
-      revealedCard(reveal, showsNotSaved: showsNotSaved)
+  private func content(_ screen: DrawScreen) -> some View {
+    switch screen.content {
     case let .deckFailed(isRetrying):
       deckFailed(isRetrying: isRetrying)
+    case .draw,
+         .reveal:
+      if let phase = screen.stage {
+        DrawStage(
+          phase: phase,
+          tint: screen.orbTint,
+          foreground: screen.orbForeground,
+          orb: OrbAction(label: DrawCopy.drawButton.text, identifier: "draw.button", action: model.requestDraw),
+          prompt: prompt(screen.content),
+          card: card(screen.content),
+        )
+      }
     }
   }
 
-  /// The deck's name, the prompt, the not-saved line and the Draw button.
+  /// What sits above the orb at the draw control.
+  @ViewBuilder
+  private func prompt(_ content: DrawScreen.Content) -> some View {
+    if case let .draw(deckName, showsNotSaved) = content {
+      draw(deckName: deckName, showsNotSaved: showsNotSaved)
+    }
+  }
+
+  /// The drawn card, or the space it will fill while the orb morphs.
+  @ViewBuilder
+  private func card(_ content: DrawScreen.Content) -> some View {
+    if case let .reveal(reveal, showsNotSaved) = content {
+      revealedCard(reveal, showsNotSaved: showsNotSaved)
+    }
+  }
+
+  /// The deck's name, the prompt and the not-saved line, above the orb.
   private func draw(deckName: String?, showsNotSaved: Bool) -> some View {
     VStack(spacing: Spacing.medium) {
       if let deckName {
@@ -159,21 +192,29 @@ public struct DrawView<SettingsContent: View>: View {
       if showsNotSaved {
         notSavedLine
       }
-      Button(action: model.requestDraw) { DrawCopy.drawButton.text }
-        .accessibilityIdentifier("draw.button")
     }
+    .multilineTextAlignment(.center)
+    // The orb below takes what height is left, so the words take theirs
+    // first and wrap rather than truncate (A11Y-2).
+    .fixedSize(horizontal: false, vertical: true)
   }
 
-  /// The drawn card at full height. A tap skips the turn or opens detail; a
-  /// vertical swipe returns to the draw control.
+  /// The drawn card at full height: while the orb morphs, the space it will
+  /// fill, around which the stage draws the outline; then the card turning
+  /// over. A tap skips the morph and the turn, or opens detail; a vertical
+  /// swipe returns to the draw control.
   private func revealedCard(_ reveal: RevealScreen, showsNotSaved: Bool) -> some View {
     Button(action: model.tapCard) {
-      RevealingCard(
-        imageURL: reveal.card.imageURL,
-        aspectRatio: reveal.card.aspectRatio,
-        isReversed: reveal.isReversed,
-        isSettled: reveal.isSettled,
-      )
+      if reveal.showsOutline {
+        CardSpace(aspectRatio: reveal.card.aspectRatio)
+      } else {
+        RevealingCard(
+          imageURL: reveal.card.imageURL,
+          aspectRatio: reveal.card.aspectRatio,
+          isReversed: reveal.isReversed,
+          isSettled: reveal.isSettled,
+        )
+      }
     }
     .buttonStyle(.plain)
     .accessibilityLabel(Text(verbatim: reveal.card.accessibilityLabel))

@@ -2,8 +2,9 @@ public import SwiftUI
 
 /// Colour tokens (DS-7). DesignSystem is the only place that names a colour.
 ///
-/// These are the system's semantic colours for now. The active deck's tint
-/// replaces the accent once decks supply one (DS-6).
+/// These are the system's semantic colours for now. The active deck's accent
+/// tints the draw orb through ``DeckTint``; the rest of the interface retints
+/// with #44 (DS-6).
 public enum Palette {
   /// Text that carries the content, such as a card's title.
   public static let primaryText = Color.primary
@@ -26,4 +27,14 @@ public enum Palette {
 
   /// The dimming behind text laid over card art, so the text stays legible.
   public static let scrim = Color.black.opacity(0.6)
+
+  /// The draw orb before the deck's accent is known: the card back's neutral
+  /// ground (assumed default on #28).
+  public static let neutralOrb = cardBack
+
+  /// A glyph on a dark accent: white.
+  public static let onAccentLight = Color.white
+
+  /// A glyph on a light accent: black.
+  public static let onAccentDark = Color.black
 }

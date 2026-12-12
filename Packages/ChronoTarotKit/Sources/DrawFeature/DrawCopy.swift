@@ -9,10 +9,10 @@ import SwiftUI
 /// so a test can check that each line is in the catalog and that the
 /// catalog holds nothing else.
 enum DrawCopy: String, CaseIterable {
-  /// Above the Draw button before the first card.
+  /// Above the orb that draws a card.
   case prompt = "draw.prompt"
 
-  /// The Draw button's title.
+  /// VoiceOver's label for the orb that draws a card.
   case drawButton = "draw.button"
 
   /// Beside a card that could not be saved (FR-DRAW-4).

@@ -22,6 +22,7 @@ struct RevealScreen: Equatable {
 
     let settled = model.phase == .revealed
     self.card = drawn
+    self.showsOutline = model.phase == .morphing
     self.isSettled = settled
     self.showsInfoButton = settled
     self.showsSwipeHint = settled && !model.isSwipeHintRetired
@@ -34,6 +35,10 @@ struct RevealScreen: Equatable {
 
   /// The card at full height.
   let card: CardDetail
+
+  /// Whether the orb is still becoming the card's outline, so the outline is
+  /// shown in the card's place and the card has not begun to turn.
+  let showsOutline: Bool
 
   /// Whether the card has finished turning over.
   let isSettled: Bool
