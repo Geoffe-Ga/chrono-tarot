@@ -1,6 +1,7 @@
 import Foundation
 import TarotCore
 import Testing
+import TestSupport
 @testable import ReferenceFeature
 
 /// Reference over the fixture deck: its groups, each group's cards in the
@@ -127,14 +128,18 @@ struct ReferenceModelTests {
   }
 
   @Test
-  func `a meaning lays out with keywords and without`() {
-    for keywords in [[], ["one"]] {
-      _ = ReferenceMeaningSection(meaning: ReferenceMeaning(
+  func `a meaning shows its keywords below its text only when it has keywords`() throws {
+    func height(_ keywords: [String]) throws -> Double {
+      let section = ReferenceMeaningSection(meaning: ReferenceMeaning(
         orientation: .upright,
         text: "A meaning.",
         keywords: keywords,
-      )).body
+      ))
+      return try #require(Rendered.size(of: section, width: 200)).height
     }
+    let bare = try height([])
+    #expect(bare > 0, "a meaning with no keywords still shows its heading and text")
+    #expect(try height(["one"]) > bare, "keywords add their chips below the text")
   }
 
   // MARK: Private
