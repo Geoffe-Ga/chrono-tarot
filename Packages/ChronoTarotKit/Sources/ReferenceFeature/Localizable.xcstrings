@@ -145,6 +145,42 @@
         }
       }
     },
+    "reference.search.empty" : {
+      "comment" : "Shown in the Reference area in place of search results when no card matches what the wearer typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cards match"
+          }
+        }
+      }
+    },
+    "reference.search.prompt" : {
+      "comment" : "The prompt in the Reference area's search field, shown before the wearer types. The wearer can search by a card's name, number or keyword.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search cards"
+          }
+        }
+      }
+    },
+    "reference.search.result.label" : {
+      "comment" : "What VoiceOver reads for a search result in the Reference area. %1$@ is the card's name; %2$@ is the name of its group, such as Major Arcana or Cups.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
     "reference.title" : {
       "comment" : "The Reference area's title, over the list of the deck's groups of cards.",
       "extractionState" : "manual",

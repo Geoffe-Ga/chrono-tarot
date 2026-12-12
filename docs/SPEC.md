@@ -208,7 +208,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 - **FR-REF-2.** Selecting a group lists its cards in tarot order with a thumbnail and name.
 - **FR-REF-3.** Card detail shows art, name, number (Roman numerals for Major Arcana), group, upright meaning, reversed meaning, and keywords.
 - **FR-REF-4.** A control flips the detail between upright and reversed. The art rotates and the matching meaning comes first.
-- **FR-REF-5.** Search finds cards by name, number, or keyword using dictation, scribble, or the keyboard. Results appear as the wearer types.
+- **FR-REF-5.** Search finds cards by name, number, or keyword using dictation, scribble, or the keyboard. Results appear as the wearer types. Matching ignores case, accents, character width, and apostrophe style, and reads the deck's own titles and numerals; results rank an exact title, numeral, or number first, then a title that starts with the query at any word, then a keyword in either orientation, with ties in group order and then the deck's running order.
 - **FR-REF-6.** The top of Reference shows the last few cards viewed, for returning to a card mid-reading.
 - **FR-REF-7.** Reference never writes to the journal.
 - **FR-REF-8.** In a locked premium deck, Reference shows the preview cards only ([section 10](#10-premium-decks)).
