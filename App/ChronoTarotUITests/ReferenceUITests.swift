@@ -40,11 +40,39 @@ final class ReferenceUITests: XCTestCase {
     XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "the Fool should open its detail")
     XCTAssertFalse(title.label.isEmpty, "the card's detail should name it")
     keepScreenshot(of: app, named: "Reference, card detail")
+
+    flip(in: app)
   }
 
   // MARK: Private
 
   private static let timeout: TimeInterval = 10
+
+  /// The most swipes it takes to bring Flip on screen below the art.
+  private static let maxScrolls = 4
+
+  /// Flips the open card (FR-REF-4): it opens upright with the upright
+  /// meaning first, and once flipped the reversed meaning comes first.
+  @MainActor
+  private func flip(in app: XCUIApplication) {
+    let flip = app.buttons["reference.detail.flip"]
+    XCTAssertTrue(flip.waitForExistence(timeout: Self.timeout), "card detail should offer Flip")
+    let upright = app.descendants(matching: .any)["reference.detail.meaning.upright"]
+    let reversed = app.descendants(matching: .any)["reference.detail.meaning.reversed"]
+    XCTAssertTrue(upright.waitForExistence(timeout: Self.timeout), "detail should show the upright meaning")
+    XCTAssertTrue(reversed.exists, "detail should show the reversed meaning")
+    XCTAssertLessThan(upright.frame.minY, reversed.frame.minY, "a card should open upright, its upright meaning first")
+
+    for _ in 0 ..< Self.maxScrolls where !flip.isHittable {
+      app.swipeUp()
+    }
+    XCTAssertTrue(flip.isHittable, "Flip should scroll into reach")
+    // The tap returns once the app is idle, and the meanings reorder at once:
+    // only the art animates.
+    flip.tap()
+    XCTAssertLessThan(reversed.frame.minY, upright.frame.minY, "once flipped, the reversed meaning should come first")
+    keepScreenshot(of: app, named: "Reference, card detail reversed")
+  }
 
   /// Keeps a screenshot in the test results, pass or fail.
   @MainActor

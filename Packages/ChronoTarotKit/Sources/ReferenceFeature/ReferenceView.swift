@@ -55,7 +55,7 @@ public struct ReferenceView: View {
 
     case let .card(position):
       if let detail = model.detail(for: position) {
-        ReferenceCardDetailView(detail: detail)
+        ReferenceCardDetailView(detail: detail, flip: model.flip)
       }
     }
   }

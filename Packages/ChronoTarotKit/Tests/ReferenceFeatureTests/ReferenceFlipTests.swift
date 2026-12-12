@@ -1,0 +1,149 @@
+import DesignSystem
+import TarotCore
+import Testing
+@testable import ReferenceFeature
+
+/// Reference's card detail flips between upright and reversed (FR-REF-4):
+/// the art turns, the matching meaning comes first, and both are always
+/// shown, whatever the reversals setting (ADR-0003). Every card opens
+/// upright (assumed default on #33, which the owner may revise).
+@MainActor
+struct ReferenceFlipTests {
+  // MARK: Internal
+
+  @Test
+  func `a card opens upright, with the upright meaning first`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let position = try Self.position("cups.02")
+    model.open(position)
+    #expect(model.orientation == .upright)
+    let detail = try #require(model.detail(for: position))
+    #expect(detail.orientation == .upright)
+    #expect(!detail.isReversed)
+    #expect(detail.meanings.map(\.orientation) == [.upright, .reversed])
+  }
+
+  @Test
+  func `flip turns the detail reversed, and flipping again turns it back`() async throws {
+    let model = try await ReferenceModels.loaded()
+    try model.open(Self.position("cups.02"))
+    model.flip()
+    #expect(model.orientation == .reversed)
+    model.flip()
+    #expect(model.orientation == .upright)
+  }
+
+  @Test
+  func `reversed detail lists the reversed meaning first, with its keywords, and the upright second`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let position = try Self.position("cups.02")
+    model.open(position)
+    model.flip()
+    let detail = try #require(model.detail(for: position))
+    #expect(detail.orientation == .reversed)
+    #expect(detail.isReversed)
+    #expect(detail.meanings.map(\.orientation) == [.reversed, .upright])
+    #expect(detail.meanings.map(\.text) == [
+      "Fixture reversed meaning for cups.02.",
+      "Fixture upright meaning for cups.02.",
+    ])
+    #expect(detail.meanings.map(\.keywordLine) == [
+      "imbalance · a broken promise · distance",
+      "union · mutual regard · a fair exchange",
+    ])
+    #expect(detail.meanings.map(\.identifier) == [
+      "reference.detail.meaning.reversed",
+      "reference.detail.meaning.upright",
+    ])
+  }
+
+  @Test(arguments: [0, 1])
+  func `both meanings are always shown, whichever way up`(flips: Int) async throws {
+    let model = try await ReferenceModels.loaded()
+    let position = try Self.position("major.08")
+    model.open(position)
+    for _ in 0 ..< flips {
+      model.flip()
+    }
+    let detail = try #require(model.detail(for: position))
+    #expect(detail.meanings.count == 2)
+    #expect(Set(detail.meanings.map(\.orientation)) == Set(Orientation.allCases))
+  }
+
+  @Test
+  func `opening another card after a flip starts it upright`() async throws {
+    let model = try await ReferenceModels.loaded()
+    try model.open(Self.position("cups.02"))
+    model.flip()
+    model.path.removeLast()
+    try model.open(Self.position("cups.03"))
+    #expect(model.orientation == .upright)
+  }
+
+  @Test
+  func `opening the same card again after going back starts it upright`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let position = try Self.position("cups.02")
+    model.open(position)
+    model.flip()
+    model.path.removeLast()
+    model.open(position)
+    #expect(model.orientation == .upright)
+  }
+
+  @Test
+  func `a second tap on the card already open keeps the way it lies`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let position = try Self.position("cups.02")
+    model.open(position)
+    model.flip()
+    model.open(position)
+    #expect(model.orientation == .reversed, "a tap that lands late must not undo the flip")
+    #expect(model.path == [.card(position)])
+  }
+
+  @Test
+  func `the heading reads the name and the orientation, with no deck`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let position = try Self.position("cups.02")
+    model.open(position)
+    model.flip()
+    let detail = try #require(model.detail(for: position))
+    // The catalog's English format, given explicitly: the host's bundle
+    // holds the catalog uncompiled, where the format would be its key.
+    #expect(detail.accessibilityLabel(format: "%1$@, %2$@") == "\(detail.name), \(ReferenceCopy.reversed.string)")
+    #expect(detail.accessibilityLabel(format: "%2$@: %1$@") == "\(ReferenceCopy.reversed.string): \(detail.name)")
+    #expect(detail.accessibilityLabel == detail.accessibilityLabel(format: ReferenceCopy.cardLabel.string))
+  }
+
+  @Test
+  func `each orientation is named in words`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let position = try Self.position("cups.02")
+    model.open(position)
+    #expect(try #require(model.detail(for: position)).orientationCopy == .upright)
+    model.flip()
+    #expect(try #require(model.detail(for: position)).orientationCopy == .reversed)
+  }
+
+  @Test
+  func `the detail view turns the art only when reversed, and its Flip control flips the model`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let position = try Self.position("cups.02")
+    model.open(position)
+    let upright = try ReferenceCardDetailView(detail: #require(model.detail(for: position)), flip: model.flip)
+    #expect(!upright.face.isReversed)
+    _ = upright.body
+    upright.flip()
+    #expect(model.orientation == .reversed)
+    let reversed = try ReferenceCardDetailView(detail: #require(model.detail(for: position)), flip: model.flip)
+    #expect(reversed.face.isReversed)
+    _ = reversed.body
+  }
+
+  // MARK: Private
+
+  private static func position(_ raw: String) throws -> CardPosition {
+    try #require(CardPosition(rawValue: raw))
+  }
+}
