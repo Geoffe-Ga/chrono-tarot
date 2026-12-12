@@ -1,0 +1,112 @@
+import DesignSystem
+import SwiftUI
+
+/// What sits over the drawn card at full height: at its top, that it was not
+/// saved and how to draw again; at its foot, "Reversed" and the info button
+/// that opens card detail (FR-DRAW-4, FR-DRAW-5).
+///
+/// The words over the card are notices, not controls: `cardNotice` makes
+/// every one of them pass taps and swipes through to the card beneath, so a
+/// tap on one skips the turn or opens detail and a swipe that starts on one
+/// puts the card away, as on the card itself (#121). The info button is the
+/// one control here, and keeps its own target.
+struct CardOverlay: View {
+  // MARK: Internal
+
+  /// The reveal on screen.
+  let reveal: RevealScreen
+
+  /// Whether the card on show did not reach the journal.
+  let showsNotSaved: Bool
+
+  /// How the foot lays out for the wearer's text size (#130).
+  let foot: CardFoot
+
+  /// What the info button does: opens card detail.
+  let showInfo: @MainActor () -> Void
+
+  var body: some View {
+    VStack(spacing: Spacing.small) {
+      if showsNotSaved {
+        cardNotice(NotSavedLine())
+      }
+      if reveal.showsSwipeHint {
+        cardNotice(DrawCopy.swipeHint.text.foregroundStyle(Palette.primaryText))
+          .accessibilityIdentifier("draw.swipeHint")
+      }
+      Spacer(minLength: .zero)
+      cardFoot
+    }
+  }
+
+  // MARK: Private
+
+  /// "Reversed", on the line where a card's name goes: under the name in
+  /// card detail, and at the foot of the card here, where the reveal shows
+  /// the art and no name (owner ruling on #29). Not colour alone (A11Y-4).
+  private var reversedLabel: some View {
+    cardNotice(DrawCopy.reversed.text.foregroundStyle(Palette.primaryText))
+      .padding(Spacing.small)
+      // Read as part of the card's label, which already says reversed.
+      .accessibilityHidden(true)
+      .accessibilityIdentifier("draw.reversed")
+  }
+
+  /// The info button, which opens card detail: a small icon with a hit
+  /// target of the full minimum size.
+  private var infoButton: some View {
+    Button(action: showInfo) {
+      Image(systemName: "info.circle.fill")
+        .font(Typography.cardTitle)
+        .foregroundStyle(Palette.primaryText, Palette.scrim)
+        .frame(minWidth: Spacing.tapTarget, minHeight: Spacing.tapTarget)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(DrawCopy.infoButton.text)
+    .accessibilityIdentifier("draw.info")
+  }
+
+  /// The foot of the card: the "Reversed" label, when the card is reversed,
+  /// and the info button. Side by side, or at the accessibility text sizes
+  /// the label above the button, wrapping, so the two never overlap and the
+  /// button keeps its 44 pt target (#130, A11Y-2).
+  @ViewBuilder
+  private var cardFoot: some View {
+    switch foot {
+    case .beside:
+      HStack(alignment: .bottom, spacing: .zero) {
+        if reveal.showsReversedLabel {
+          reversedLabel
+        }
+        Spacer(minLength: .zero)
+        if reveal.showsInfoButton {
+          infoButton
+        }
+      }
+
+    case .stacked:
+      VStack(alignment: .leading, spacing: .zero) {
+        if reveal.showsReversedLabel {
+          reversedLabel
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        if reveal.showsInfoButton {
+          infoButton
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+      }
+    }
+  }
+
+  /// A notice over the card, on the scrim in a capsule, that no touch hits:
+  /// a tap or a swipe on it reaches the card beneath (#121). VoiceOver still
+  /// finds it, which hit-testing does not decide.
+  private func cardNotice(_ notice: some View) -> some View {
+    notice
+      .font(Typography.caption)
+      .padding(Spacing.small)
+      .background(Palette.scrim, in: Capsule())
+      .allowsHitTesting(false)
+  }
+}

@@ -1,7 +1,6 @@
 import Foundation
 import Settings
 import SwiftUI
-import TarotCore
 import Testing
 import TestSupport
 @testable import DrawFeature
@@ -90,15 +89,44 @@ struct DrawViewTests {
   }
 
   @Test
-  func `the draw view lays out a reversed card, turning and revealed, and a quick reveal`() async throws {
-    let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.reversals, .quickReveal]))
-    for _ in 0 ..< 10 where model.revealedCard?.orientation != .reversed {
-      model.returnToDrawControl()
-      await model.draw()
-    }
-    #expect(model.revealedCard?.orientation == .reversed)
-    #expect(model.phase == .revealed)
+  func `the draw view lays out a reversed card as the orb morphs, as it turns over, and revealed`() async throws {
+    let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.reversals]))
+    _ = try await DrawModels.firstReversed(by: model)
+    #expect(model.phase == .morphing)
     _ = DrawView(model: model) { EmptyView() }.body
+    model.phase = .revealing
+    let turning = try #require(RevealScreen(model: model))
+    #expect(turning.isReversed)
+    #expect(!turning.showsReversedLabel, "the label waits until the card is face up")
+    _ = DrawView(model: model) { EmptyView() }.body
+    await model.finishReveal()
+    #expect(model.phase == .revealed)
+    let revealed = try #require(RevealScreen(model: model))
+    #expect(revealed.showsReversedLabel)
+    _ = DrawView(model: model) { EmptyView() }.body
+  }
+
+  @Test
+  func `the draw view lays out a reversed card under quick reveal, which shows it revealed at once`() async throws {
+    let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.reversals, .quickReveal]))
+    _ = try await DrawModels.firstReversed(by: model)
+    #expect(model.phase == .revealed, "quick reveal skips the morph and the turn")
+    let revealed = try #require(RevealScreen(model: model))
+    #expect(revealed.showsReversedLabel)
+    _ = DrawView(model: model) { EmptyView() }.body
+  }
+
+  /// The overlay over the card lays out the not-saved notice and its foot,
+  /// side by side and stacked, with the reversed label and the info button
+  /// in it (#121, #130).
+  @Test(arguments: [CardFoot.beside, .stacked])
+  func `the card's overlay lays out its notice and its foot, beside and stacked`(arrangement: CardFoot) async throws {
+    let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.reversals, .quickReveal]))
+    _ = try await DrawModels.firstReversed(by: model)
+    let revealed = try #require(RevealScreen(model: model))
+    #expect(revealed.showsReversedLabel)
+    #expect(revealed.showsInfoButton)
+    _ = CardOverlay(reveal: revealed, showsNotSaved: true, foot: arrangement, showInfo: model.showInfo).body
   }
 
   // MARK: Private

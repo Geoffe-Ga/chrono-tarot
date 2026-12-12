@@ -3,6 +3,8 @@ import DrawService
 import Foundation
 import Journal
 import Settings
+import TarotCore
+import Testing
 import TestSupport
 @testable import DrawFeature
 
@@ -67,5 +69,24 @@ enum DrawModels {
     log: AnnouncementLog = AnnouncementLog(),
   ) -> DrawModel {
     over(FixtureDeckSource(packs: []), journal: journal, log: log)
+  }
+
+  /// Draws with `model` until a card comes up reversed, and returns it: still
+  /// turning over, or revealed under quick reveal.
+  ///
+  /// The search always ends the same way. The service's generator is seeded
+  /// with 7, so every run draws the same cards in the same orientations, and
+  /// seed 7 turns up a reversed card within the first few draws; ten is a
+  /// bound, never a retry. A change that stops it turning up fails the
+  /// `#require` on every run rather than now and then.
+  static func firstReversed(by model: DrawModel) async throws -> CardDetail {
+    for _ in 0 ..< 10 {
+      await model.draw()
+      if let card = model.revealedCard, card.orientation == .reversed {
+        return card
+      }
+      model.returnToDrawControl()
+    }
+    return try #require(nil as CardDetail?, "seed 7 should turn up a reversed card within ten draws")
   }
 }
