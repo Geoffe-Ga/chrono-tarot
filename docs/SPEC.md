@@ -355,7 +355,7 @@ One SwiftData model, versioned from the first release.
 | `kind` | ordinary draw or card of the day |
 | `note` | optional, at most 500 characters |
 
-The journal lists entries oldest first by `drawnAt`, and entries drawn at the same instant by `id`; the Journal area shows them newest first. The orientation and kind are stored as fixed names, never a Swift encoding ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)).
+The journal lists entries oldest first by `drawnAt`, and entries drawn at the same instant by `id`; the Journal area reads them newest first, a page at a time, in exactly the reverse of that order (FR-JRN-2). The orientation and kind are stored as fixed names, never a Swift encoding ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)).
 
 - **DATA-4.** The schema is a `VersionedSchema` with a `SchemaMigrationPlan` from version 1, and every later change ships with a migration and a migration test.
 - **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper. Before #37 they were in the standard defaults ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)); on its first launch after #37 the app copies each setting and list from there into the App Group's defaults, once, and after that reads only the App Group's, unless the App Group's defaults cannot be opened, when it falls back to the standard defaults for that launch rather than lose the settings ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)).
@@ -392,7 +392,7 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `Settings` | The settings store: the small values kept between launches (DATA-5), such as reversals and quick reveal ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), and the lists beside them, such as recently viewed cards ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)) | Foundation |
 | `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets. It reads reversals from `Settings` on every draw | `TarotCore`, `DeckLibrary`, `Journal`, `Settings` |
 | `DesignSystem` | Tokens, glass components, the card view and its image decoder (DATA-3), motion, haptics | SwiftUI, ImageIO |
-| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols |
+| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)) and `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)) |
 | `AppShell` | Root navigation, the composition root, and `Live/` implementations | everything |
 | `TestSupport` | The doubles the test targets share, such as the seeded generator, the immediate and recording clocks, and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckLibrary`, `Journal` |
 
@@ -646,6 +646,17 @@ Also open, for the owner: how many cards Reference's recents keep, and which vie
 - **What is kept.** Position identifiers only, never a journal entry, an orientation or a deck, so each card shows in the active deck's names ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)).
 - **When empty.** With no card viewed there is no recents section, and no empty-state line.
 - **Orientation.** Each card opened from the recents, as from anywhere, starts upright.
+
+Also open, for the owner: how the Journal groups and pages (7.3, #38). The list shipped on these defaults, which the owner may revise:
+
+- **Which day.** An entry is grouped under its date in the zone it was drawn in (8.6), not the watch's zone now. An entry whose recorded zone this version does not know is grouped in the watch's zone.
+- **One section per day.** Entries from the same date share one section even when travel interleaves them with another date's entries by instant. Sections run newest date first, and the entries within one newest first.
+- **Headers.** A day's header is its date in the locale's abbreviated style, year included, with no "Today" or "Yesterday".
+- **Row time.** A row's time is the draw's time in the zone it was drawn in, in the locale's short time style.
+- **Pages.** 50 entries per page. The next page loads when one of the last 10 loaded rows appears. A reload keeps as many entries as were already loaded.
+- **Thumbnail.** A row shows its card's thumbnail lying as it was drawn, beside the name. A row whose deck cannot be found shows a plain placeholder of the thumbnail's size; entry detail's placeholder in the deck's colours is FR-JRN-10's (#39).
+- **Note preview.** The start of a note shows on one line under the row, and is hidden in Always On and the app switcher.
+- **VoiceOver.** A row is still read as name, orientation and deck. The time is read after it as the row's value, and day headers are headings.
 
 ## 16. Suggested epics
 
