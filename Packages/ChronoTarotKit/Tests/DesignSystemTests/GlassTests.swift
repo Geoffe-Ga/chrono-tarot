@@ -32,12 +32,18 @@ struct GlassTests {
   @Test
   func `only the move into the outline is animated, in each style`() throws {
     for style in [MorphStyle.morph, .crossFade] {
-      #expect(Motion.animation(into: .orb, style: style) == nil, "back to the orb is at once")
-      #expect(Motion.animation(into: .card, style: style) == nil, "the card takes over from the outline at once")
-      #expect(Motion.animation(into: .outline, style: style) != nil)
+      #expect(
+        Motion.animation(into: .orb, style: style, isLuminanceReduced: false) == nil,
+        "back to the orb is at once",
+      )
+      #expect(
+        Motion.animation(into: .card, style: style, isLuminanceReduced: false) == nil,
+        "the card takes over from the outline at once",
+      )
+      #expect(Motion.animation(into: .outline, style: style, isLuminanceReduced: false) != nil)
     }
-    let morph = try #require(Motion.animation(into: .outline, style: .morph))
-    let fade = try #require(Motion.animation(into: .outline, style: .crossFade))
+    let morph = try #require(Motion.animation(into: .outline, style: .morph, isLuminanceReduced: false))
+    let fade = try #require(Motion.animation(into: .outline, style: .crossFade, isLuminanceReduced: false))
     #expect(morph != fade)
     #expect(morph == .spring(duration: 0.35, bounce: 0.15))
     #expect(fade == .easeInOut(duration: 0.35))

@@ -83,6 +83,16 @@ struct MotionTests {
     #expect(CardFace.planeRotation(isReversed: false) == 0)
   }
 
+  /// Nothing moves on a dimmed screen (UX-6): whatever the stage moves
+  /// into while the screen is dimmed in Always On, it moves at once, in
+  /// either style (re: #137).
+  @Test(arguments: [MorphStyle.morph, .crossFade])
+  func `nothing on the stage is animated while the screen is dimmed`(style: MorphStyle) {
+    for phase in [DrawStagePhase.orb, .outline, .card] {
+      #expect(Motion.animation(into: phase, style: style, isLuminanceReduced: true) == nil, "into \(phase)")
+    }
+  }
+
   @Test
   func `the card corner is a positive radius`() {
     #expect(Corner.card > 0)

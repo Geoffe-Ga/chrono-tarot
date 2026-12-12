@@ -17,7 +17,6 @@ struct TokenTests {
       Typography.body,
       Typography.caption,
       Typography.placeholder,
-      Typography.orbGlyph,
     ]
     #expect(Set(styles).count == styles.count)
   }
