@@ -2,10 +2,12 @@
 /// its reading while the drift pauses and carries on from it when the drift
 /// resumes, so the mesh freezes where it is rather than jumping (UX-6,
 /// re: #152). A pause the gradient is told of, such as a change of page, the
-/// Settings sheet or Always On, moves nothing when it is reported a frame
-/// early or late (docs/SPEC.md 6.1). The app going to the background, or the
-/// wrist dropping with Always On off, is not reported as a pause, so this
-/// covers neither.
+/// Settings sheet, Always On, the wrist dropping with Always On off, or the
+/// app going to the background, moves nothing when it is reported a frame
+/// early or late (docs/SPEC.md 6.1). The last two reach it as the scene
+/// leaving the active state (``MeshDrift/drifts(isAnimating:reduceMotion:isLuminanceReduced:scenePhase:)``,
+/// re: #160), so on waking it carries on from where it froze, however long
+/// the wrist was down.
 ///
 /// It reads no clock. Every reading, pause and frame is given the time, the
 /// gradient timeline's date in seconds, so a test drives it with numbers.

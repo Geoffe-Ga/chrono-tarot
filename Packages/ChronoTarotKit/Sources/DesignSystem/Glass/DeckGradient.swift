@@ -4,11 +4,14 @@ public import SwiftUI
 /// 6.3): a `MeshGradient` whose points drift over ``Motion/gradientPeriod``.
 ///
 /// It is decoration: hidden from VoiceOver and never hit, so it takes no tap
-/// from a control. Whenever `isAnimating` is false, and in Always On while
-/// the screen is dimmed, it freezes where it is, and carries on from there
-/// when it drifts again, so a pause never moves it (UX-6, #30, re: #152).
-/// Always On is read here, from the environment, so the gradient freezes on
-/// the very frame the screen dims, not an update later through its caller.
+/// from a control. Whenever `isAnimating` is false, in Always On while the
+/// screen is dimmed, and while the app is not active, as when the wrist is
+/// down with Always On off or the app is in the background, it freezes where
+/// it is, and carries on from there when it drifts again, so a pause never
+/// moves it (UX-6, #30, re: #152, #160). Always On and the scene's phase are
+/// read here, from the environment, so the gradient freezes on the very
+/// frame the screen dims or the app leaves the active state, not an update
+/// later through its caller.
 /// It rests on its even grid under Reduce Motion alone, which stops ambient
 /// motion. With no stops it draws nothing.
 public struct DeckGradient: View {
@@ -29,6 +32,7 @@ public struct DeckGradient: View {
       isAnimating: isAnimating,
       reduceMotion: reduceMotion,
       isLuminanceReduced: isLuminanceReduced,
+      scenePhase: scenePhase,
     )
     if !colors.isEmpty {
       TimelineView(.animation(minimumInterval: Motion.gradientFrameInterval, paused: !isDrifting)) { context in
@@ -62,6 +66,7 @@ public struct DeckGradient: View {
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+  @Environment(\.scenePhase) private var scenePhase
   @State private var drift = DriftTime()
 
   private let stops: [DeckTint]
