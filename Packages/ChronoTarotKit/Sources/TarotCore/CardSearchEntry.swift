@@ -42,11 +42,15 @@ struct CardSearchEntry: Hashable {
 
   // MARK: Private
 
+  /// What a word starts after, in folded text. Folding has already made
+  /// every apostrophe, hyphen and en dash one of these.
+  private static let wordSeparators: Set<Character> = [" ", "-", "'"]
+
   /// Whether `text` starts with `query` at its first word or any later one.
-  /// A word starts after a space, a hyphen or an apostrophe.
   private static func word(in text: String, startsWith query: String) -> Bool {
     text.indices.contains { index in
-      (index == text.startIndex || " -'".contains(text[text.index(before: index)])) && text[index...].hasPrefix(query)
+      (index == text.startIndex || wordSeparators.contains(text[text.index(before: index)]))
+        && text[index...].hasPrefix(query)
     }
   }
 

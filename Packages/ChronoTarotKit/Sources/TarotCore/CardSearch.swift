@@ -6,8 +6,8 @@ import Foundation
 /// It reads the deck's own words, so "La Force" and "XI" find `major.08` in
 /// a deck that titles and numbers Strength that way (docs/SPEC.md 8.1). A
 /// query and every key are folded alike: case, accents, character width,
-/// apostrophe style and runs of spaces make no difference. Results come best
-/// first:
+/// apostrophe and hyphen style, and runs of spaces make no difference.
+/// Results come best first:
 ///
 /// 1. an exact match: the whole title, the printed numeral, or a number
 ///    written in digits, which finds the majors whose numeral has that value
@@ -57,14 +57,17 @@ public struct CardSearch: Hashable, Sendable {
   /// written in their standard form up to 39.
   static let highestNumeral = 39
 
-  /// `text` as search compares it: without case, accents or width, with
-  /// every apostrophe straight, and with runs of white space made one space
-  /// and trimmed from the ends. The locale is fixed, so the answer never
-  /// depends on the device.
+  /// `text` as search compares it: without case, accents or width; with
+  /// every apostrophe straight, the modifier letter U+02BC included; with
+  /// the hyphen, the non-breaking hyphen and the en dash all a plain
+  /// hyphen; and with runs of white space made one space and trimmed from
+  /// the ends. The locale is fixed, so the answer never depends on the
+  /// device.
   static func fold(_ text: String) -> String {
     text
       .folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-      .replacing(/[\u{2018}\u{2019}]/, with: "'")
+      .replacing(/[\u{2018}\u{2019}\u{02BC}]/, with: "'")
+      .replacing(/[\u{2010}\u{2011}\u{2013}]/, with: "-")
       .split(whereSeparator: \.isWhitespace)
       .joined(separator: " ")
   }

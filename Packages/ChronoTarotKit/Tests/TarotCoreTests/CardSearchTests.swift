@@ -86,6 +86,14 @@ struct CardSearchTests {
     ("amoureux", "major.06"),
     ("six d'epees", "swords.06"),
     ("epees", "swords.06"),
+    ("batons", "wands.07"),
+    ("sept-batons", "wands.07"),
+    ("satisfaction", "cups.09"),
+    ("self-satisfaction", "cups.09"),
+    ("imperatrice", "major.03"),
+    ("l'imperatrice", "major.03"),
+    ("d\u{2019}epees", "swords.06"),
+    ("detachment", "swords.08"),
   ])
   func `titles match from any word's start, and keywords match in either orientation`(
     query: String,
@@ -146,8 +154,12 @@ struct CardSearchTests {
     ("l‘amoureux", "l'amoureux"),
     ("  la \t  force \n", "la force"),
     ("BÂTONS", "batons"),
+    ("L\u{2BC}Amoureux", "l'amoureux"),
+    ("Over\u{2011}Indulgence", "over-indulgence"),
+    ("Over\u{2010}Indulgence", "over-indulgence"),
+    ("Sept\u{2013}B\u{E2}tons", "sept-batons"),
   ])
-  func `folding ignores case, accents, width, apostrophe style and spacing`(text: String, folded: String) {
+  func `folding ignores case, accents, width, apostrophe and hyphen style and spacing`(text: String, folded: String) {
     #expect(CardSearch.fold(text) == folded)
   }
 
@@ -204,6 +216,10 @@ struct CardSearchTests {
       ),
       card("cups.03", title: "Three of Cups", upright: ["celebration"], reversed: ["over-indulgence"]),
       card("swords.06", title: "Six d’Épées", upright: ["passage"]),
+      card("wands.07", title: "Sept\u{2013}Bâtons", upright: ["defence"]),
+      card("cups.09", title: "Neuf de Coupes", upright: ["self\u{2011}satisfaction"]),
+      card("major.03", title: "L\u{2BC}Impératrice", numeral: "III", upright: ["abundance"]),
+      card("swords.08", title: "Eight of Swords", reversed: ["self\u{2010}detachment"]),
     ]
   }
 }
