@@ -11,6 +11,19 @@ import TestSupport
 struct DeckLibraryTests {
   // MARK: Internal
 
+  static let premiumAccess = #"{ "kind": "premium", "productID": "com.example.deck" }"#
+
+  /// A fixture pack with another identifier and access, for the cases no
+  /// fixture on disk covers.
+  /// The fixture pack `name`, renamed `id` and sold as `access`.
+  static func variant(of name: String, id: String, access: String) throws -> DeckPack {
+    let pack = try FixtureDeckSource.pack(name)
+    let text = try #require(String(bytes: pack.manifest, encoding: .utf8))
+      .replacing(#""id": "\#(name)""#, with: #""id": "\#(id)""#)
+      .replacing(#"{ "kind": "free" }"#, with: access)
+    return DeckPack(directory: pack.directory, manifest: Data(text.utf8), baseText: pack.baseText, files: pack.files)
+  }
+
   @Test
   func `the library reads the source once however often it is asked`() async throws {
     let source = try CountingDeckSource(wrapping: FixtureDeckSource.fixtures("fixture-deck"))
@@ -182,7 +195,6 @@ struct DeckLibraryTests {
   // MARK: Private
 
   private static let fool = CardPosition.allCases[0]
-  private static let premiumAccess = #"{ "kind": "premium", "productID": "com.example.deck" }"#
 
   /// The outcome of asking `library` for the deck `id`, or for the default
   /// deck when `id` is `nil`: the deck identifier, or the error.
@@ -221,15 +233,5 @@ struct DeckLibraryTests {
     }
     await source.release()
     return await [first, second]
-  }
-
-  /// A fixture pack with another identifier and access, for the cases no
-  /// fixture on disk covers.
-  private static func variant(of name: String, id: String, access: String) throws -> DeckPack {
-    let pack = try FixtureDeckSource.pack(name)
-    let text = try #require(String(bytes: pack.manifest, encoding: .utf8))
-      .replacing(#""id": "\#(name)""#, with: #""id": "\#(id)""#)
-      .replacing(#"{ "kind": "free" }"#, with: access)
-    return DeckPack(directory: pack.directory, manifest: Data(text.utf8), baseText: pack.baseText, files: pack.files)
   }
 }
