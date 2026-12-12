@@ -358,7 +358,7 @@ One SwiftData model, versioned from the first release.
 The journal lists entries oldest first by `drawnAt`, and entries drawn at the same instant by `id`; the Journal area shows them newest first. The orientation and kind are stored as fixed names, never a Swift encoding ([ADR-0023](adr/0023-the-journal-and-settings-live-in-the-app-group.md)).
 
 - **DATA-4.** The schema is a `VersionedSchema` with a `SchemaMigrationPlan` from version 1, and every later change ships with a migration and a migration test.
-- **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper. Before #37 they were in the standard defaults ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)); on its first launch after #37 the app copies each setting and list from there into the App Group's defaults, once, and reads only the App Group's after that ([ADR-0023](adr/0023-the-journal-and-settings-live-in-the-app-group.md)).
+- **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper. Before #37 they were in the standard defaults ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)); on its first launch after #37 the app copies each setting and list from there into the App Group's defaults, once, and after that reads only the App Group's, unless the App Group's defaults cannot be opened, when it falls back to the standard defaults for that launch rather than lose the settings ([ADR-0023](adr/0023-the-journal-and-settings-live-in-the-app-group.md)).
 
 ## 9. Architecture
 

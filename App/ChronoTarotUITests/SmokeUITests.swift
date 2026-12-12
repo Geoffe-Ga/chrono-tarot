@@ -13,7 +13,7 @@ import XCTest
 /// It needs no fixed seed: it reads whichever card was drawn from its detail
 /// and looks for that name in the Journal. It keeps the journal in memory
 /// for the launch, so the Journal lists this draw alone;
-/// `JournalPersistenceUITests` covers the journal on disk.
+/// `AppGroupUITests` covers the journal on disk.
 final class SmokeUITests: XCTestCase {
   // MARK: Internal
 
