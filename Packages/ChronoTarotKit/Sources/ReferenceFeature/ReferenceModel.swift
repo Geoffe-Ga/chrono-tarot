@@ -254,9 +254,14 @@ public final class ReferenceModel {
   private(set) var recents = RecentCards()
 
   /// The card in focus in the group's list on screen, and the detents its
-  /// moves have played. ``focusedCard`` reads it, and
-  /// ``moveFocus(to:isAlwaysOn:)`` moves it.
+  /// moves have played. ``focusedCard`` reads and moves it.
   var focus = CardFocus()
+
+  /// Whether the screen is dimmed in Always On, as the page hears it from
+  /// its environment through ``noteAlwaysOn(_:)``. No detent plays while it
+  /// is (UX-6). Not observed: it changes what the next move plays, never
+  /// what is drawn.
+  @ObservationIgnored var isAlwaysOn = false
 
   // MARK: Private
 

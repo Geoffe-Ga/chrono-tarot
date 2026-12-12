@@ -28,6 +28,7 @@ public struct ReferenceView: View {
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("reference.page")
     .task(id: model.recents) { await model.saveRecents() }
+    .onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }
   }
 
   // MARK: Internal
@@ -73,7 +74,7 @@ public struct ReferenceView: View {
     case let .group(group):
       ReferenceCardList(
         rows: model.rows(in: group),
-        focus: focusBinding(isAlwaysOn: isLuminanceReduced),
+        focus: $model.focusedCard,
         stepFeedback: model.stepFeedback,
       ) { model.open($0) }
         .navigationTitle(Text(verbatim: model.groupName(group) ?? ""))
@@ -83,14 +84,6 @@ public struct ReferenceView: View {
         detail
       }
     }
-  }
-
-  /// A group's list's scroll position, bound to the model's focus. Each
-  /// move carries `isAlwaysOn`, which the page reads from its environment as
-  /// it draws the list, so the model knows at the moment of the move
-  /// whether the screen is dimmed, and plays no detent if it is (UX-6).
-  func focusBinding(isAlwaysOn: Bool) -> Binding<CardPosition?> {
-    Binding { model.focusedCard } set: { model.moveFocus(to: $0, isAlwaysOn: isAlwaysOn) }
   }
 
   /// The detail page for the card at `position`, whose Flip turns that
@@ -103,7 +96,7 @@ public struct ReferenceView: View {
 
   @Bindable private var model: ReferenceModel
 
-  /// Whether the screen is dimmed in Always On, which each Crown move hands
-  /// the model so no detent plays then (UX-6).
+  /// Whether the screen is dimmed in Always On, which the page tells the
+  /// model as it changes, so no Crown detent plays then (UX-6).
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 }

@@ -18,7 +18,7 @@ struct ReferenceCrownTests {
     let model = try await ReferenceModels.loaded()
     model.open(.major)
     for row in model.rows(in: .major).prefix(4) {
-      model.moveFocus(to: row.position, isAlwaysOn: false)
+      model.focusedCard = row.position
     }
     #expect(model.focusedCard == model.rows(in: .major)[3].position)
     #expect(model.stepFeedback == 3)
@@ -28,14 +28,14 @@ struct ReferenceCrownTests {
   func `opening a group starts its list with no card in focus, so its first card plays no detent`() async throws {
     let model = try await ReferenceModels.loaded()
     model.open(.major)
-    try model.moveFocus(to: Self.position("major.00"), isAlwaysOn: false)
-    try model.moveFocus(to: Self.position("major.01"), isAlwaysOn: false)
+    model.focusedCard = try Self.position("major.00")
+    model.focusedCard = try Self.position("major.01")
     #expect(model.stepFeedback == 1)
     model.path = []
     model.open(.cups)
     #expect(model.focusedCard == nil)
     #expect(model.stepFeedback == 1, "the count runs on, so its next change is always a new detent")
-    try model.moveFocus(to: Self.position("cups.01"), isAlwaysOn: false)
+    model.focusedCard = try Self.position("cups.01")
     #expect(model.stepFeedback == 1, "the new list settling on its first card is not a step")
   }
 
@@ -44,39 +44,52 @@ struct ReferenceCrownTests {
     let recents = InMemorySettingsStore()
     let model = try await ReferenceModels.loaded(recents: recents)
     model.open(.major)
-    try model.moveFocus(to: Self.position("major.00"), isAlwaysOn: false)
-    try model.moveFocus(to: Self.position("major.01"), isAlwaysOn: false)
+    model.focusedCard = try Self.position("major.00")
+    model.focusedCard = try Self.position("major.01")
     #expect(model.path == [.group(.major)])
     #expect(model.recentRows.isEmpty)
     await model.saveRecents()
     #expect(await recents.list(.recentCards).isEmpty)
   }
 
-  /// The list's binding hands each move the dimming the page read, so the
-  /// decision needs no view drawn and no environment change observed.
+  /// The decision is the model's, tested with no view drawn and no
+  /// environment change observed.
   @Test
   func `no detent plays for a move while the screen is dimmed in Always On`() async throws {
     let model = try await ReferenceModels.loaded()
-    let page = ReferenceView(model: model)
     model.open(.major)
-    page.focusBinding(isAlwaysOn: false).wrappedValue = try Self.position("major.00")
-    page.focusBinding(isAlwaysOn: true).wrappedValue = try Self.position("major.01")
+    model.focusedCard = try Self.position("major.00")
+    model.noteAlwaysOn(true)
+    model.focusedCard = try Self.position("major.01")
     #expect(model.stepFeedback == 0)
-    #expect(page.focusBinding(isAlwaysOn: true).wrappedValue == model.focusedCard)
     #expect(try model.focusedCard == Self.position("major.01"), "a dimmed move still moves focus")
-    page.focusBinding(isAlwaysOn: false).wrappedValue = try Self.position("major.02")
+    model.noteAlwaysOn(false)
+    model.focusedCard = try Self.position("major.02")
     #expect(model.stepFeedback == 1)
   }
 
-  /// The page reads the dimming from its environment and hands it to the
-  /// list's binding, which carries it to each move. Pinned in the source:
-  /// drawing the page off screen to observe it hung the watchOS 27 test run.
+  /// The page tells the model the dimming it reads from its environment, as
+  /// it changes and when the page appears. Pinned in the source: drawing the
+  /// page off screen to observe it hung the watchOS 27 test run.
   @Test
-  func `the page hands the list the dimming it reads from its environment`() throws {
+  func `the page tells its model whether the screen is dimmed in Always On`() throws {
     let source = try Self.source(of: "ReferenceView.swift")
     #expect(source.contains("@Environment(\\.isLuminanceReduced) private var isLuminanceReduced"))
-    #expect(source.contains("focus: focusBinding(isAlwaysOn: isLuminanceReduced),"))
-    #expect(source.components(separatedBy: "focusBinding(isAlwaysOn:").count == 3, "declared once, used once")
+    let wiring = ".onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }"
+    #expect(source.contains(wiring))
+  }
+
+  /// The list's scroll position is the model's focus through a key-path
+  /// binding, the same binding on every redraw. A binding built afresh on
+  /// each redraw let the scroll view pull back to the focused card during
+  /// a Crown turn: on watchOS 27 a turn to the end of the Major Arcana
+  /// stopped at its eighth card (CI run 48985749951). Pinned in the source.
+  @Test
+  func `the list binds the model's focus directly, never through a binding rebuilt on each redraw`() throws {
+    let source = try Self.source(of: "ReferenceView.swift")
+    #expect(source.contains("focus: $model.focusedCard,"))
+    #expect(!source.contains("Binding {"), "no binding built from closures")
+    #expect(!source.contains("Binding(get:"), "no binding built from closures")
   }
 
   @Test
