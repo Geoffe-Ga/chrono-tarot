@@ -41,6 +41,9 @@ public struct DrawView<SettingsContent: View>: View {
       ZStack { content(screen) }
     }
     .padding(Spacing.small)
+    // The whole screen, not just the card's width, so the gradient behind
+    // it reaches every edge.
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     // Behind everything, never hit and hidden from VoiceOver.
     .background { DeckGradient(stops: screen.gradient) }
     // The draw runs in the view's task, so it is structured (ARCH-8). The
