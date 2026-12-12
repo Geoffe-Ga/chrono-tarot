@@ -2459,9 +2459,15 @@ def check_watch_jobs(blocks: dict[str, str]) -> list[str]:
 def check_gate_small_screen() -> list[str]:
     """Check that check-all.sh runs S1 on the 40 mm screen in its watchOS 26 leg, as CI does (owner ruling on #36)."""
     text = CHECK_ALL.read_text(encoding="utf-8")
+    build = '"${ROOT}/scripts/watch-sim.sh" --os 26 build-for-testing'
     call = 'WATCH_SIM_SCREEN=40mm "${ROOT}/scripts/test-watch.sh" 26 --without-building'
     lines = [line.strip() for line in text.splitlines() if not line.lstrip().startswith("#")]
-    return [] if call in lines else [f"check-all.sh must run {call!r} in its watchOS 26 leg"]
+    if call not in lines:
+        return [f"check-all.sh must run {call!r} in its watchOS 26 leg"]
+    # xcodebuild test leaves no .xctestrun file for --without-building to run.
+    if build not in lines[: lines.index(call)]:
+        return [f"check-all.sh must run {build!r} before {call!r}"]
+    return []
 
 
 CHECK_ALL = ROOT / "scripts" / "check-all.sh"

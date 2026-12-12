@@ -106,7 +106,10 @@ for leg in 26 27; do
     if [[ ${leg} == "26" ]]; then
       # S1 must hold on the smallest screen watchOS 26 runs on (owner ruling
       # on #36): the UI tests again, on a 40 mm simulator, as CI runs them.
+      # xcodebuild test leaves no .xctestrun file, so build the test products
+      # the way CI's build-for-testing job does first.
       step "Watch app UI tests on watchOS 26 on the smallest watch (40 mm)"
+      "${ROOT}/scripts/watch-sim.sh" --os 26 build-for-testing
       WATCH_SIM_SCREEN=40mm "${ROOT}/scripts/test-watch.sh" 26 --without-building
     fi
   fi
