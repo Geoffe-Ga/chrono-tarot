@@ -27,6 +27,7 @@ public struct JournalView: View {
         Text("Draw a card and it appears here")
           .font(Typography.body)
           .foregroundStyle(Palette.secondaryText)
+          .accessibilityIdentifier("journal.empty")
       }
       ForEach(model.entries) { JournalRow(entry: $0) }
     }

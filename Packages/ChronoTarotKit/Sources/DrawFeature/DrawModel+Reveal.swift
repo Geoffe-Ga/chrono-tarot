@@ -104,6 +104,14 @@ public extension DrawModel {
     }
   }
 
+  /// The Draw area's page coming on screen, or another page replacing it,
+  /// as AppShell reads it from the paged areas. Only the gradient heeds it:
+  /// a reveal under way is waited out by the view's task, which leaving the
+  /// page already cancels (ARCH-8).
+  func noteOnScreen(_ isOn: Bool) {
+    isOnScreen = isOn
+  }
+
   /// Puts the card away and shows the draw control again, by a swipe or
   /// VoiceOver's Back to Draw. Either way the wearer has found how to draw
   /// again, so the hint that says how retires (re: #121). The card stays in
@@ -127,6 +135,13 @@ extension DrawModel {
   /// (assumed default on #30, re: #133). A draw that comes back while the
   /// screen is dim in Always On shows its card face up at once, as quick
   /// reveal does (UX-6).
+  ///
+  /// Such a draw from a revealed card, under quick reveal or on a dim
+  /// screen, can turn up the same card the same way up, and then nothing on
+  /// screen changes. It still lands, and so plays the reveal haptic: that is
+  /// the one sign the draw happened and was saved, and a change made only to
+  /// be seen would move something where quick reveal and Always On promise
+  /// that nothing moves (assumed default on #137, A11Y-4).
   func beginReveal(of draw: CardDraw, quickly: Bool) {
     let fromRevealedCard = phase == .revealed
     revealedCard = CardDetail(draw: draw)

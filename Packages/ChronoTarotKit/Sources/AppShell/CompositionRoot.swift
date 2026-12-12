@@ -95,4 +95,11 @@ public final class CompositionRoot {
 
     await reference.load()
   }
+
+  /// Tells Draw whether its page is the one on screen, so its gradient
+  /// rests while another page shows (re: #134). The root view calls it at
+  /// launch and on every change of page.
+  public func notePage() {
+    draw.noteOnScreen(navigation.selectedArea == .draw)
+  }
 }

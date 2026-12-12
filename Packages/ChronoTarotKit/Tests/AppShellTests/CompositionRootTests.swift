@@ -106,6 +106,26 @@ struct CompositionRootTests {
     #expect(root.draw.revealed == nil)
   }
 
+  /// The root tells Draw whether its page is on screen, so its gradient
+  /// rests while another page shows (re: #134). The root view calls this
+  /// at launch and on every change of page.
+  @Test
+  func `the Draw area is told it is on screen only while its page is selected`() throws {
+    let root = try CompositionRoot(
+      generator: SeededGenerator(seed: 7),
+      deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      settings: InMemorySettingsStore(),
+      clock: ImmediateClock(),
+      turnClock: ImmediateClock(),
+      makeID: SequentialIDs().next,
+    ) { Date(timeIntervalSince1970: 0) }
+    for area in [Area.journal, .draw, .reference, .draw] {
+      root.navigation.selectedArea = area
+      root.notePage()
+      #expect(root.draw.isOnScreen == (area == .draw), "on \(area)")
+    }
+  }
+
   @Test
   func `a source with no deck leaves Draw in its failed state`() async {
     let root = CompositionRoot(

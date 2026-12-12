@@ -49,9 +49,14 @@ public enum Motion {
   /// spring, or an even fade for Reduce Motion (UX-2), into the outline;
   /// nothing elsewhere. The card takes over from the outline at once and
   /// turns over by itself, and the orb returns at once when the card is put
-  /// away, as it did before the orb.
-  public static func animation(into phase: DrawStagePhase, style: MorphStyle) -> Animation? {
-    guard phase == .outline else {
+  /// away, as it did before the orb. Nothing moves while the screen is
+  /// dimmed in Always On (`isLuminanceReduced`, UX-6), whatever it moves into.
+  public static func animation(
+    into phase: DrawStagePhase,
+    style: MorphStyle,
+    isLuminanceReduced: Bool,
+  ) -> Animation? {
+    guard phase == .outline, !isLuminanceReduced else {
       return nil
     }
 
