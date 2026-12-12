@@ -15,7 +15,8 @@ public extension CompositionRoot {
   /// The App Group the watch app, and later its widget extension and
   /// intents, share (docs/SPEC.md 5, owner ruling on #37, 2026-12-12). It
   /// must match the watch app's entitlement, which App/project.yml sets as
-  /// `group.$(CHRONOTAROT_BUNDLE_ID)` (docs/adr/0023).
+  /// `group.$(CHRONOTAROT_BUNDLE_ID)` (docs/adr/0023);
+  /// scripts/xcodeproj/check.py fails the gate when they differ.
   private static let appGroup = "group.com.creekmasons.ChronoTarot"
 
   /// The composition root the app runs on: the operating system's secure

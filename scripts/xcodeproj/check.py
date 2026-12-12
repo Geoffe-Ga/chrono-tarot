@@ -36,6 +36,12 @@ What it checks (docs/SPEC.md sections 5, 9.1 and 13.5):
   Release: the guard archives in whatever configuration that action names, as
   an Organizer archive does, so this pin is what keeps Debug-only content such
   as ``DevelopmentDecks/`` out of a shipped archive (docs/adr/0016, #100).
+* The App Group the watch app's entitlement names, ``CHRONOTAROT_APP_GROUP``
+  in App/Config/Identity.xcconfig with its settings expanded, is the very
+  string the app's code opens, ``appGroup`` in AppShell's
+  Live/CompositionRoot+Live.swift (docs/adr/0023). The two are written in two
+  languages and nothing at build time joins them, so a rename of one alone
+  would build, sign and ship an app that cannot reach its own journal.
 * The project format is one Xcode 16 and later can read, and no file in the
   project is over the 250 KB limit of check-added-large-files.
 
@@ -62,6 +68,10 @@ IDENTITY_CONFIG = CONFIG_DIR / "Identity.xcconfig"
 PROJECT_CONFIG = CONFIG_DIR / "Project.xcconfig"
 COMPILER_CONFIG = CONFIG_DIR / "Compiler.xcconfig"
 BUNDLE_ID_SETTING = "CHRONOTAROT_BUNDLE_ID"
+APP_GROUP_SETTING = "CHRONOTAROT_APP_GROUP"
+# The Swift file that names the App Group, relative to the directory above the
+# App directory: the repository root, or a self-test's scratch copy of it.
+LIVE_SOURCE = Path("Packages/ChronoTarotKit/Sources/AppShell/Live/CompositionRoot+Live.swift")
 CONTAINER_BUNDLE_ID = f"$({BUNDLE_ID_SETTING})"
 WATCH_BUNDLE_ID = f"$({BUNDLE_ID_SETTING}).watchkitapp"
 
@@ -532,6 +542,71 @@ def check_identity(identity: Path) -> list[str]:
     return []
 
 
+_SETTING_REFERENCE = re.compile(r"\$[({](?P<name>[A-Za-z_][A-Za-z0-9_]*)[)}]")
+_SWIFT_APP_GROUP = re.compile(r'^\s*(?:private\s+)?static\s+let\s+appGroup\s*=\s*"(?P<value>[^"]*)"', re.MULTILINE)
+
+
+def expand(value: str, settings: dict[str, str], depth: int = 0) -> str | None:
+    """Expand every ``$(NAME)`` in ``value`` from ``settings``; None if one is not set."""
+    if depth > len(settings):
+        return None
+    missing = False
+
+    def lookup(reference: re.Match[str]) -> str:
+        nonlocal missing
+        found = settings.get(reference["name"])
+        if found is None:
+            missing = True
+            return ""
+        return found
+
+    expanded = _SETTING_REFERENCE.sub(lookup, value)
+    if missing:
+        return None
+    return expanded if expanded == value else expand(expanded, settings, depth + 1)
+
+
+def entitlement_app_group(identity: Path) -> tuple[str | None, list[str]]:
+    """The App Group the entitlement names, expanded; or the reasons it cannot be read."""
+    try:
+        assignments = read_xcconfig(identity)
+    except ProjectError as error:
+        return None, [str(error)]
+    settings = {setting.key: setting.value for setting in assignments if not setting.condition}
+    if APP_GROUP_SETTING not in settings:
+        return None, [f"{identity.name} does not set {APP_GROUP_SETTING}"]
+    group = expand(settings[APP_GROUP_SETTING], settings)
+    if group is None:
+        return None, [f"{APP_GROUP_SETTING} = {settings[APP_GROUP_SETTING]!r} names a setting that is not set"]
+    return group, []
+
+
+def code_app_group(live_source: Path) -> tuple[str | None, list[str]]:
+    """The App Group the app's code opens; or the reasons it cannot be read."""
+    if not live_source.is_file():
+        return None, [f"{live_source} not found"]
+    named = [match["value"] for match in _SWIFT_APP_GROUP.finditer(live_source.read_text(encoding="utf-8"))]
+    if len(named) != 1:
+        return None, [f"{live_source.name} must name appGroup exactly once, found {len(named)}"]
+    return named[0], []
+
+
+def check_app_group(identity: Path, live_source: Path) -> list[str]:
+    """The App Group the entitlement names is the one the app's code opens."""
+    entitled, entitlement_failures = entitlement_app_group(identity)
+    opened, code_failures = code_app_group(live_source)
+    if entitled is None or opened is None:
+        return entitlement_failures + code_failures
+    if opened != entitled:
+        return [
+            (
+                f"the App Group drifted: {live_source.name} opens {opened!r}, "
+                f"but the entitlement's {APP_GROUP_SETTING} is {entitled!r}"
+            ),
+        ]
+    return []
+
+
 def buildable_references(scheme: Path) -> set[tuple[str | None, str | None]]:
     """Return (BlueprintIdentifier, BlueprintName) for each BuildableReference in a scheme.
 
@@ -707,7 +782,8 @@ def check(app_dir: Path, package_tests: Path = PACKAGE_TESTS) -> list[str]:
     """Run every check against the project in ``app_dir``; return the failures.
 
     ``package_tests`` is the package's Tests directory, whose subdirectories are
-    the test targets the watch scheme must run.
+    the test targets the watch scheme must run. The Swift file that names the
+    App Group is read at ``LIVE_SOURCE`` beside ``app_dir``.
     """
     project_dir = app_dir / PROJECT_NAME
     pbxproj = project_dir / "project.pbxproj"
@@ -720,7 +796,8 @@ def check(app_dir: Path, package_tests: Path = PACKAGE_TESTS) -> list[str]:
     except ProjectError as error:
         return [f"{pbxproj} is not a readable project file: {error}"]
 
-    failures = check_identity(identity) + check_project_level(project, base) + check_sizes(project_dir)
+    failures = check_identity(identity) + check_app_group(identity, app_dir.parent / LIVE_SOURCE)
+    failures += check_project_level(project, base) + check_sizes(project_dir)
     failures += check_xcconfig_settings(base) + check_project_file_settings(project, base)
     targets, target_failures = find_targets(project)
     failures += target_failures
@@ -750,6 +827,7 @@ def main(argv: list[str] | None = None) -> int:
         "Xcode project check passed: three targets, an empty container, a watch scheme that never builds it "
         "and tests the UI tests and every package test target, "
         "a container scheme that only archives it, "
+        "one App Group in the entitlement and the code, "
         "and the strict compiler settings set in the xcconfig files only.",
     )
     return 0
