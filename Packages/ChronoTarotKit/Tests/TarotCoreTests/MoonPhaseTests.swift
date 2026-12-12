@@ -88,6 +88,18 @@ struct MoonPhaseTests {
     #expect(MoonPhase.on(moment.addingTimeInterval(Self.day), in: farEast) == .fullMoon)
   }
 
+  @Test(arguments: Almanac.clockChangeDays)
+  func `a phase on a day the clocks change is named on that local day`(row: AlmanacPhase) throws {
+    var newYork = Calendar(identifier: .gregorian)
+    newYork.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    let instant = try row.instant()
+    let dayLength = try #require(newYork.dateInterval(of: .day, for: instant)).duration
+    #expect(dayLength != Self.day, "not a clock-change day in New York")
+    #expect(MoonPhase.on(instant, in: newYork) == row.phase)
+    #expect(MoonPhase.on(instant.addingTimeInterval(-Self.day), in: newYork) != row.phase)
+    #expect(MoonPhase.on(instant.addingTimeInterval(Self.day), in: newYork) != row.phase)
+  }
+
   // MARK: Private
 
   private static let day: TimeInterval = 86400

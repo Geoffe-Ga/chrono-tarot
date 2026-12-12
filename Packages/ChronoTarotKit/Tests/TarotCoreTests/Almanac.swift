@@ -74,6 +74,18 @@ enum Almanac {
 
   static let phases = runs.flatMap(\.self)
 
+  /// Phases from the same USNO service that fall on a day when New York
+  /// changes its clocks: a 25-hour day when it falls back (2013-11-03,
+  /// 2023-11-05) and a 23-hour day when it springs forward (2024-03-10,
+  /// 2017-03-12). Their New York local times are 07:50, 03:37 (after the
+  /// change), 05:00 and 10:54.
+  static let clockChangeDays: [AlmanacPhase] = [
+    AlmanacPhase(2013, 11, 3, 12, 50, .newMoon),
+    AlmanacPhase(2023, 11, 5, 8, 37, .lastQuarter),
+    AlmanacPhase(2024, 3, 10, 9, 0, .newMoon),
+    AlmanacPhase(2017, 3, 12, 14, 54, .fullMoon),
+  ]
+
   /// Each pair of consecutive phases in a run.
   static let halfwayDays: [(AlmanacPhase, AlmanacPhase)] = runs.flatMap { run in
     Array(zip(run, run.dropFirst()))

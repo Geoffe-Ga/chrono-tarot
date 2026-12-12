@@ -5,7 +5,7 @@ public import Foundation
 ///
 /// The raw value is a stable identifier, never shown: a feature module turns
 /// it into words from its own String Catalog (ADR-0019).
-public enum MoonPhase: String, CaseIterable, Hashable, Sendable {
+public enum MoonPhase: String, CaseIterable, Sendable {
   /// The moon between the earth and the sun, unlit.
   case newMoon
 
@@ -87,6 +87,9 @@ public enum MoonPhase: String, CaseIterable, Hashable, Sendable {
   /// it: the moon's equation of the centre (6.289 sin M′), the sun's with
   /// the moon's annual equation (−1.915 − 0.186 = −2.100 sin M), and the
   /// evection (1.274 sin(2D − M′)), all from Meeus table 47.A and ch. 25.
+  /// The next largest term, the variation (0.658 sin 2D), is left out
+  /// because it is zero at every quarter, where 2D is a multiple of 180
+  /// degrees, so it hardly moves a phase's instant.
   /// The mean model alone is up to 19 hours off the almanac; with these
   /// terms the worst is 1.1 hours. Time is taken as UTC, not TT: the
   /// minute between them moves the moon by under a hundredth of a degree.
