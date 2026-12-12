@@ -31,12 +31,13 @@ public struct DrawView<SettingsContent: View>: View {
     // swapping screens, the draw control for the card or for the failure
     // screen, would count as a new appearance and start the tasks again.
     // The gear gets a row of its own above the screen, so it never covers
-    // the deck's name or the failure heading, and the row goes with the
+    // the deck's name or the failure heading. The row stays while a draw
+    // runs, so the orb does not move before it morphs, and goes with the
     // gear while the card is shown at full height.
     let screen = DrawScreen(model: model)
     VStack(spacing: .zero) {
-      if screen.showsSettingsButton {
-        HStack { Spacer(); settingsButton }
+      if screen.settingsGear.holdsRow {
+        HStack { Spacer(); settingsButton(isOffered: screen.settingsGear.isOffered) }
       }
       ZStack { content(screen) }
     }
@@ -99,8 +100,9 @@ public struct DrawView<SettingsContent: View>: View {
   /// The gear that opens Settings (SPEC 6.1): an icon with a hit target of
   /// the full minimum size. It sits in a row of the stack rather than in a
   /// toolbar, as card detail's Done does, so it is one element to find and
-  /// to focus.
-  private var settingsButton: some View {
+  /// to focus. Unless it `isOffered`, it only holds its row: unseen,
+  /// disabled and hidden from VoiceOver.
+  private func settingsButton(isOffered: Bool) -> some View {
     Button(action: model.showSettings) {
       Image(systemName: "gearshape.fill")
         .font(Typography.cardTitle)
@@ -109,6 +111,9 @@ public struct DrawView<SettingsContent: View>: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    .opacity(isOffered ? 1 : 0)
+    .disabled(!isOffered)
+    .accessibilityHidden(!isOffered)
     .accessibilityLabel(DrawCopy.settingsButton.text)
     .accessibilityIdentifier("draw.settings")
   }

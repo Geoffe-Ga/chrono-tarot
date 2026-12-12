@@ -25,7 +25,7 @@ struct DrawScreen: Equatable {
         Self.drawOrReveal(model, deckName: name, showsNotSaved: showsNotSaved)
       }
     self.content = screen
-    self.showsSettingsButton = model.canOpenSettings && !Self.isReveal(screen)
+    self.settingsGear = Self.settingsGear(on: screen, model: model)
     let stagePhase = Self.stage(of: screen)
     self.stage = stagePhase
     // The deck's colours once it has loaded (DS-6); until then the orb
@@ -70,11 +70,11 @@ struct DrawScreen: Equatable {
   /// Which screen to show, and its details.
   let content: Content
 
-  /// Whether the gear that opens Settings is offered: at the draw control
-  /// and on the deck-failure screen, so Settings is reachable while the deck
-  /// has failed, but not over the card, which is shown at full height, and
-  /// not while a draw runs, whose reveal would shut the sheet.
-  let showsSettingsButton: Bool
+  /// The gear that opens Settings: offered at the draw control and on the
+  /// deck-failure screen, so Settings is reachable while the deck has
+  /// failed; reserved while a draw runs, whose reveal would shut the sheet;
+  /// and absent over the card, which is shown at full height.
+  let settingsGear: SettingsGear
 
   /// What the draw stage shows: the orb at the draw control, the card's
   /// outline while the orb morphs into it, then the card; `nil` on the
@@ -131,12 +131,14 @@ struct DrawScreen: Equatable {
     }
   }
 
-  /// Whether `content` is the card at full height.
-  private static func isReveal(_ content: Content) -> Bool {
+  /// The gear on `content`: none over the card at full height, and
+  /// elsewhere offered unless a draw runs, when its row is kept for it.
+  @MainActor
+  private static func settingsGear(on content: Content, model: DrawModel) -> SettingsGear {
     if case .reveal = content {
-      return true
+      return .absent
     }
-    return false
+    return model.canOpenSettings ? .shown : .reserved
   }
 
   /// The drawn card while it is on screen, and the draw control otherwise.
