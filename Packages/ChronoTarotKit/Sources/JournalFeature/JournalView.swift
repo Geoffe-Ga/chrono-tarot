@@ -34,15 +34,7 @@ public struct JournalView: View {
           .foregroundStyle(Palette.secondaryText)
           .accessibilityIdentifier("journal.empty")
       }
-      ForEach(model.days) { day in
-        Section {
-          ForEach(day.entries) { entry in
-            row(for: entry)
-          }
-        } header: {
-          JournalDayHeader(title: model.title(of: day, locale: locale))
-        }
-      }
+      ForEach(model.days) { section(for: $0) }
     }
     // One identifier for the page in every state, so a UI test can tell it
     // has reached the Journal whatever the journal holds.
@@ -52,6 +44,15 @@ public struct JournalView: View {
   }
 
   // MARK: Internal
+
+  /// `day`'s section: its header, then its entries, newest first.
+  func section(for day: JournalDay) -> some View {
+    Section {
+      ForEach(day.entries) { row(for: $0) }
+    } header: {
+      JournalDayHeader(title: model.title(of: day, locale: locale))
+    }
+  }
 
   /// The row of `entry`, which reports its appearing to the model.
   func row(for entry: JournalEntry) -> some View {

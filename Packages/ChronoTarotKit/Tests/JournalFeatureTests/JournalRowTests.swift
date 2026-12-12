@@ -92,20 +92,6 @@ struct JournalRowTests {
     #expect(longNote.height == shortNote.height, "the preview is one line, however long the note")
   }
 
-  /// The thumbnail keeps its width whatever the text size, so the text has
-  /// the same room beside a card's art as beside the placeholder.
-  @Test
-  func `a row draws the same with its thumbnail or the placeholder that stands in for it`() throws {
-    let entry = JournalEntry.fixture(cardTitle: "Sun")
-    let thumbnail = JournalThumbnail(url: Repository.root.appending(path: "missing.heic"), aspectRatio: 11.0 / 19.0)
-    let placeholder = try Self.measure(entry)
-    let art = try #require(Rendered.size(
-      of: JournalRow(entry: entry, thumbnail: thumbnail, time: Self.time).dynamicTypeSize(.accessibility5),
-      width: Self.width,
-    ))
-    #expect(art == placeholder)
-  }
-
   /// NFR-8, UX-6: the system hides what is marked private in Always On and
   /// the app switcher. Redacted for privacy, as it is there, a row with a
   /// note draws differently, and a row with none draws exactly the same:

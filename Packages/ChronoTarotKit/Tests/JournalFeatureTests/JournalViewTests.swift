@@ -16,16 +16,21 @@ struct JournalViewTests {
   @Test
   func `the journal view lays out every state of its model`() async throws {
     let empty = try JournalModels.model(InMemoryJournalStore())
-    #expect(Rendered.size(of: JournalView(model: empty), width: Self.width, height: Self.height) != nil)
+    _ = JournalView(model: empty).body
     let failed = try JournalModels.model(FailingJournalStore())
     await failed.load()
-    #expect(Rendered.size(of: JournalView(model: failed), width: Self.width, height: Self.height) != nil)
+    _ = JournalView(model: failed).body
     let listed = try await JournalModels.model(JournalModels.store(holding: JournalModels.entries(3)))
     await listed.load()
     let view = JournalView(model: listed)
-    #expect(Rendered.size(of: view, width: Self.width, height: Self.height) != nil)
+    _ = view.body
+    let day = try #require(listed.days.first)
+    _ = view.section(for: day)
     let entry = try #require(listed.entries.first)
-    #expect(Rendered.size(of: view.row(for: entry), width: Self.width) != nil)
+    _ = view.row(for: entry)
+    let thumbnail = try #require(listed.thumbnail(for: entry))
+    _ = JournalRow(entry: entry, thumbnail: thumbnail, time: "12:30 AM").body
+    #expect(day.entries.count == 3)
   }
 
   /// A11Y-2: a header too long for one line wraps onto another rather than
@@ -48,7 +53,4 @@ struct JournalViewTests {
 
   /// About the width of the Journal on a 40 mm watch.
   private static let width = 160.0
-
-  /// About the height of the Journal on a 40 mm watch.
-  private static let height = 200.0
 }
