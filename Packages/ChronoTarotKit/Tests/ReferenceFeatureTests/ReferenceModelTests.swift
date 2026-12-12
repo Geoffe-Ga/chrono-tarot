@@ -1,8 +1,6 @@
-import DeckLibrary
 import Foundation
 import TarotCore
 import Testing
-import TestSupport
 @testable import ReferenceFeature
 
 /// Reference over the fixture deck: its groups, each group's cards in the
