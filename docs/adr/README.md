@@ -23,6 +23,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0017](0017-build-the-watchos-26-unit-tests-with-xcode-26.md) | Build the watchOS 26 unit tests with Xcode 26 on `macos-26` | Accepted; the owner may reverse it |
 | [0018](0018-code-is-mit-and-card-text-is-cc-by-4.md) | The code is MIT, and the original card text is CC BY 4.0 | Accepted |
 | [0019](0019-each-package-module-has-its-own-string-catalog.md) | Each package module has its own String Catalog | Accepted |
+| [0020](0020-settings-live-in-their-own-module.md) | Settings live in their own module, in the standard defaults for now | Accepted |
 
 ADRs 0001 to 0008 were decided by the owner on 2026-12-02, on a decision sheet that laid out the options, trade-offs, costs, and risks for each. Its source is [`../decisions/2026-12-02-chronotarot-scope.json`](../decisions/2026-12-02-chronotarot-scope.json); `.claude/skills/decide/scripts/build.py` turns it back into the page.
 

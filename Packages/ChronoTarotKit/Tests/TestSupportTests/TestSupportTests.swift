@@ -33,6 +33,7 @@ struct TestSupportTests {
     let store: any JournalStore = FailingJournalStore()
     let entry = JournalEntry(
       position: CardPosition.allCases[0],
+      orientation: .upright,
       cardTitle: "The Fool",
       drawnAt: Date(timeIntervalSince1970: 0),
     )
@@ -54,6 +55,7 @@ struct TestSupportTests {
     let store: any JournalStore = RecoveringJournalStore(failures: 2)
     let entry = JournalEntry(
       position: CardPosition.allCases[0],
+      orientation: .upright,
       cardTitle: "The Fool",
       drawnAt: Date(timeIntervalSince1970: 0),
     )

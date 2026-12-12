@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 @testable import DesignSystem
 
@@ -41,11 +42,41 @@ struct MotionTests {
   }
 
   @Test
+  func `a reversed card turns upside down within the turn, so it lies reversed when the face settles`() {
+    // The turn runs from the back (180) to the face (0), and a reversed
+    // card's half turn in its own plane runs with it.
+    #expect(Self.plane(angle: 180, style: .turnOver, isReversed: true) == 0)
+    #expect(Self.plane(angle: 90, style: .turnOver, isReversed: true) == 90)
+    #expect(Self.plane(angle: 0, style: .turnOver, isReversed: true) == 180, "settled means reversed, no more motion")
+  }
+
+  @Test
+  func `with Reduce Motion a reversed card lies upside down from the first frame of the cross-fade`() {
+    for angle in [180.0, 90, 0] {
+      #expect(Self.plane(angle: angle, style: .crossFade, isReversed: true) == 180, "at \(angle)° of the fade")
+    }
+  }
+
+  @Test
+  func `an upright card never turns in its own plane`() {
+    for style in [RevealStyle.turnOver, .crossFade] {
+      for angle in [180.0, 90, 0] {
+        #expect(Self.plane(angle: angle, style: style, isReversed: false) == 0)
+      }
+    }
+  }
+
+  @Test
   func `the card corner is a positive radius`() {
     #expect(Corner.card > 0)
   }
 
   // MARK: Private
+
+  /// The card's rotation in its own plane at `angle` through the turn.
+  private static func plane(angle: Double, style: RevealStyle, isReversed: Bool) -> Double {
+    TurningCard<EmptyView, EmptyView>.planeRotation(angle: angle, style: style, isReversed: isReversed)
+  }
 
   /// e to the power `power`, as (1 + power/2²⁰) squared twenty times, which is
   /// accurate to a few parts in 10⁵ here and needs no maths library.

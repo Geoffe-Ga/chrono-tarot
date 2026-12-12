@@ -17,7 +17,7 @@ final class SmokeUITests: XCTestCase {
   @MainActor
   func testADrawShowsUpInTheJournal() {
     let app = XCUIApplication()
-    app.launchArguments = ["-ChronoTarotUITestHoldReveal"]
+    app.launchArguments = ["-ChronoTarotUITestHoldReveal"] + XCUIApplication.settingsOff
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
 

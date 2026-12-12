@@ -23,21 +23,29 @@ let features = ["DrawFeature", "ReferenceFeature", "JournalFeature", "DecksFeatu
 /// The service modules whose protocols a feature uses: the table's "service
 /// protocols". Draw draws and saves through DrawService, the one
 /// draw-then-save path, and Journal lists through Journal's `JournalStore`
-/// protocol (docs/adr/0012).
+/// protocol (docs/adr/0012). Draw reads quick reveal and the swipe hint, and
+/// Decks shows the Settings screen, through Settings' `SettingsStore`
+/// (docs/adr/0020).
 let services: [String: [String]] = [
-  "DrawFeature": ["DrawService"],
+  "DrawFeature": ["DrawService", "Settings"],
   "JournalFeature": ["Journal"],
+  "DecksFeature": ["Settings"],
 ]
+
+/// The domain and service modules AppShell composes, besides the design
+/// system and the features.
+let shellServices = ["TarotCore", "DeckLibrary", "Journal", "DeckStore", "Settings", "DrawService"]
 
 let modules: [(name: String, dependencies: [String])] = [
   ("TarotCore", []),
   ("DeckLibrary", ["TarotCore"]),
   ("Journal", ["TarotCore"]),
   ("DeckStore", ["TarotCore"]),
-  ("DrawService", ["TarotCore", "DeckLibrary", "Journal"]),
+  ("Settings", []),
+  ("DrawService", ["TarotCore", "DeckLibrary", "Journal", "Settings"]),
   ("DesignSystem", []),
 ] + features.map { ($0, ["TarotCore", "DesignSystem"] + services[$0, default: []]) } + [
-  ("AppShell", ["TarotCore", "DeckLibrary", "Journal", "DeckStore", "DrawService", "DesignSystem"] + features),
+  ("AppShell", ["DesignSystem"] + shellServices + features),
   // Test doubles the test targets share: the seeded generator, a journal that
   // fails, and the fixture and counting deck sources (docs/SPEC.md 9.3). No product and no other module depends on
   // it, so it never reaches the app (RNG-1). Only the test targets in
@@ -46,12 +54,17 @@ let modules: [(name: String, dependencies: [String])] = [
 ]
 
 /// The modules whose test targets link TestSupport.
-let testSupported: Set = ["DeckLibrary", "DrawService", "DesignSystem", "DrawFeature", "JournalFeature", "AppShell"]
+let testSupported: Set = [
+  "DeckLibrary", "DrawService", "DesignSystem", "DrawFeature", "JournalFeature", "DecksFeature", "AppShell",
+]
 
 /// The modules that ship resources. Each feature with words on screen has its
 /// own String Catalog, read through `Bundle.module`, so its words live beside
 /// its code (NFR-7, docs/adr/0019).
-let sourceResources: [String: [Resource]] = ["DrawFeature": [.process("Localizable.xcstrings")]]
+let sourceResources: [String: [Resource]] = [
+  "DrawFeature": [.process("Localizable.xcstrings")],
+  "DecksFeature": [.process("Localizable.xcstrings")],
+]
 
 /// The test targets that read fixture files through `Bundle.module`. TarotCore's
 /// fixture deck packs are shared with the deck tool (docs/SPEC.md 8.4, TOOL-3).

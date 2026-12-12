@@ -1,0 +1,66 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "settings.quickReveal" : {
+      "comment" : "The toggle that shows a drawn card at once, without the animation of turning it over.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick Reveal"
+          }
+        }
+      }
+    },
+    "settings.quickReveal.hint" : {
+      "comment" : "VoiceOver's hint on the Quick Reveal toggle: what turning it on does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the card at once, without turning it over"
+          }
+        }
+      }
+    },
+    "settings.reversals" : {
+      "comment" : "The toggle that lets drawn cards come up upside down.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reversals"
+          }
+        }
+      }
+    },
+    "settings.reversals.hint" : {
+      "comment" : "VoiceOver's hint on the Reversals toggle: what turning it on does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cards can come up upside down, with their reversed meanings"
+          }
+        }
+      }
+    },
+    "settings.title" : {
+      "comment" : "The heading of the Settings screen, opened from the gear on Draw.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

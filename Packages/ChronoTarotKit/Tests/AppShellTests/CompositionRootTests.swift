@@ -1,7 +1,9 @@
+import DecksFeature
 import DrawFeature
 import Foundation
 import Journal
 import JournalFeature
+import Settings
 import TarotCore
 import Testing
 import TestSupport
@@ -15,6 +17,7 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
     ) { now }
     await root.journal.load()
@@ -33,6 +36,7 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      settings: InMemorySettingsStore(),
       clock: clock,
     ) { Date(timeIntervalSince1970: 0) }
     await root.draw.draw()
@@ -46,6 +50,7 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
     ) { Date(timeIntervalSince1970: 0) }
     #expect(root.navigation.selectedArea == .draw)
@@ -57,11 +62,30 @@ struct CompositionRootTests {
     let root = CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource(packs: []),
+      settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
     ) {
       Date(timeIntervalSince1970: 0)
     }
     await root.draw.loadDeck()
     #expect(root.draw.deckStatus == .failed)
+  }
+
+  @Test
+  func `the draw service, Draw and the Settings screen share one settings store`() async throws {
+    let settings = InMemorySettingsStore()
+    let root = try CompositionRoot(
+      generator: SeededGenerator(seed: 7),
+      deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      settings: settings,
+      clock: ImmediateClock(),
+    ) { Date(timeIntervalSince1970: 0) }
+    await root.settings.load()
+    root.settings.quickReveal = true
+    root.settings.reversals = true
+    await root.settings.save()
+    #expect(await settings.isOn(.reversals))
+    await root.draw.draw()
+    #expect(root.draw.phase == .revealed, "Draw reads the quick reveal the Settings screen wrote")
   }
 }

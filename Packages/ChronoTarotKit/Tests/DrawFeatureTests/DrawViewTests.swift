@@ -1,4 +1,7 @@
 import Foundation
+import Settings
+import SwiftUI
+import TarotCore
 import Testing
 import TestSupport
 @testable import DrawFeature
@@ -14,15 +17,15 @@ struct DrawViewTests {
     let model = try DrawModels.fixture(journal: FailingJournalStore())
     await model.draw()
     #expect(model.phase == .revealing)
-    _ = DrawView(model: model).body
+    _ = DrawView(model: model) { EmptyView() }.body
     await model.finishReveal()
     #expect(model.phase == .revealed)
-    _ = DrawView(model: model).body
+    _ = DrawView(model: model) { EmptyView() }.body
     model.showInfo()
-    _ = DrawView(model: model).body
+    _ = DrawView(model: model) { EmptyView() }.body
     model.returnToDrawControl()
     #expect(model.phase == .idle)
-    _ = DrawView(model: model).body
+    _ = DrawView(model: model) { EmptyView() }.body
   }
 
   /// SwiftUI gives a modifier on a conditional view to each branch, so a task
@@ -45,18 +48,36 @@ struct DrawViewTests {
   }
 
   @Test
-  func `card detail lays out for every destination`() async throws {
+  func `every destination lays out its sheet`() async throws {
     let model = try DrawModels.fixture()
     await model.draw()
     await model.finishReveal()
     model.showInfo()
-    let destination = try #require(model.destination)
-    let view = DrawView(model: model)
-    _ = view.detailSheet(for: destination)
-    switch destination {
-    case let .cardDetail(detail):
-      _ = CardDetailView(detail: detail, done: model.dismissDetail).body
+    let detail = try #require(model.destination)
+    model.showSettings()
+    let settings = try #require(model.destination)
+    let view = DrawView(model: model) { EmptyView() }
+    for destination in [detail, settings] {
+      _ = view.detailSheet(for: destination)
+      switch destination {
+      case let .cardDetail(card):
+        _ = CardDetailView(detail: card, done: model.dismissDetail).body
+      case .settings:
+        #expect(destination == .settings)
+      }
     }
+  }
+
+  @Test
+  func `the draw view lays out a reversed card, turning and revealed, and a quick reveal`() async throws {
+    let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.reversals, .quickReveal]))
+    for _ in 0 ..< 10 where model.revealedCard?.orientation != .reversed {
+      model.returnToDrawControl()
+      await model.draw()
+    }
+    #expect(model.revealedCard?.orientation == .reversed)
+    #expect(model.phase == .revealed)
+    _ = DrawView(model: model) { EmptyView() }.body
   }
 
   // MARK: Private

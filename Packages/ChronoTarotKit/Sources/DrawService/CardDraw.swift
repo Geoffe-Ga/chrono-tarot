@@ -6,11 +6,12 @@ public import TarotCore
 public struct CardDraw: Equatable, Sendable {
   // MARK: Lifecycle
 
-  /// A draw of `card` from the deck named `deckName` at `drawnAt`, whose art
-  /// is in `imageURL` at the deck's `aspectRatio`. A `saveError` says why it
-  /// was not saved; `nil` means it was.
+  /// A draw of `card`, lying `orientation`, from the deck named `deckName`
+  /// at `drawnAt`, whose art is in `imageURL` at the deck's `aspectRatio`. A
+  /// `saveError` says why it was not saved; `nil` means it was.
   public init(
     card: ResolvedCard,
+    orientation: Orientation,
     deckName: String,
     imageURL: URL,
     aspectRatio: AspectRatio,
@@ -18,6 +19,7 @@ public struct CardDraw: Equatable, Sendable {
     saveError: JournalError?,
   ) {
     self.card = card
+    self.orientation = orientation
     self.deckName = deckName
     self.imageURL = imageURL
     self.aspectRatio = aspectRatio
@@ -29,6 +31,9 @@ public struct CardDraw: Equatable, Sendable {
 
   /// The card drawn.
   public let card: ResolvedCard
+
+  /// Which way up it was drawn: upright unless reversals are on (FR-DRAW-3).
+  public let orientation: Orientation
 
   /// The name of the deck it was drawn from.
   public let deckName: String

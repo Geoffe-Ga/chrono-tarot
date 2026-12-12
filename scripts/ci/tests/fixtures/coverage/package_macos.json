@@ -34,6 +34,14 @@
       "type": "test"
     },
     {
+      "name": "Settings",
+      "type": "regular"
+    },
+    {
+      "name": "SettingsTests",
+      "type": "test"
+    },
+    {
       "name": "DrawService",
       "type": "regular"
     },

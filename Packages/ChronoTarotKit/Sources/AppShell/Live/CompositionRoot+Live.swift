@@ -1,5 +1,6 @@
 import DeckLibrary
 import Foundation
+import Settings
 
 /// The real world, read here and nowhere else (ARCH-6).
 public extension CompositionRoot {
@@ -10,11 +11,18 @@ public extension CompositionRoot {
   private static let deckDirectories = ["Decks", "DevelopmentDecks"]
 
   /// The composition root the app runs on: the operating system's secure
-  /// generator (RNG-1), the deck packs in the app bundle, and the real clocks.
+  /// generator (RNG-1), the deck packs in the app bundle, the settings in
+  /// the standard defaults, and the real clocks.
+  ///
+  /// The settings move to the App Group's defaults (DATA-5) with #37,
+  /// which owns a one-time migration of each setting from the standard
+  /// defaults (docs/adr/0020). A UI test pins each setting off for its launch with
+  /// `-<key> NO` arguments, which the defaults read first (QE-8).
   static func live() -> CompositionRoot {
     CompositionRoot(
       generator: SystemRandomNumberGenerator(),
       deckSource: liveDeckSource(),
+      settings: DefaultsSettingsStore(),
       clock: revealClock(),
     ) {
       Date.now

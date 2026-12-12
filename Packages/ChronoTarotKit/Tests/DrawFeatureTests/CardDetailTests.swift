@@ -2,6 +2,7 @@ import DeckLibrary
 import DrawService
 import Foundation
 import Journal
+import Settings
 import TarotCore
 import Testing
 import TestSupport
@@ -16,7 +17,7 @@ struct CardDetailTests {
   @Test
   func `an upright draw shows the upright meaning and keywords`() async throws {
     let draw = try await Self.draw()
-    let detail = CardDetail(draw: draw, orientation: .upright)
+    let detail = CardDetail(draw: draw)
     #expect(detail.name == draw.card.name)
     #expect(detail.deckName == "Fixture Deck")
     #expect(detail.orientation == .upright)
@@ -28,8 +29,8 @@ struct CardDetailTests {
 
   @Test
   func `a reversed draw shows the reversed meaning and keywords`() async throws {
-    let draw = try await Self.draw()
-    let detail = CardDetail(draw: draw, orientation: .reversed)
+    let draw = try await Self.draw(.reversed)
+    let detail = CardDetail(draw: draw)
     #expect(detail.orientation == .reversed)
     #expect(detail.meaning == draw.card.reversed.text)
     #expect(detail.keywords == draw.card.reversed.keywords)
@@ -44,7 +45,7 @@ struct CardDetailTests {
 
   @Test
   func `the card's VoiceOver label is its name, orientation and deck`() async throws {
-    let detail = try await CardDetail(draw: Self.draw(), orientation: .upright)
+    let detail = try await CardDetail(draw: Self.draw())
     // The catalog's English format, given explicitly: the host's bundle
     // holds the catalog uncompiled, where the format would be its key.
     let label = detail.accessibilityLabel(format: "%1$@, %2$@, %3$@")
@@ -55,26 +56,35 @@ struct CardDetailTests {
 
   @Test
   func `the keywords read as one line`() async throws {
-    let detail = try await CardDetail(draw: Self.draw(), orientation: .upright)
+    let detail = try await CardDetail(draw: Self.draw())
     #expect(detail.keywordLine == detail.keywords.joined(separator: " · "))
   }
 
   @Test
   func `the detail is identified by its card and orientation`() async throws {
-    let draw = try await Self.draw()
-    let upright = CardDetail(draw: draw, orientation: .upright)
+    let upright = try await CardDetail(draw: Self.draw())
     #expect(DrawDestination.cardDetail(upright).id == .cardDetail(upright))
-    #expect(upright != CardDetail(draw: draw, orientation: .reversed))
+    #expect(try await upright != CardDetail(draw: Self.draw(.reversed)))
   }
 
   // MARK: Private
 
-  /// The first card seed 7 draws from the fixture pack.
-  private static func draw() async throws -> CardDraw {
-    try await LibraryDrawService(
+  /// The first card seed 7 draws from the fixture pack, lying `orientation`.
+  private static func draw(_ orientation: Orientation = .upright) async throws -> CardDraw {
+    let drawn = try await LibraryDrawService(
       library: DeckLibrary(source: FixtureDeckSource.fixtures("fixture-deck")),
       journal: InMemoryJournalStore(),
       generator: SeededGenerator(seed: 7),
+      settings: InMemorySettingsStore(),
     ) { DrawModels.now }.draw()
+    return CardDraw(
+      card: drawn.card,
+      orientation: orientation,
+      deckName: drawn.deckName,
+      imageURL: drawn.imageURL,
+      aspectRatio: drawn.aspectRatio,
+      drawnAt: drawn.drawnAt,
+      saveError: drawn.saveError,
+    )
   }
 }

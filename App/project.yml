@@ -140,6 +140,7 @@ schemes:
         - package: ChronoTarotKit/JournalFeatureTests
         - package: ChronoTarotKit/JournalTests
         - package: ChronoTarotKit/ReferenceFeatureTests
+        - package: ChronoTarotKit/SettingsTests
         - package: ChronoTarotKit/TarotCoreTests
         - package: ChronoTarotKit/TestSupportTests
     profile:

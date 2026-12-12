@@ -45,6 +45,16 @@
           }
         },
         {
+          "filename": "/checkout/Packages/ChronoTarotKit/Sources/Settings/Settings.swift",
+          "summary": {
+            "lines": {
+              "count": 100,
+              "covered": 95,
+              "percent": 95.0
+            }
+          }
+        },
+        {
           "filename": "/checkout/Packages/ChronoTarotKit/Sources/DrawService/DrawService.swift",
           "summary": {
             "lines": {
