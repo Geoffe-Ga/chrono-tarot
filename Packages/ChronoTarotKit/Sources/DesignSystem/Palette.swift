@@ -37,6 +37,11 @@ public enum Palette {
   /// (WCAG 1.4.11).
   public static let orbEdge = cardBackEdge
 
+  /// A keyword chip's fill where glass falls back to opaque (UX-2): the card
+  /// back's neutral ground, on which primary text reaches well over 4.5:1
+  /// (A11Y-3).
+  public static let chipFill = cardBack
+
   /// A glyph on a dark accent: white.
   public static let onAccentLight = Color.white
 

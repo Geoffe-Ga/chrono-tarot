@@ -89,7 +89,7 @@ Each item is something found in the Wrist Arcana source. Each is now prevented b
 
 | ID | Criterion | How it is measured |
 | --- | --- | --- |
-| S1 | Any card's meaning is on screen within three interactions of opening Reference | UI test that counts interactions for the worst-case card |
+| S1 | Any card's meaning is on screen within three interactions of opening Reference | UI test that counts interactions for the worst-case card: the last card of the largest group in the bundled deck's running order, `major.21` in the development pack. A tap on its group, one turn of the Crown, and a tap on the card reach it, and its meaning is on screen as detail opens, with no scroll |
 | S2 | From launch, one tap or one Double Tap produces a revealed card | UI test |
 | S3 | Every feature except buying and restoring works in Airplane Mode | manual test on a device in Airplane Mode, recorded per release |
 | S4 | The repository contains no lint suppressions, and `scripts/check-all.sh` passes | CI |
@@ -161,19 +161,19 @@ Liquid Glass belongs to the control layer, which floats over content. Card art i
 | Pressing draw | The orb morphs into the card's outline, in 0.35 s before the reveal's own 1.2 s (UX-1). A tap, or quick reveal, skips the morph with the reveal | `GlassEffectContainer`, `glassEffectID(_:in:)`, `glassEffectTransition(_:)` |
 | Reveal | The card turns over in 3D with a light sweep and a haptic | `rotation3DEffect`, `sensoryFeedback(_:trigger:)` |
 | Behind the orb | A slow gradient in the deck's colours, drifting over 20 s and at rest under Reduce Motion | `MeshGradient` |
-| Card detail | Art extends under the toolbar; controls blur content at the scroll edge | `backgroundExtensionEffect()`, `scrollEdgeEffectStyle(_:for:)` |
+| Card detail | One page for Draw and Reference. The art, about a third of the screen's width, sits beside the card's heading, so the first meaning is on screen as the page opens (S1); it extends under the toolbar, where Reference keeps Flip, and the controls blur content at the scroll edge | `backgroundExtensionEffect()`, `scrollEdgeEffectStyle(_:for:)` |
 | Keywords | Glass chips that flow and merge when close | `GlassEffectContainer(spacing:)` |
 | Card frames | Corners concentric with the display | `GeometryProxy.concentricCornerRadii` on watchOS 27; a DesignSystem corner token on watchOS 26 |
 | Changing decks | The whole interface retints | DesignSystem tokens driven by the deck manifest |
 
-A zoom transition from a list thumbnail to the full card (`matchedTransitionSource` with `navigationTransition`) is wanted if the zoom style is available on watchOS (*verify* in Epic 4).
+A zoom transition from a list thumbnail to the full card (`matchedTransitionSource` with `navigationTransition`) was wanted if the zoom style is available on watchOS. Verified in #36: the watchOS 26.2 SDK declares `NavigationTransition.zoom(sourceID:in:)` from watchOS 11, and it compiles, but on the watchOS 26.2 simulator a card opened from a group's row with it still slides in as the plain push, the list blurring behind it; it never grows out of the row. Reference therefore uses the plain push. Try again on a device or a later runtime before adding it.
 
 ### 6.4 Motion, haptics, and input
 
 - **UX-1.** The reveal lasts at most 1.2 seconds and a tap skips it. A setting offers a quick reveal with no ceremony.
 - **UX-2.** With Reduce Motion on, morphs and 3D turns become cross-fades. With Reduce Transparency or Increase Contrast on, custom glass falls back to opaque token colours. System glass adapts by itself.
 - **UX-3.** Double Tap draws a card on the Draw area (`handGestureShortcut(.primaryAction)`): at the draw control, and again on a revealed card, whose new card turns over in the old one's place with no morph. On the deck-failure screen it presses Retry. It does nothing while a card is on its way, while a sheet is up, or on another page.
-- **UX-4.** The Digital Crown scrolls lists, and in a suit it steps card to card with a detent haptic.
+- **UX-4.** The Digital Crown scrolls lists, and in a group's list of cards it steps card to card with a detent haptic, settling with a card aligned. The detent plays for each move from one card to another, and not as a list first settles, nor while the screen is dimmed in Always On.
 - **UX-5.** Haptics: one for the draw as the card begins to appear, one for the reveal as the card lands face up, a detent for Crown steps, and the system's success and failure patterns for saves and purchases. Quick reveal plays the reveal's haptic alone.
 - **UX-6.** In Always On, animation stops, the gradient freezes, and note text is hidden (`privacySensitive()`). A reveal under way completes at once, and the card on show stays on show.
 
@@ -704,7 +704,7 @@ Checked on 2026-12-02.
 | The Thoth deck's paintings are by Frieda Harris, who died in 1962, so they stay in copyright in the UK and EU until the end of 2032. Ordo Templi Orientis and AGM-Urania are credited as the rights holders | [Wikipedia](https://en.wikipedia.org/wiki/Thoth_Tarot); [Collection of Cards](https://www.collectionofcards.com/2019/03/13/tarot-copyright-essentials/); [In Search of Frieda Harris](https://research-information.bris.ac.uk/ws/portalfiles/portal/223752956/In_Search_of_Frieda_Harris_Final_Submission.pdf) |
 | Scans of a Conver-model Tarot de Marseille held by the Bibliothèque nationale de France are on Wikimedia Commons, marked public domain. The library dates its copy 1809 to 1833; 1760 is the date of the engraved model | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Jeu_de_tarot_%C3%A0_enseignes_italiennes_de_Marseille,_dit_%22tarot_Conver%22_-_jeu_de_cartes,_estampe_-_btv1b10520316w_%28038_of_132%29.jpg) |
 
-Not confirmed, and assigned above: which watch models run watchOS 27; whether the zoom navigation transition, controls, and the accessibility audit are available on watchOS; StoreKit's entitlement behaviour offline; whether the iOS container is still required under Xcode 27, which the owner confirms by a signed export before the first upload (REL-9, [#82](https://github.com/Geoffe-Ga/chrono-tarot/issues/82)); and the terms on which Gallica's scans may be reused commercially. The three rights positions above rest on secondary sources and are not legal advice: a lawyer should confirm them before launch.
+Not confirmed, and assigned above: which watch models run watchOS 27; whether the zoom navigation transition draws as a zoom on a watchOS device or runtime later than 26.2 (it compiles from watchOS 11 but draws as a push on the 26.2 simulator, 6.3); whether controls and the accessibility audit are available on watchOS; StoreKit's entitlement behaviour offline; whether the iOS container is still required under Xcode 27, which the owner confirms by a signed export before the first upload (REL-9, [#82](https://github.com/Geoffe-Ga/chrono-tarot/issues/82)); and the terms on which Gallica's scans may be reused commercially. The three rights positions above rest on secondary sources and are not legal advice: a lawyer should confirm them before launch.
 
 ## Appendix C: Glossary
 

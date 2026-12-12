@@ -28,6 +28,7 @@ public struct ReferenceView: View {
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("reference.page")
     .task(id: model.recents) { await model.saveRecents() }
+    .onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }
   }
 
   // MARK: Internal
@@ -71,7 +72,11 @@ public struct ReferenceView: View {
   func destination(for route: ReferenceRoute) -> some View {
     switch route {
     case let .group(group):
-      ReferenceCardList(rows: model.rows(in: group)) { model.open($0) }
+      ReferenceCardList(
+        rows: model.rows(in: group),
+        focus: $model.focusedCard,
+        stepFeedback: model.stepFeedback,
+      ) { model.open($0) }
         .navigationTitle(Text(verbatim: model.groupName(group) ?? ""))
 
     case let .card(position):
@@ -90,4 +95,8 @@ public struct ReferenceView: View {
   // MARK: Private
 
   @Bindable private var model: ReferenceModel
+
+  /// Whether the screen is dimmed in Always On, which the model hears so no
+  /// Crown detent plays then (UX-6).
+  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 }

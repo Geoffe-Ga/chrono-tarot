@@ -1,12 +1,12 @@
 import DesignSystem
 import SwiftUI
 
-/// Card detail (FR-DRAW-6): the art, the name, the orientation, the meaning
-/// and keywords for that orientation, and the note action.
+/// Card detail (FR-DRAW-6), on the detail page Draw shares with Reference
+/// (owner ruling 4 on #27): Done, then the art beside the name and the
+/// orientation, then the meaning for that orientation with its keywords as
+/// glass chips, and the note action.
 ///
-/// The keywords are plain text until #36 adds glass chips and shares one
-/// detail view between Draw and Reference (owner ruling on #27). The note
-/// action is disabled until notes arrive with #40.
+/// The note action is disabled until notes arrive with #40.
 struct CardDetailView: View {
   // MARK: Internal
 
@@ -18,23 +18,20 @@ struct CardDetailView: View {
 
   /// The card's art, lying the way the card was drawn: a reversed card's
   /// turned a half turn, as the reveal left it, and still (owner ruling 3 on
-  /// #29). The art is hidden from VoiceOver; the heading below reads the
+  /// #29). The art is hidden from VoiceOver; the heading beside it reads the
   /// name and the orientation.
-  var face: CardFace {
-    CardFace(imageURL: detail.imageURL, aspectRatio: detail.aspectRatio, isReversed: detail.isReversed)
+  var art: CardDetailArt {
+    CardDetailArt(imageURL: detail.imageURL, aspectRatio: detail.aspectRatio, isReversed: detail.isReversed)
   }
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: Spacing.medium) {
-        doneAction
-        face
-          .frame(maxWidth: .infinity)
-        heading
-        meaning
-        noteAction
-      }
-      .padding(Spacing.small)
+    CardDetailPage(art: art) {
+      doneAction
+    } heading: {
+      heading
+    } content: {
+      CardMeaning(heading: nil, text: detail.meaning, keywords: detail.keywords)
+      noteAction
     }
     .accessibilityIdentifier("draw.detail")
   }
@@ -56,22 +53,11 @@ struct CardDetailView: View {
       Text(verbatim: detail.name)
         .font(Typography.cardTitle)
         .foregroundStyle(Palette.primaryText)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("draw.detail.title")
       detail.orientationCopy
         .text
-        .font(Typography.caption)
-        .foregroundStyle(Palette.secondaryText)
-    }
-  }
-
-  /// The meaning and keywords for that orientation, never truncated.
-  private var meaning: some View {
-    VStack(alignment: .leading, spacing: Spacing.small) {
-      Text(verbatim: detail.meaning)
-        .font(Typography.body)
-        .foregroundStyle(Palette.primaryText)
-      Text(verbatim: detail.keywordLine)
         .font(Typography.caption)
         .foregroundStyle(Palette.secondaryText)
     }

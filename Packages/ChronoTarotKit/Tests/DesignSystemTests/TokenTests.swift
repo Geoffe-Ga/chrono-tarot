@@ -48,4 +48,11 @@ struct TokenTests {
     #expect(Haptics.reveal == .success)
     #expect(Haptics.draw != Haptics.reveal)
   }
+
+  @Test
+  func `the Crown's step is a selection detent, unlike the draw and the reveal`() {
+    #expect(Haptics.step == .selection)
+    #expect(Haptics.step != Haptics.draw)
+    #expect(Haptics.step != Haptics.reveal)
+  }
 }

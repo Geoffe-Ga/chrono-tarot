@@ -56,16 +56,23 @@ struct CardDetailTests {
   }
 
   @Test
-  func `the keywords read as one line`() async throws {
-    let detail = try await CardDetail(draw: Self.draw())
-    #expect(detail.keywordLine == detail.keywords.joined(separator: " · "))
-  }
-
-  @Test
   func `the detail is identified by its card and orientation`() async throws {
     let upright = try await CardDetail(draw: Self.draw())
     #expect(DrawDestination.cardDetail(upright).id == .cardDetail(upright))
     #expect(try await upright != CardDetail(draw: Self.draw(.reversed)))
+  }
+
+  /// Draw renders the detail page it shares with Reference, so the two
+  /// never fork again (owner ruling 4 on #27).
+  @Test
+  func `card detail renders the page Draw shares with Reference`() throws {
+    let source = try String(
+      contentsOf: Repository.root.appending(path: "Packages/ChronoTarotKit/Sources/DrawFeature/CardDetailView.swift"),
+      encoding: .utf8,
+    )
+    #expect(source.contains("CardDetailPage(art: art)"))
+    #expect(source.contains("CardMeaning("))
+    #expect(!source.contains("ScrollView"), "the shared page does the scrolling")
   }
 
   /// The detail art of a reversed card lies turned a half turn, as the
@@ -76,8 +83,10 @@ struct CardDetailTests {
     let upright = try await CardDetail(draw: Self.draw())
     #expect(reversed.isReversed)
     #expect(!upright.isReversed)
-    #expect(Self.view(of: reversed).face.isReversed)
-    #expect(!Self.view(of: upright).face.isReversed)
+    #expect(Self.view(of: reversed).art.isReversed)
+    #expect(!Self.view(of: upright).art.isReversed)
+    #expect(Self.view(of: reversed).art.imageURL == reversed.imageURL)
+    _ = Self.view(of: reversed).body
   }
 
   // MARK: Private

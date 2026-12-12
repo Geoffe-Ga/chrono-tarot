@@ -59,11 +59,6 @@ public struct CardDetail: Hashable, Sendable {
     accessibilityLabel(format: DrawCopy.cardLabel.string)
   }
 
-  /// The keywords as one line of plain text. Glass chips replace it in #36.
-  var keywordLine: String {
-    keywords.joined(separator: " · ")
-  }
-
   /// The line that names `orientation`.
   static func copy(for orientation: Orientation) -> DrawCopy {
     switch orientation {

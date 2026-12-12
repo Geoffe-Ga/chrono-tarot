@@ -45,11 +45,12 @@ public final class ReferenceModel {
   public var query = ""
 
   /// The pages pushed past the list of groups, deepest last. The stack's
-  /// binding writes it when the wearer goes back, and a card that leaves it
-  /// forgets the way it lay (re: #158).
+  /// binding writes it when the wearer goes back, and a card page that
+  /// leaves it, or whose place another card takes, forgets the way it lay,
+  /// so every page pushed opens upright (re: #158).
   public var path: [ReferenceRoute] = [] {
     didSet {
-      orientations = orientations.filter { path.contains(.card($0.key)) }
+      orientations = orientations.filter { $0.key < path.count && path[$0.key] == .card($0.value.position) }
     }
   }
 
@@ -154,9 +155,13 @@ public final class ReferenceModel {
     loadAttempt += 1
   }
 
-  /// Pushes a group's list of cards.
+  /// Pushes a group's list of cards, with no card in focus yet, so the list
+  /// settling on its first card plays no detent. The count of detents runs
+  /// on: the list plays one whenever it changes, so it never goes back.
   public func open(_ group: CardGroup) {
-    push(.group(group))
+    if push(.group(group)) {
+      focus.move(to: nil, isAlwaysOn: isAlwaysOn)
+    }
   }
 
   /// Pushes a card's detail, upright, and records it as the card viewed
@@ -165,23 +170,32 @@ public final class ReferenceModel {
   /// changes nothing: not the way it lies, and not the cards viewed.
   public func open(_ position: CardPosition) {
     if push(.card(position)) {
-      orientations[position] = nil
       recents.record(position)
       recentsChanged = true
     }
   }
 
   /// Which way up the card at `position` lies (FR-REF-4). Every card opens
-  /// upright (assumed default on #33), and each card on the path lies its
-  /// own way, so flipping one never turns another (re: #158).
+  /// upright (assumed default on #33), and each page on the path lies its
+  /// own way, so flipping one never turns another, even another copy of the
+  /// same card that fast taps stacked beneath it (re: #158).
+  ///
+  /// It answers for the copy nearest the top of the path, the only copy of
+  /// a card that can be on screen: the stack never holds a card directly
+  /// on top of itself.
   public func orientation(of position: CardPosition) -> Orientation {
-    orientations[position, default: .upright]
+    topmostPage(of: position).flatMap { orientations[$0]?.orientation } ?? .upright
   }
 
   /// Turns the card at `position` the other way up: the art turns, and the
-  /// other meaning comes first.
+  /// other meaning comes first. Only its copy nearest the top of the path
+  /// turns. A card that is not on the path has no page to turn.
   public func flip(_ position: CardPosition) {
-    orientations[position] = orientation(of: position).flipped
+    guard let page = topmostPage(of: position) else {
+      return
+    }
+
+    orientations[page] = PageOrientation(position: position, orientation: orientation(of: position).flipped)
   }
 
   /// Writes the cards last viewed to the store, so they are there at the
@@ -239,7 +253,22 @@ public final class ReferenceModel {
   /// The cards last viewed. The view keys the task that saves them on it.
   private(set) var recents = RecentCards()
 
+  /// The card in focus in the group's list on screen, and the detents its
+  /// moves have played. ``focusedCard`` reads and moves it.
+  var focus = CardFocus()
+
+  /// Whether the screen is dimmed in Always On, as the view reads it from
+  /// the environment. No detent plays while it is.
+  @ObservationIgnored var isAlwaysOn = false
+
   // MARK: Private
+
+  /// The way one card page lies, with the card it shows, so a page whose
+  /// card changed under the same index is never taken for it.
+  private struct PageOrientation {
+    let position: CardPosition
+    let orientation: Orientation
+  }
 
   /// The deck that was read, where its images are, and the search over its
   /// cards, built once with the deck.
@@ -281,8 +310,9 @@ public final class ReferenceModel {
   /// Where the cards last viewed are kept between launches.
   private let recentsStore: any ListSettingsStore
 
-  /// The way each card on the path lies, when it is not upright.
-  private var orientations: [CardPosition: Orientation] = [:]
+  /// The way each card page on the path lies, when it is not upright,
+  /// keyed by the page's index on the path.
+  private var orientations: [Int: PageOrientation] = [:]
 
   /// Whether the cards viewed at earlier launches have been read.
   @ObservationIgnored private var recentsRead = false
@@ -307,6 +337,12 @@ public final class ReferenceModel {
     let stored = await RecentCards(stored: recentsStore.list(.recentCards))
     recents = recents.merged(over: stored)
     recentsRead = true
+  }
+
+  /// The index on the path of the page nearest the top that shows the card
+  /// at `position`, or `nil` if no page does.
+  private func topmostPage(of position: CardPosition) -> Int? {
+    path.lastIndex(of: .card(position))
   }
 
   /// Pushes `route`, unless it is already the page on top: a second tap

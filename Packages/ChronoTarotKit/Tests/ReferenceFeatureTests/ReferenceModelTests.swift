@@ -79,9 +79,9 @@ struct ReferenceModelTests {
       "Fixture upright meaning for cups.02.",
       "Fixture reversed meaning for cups.02.",
     ])
-    #expect(detail.meanings.map(\.keywordLine) == [
-      "union · mutual regard · a fair exchange",
-      "imbalance · a broken promise · distance",
+    #expect(detail.meanings.map(\.keywords) == [
+      ["union", "mutual regard", "a fair exchange"],
+      ["imbalance", "a broken promise", "distance"],
     ])
     #expect(detail.meanings.map(\.heading) == [.upright, .reversed])
     #expect(detail.meanings.map(\.identifier) == [
@@ -127,12 +127,14 @@ struct ReferenceModelTests {
   }
 
   @Test
-  func `a meaning shows its keyword line only when it has keywords`() {
-    let bare = ReferenceMeaning(orientation: .upright, text: "A meaning.", keywords: [])
-    let keyed = ReferenceMeaning(orientation: .reversed, text: "A meaning.", keywords: ["one"])
-    #expect(!bare.hasKeywords)
-    #expect(keyed.hasKeywords)
-    _ = ReferenceMeaningSection(meaning: bare).body
+  func `a meaning lays out with keywords and without`() {
+    for keywords in [[], ["one"]] {
+      _ = ReferenceMeaningSection(meaning: ReferenceMeaning(
+        orientation: .upright,
+        text: "A meaning.",
+        keywords: keywords,
+      )).body
+    }
   }
 
   // MARK: Private
