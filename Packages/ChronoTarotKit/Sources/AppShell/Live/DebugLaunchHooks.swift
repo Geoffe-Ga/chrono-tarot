@@ -1,6 +1,8 @@
 #if DEBUG
 import DeckLibrary
+import Foundation
 import Journal
+import TarotCore
 
 /// Launch arguments that only Debug builds read, so a UI test can reach a
 /// state the bundled decks never produce on their own (QE-8).
@@ -9,6 +11,8 @@ import Journal
 /// fails a Release archive whose watch app contains the argument's text, so
 /// a hook that leaks into Release is caught before it ships.
 enum DebugLaunchHooks {
+  // MARK: Internal
+
   /// Makes the deck source fail its first read and serve the bundled decks
   /// after that, so a UI test sees the deck-failure screen and a Retry that
   /// recovers (FR-DRAW-8). The archive guard searches for this exact text.
@@ -26,20 +30,52 @@ enum DebugLaunchHooks {
   /// exact text.
   static let inMemoryJournal = "-ChronoTarotUITestInMemoryJournal"
 
-  /// A journal in memory when the app was launched with `inMemoryJournal`,
-  /// or `nil`, and the app opens its journal on disk. If SwiftData cannot
-  /// make one in memory, the journal is unavailable, as one on disk that
-  /// cannot be opened would be.
+  /// Keeps the journal in memory for the launch, as `inMemoryJournal` does,
+  /// and opens it already holding `reversedJournalFixtures`: one card drawn
+  /// upright and then reversed. A UI test can then check how the Journal
+  /// shows a reversed entry without seeding the draw, which the app never
+  /// allows (QE-8, RNG-1, RNG-6). The archive guard searches for this exact
+  /// text.
+  static let reversedJournalEntry = "-ChronoTarotUITestReversedJournalEntry"
+
+  /// The entries `reversedJournalEntry` opens the journal with: The Fool from
+  /// the development pack, drawn upright and, a minute later, reversed, so
+  /// the reversed entry is the newer. Every field is fixed, with nothing from
+  /// the wall clock or the generator (QE-7), so each launch shows the same
+  /// two rows.
+  static let reversedJournalFixtures: [JournalEntry] = [
+    fixture(
+      number: 1,
+      orientation: .upright,
+      drawnAt: Date(timeIntervalSince1970: 1_767_225_600),
+      meaning: "New beginnings, spontaneity, a leap of faith.",
+    ),
+    fixture(
+      number: 2,
+      orientation: .reversed,
+      drawnAt: Date(timeIntervalSince1970: 1_767_225_660),
+      meaning: "Recklessness, hesitation, a leap not yet taken.",
+    ),
+  ]
+
+  /// A journal in memory when the app was launched with `inMemoryJournal`
+  /// or `reversedJournalEntry`, the latter holding its fixtures, or `nil`,
+  /// and the app opens its journal on disk. If SwiftData cannot make one in
+  /// memory, the journal is unavailable, as one on disk that cannot be
+  /// opened would be.
   static func journal(arguments: [String]) -> (any JournalStore)? {
-    guard arguments.contains(inMemoryJournal) else {
+    let prefilled = arguments.contains(reversedJournalEntry)
+    guard prefilled || arguments.contains(inMemoryJournal) else {
       return nil
     }
 
+    let store: any JournalStore
     do {
-      return try SwiftDataJournalStore.inMemory()
+      store = try SwiftDataJournalStore.inMemory()
     } catch {
-      return UnavailableJournalStore()
+      store = UnavailableJournalStore()
     }
+    return prefilled ? PrefilledJournalStore(wrapping: store, entries: reversedJournalFixtures) : store
   }
 
   /// `source`, or `source` wrapped to fail its first read when the app was
@@ -52,6 +88,32 @@ enum DebugLaunchHooks {
   /// wait on it lasts a day, when the app was launched with `holdReveal`.
   static func turnClock(_ clock: ContinuousClock, arguments: [String]) -> any Clock<Duration> {
     arguments.contains(holdReveal) ? HeldClock(base: clock) : clock
+  }
+
+  // MARK: Private
+
+  /// One of `reversedJournalFixtures`: entry `number` of The Fool, lying
+  /// `orientation`, drawn at `drawnAt` in UTC, meaning `meaning`. Its id is
+  /// fixed, and `number` alone tells the two apart.
+  private static func fixture(
+    number: UInt8,
+    orientation: Orientation,
+    drawnAt: Date,
+    meaning: String,
+  ) -> JournalEntry {
+    JournalEntry(
+      id: UUID(uuid: (0x0D, 0x5B, 0x4C, 0x6E, 0x01, 0x71, 0x4A, 0x11, 0x9E, 0x01, 0, 0, 0, 0, 0, number)),
+      position: CardPosition.allCases[0],
+      orientation: orientation,
+      drawnAt: drawnAt,
+      timeZoneID: "UTC",
+      deckID: "development",
+      deckName: "Development Deck",
+      cardTitle: "The Fool",
+      meaning: meaning,
+      kind: .ordinary,
+      note: nil,
+    )
   }
 }
 #endif

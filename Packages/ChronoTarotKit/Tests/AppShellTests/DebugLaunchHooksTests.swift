@@ -1,7 +1,9 @@
 #if DEBUG
 import DeckLibrary
 import DesignSystem
+import Foundation
 import Journal
+import TarotCore
 import Testing
 import TestSupport
 @testable import AppShell
@@ -34,6 +36,7 @@ struct DebugLaunchHooksTests {
     #expect(DebugLaunchHooks.failFirstDeckLoad.utf8.count > 15)
     #expect(DebugLaunchHooks.holdReveal.utf8.count > 15)
     #expect(DebugLaunchHooks.inMemoryJournal.utf8.count > 15)
+    #expect(DebugLaunchHooks.reversedJournalEntry.utf8.count > 15)
   }
 
   @Test
@@ -47,6 +50,73 @@ struct DebugLaunchHooksTests {
     let journal = try #require(DebugLaunchHooks.journal(arguments: ["ChronoTarot", DebugLaunchHooks.inMemoryJournal]))
     #expect(journal is SwiftDataJournalStore)
     #expect(try await journal.entries().isEmpty)
+  }
+
+  /// A UI test that needs a reversed entry gets one without a seed (QE-8):
+  /// the journal is in memory and holds one card upright and then reversed,
+  /// fixed in every field, so nothing comes from the wall clock or the
+  /// generator (QE-7).
+  @Test
+  func `with the reversed-entry argument the journal holds one card upright and then reversed`() async throws {
+    let journal = try #require(
+      DebugLaunchHooks.journal(arguments: ["ChronoTarot", DebugLaunchHooks.reversedJournalEntry]),
+    )
+    let entries = try await journal.entries()
+    #expect(entries == DebugLaunchHooks.reversedJournalFixtures)
+    #expect(entries.map(\.orientation) == [.upright, .reversed])
+    #expect(entries.map(\.cardTitle) == ["The Fool", "The Fool"])
+    #expect(entries.map(\.deckName) == ["Development Deck", "Development Deck"])
+    #expect(entries.map(\.position) == [CardPosition.allCases[0], CardPosition.allCases[0]])
+    #expect(entries.allSatisfy { $0.timeZoneID == "UTC" && $0.kind == .ordinary && $0.note == nil })
+    #expect(Set(entries.map(\.id)).count == 2)
+  }
+
+  /// The fixtures are fixed, never read from the wall clock: the reversed
+  /// entry is drawn a minute after the upright one, so it lists first in a
+  /// newest-first Journal.
+  @Test
+  func `the reversed-entry fixtures are the same on every launch`() async throws {
+    let first = try #require(DebugLaunchHooks.journal(arguments: [DebugLaunchHooks.reversedJournalEntry]))
+    let second = try #require(DebugLaunchHooks.journal(arguments: [DebugLaunchHooks.reversedJournalEntry]))
+    #expect(try await first.entries() == second.entries())
+    #expect(DebugLaunchHooks.reversedJournalFixtures.map(\.drawnAt) == [
+      Date(timeIntervalSince1970: 1_767_225_600),
+      Date(timeIntervalSince1970: 1_767_225_660),
+    ])
+  }
+
+  /// The hook implies the in-memory journal, so a UI test passing both, or
+  /// only the reversed one, never writes to the journal on disk.
+  @Test
+  func `the reversed-entry argument wins over the bare in-memory argument`() async throws {
+    let journal = try #require(DebugLaunchHooks.journal(
+      arguments: [DebugLaunchHooks.inMemoryJournal, DebugLaunchHooks.reversedJournalEntry],
+    ))
+    #expect(journal is PrefilledJournalStore)
+    #expect(try await journal.entries() == DebugLaunchHooks.reversedJournalFixtures)
+  }
+
+  /// A draw still saves after the fixtures, and the store contract holds:
+  /// a fixture's id is refused as a duplicate and the fixture is unchanged
+  /// (ADR-0024).
+  @Test
+  func `with the reversed-entry argument a draw saves and a fixture's id is refused`() async throws {
+    let journal = try #require(DebugLaunchHooks.journal(arguments: [DebugLaunchHooks.reversedJournalEntry]))
+    let fixtures = DebugLaunchHooks.reversedJournalFixtures
+    let drawn = JournalEntry.fixture(id: SequentialIDs.id(7), drawnAt: Date(timeIntervalSince1970: 1_767_225_720))
+    try await journal.append(drawn)
+    #expect(try await journal.entries() == fixtures + [drawn])
+
+    for fixture in fixtures {
+      let clash = JournalEntry.fixture(id: fixture.id, cardTitle: "The Magician")
+      await #expect(throws: JournalError.duplicate) {
+        try await journal.append(clash)
+      }
+    }
+    await #expect(throws: JournalError.duplicate) {
+      try await journal.append(drawn)
+    }
+    #expect(try await journal.entries() == fixtures + [drawn])
   }
 
   @Test
