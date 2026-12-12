@@ -646,13 +646,21 @@ step_test_without_building() {
   local only="${UI_TESTS}"
   [[ ${SCREEN} == "46mm" ]] || only="${UI_TESTS}/${S1_TESTS}"
   echo "Testing ${only} in ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
+  local status=0
   xcodebuild test-without-building \
     -xctestrun "${xctestrun}" \
     -only-testing:"${only}" \
     -destination "${DESTINATION}" \
     -derivedDataPath "${DERIVED_DATA}" \
     -resultBundlePath "${results}" \
-    ${scope:+"${scope}"}
+    ${scope:+"${scope}"} || status=$?
+  # The 40 mm simulator runs this one step, so it is shut down after it,
+  # passed or failed, never left booted (headless, shut down after).
+  if [[ ${SCREEN} == "40mm" ]]; then
+    xcrun simctl shutdown "${DEVICE_ID}"
+    echo "Shut down simulator ${DEVICE_NAME}"
+  fi
+  ((status == 0)) || exit "${status}"
   check_test_targets "${results}" ui
   check_double_tap_ran "${results}"
 }
@@ -789,6 +797,10 @@ main() {
   # tests on the 46 mm one.
   [[ ${SCREEN} == "46mm" || ${SCREEN} == "40mm" ]] ||
     die "WATCH_SIM_SCREEN is '${SCREEN}'; it takes 46mm (the default) or 40mm"
+  # WATCH_SIM_DEVICE_NAME names one simulator, whatever its screen, so with
+  # it a 40 mm run could test on a 46 mm watch without a word.
+  [[ ${SCREEN} == "46mm" || -z ${WATCH_SIM_DEVICE_NAME:-} ]] ||
+    die "WATCH_SIM_DEVICE_NAME and WATCH_SIM_SCREEN=40mm cannot be combined: the name picks one simulator whatever its screen. Unset WATCH_SIM_DEVICE_NAME for the 40 mm run"
   if [[ ${1:-} == "--os" ]]; then
     select_os "${2:-}"
     shift 2

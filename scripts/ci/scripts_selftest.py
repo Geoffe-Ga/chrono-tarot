@@ -815,6 +815,22 @@ def ran_targets(targets: list[str]) -> Callable[[Result], list[str]]:
     return check
 
 
+def shut_down_after_test(device_id: str) -> Callable[[Result], list[str]]:
+    """Check that the script shut down exactly `device_id`, after its xcodebuild test run."""
+
+    def check(result: Result) -> list[str]:
+        if result.state["shutdown"] != [device_id]:
+            return [f"shut down {result.state['shutdown']}, expected [{device_id!r}]"]
+        calls = result.state["calls"]
+        shutdown = calls.index(["simctl", "shutdown", device_id]) if ["simctl", "shutdown", device_id] in calls else -1
+        tests = [i for i, call in enumerate(calls) if call[:2] == ["xcodebuild", "test-without-building"]]
+        if not tests or shutdown < tests[-1]:
+            return [f"the shutdown of {device_id} should follow the test run: {calls}"]
+        return []
+
+    return check
+
+
 def bundle_named(name: str) -> Callable[[Result], list[str]]:
     """Every test run wrote its result bundle to a path ending in `name`."""
 
@@ -1301,6 +1317,8 @@ CASES = [
             lacks("Double Tap UI tests ran"),
             # Its own bundle, so CI keeps both screens' results.
             bundle_named("watchos26-40mm-test-without-building.xcresult"),
+            # Never left booted after its one step.
+            shut_down_after_test(created_id(1)),
         ),
         runtimes=[WATCH_26],
         # No Double Tap test runs on the 40 mm screen, and the run passes:
@@ -1311,6 +1329,27 @@ CASES = [
         },
         xctestruns=[XCTESTRUN],
         env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    Case(
+        "a failed 40 mm S1 run still shuts its simulator down, and fails",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(expect(status="nonzero", tests=1), shut_down_after_test(created_id(1))),
+        runtimes=[WATCH_26],
+        extra_state={"xcodebuild_status": 65},
+        xctestruns=[XCTESTRUN],
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    Case(
+        "WATCH_SIM_DEVICE_NAME with WATCH_SIM_SCREEN=40mm stops before any simctl call",
+        ["scripts/watch-sim.sh", "--os", "26", "test-without-building"],
+        all_of(
+            expect(status="nonzero", contains=("WATCH_SIM_DEVICE_NAME and WATCH_SIM_SCREEN=40mm",), tests=0),
+            one_error,
+            ran_no_simctl,
+        ),
+        runtimes=[WATCH_26],
+        xctestruns=[XCTESTRUN],
+        env={"WATCH_SIM_SCREEN": "40mm", "WATCH_SIM_DEVICE_NAME": "ChronoTarot Watch custom"},
     ),
     Case(
         "the 46 mm screen still runs every UI test",
@@ -2462,11 +2501,17 @@ def check_gate_small_screen() -> list[str]:
     build = '"${ROOT}/scripts/watch-sim.sh" --os 26 build-for-testing'
     call = 'WATCH_SIM_SCREEN=40mm "${ROOT}/scripts/test-watch.sh" 26 --without-building'
     lines = [line.strip() for line in text.splitlines() if not line.lstrip().startswith("#")]
-    if call not in lines:
-        return [f"check-all.sh must run {call!r} in its watchOS 26 leg"]
+    branch = 'if [[ ${leg} == "26" ]]; then'
+    if branch not in lines:
+        return [f"check-all.sh must have a watchOS 26 branch, {branch!r}, in its loop over the legs"]
+    start = lines.index(branch)
+    end = next((i for i in range(start + 1, len(lines)) if lines[i] == "fi"), len(lines))
+    inside = lines[start + 1 : end]
+    if call not in inside:
+        return [f"check-all.sh must run {call!r} inside its watchOS 26 branch"]
     # xcodebuild test leaves no .xctestrun file for --without-building to run.
-    if build not in lines[: lines.index(call)]:
-        return [f"check-all.sh must run {build!r} before {call!r}"]
+    if build not in inside[: inside.index(call)]:
+        return [f"check-all.sh must run {build!r} before {call!r}, inside its watchOS 26 branch"]
     return []
 
 
