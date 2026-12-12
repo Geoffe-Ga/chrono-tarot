@@ -1,5 +1,7 @@
+import CryptoKit
 import Foundation
 import TarotCore
+import Testing
 @testable import Journal
 
 /// Entries and places on disk for the journal's own tests.
@@ -43,15 +45,37 @@ enum Entries {
   }
 
   /// A new directory of the test's own, not yet made, which `body` may make
-  /// and fill. It is removed afterwards, and a removal that fails, fails the
-  /// test.
+  /// and fill. It is removed afterwards, even when `body` throws, and a
+  /// removal that fails is recorded as an issue, so it fails the test.
   static func inDirectory(_ body: (URL) async throws -> Void) async throws {
     let manager = FileManager.default
     let directory = manager.temporaryDirectory
       .appending(path: "ChronoTarotKit.JournalTests.\(UUID().uuidString)", directoryHint: .isDirectory)
-    try await body(directory)
-    if manager.fileExists(atPath: directory.path(percentEncoded: false)) {
-      try manager.removeItem(at: directory)
+    defer {
+      if manager.fileExists(atPath: directory.path(percentEncoded: false)) {
+        #expect(throws: Never.self, "the test's directory should be removed") {
+          try manager.removeItem(at: directory)
+        }
+      }
     }
+    try await body(directory)
+  }
+
+  /// Every file in `directory` that holds data, by name, with its size and
+  /// SHA-256, so a test can tell that no data in it changed.
+  ///
+  /// SQLite's `-shm` file is left out: it is the shared-memory index of
+  /// the write-ahead log, which SQLite rewrites whenever anyone opens the
+  /// database, and holds no entry. The store file and its `-wal` are kept.
+  static func fingerprint(of directory: URL) throws -> [String: String] {
+    let manager = FileManager.default
+    var prints: [String: String] = [:]
+    let names = try manager.contentsOfDirectory(atPath: directory.path(percentEncoded: false))
+    for name in names where !name.hasSuffix("-shm") {
+      let data = try Data(contentsOf: directory.appending(path: name))
+      let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+      prints[name] = "\(data.count) \(hash)"
+    }
+    return prints
   }
 }

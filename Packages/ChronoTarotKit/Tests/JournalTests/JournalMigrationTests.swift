@@ -51,6 +51,23 @@ struct JournalMigrationTests {
     }
   }
 
+  /// A store written by a schema the plan does not list cannot be carried
+  /// to the newest. It is reported as unavailable, and every file of it is
+  /// left byte for byte as it was, never reset (NFR-9).
+  @Test
+  func `a store written by an unplanned schema opens as unavailable and is left byte for byte`() async throws {
+    try await Entries.inDirectory { directory in
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      try UnplannedSchema.writeStore(at: directory.appending(path: SwiftDataJournalStore.fileName))
+      let before = try Entries.fingerprint(of: directory)
+      #expect(before.keys.contains(SwiftDataJournalStore.fileName))
+      #expect(throws: JournalError.unavailable) {
+        try SwiftDataJournalStore.onDisk(in: directory)
+      }
+      #expect(try Entries.fingerprint(of: directory) == before)
+    }
+  }
+
   // MARK: Private
 
   /// The version of `schema`. A function rather than the key path
