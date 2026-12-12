@@ -33,4 +33,5 @@ The last rule of section 8.5 said that theme colours "meet contrast requirements
 - Section 8.5 says what is checked. The section 8.3 example theme is corrected to one that passes.
 - The deck tool (#20) implements the same formula and threshold, and the same fixture (`invalid-low-contrast`) must fail in both.
 - Text contrast (A11Y-3) remains DesignSystem's responsibility and is tested there, in both normal and Increase Contrast modes. This rule does not check Increase Contrast.
+- Amended for #28: one text check lives in TarotCore beside this rule. `Contrast.TextShade`, `Contrast.minimumTextRatio` (4.5), `Contrast.ratio(of:on:)` and `Contrast.readableShade(on:)` choose white or black for the draw orb's glyph on a deck's accent. The comparison is against fixed white and black, not DesignSystem tokens, and its input is a deck's `ThemeColor`, which only TarotCore can see, so it reuses this rule's luminance formula rather than a second copy of it (dossier for #28, AC8). DesignSystem still owns every other text pairing.
 - A deck whose art needs a low-contrast accent cannot ship until its accent or gradient changes.
