@@ -50,6 +50,22 @@ struct DrawMorphTests {
   }
 
   @Test
+  func `a tap while the morph is waited out ends the wait, and the card stays revealed`() async throws {
+    let clock = GatedClock()
+    let model = try DrawModels.fixture(clock: clock)
+    await model.draw()
+    async let waiting: Void = model.finishReveal()
+    while await !clock.isHeld {
+      await Task.yield()
+    }
+    model.tapCard()
+    await clock.release()
+    await waiting
+    #expect(model.phase == .revealed, "the morph's end must not turn a skipped card over again")
+    #expect(await clock.sleeps == 1, "nothing is left to wait out after the skip")
+  }
+
+  @Test
   func `a morph whose task is cancelled is still morphing when Draw appears again`() async throws {
     let model = try DrawModels.fixture()
     await model.draw()
