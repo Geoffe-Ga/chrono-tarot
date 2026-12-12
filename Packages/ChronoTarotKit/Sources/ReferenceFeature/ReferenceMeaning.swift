@@ -37,6 +37,12 @@ public struct ReferenceMeaning: Hashable, Sendable, Identifiable {
     }
   }
 
+  /// Whether there are keywords to show. A meaning without any shows no
+  /// keyword line, not an empty one.
+  var hasKeywords: Bool {
+    !keywords.isEmpty
+  }
+
   /// The keywords as one line of plain text. Glass chips replace it in #36.
   var keywordLine: String {
     keywords.joined(separator: " · ")

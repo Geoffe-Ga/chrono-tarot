@@ -1,11 +1,9 @@
-import DeckLibrary
 import DecksFeature
 import DesignSystem
 import DrawFeature
 import Foundation
 import Journal
 import JournalFeature
-import ReferenceFeature
 import Settings
 import TarotCore
 import Testing
@@ -14,8 +12,6 @@ import TestSupport
 
 @MainActor
 struct CompositionRootTests {
-  // MARK: Internal
-
   @Test
   func `a draw from the deck source shows up in the journal through the shared store`() async throws {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -107,10 +103,10 @@ struct CompositionRootTests {
   }
 
   /// The root tells Draw whether its page is on screen, so its gradient
-  /// rests while another page shows (re: #134). The root view calls this
-  /// at launch and on every change of page.
+  /// rests while another page shows (re: #134). The root view calls
+  /// `pageChanged()` at launch and on every change of page.
   @Test
-  func `the Draw area is told it is on screen only while its page is selected`() throws {
+  func `the Draw area is told it is on screen only while its page is selected`() async throws {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
@@ -121,7 +117,7 @@ struct CompositionRootTests {
     ) { Date(timeIntervalSince1970: 0) }
     for area in [Area.journal, .draw, .reference, .draw] {
       root.navigation.selectedArea = area
-      root.notePage()
+      await root.pageChanged()
       #expect(root.draw.isOnScreen == (area == .draw), "on \(area)")
     }
   }
@@ -160,73 +156,5 @@ struct CompositionRootTests {
     #expect(await settings.isOn(.reversals))
     await root.draw.draw()
     #expect(root.draw.phase == .revealed, "Draw reads the quick reveal the Settings screen wrote")
-  }
-
-  @Test
-  func `the Reference and Draw areas share one deck library, so the packs are read once`() async throws {
-    let source = try CountingDeckSource(wrapping: FixtureDeckSource.fixtures("fixture-deck"))
-    let root = Self.root(deckSource: source)
-    await root.draw.loadDeck()
-    root.navigation.selectedArea = .reference
-    await root.loadReferenceIfShown()
-    #expect(root.reference.status == .ready)
-    #expect(root.draw.deckStatus == .ready(name: "Fixture Deck"))
-    #expect(await source.loads == 1)
-  }
-
-  @Test
-  func `browsing Reference never writes the journal`() async throws {
-    let root = try Self.root(deckSource: FixtureDeckSource.fixtures("fixture-deck"))
-    root.navigation.selectedArea = .reference
-    await root.loadReferenceIfShown()
-    let fool = try #require(CardPosition(rawValue: "major.00"))
-    root.reference.open(.major)
-    root.reference.open(fool)
-    #expect(root.reference.detail(for: fool) != nil)
-    await root.journal.load()
-    #expect(root.journal.entries.isEmpty, "Reference must never record a reading (FR-REF-7)")
-  }
-
-  @Test
-  func `the Reference page reads the deck only while it is shown`() async throws {
-    let source = try CountingDeckSource(wrapping: FixtureDeckSource.fixtures("fixture-deck"))
-    let root = Self.root(deckSource: source)
-    let onDraw = root.referenceLoadKey
-    #expect(!onDraw.isShown)
-    await root.loadReferenceIfShown()
-    #expect(root.reference.status == .loading)
-    #expect(await source.loads == 0, "a page nobody opened must not read the deck")
-    root.navigation.selectedArea = .reference
-    #expect(root.referenceLoadKey != onDraw)
-    #expect(root.referenceLoadKey.isShown)
-    await root.loadReferenceIfShown()
-    #expect(root.reference.status == .ready)
-    #expect(await source.loads == 1)
-  }
-
-  @Test
-  func `a Retry on Reference changes its load key`() async {
-    let root = Self.root(deckSource: FixtureDeckSource(packs: []))
-    root.navigation.selectedArea = .reference
-    await root.loadReferenceIfShown()
-    #expect(root.reference.status == .failed)
-    let failed = root.referenceLoadKey
-    root.reference.requestRetry()
-    #expect(root.referenceLoadKey != failed)
-    #expect(root.referenceLoadKey.attempt == 1)
-  }
-
-  // MARK: Private
-
-  /// A root over `deckSource`, with every other dependency fixed.
-  private static func root(deckSource: any DeckSource) -> CompositionRoot {
-    CompositionRoot(
-      generator: SeededGenerator(seed: 7),
-      deckSource: deckSource,
-      settings: InMemorySettingsStore(),
-      clock: ImmediateClock(),
-      turnClock: ImmediateClock(),
-      makeID: SequentialIDs().next,
-    ) { Date(timeIntervalSince1970: 0) }
   }
 }

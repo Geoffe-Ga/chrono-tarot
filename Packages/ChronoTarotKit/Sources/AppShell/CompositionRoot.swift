@@ -78,28 +78,28 @@ public final class CompositionRoot {
     JournalReload(area: navigation.selectedArea, saves: draw.savedDraws)
   }
 
-  /// What Reference loads on: whether its page is on screen, and its Retries.
-  /// The root view keys Reference's load task on it (ARCH-8).
-  public var referenceLoadKey: ReferenceLoad {
-    ReferenceLoad(isShown: navigation.selectedArea == .reference, attempt: reference.loadAttempt)
+  /// What the page reactions run on: the page on screen and Reference's
+  /// Retries. The root view keys one task on it, which calls
+  /// ``pageChanged()`` (ARCH-8).
+  public var pageKey: PageChange {
+    PageChange(area: navigation.selectedArea, referenceAttempt: reference.loadAttempt)
   }
 
-  /// Loads Reference's deck if its page is on screen, and otherwise does
-  /// nothing. A page the wearer has not opened never reads the deck, so a
-  /// failure meant for Draw's first read, such as the UI tests' failing
-  /// deck source (QE-8), is never used up by Reference.
-  public func loadReferenceIfShown() async {
+  /// Everything a change of page does, in one place the root view calls at
+  /// launch, on every change of page, and on each Retry of Reference:
+  ///
+  /// - Draw is told whether its page is on screen, so its gradient rests
+  ///   while another page shows (re: #134).
+  /// - Reference loads its deck if, and only if, its page is on screen. A
+  ///   page the wearer has not opened never reads the deck, so a failure
+  ///   meant for Draw's first read, such as the UI tests' failing deck
+  ///   source (QE-8), is never used up by Reference.
+  public func pageChanged() async {
+    draw.noteOnScreen(navigation.selectedArea == .draw)
     guard navigation.selectedArea == .reference else {
       return
     }
 
     await reference.load()
-  }
-
-  /// Tells Draw whether its page is the one on screen, so its gradient
-  /// rests while another page shows (re: #134). The root view calls it at
-  /// launch and on every change of page.
-  public func notePage() {
-    draw.noteOnScreen(navigation.selectedArea == .draw)
   }
 }

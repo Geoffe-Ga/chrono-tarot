@@ -36,10 +36,13 @@ public struct RootView: View {
     // nothing depends on when the swipe is reported. A key change cancels the
     // last load, which then changes nothing (`JournalModel.load()`).
     .task(id: root.journalReloadKey) { await journal.load() }
-    // Load Reference's deck only while its page is on screen, and again on
-    // each Retry. The paged view may build the neighbouring page at launch,
-    // and a load there would read the deck for a page nobody opened.
-    .task(id: root.referenceLoadKey) { await root.loadReferenceIfShown() }
+    // At launch, on every change of page and on each Retry of Reference:
+    // Draw's gradient rests while another page is on screen (re: #134), and
+    // Reference loads its deck only while its page is on screen, never for a
+    // neighbouring page the paged view built early. Both are decided in
+    // `CompositionRoot.pageChanged()`, which is tested; this is its only
+    // caller.
+    .task(id: root.pageKey) { await root.pageChanged() }
   }
 
   // MARK: Private

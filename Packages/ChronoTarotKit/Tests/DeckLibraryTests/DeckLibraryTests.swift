@@ -15,7 +15,6 @@ struct DeckLibraryTests {
 
   /// A fixture pack with another identifier and access, for the cases no
   /// fixture on disk covers.
-  /// The fixture pack `name`, renamed `id` and sold as `access`.
   static func variant(of name: String, id: String, access: String) throws -> DeckPack {
     let pack = try FixtureDeckSource.pack(name)
     let text = try #require(String(bytes: pack.manifest, encoding: .utf8))

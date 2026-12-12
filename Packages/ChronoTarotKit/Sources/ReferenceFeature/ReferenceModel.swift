@@ -49,7 +49,8 @@ public final class ReferenceModel {
   }
 
   /// Reads the active deck, unless it is already read. A failure shows as
-  /// ``ReferenceStatus/failed``.
+  /// ``ReferenceStatus/failed``, and a load that tries again after one shows
+  /// ``ReferenceStatus/loading`` while it reads, not the old failure.
   ///
   /// A load whose task was cancelled, or that a newer load started after,
   /// changes nothing when it answers, so an older answer never replaces a
@@ -59,6 +60,7 @@ public final class ReferenceModel {
       return
     }
 
+    status = .loading
     latestLoad += 1
     let load = latestLoad
     let outcome: Result<Browsed, DeckLibraryError>
@@ -96,12 +98,12 @@ public final class ReferenceModel {
 
   /// Pushes a group's list of cards.
   public func open(_ group: CardGroup) {
-    path.append(.group(group))
+    push(.group(group))
   }
 
   /// Pushes a card's detail. Every way of opening a card comes through here.
   public func open(_ position: CardPosition) {
-    path.append(.card(position))
+    push(.card(position))
   }
 
   /// The deck's name for `group`, or `nil` until the deck is read.
@@ -170,4 +172,14 @@ public final class ReferenceModel {
   /// The number of the last load started, so an older load can tell it was
   /// overtaken.
   @ObservationIgnored private var latestLoad = 0
+
+  /// Pushes `route`, unless it is already the page on top: a second tap
+  /// that lands before the first push shows must not stack the page twice.
+  private func push(_ route: ReferenceRoute) {
+    guard path.last != route else {
+      return
+    }
+
+    path.append(route)
+  }
 }

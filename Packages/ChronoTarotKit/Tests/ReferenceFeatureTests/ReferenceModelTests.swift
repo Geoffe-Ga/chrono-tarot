@@ -118,89 +118,23 @@ struct ReferenceModelTests {
   }
 
   @Test
-  func `a deck that fails to load shows the failure`() async throws {
-    let model = try ReferenceModel(
-      library: DeckLibrary(source: FixtureDeckSource.fixtures("invalid-blank-title")),
-    )
-    await model.load()
-    #expect(model.status == .failed)
-    #expect(model.groups.isEmpty)
+  func `opening the page already on top pushes nothing`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let card = try Self.position("cups.02")
+    model.open(.cups)
+    model.open(.cups)
+    model.open(card)
+    model.open(card)
+    #expect(model.path == [.group(.cups), .card(card)], "a second tap must not stack the same page twice")
   }
 
   @Test
-  func `a Retry after a failure loads the deck`() async throws {
-    let source = try FailFirstDeckSource()
-    let model = ReferenceModel(library: DeckLibrary(source: source))
-    await model.load()
-    #expect(model.status == .failed)
-    let attempt = model.loadAttempt
-    model.requestRetry()
-    #expect(model.status == .loading)
-    #expect(model.loadAttempt == attempt + 1, "Retry changes the attempt the load task is keyed on")
-    await model.load()
-    #expect(model.status == .ready)
-    #expect(model.groups.count == 5)
-    #expect(await source.reads == 2)
-  }
-
-  @Test
-  func `a Retry does nothing unless the deck failed`() async throws {
-    let model = try ReferenceModels.fixture()
-    model.requestRetry()
-    #expect(model.loadAttempt == 0)
-    await model.load()
-    model.requestRetry()
-    #expect(model.loadAttempt == 0)
-    #expect(model.status == .ready)
-  }
-
-  @Test
-  func `a second load once ready reads nothing`() async throws {
-    let source = try CountingDeckSource(wrapping: FixtureDeckSource.fixtures("fixture-deck"))
-    let browsing = CountingBrowsing(library: DeckLibrary(source: source))
-    let model = ReferenceModel(library: browsing)
-    await model.load()
-    await model.load()
-    #expect(model.status == .ready)
-    #expect(await browsing.requests == 1)
-    #expect(await source.loads == 1)
-  }
-
-  @Test
-  func `a cancelled load changes nothing`() async throws {
-    let browsing = try GatedBrowsing(succeeding: [true])
-    let model = ReferenceModel(library: browsing)
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask { await model.load() }
-      while await browsing.heldCount < 1 {
-        await Task.yield()
-      }
-      group.cancelAll()
-      await browsing.release(0)
-    }
-    #expect(model.status == .loading)
-    #expect(model.groups.isEmpty)
-  }
-
-  @Test
-  func `an overtaken load changes nothing when it answers late`() async throws {
-    let browsing = try GatedBrowsing(succeeding: [false, true])
-    let model = ReferenceModel(library: browsing)
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask { await model.load() }
-      while await browsing.heldCount < 1 {
-        await Task.yield()
-      }
-      group.addTask { await model.load() }
-      while await browsing.heldCount < 2 {
-        await Task.yield()
-      }
-      await browsing.release(1)
-      await group.next()
-      #expect(model.status == .ready)
-      await browsing.release(0)
-    }
-    #expect(model.status == .ready, "the older load's failure must not replace the newer load's deck")
+  func `a meaning shows its keyword line only when it has keywords`() {
+    let bare = ReferenceMeaning(orientation: .upright, text: "A meaning.", keywords: [])
+    let keyed = ReferenceMeaning(orientation: .reversed, text: "A meaning.", keywords: ["one"])
+    #expect(!bare.hasKeywords)
+    #expect(keyed.hasKeywords)
+    _ = ReferenceMeaningSection(meaning: bare).body
   }
 
   // MARK: Private

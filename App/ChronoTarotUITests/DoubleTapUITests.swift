@@ -105,7 +105,10 @@ final class DoubleTapUITests: XCTestCase {
     // `exists` stays true while a page is a neighbour of the one on screen,
     // so each change of page is checked with `isHittable` (#89).
     let offDraw = expectation(for: NSPredicate(format: "hittable == false"), evaluatedWith: drawButton)
-    let page = app.descendants(matching: .any)[identifier]
+    // The page identifier sits on a container, so it is matched in any
+    // element type, and `firstMatch` keeps the query unambiguous should the
+    // platform also hand the identifier to a child.
+    let page = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     let onPage = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: page)
     wait(for: [offDraw, onPage], timeout: Self.timeout)
 
