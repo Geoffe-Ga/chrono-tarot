@@ -19,6 +19,7 @@ struct CompositionRootTests {
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
+      makeID: SequentialIDs().next,
     ) { now }
     await root.journal.load()
     #expect(root.journal.entries.isEmpty)
@@ -28,6 +29,7 @@ struct CompositionRootTests {
     await root.journal.load()
     #expect(root.journal.entries.map(\.position) == [revealed.position])
     #expect(root.journal.entries.map(\.drawnAt) == [now])
+    #expect(root.journal.entries.map(\.id) == [SequentialIDs.id(1)], "the entry is named by the injected ids")
   }
 
   @Test
@@ -37,6 +39,7 @@ struct CompositionRootTests {
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
+      makeID: SequentialIDs().next,
     ) { Date(timeIntervalSince1970: 0) }
     // The swipe to the Journal was reported before the draw was saved.
     root.navigation.selectedArea = .journal
@@ -53,6 +56,7 @@ struct CompositionRootTests {
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
+      makeID: SequentialIDs().next,
     ) { Date(timeIntervalSince1970: 0) }
     let onDraw = root.journalReloadKey
     root.navigation.selectedArea = .journal
@@ -67,6 +71,7 @@ struct CompositionRootTests {
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
       settings: InMemorySettingsStore(),
       clock: clock,
+      makeID: SequentialIDs().next,
     ) { Date(timeIntervalSince1970: 0) }
     await root.draw.draw()
     await root.draw.finishReveal()
@@ -81,6 +86,7 @@ struct CompositionRootTests {
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
+      makeID: SequentialIDs().next,
     ) { Date(timeIntervalSince1970: 0) }
     #expect(root.navigation.selectedArea == .draw)
     #expect(root.draw.revealed == nil)
@@ -93,6 +99,7 @@ struct CompositionRootTests {
       deckSource: FixtureDeckSource(packs: []),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
+      makeID: SequentialIDs().next,
     ) {
       Date(timeIntervalSince1970: 0)
     }
@@ -108,6 +115,7 @@ struct CompositionRootTests {
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
       settings: settings,
       clock: ImmediateClock(),
+      makeID: SequentialIDs().next,
     ) { Date(timeIntervalSince1970: 0) }
     await root.settings.load()
     root.settings.change(.quickReveal, to: true)

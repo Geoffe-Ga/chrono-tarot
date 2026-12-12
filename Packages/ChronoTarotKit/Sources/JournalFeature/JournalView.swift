@@ -28,7 +28,7 @@ public struct JournalView: View {
           .font(Typography.body)
           .foregroundStyle(Palette.secondaryText)
       }
-      ForEach(model.entries.indices, id: \.self) { JournalRow(entry: model.entries[$0]) }
+      ForEach(model.entries) { JournalRow(entry: $0) }
     }
   }
 

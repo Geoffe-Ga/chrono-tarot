@@ -61,6 +61,7 @@ struct DrawModelTests {
     let title = try #require(model.revealedTitle)
     #expect(title == revealed.name)
     #expect(await journal.entries() == [JournalEntry(
+      id: SequentialIDs.id(1),
       position: revealed.position,
       orientation: .upright,
       cardTitle: title,
