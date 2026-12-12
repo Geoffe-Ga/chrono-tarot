@@ -58,6 +58,28 @@ struct SwiftDataJournalStoreTests {
     #expect(try await store.entries().map(\.id) == [Entries.id(2), Entries.id(5), Entries.id(9)])
   }
 
+  /// FR-JRN-2: a page fetches only its own rows, so reading the newest page
+  /// of a long journal maps a page of rows, not the whole journal.
+  @Test(arguments: [(0, 50), (4950, 50), (7, 1)])
+  func `a page's fetch asks the store for that page's rows alone, newest first`(offset: Int, limit: Int) {
+    let descriptor = SwiftDataJournalStore.pageDescriptor(offset: offset, limit: limit)
+    #expect(descriptor.fetchOffset == offset)
+    #expect(descriptor.fetchLimit == limit)
+    #expect(descriptor.sortBy == [
+      SortDescriptor(\JournalSchema.Entry.drawnAt, order: .reverse),
+      SortDescriptor(\JournalSchema.Entry.id, order: .reverse),
+    ])
+  }
+
+  @Test
+  func `a page of a row this version cannot read is reported as unreadable`() async throws {
+    let store = try SwiftDataJournalStore.inMemory()
+    try await store.insertRaw(Entries.StoredNames(cardID: "major.99", orientation: "upright", kind: "ordinary"))
+    await #expect(throws: JournalError.unreadable) {
+      try await store.page(newestFirstFrom: 0, limit: 10)
+    }
+  }
+
   @Test
   func `two stores in memory share nothing`() async throws {
     let first = try SwiftDataJournalStore.inMemory()
@@ -182,6 +204,15 @@ extension SwiftDataJournalStore {
       kind: names.kind,
       note: nil,
     ))
+    try modelContext.save()
+  }
+
+  /// Saves `entries` in one save, as a long-used journal would hold them,
+  /// so a test can fill the store without a save per entry.
+  func insertInBulk(_ entries: [JournalEntry]) throws {
+    for entry in entries {
+      modelContext.insert(JournalRecord.row(for: entry))
+    }
     try modelContext.save()
   }
 

@@ -94,16 +94,15 @@ public actor SwiftDataJournalStore: JournalStore {
   }
 
   public func entries() throws(JournalError) -> [JournalEntry] {
-    let order = FetchDescriptor<JournalSchema.Entry>(sortBy: [SortDescriptor(\.drawnAt), SortDescriptor(\.id)])
-    let rows = try Self.reporting("The journal could not be read") {
-      try modelContext.fetch(order)
+    try read(FetchDescriptor<JournalSchema.Entry>(sortBy: [SortDescriptor(\.drawnAt), SortDescriptor(\.id)]))
+  }
+
+  public func page(newestFirstFrom offset: Int, limit: Int) throws(JournalError) -> [JournalEntry] {
+    guard limit > 0 else {
+      return []
     }
-    var entries: [JournalEntry] = []
-    entries.reserveCapacity(rows.count)
-    for row in rows {
-      try entries.append(JournalRecord.entry(from: row))
-    }
-    return entries
+
+    return try read(Self.pageDescriptor(offset: Swift.max(offset, 0), limit: limit))
   }
 
   // MARK: Internal
@@ -111,6 +110,19 @@ public actor SwiftDataJournalStore: JournalStore {
   /// The schema the store opens with: the newest in the migration plan.
   static var schema: Schema {
     Schema(versionedSchema: JournalSchema.self)
+  }
+
+  /// The fetch for one page: the reverse of ``entries()``'s order, with
+  /// SQLite skipping `offset` rows and stopping after `limit`, so only the
+  /// page's rows are fetched and mapped (FR-JRN-2).
+  static func pageDescriptor(offset: Int, limit: Int) -> FetchDescriptor<JournalSchema.Entry> {
+    var descriptor = FetchDescriptor<JournalSchema.Entry>(sortBy: [
+      SortDescriptor(\.drawnAt, order: .reverse),
+      SortDescriptor(\.id, order: .reverse),
+    ])
+    descriptor.fetchOffset = offset
+    descriptor.fetchLimit = limit
+    return descriptor
   }
 
   // MARK: Private
@@ -131,5 +143,22 @@ public actor SwiftDataJournalStore: JournalStore {
       logger.error("\(failure, privacy: .public): \(error)")
       throw .unavailable
     }
+  }
+
+  /// The entries `descriptor` fetches, in its order.
+  ///
+  /// - Throws: ``JournalError/unavailable`` if the store cannot be read, or
+  ///   ``JournalError/unreadable`` if a row names what this version does not
+  ///   know.
+  private func read(_ descriptor: FetchDescriptor<JournalSchema.Entry>) throws(JournalError) -> [JournalEntry] {
+    let rows = try Self.reporting("The journal could not be read") {
+      try modelContext.fetch(descriptor)
+    }
+    var entries: [JournalEntry] = []
+    entries.reserveCapacity(rows.count)
+    for row in rows {
+      try entries.append(JournalRecord.entry(from: row))
+    }
+    return entries
   }
 }

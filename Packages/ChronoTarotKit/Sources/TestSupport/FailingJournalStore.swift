@@ -19,4 +19,8 @@ public struct FailingJournalStore: JournalStore {
   public func entries() throws(JournalError) -> [JournalEntry] {
     throw .unavailable
   }
+
+  public func page(newestFirstFrom _: Int, limit _: Int) throws(JournalError) -> [JournalEntry] {
+    throw .unavailable
+  }
 }

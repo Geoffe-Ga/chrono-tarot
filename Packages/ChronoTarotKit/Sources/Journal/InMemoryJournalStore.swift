@@ -26,6 +26,10 @@ public actor InMemoryJournalStore: JournalStore {
     saved.sorted { $0.precedes($1) }
   }
 
+  public func page(newestFirstFrom offset: Int, limit: Int) -> [JournalEntry] {
+    entries().newestFirstPage(from: offset, limit: limit)
+  }
+
   // MARK: Private
 
   private var saved: [JournalEntry] = []

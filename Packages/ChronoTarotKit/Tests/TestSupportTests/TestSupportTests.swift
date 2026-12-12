@@ -92,4 +92,26 @@ struct TestSupportTests {
     try await store.append(entry)
     #expect(try await store.entries() == [entry])
   }
+
+  @Test
+  func `the failing journal fails every page read`() async {
+    let store: any JournalStore = FailingJournalStore()
+    await #expect(throws: JournalError.unavailable) {
+      try await store.page(newestFirstFrom: 0, limit: 50)
+    }
+  }
+
+  @Test
+  func `the recovering journal counts page reads toward its failures, then pages newest first`() async throws {
+    let store: any JournalStore = RecoveringJournalStore(failures: 1)
+    await #expect(throws: JournalError.unavailable) {
+      try await store.page(newestFirstFrom: 0, limit: 50)
+    }
+    let older = JournalEntry.fixture(id: SequentialIDs.id(1), drawnAt: Date(timeIntervalSince1970: 0))
+    let newer = JournalEntry.fixture(id: SequentialIDs.id(2), drawnAt: Date(timeIntervalSince1970: 60))
+    try await store.append(older)
+    try await store.append(newer)
+    #expect(try await store.page(newestFirstFrom: 0, limit: 1) == [newer])
+    #expect(try await store.page(newestFirstFrom: 1, limit: 50) == [older])
+  }
 }
