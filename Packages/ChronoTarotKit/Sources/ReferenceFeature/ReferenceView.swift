@@ -1,4 +1,5 @@
 public import SwiftUI
+import TarotCore
 
 /// The Reference area: the deck's groups, a group's cards, and a card's
 /// detail, on one navigation stack bound to the model's path (ARCH-11).
@@ -54,10 +55,16 @@ public struct ReferenceView: View {
         .navigationTitle(Text(verbatim: model.groupName(group) ?? ""))
 
     case let .card(position):
-      if let detail = model.detail(for: position) {
-        ReferenceCardDetailView(detail: detail, flip: model.flip)
+      if let detail = detailView(for: position) {
+        detail
       }
     }
+  }
+
+  /// The detail page for the card at `position`, whose Flip turns the
+  /// model's card, or `nil` until the deck is read.
+  func detailView(for position: CardPosition) -> ReferenceCardDetailView? {
+    model.detail(for: position).map { ReferenceCardDetailView(detail: $0, flip: model.flip) }
   }
 
   // MARK: Private

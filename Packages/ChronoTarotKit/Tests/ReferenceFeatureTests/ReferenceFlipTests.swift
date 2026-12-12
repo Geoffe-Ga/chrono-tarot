@@ -141,6 +141,16 @@ struct ReferenceFlipTests {
     _ = reversed.body
   }
 
+  @Test
+  func `the card's page flips the model's card`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let position = try Self.position("cups.02")
+    model.open(position)
+    let page = try #require(ReferenceView(model: model).detailView(for: position))
+    page.flip()
+    #expect(model.orientation == .reversed)
+  }
+
   // MARK: Private
 
   private static func position(_ raw: String) throws -> CardPosition {
