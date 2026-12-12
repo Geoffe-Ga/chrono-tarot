@@ -29,3 +29,4 @@
 - **Verification.** A card built by the tool opens in macOS ImageIO (`sips`) as HEIC, 8-bit RGB, sRGB, no alpha, at the expected size. The watch loader (#22) is the next consumer.
 - **Upgrades.** A Dependabot bump of either package changes the output bytes of every image. The images are rebuilt from the scans when that matters (#25), not on every bump.
 - **Quality.** 60 is a starting point. Epic 2 confirms it, and the budgets, with the real art (#25).
+- **Note, 2026-12-11.** The repository's licence, called undecided in the first point above, is now settled: MIT for the code and CC BY 4.0 for the original card text ([ADR-0018](0018-code-is-mit-and-card-text-is-cc-by-4.md)). The rest of that point is unchanged, and whether to depend on GPL tooling is still the owner's question (#111).
