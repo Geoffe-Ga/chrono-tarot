@@ -1,0 +1,66 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "journal.empty" : {
+      "comment" : "Shown in the Journal before any card has been drawn: how to make the first entry.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw a card and it appears here"
+          }
+        }
+      }
+    },
+    "journal.entry.label" : {
+      "comment" : "VoiceOver's label for a saved draw in the Journal: the card's name, then which way up it was drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "journal.loadFailed" : {
+      "comment" : "Shown in the Journal when the saved draws cannot be read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The journal could not be opened"
+          }
+        }
+      }
+    },
+    "journal.orientation.reversed" : {
+      "comment" : "A small label under a saved draw's name in the Journal, and read by VoiceOver: the card was drawn upside down.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reversed"
+          }
+        }
+      }
+    },
+    "journal.orientation.upright" : {
+      "comment" : "Read by VoiceOver for a saved draw in the Journal: the card was drawn the way up it is printed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upright"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
