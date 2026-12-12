@@ -1,5 +1,4 @@
 import Testing
-import TestSupport
 @testable import DrawFeature
 
 /// The gear that opens Settings (SPEC 6.1): offered at the draw control and

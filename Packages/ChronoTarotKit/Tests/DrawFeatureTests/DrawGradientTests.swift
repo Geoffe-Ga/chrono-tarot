@@ -1,6 +1,5 @@
 import DesignSystem
 import Testing
-import TestSupport
 @testable import DrawFeature
 
 /// The gradient behind the orb drifts only where someone can see it move
