@@ -1,10 +1,11 @@
 """Tests for the settings-pin check, run by pytest from scripts/check-all.sh (#124).
 
-The UI tests pin every setting off with ``-<key> NO`` launch arguments
-(``XCUIApplication.settingsOff``), and the keys are ``Setting``'s raw values in
-ChronoTarotKit. Nothing in Swift can see both lists, so this check compares
-them. Each test writes the two files into a temporary tree laid out like the
-repository and runs the script on it, as check-all does on the real tree.
+The UI tests pin every setting off with ``-<key> NO`` launch arguments, and
+every list setting empty with ``-<key> ()`` (``XCUIApplication.settingsOff``).
+The keys are the raw values of ``Setting`` and ``SettingList`` in
+ChronoTarotKit. Nothing in Swift can see all three lists, so this check
+compares them. Each test writes the files into a temporary tree laid out like
+the repository and runs the script on it, as check-all does on the real tree.
 
 The checks raise AssertionError through ``expect`` rather than using bare
 ``assert``: the repository's lint forbids ``assert`` statements in Python.
@@ -19,8 +20,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "scripts" / "ci" / "settings_pins.py"
 SETTING = Path("Packages/ChronoTarotKit/Sources/Settings/Setting.swift")
+SETTING_LIST = Path("Packages/ChronoTarotKit/Sources/Settings/SettingList.swift")
 PINS = Path("App/ChronoTarotUITests/XCUIApplication+Settings.swift")
 KEYS = ["reversals", "quickReveal", "swipeHintRetired"]
+LIST_KEYS = ["recentCards"]
+LIST_PINS = ', "-recentCards", "()"'
 
 
 def expect(condition: object, message: str) -> None:
@@ -29,15 +33,20 @@ def expect(condition: object, message: str) -> None:
         raise AssertionError(message)
 
 
-def setting_enum(body: str) -> str:
+def setting_enum(body: str, name: str = "Setting") -> str:
     """A ``Setting.swift`` whose enum holds ``body``, under a doc comment that says ``case``."""
     return (
-        "/// The raw value is the setting's key. A UI test pins each case off.\n"
+        "/// The raw value is the setting's key. A UI test pins each case.\n"
         "/// case notASetting is prose, and so is this line.\n"
-        "public enum Setting: String, CaseIterable, Sendable {\n"
+        f"public enum {name}: String, CaseIterable, Sendable {{\n"
         f"{body}"
         "}\n"
     )
+
+
+def list_enum(keys: list[str]) -> str:
+    """A ``SettingList.swift`` whose enum has one case per key."""
+    return setting_enum(cases(keys), "SettingList")
 
 
 def cases(keys: list[str]) -> str:
@@ -56,14 +65,27 @@ def pins_file(array: str) -> str:
     )
 
 
-def pin_array(keys: list[str], value: str = "NO") -> str:
-    """The Swift array literal that pins ``keys`` to ``value``."""
-    return "[" + ", ".join(f'"-{key}", "{value}"' for key in keys) + "]"
+def pin_array(keys: list[str], value: str = "NO", lists: list[str] | None = None, list_value: str = "()") -> str:
+    """The Swift array literal pinning ``keys`` to ``value``, then ``lists`` (every list by default) to ``list_value``.
+
+    It is one pair per key, in that order.
+    """
+    pairs = [(key, value) for key in keys] + [(key, list_value) for key in (LIST_KEYS if lists is None else lists)]
+    return "[" + ", ".join(f'"-{key}", "{pin}"' for key, pin in pairs) + "]"
 
 
-def write_tree(tmp_path: Path, setting: str | None, pins: str | None) -> Path:
-    """Write the two files (``None`` leaves one out) and return the tree's root."""
-    for relative, text in ((SETTING, setting), (PINS, pins)):
+# The list enum every tree holds unless a test gives its own.
+LIST_ENUM = list_enum(LIST_KEYS)
+
+
+def write_tree(
+    tmp_path: Path,
+    setting: str | None,
+    pins: str | None,
+    setting_list: str | None = LIST_ENUM,
+) -> Path:
+    """Write the three files (``None`` leaves one out) and return the tree's root."""
+    for relative, text in ((SETTING, setting), (PINS, pins), (SETTING_LIST, setting_list)):
         if text is not None:
             path = tmp_path / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -95,6 +117,7 @@ def test_matching_keys_with_every_pin_off_pass(tmp_path: Path) -> None:
     result = run_check(root)
     expect(result.returncode == 0, f"expected exit 0, got {result.returncode}: {result.stderr}")
     expect("3 settings" in result.stdout, f"the pass should name how many it compared: {result.stdout}")
+    expect("1 lists" in result.stdout, f"the pass should name how many lists it compared: {result.stdout}")
 
 
 def test_an_unpinned_setting_fails_the_gate(tmp_path: Path) -> None:
@@ -112,7 +135,7 @@ def test_a_pin_with_no_setting_fails_the_gate(tmp_path: Path) -> None:
 
 def test_a_pin_that_is_not_off_fails_the_gate(tmp_path: Path) -> None:
     """A pin must turn its setting off; YES would leak a setting into every UI test."""
-    array = '["-reversals", "YES", "-quickReveal", "NO", "-swipeHintRetired", "NO"]'
+    array = '["-reversals", "YES", "-quickReveal", "NO", "-swipeHintRetired", "NO"' + LIST_PINS + "]"
     root = write_tree(tmp_path, setting_enum(cases(KEYS)), pins_file(array))
     expect_failure(run_check(root), "-reversals", "YES")
 
@@ -220,21 +243,24 @@ def test_an_empty_or_odd_pin_array_fails_closed(tmp_path: Path) -> None:
 
 def test_a_pin_key_without_a_dash_fails_closed(tmp_path: Path) -> None:
     """``UserDefaults`` reads only ``-<key>`` arguments, so a key without the dash pins nothing."""
-    array = '["reversals", "NO", "-quickReveal", "NO", "-swipeHintRetired", "NO"]'
+    array = '["reversals", "NO", "-quickReveal", "NO", "-swipeHintRetired", "NO"' + LIST_PINS + "]"
     root = write_tree(tmp_path, setting_enum(cases(KEYS)), pins_file(array))
     expect_failure(run_check(root), "`reversals`", "no leading `-`")
 
 
 def test_a_pin_array_it_cannot_read_fails_closed(tmp_path: Path) -> None:
     """Anything but string literals in the array (a constant, a call) is refused."""
-    array = '["-reversals", off, "-quickReveal", "NO", "-swipeHintRetired", "NO"]'
+    array = '["-reversals", off, "-quickReveal", "NO", "-swipeHintRetired", "NO"' + LIST_PINS + "]"
     root = write_tree(tmp_path, setting_enum(cases(KEYS)), pins_file(array))
     expect_failure(run_check(root), "cannot read", "settingsOff")
 
 
 def test_a_pin_array_over_several_lines_is_read(tmp_path: Path) -> None:
     """SwiftFormat may wrap the array, one pair per line, with a trailing comma."""
-    array = '[\n    "-reversals", "NO",\n    "-quickReveal", "NO",\n    "-swipeHintRetired", "NO",\n  ]'
+    array = (
+        '[\n    "-reversals", "NO",\n    "-quickReveal", "NO",\n    "-swipeHintRetired", "NO",\n'
+        '    "-recentCards", "()",\n  ]'
+    )
     root = write_tree(tmp_path, setting_enum(cases(KEYS)), pins_file(array))
     result = run_check(root)
     expect(result.returncode == 0, f"expected exit 0, got {result.returncode}: {result.stderr}")
@@ -244,3 +270,54 @@ def test_the_repository_pins_every_setting() -> None:
     """The real tree passes: the gate runs this same check on it."""
     result = run_check(ROOT)
     expect(result.returncode == 0, f"expected exit 0 on the repository, got {result.returncode}: {result.stderr}")
+
+
+def test_an_unpinned_list_fails_the_gate(tmp_path: Path) -> None:
+    """A list setting the UI tests do not pin would leak an earlier run's list: it fails, naming it."""
+    root = write_tree(tmp_path, setting_enum(cases(KEYS)), pins_file(pin_array(KEYS, lists=[])))
+    expect_failure(run_check(root), "SettingList.recentCards", "not pinned", "()")
+
+
+def test_a_list_pinned_off_or_a_setting_pinned_empty_fails_the_gate(tmp_path: Path) -> None:
+    """A list is pinned ``()`` and a switch ``NO``: each kind's pin is refused for the other."""
+    list_off = write_tree(tmp_path / "list", setting_enum(cases(KEYS)), pins_file(pin_array(KEYS, list_value="NO")))
+    expect_failure(run_check(list_off), "-recentCards", "`NO`", "must be `()`")
+    switch_empty = write_tree(tmp_path / "switch", setting_enum(cases(KEYS)), pins_file(pin_array(KEYS, value="()")))
+    expect_failure(run_check(switch_empty), "-reversals", "`()`", "must be `NO`")
+
+
+def test_a_new_list_case_must_be_pinned_and_a_stale_list_pin_fails(tmp_path: Path) -> None:
+    """A second list case without a pin fails, and so does a pin left after a list is renamed."""
+    added = write_tree(
+        tmp_path / "added",
+        setting_enum(cases(KEYS)),
+        pins_file(pin_array(KEYS)),
+        list_enum([*LIST_KEYS, "pinnedCards"]),
+    )
+    expect_failure(run_check(added), "SettingList.pinnedCards", "not pinned")
+    renamed = write_tree(
+        tmp_path / "renamed", setting_enum(cases(KEYS)), pins_file(pin_array(KEYS)), list_enum(["recents"])
+    )
+    expect_failure(run_check(renamed), "-recentCards", "names no", "SettingList.recents")
+
+
+def test_a_key_in_both_enums_fails_the_gate(tmp_path: Path) -> None:
+    """A list and a switch under one key would share one defaults entry, so the pair is refused."""
+    root = write_tree(
+        tmp_path,
+        setting_enum(cases(KEYS)),
+        pins_file(pin_array(KEYS)),
+        list_enum([*LIST_KEYS, "reversals"]),
+    )
+    expect_failure(run_check(root), "`reversals` is a key of both `Setting` and `SettingList`")
+
+
+def test_a_missing_or_unreadable_list_enum_fails_closed(tmp_path: Path) -> None:
+    """Without ``SettingList.swift``, or with an enum it cannot read, the check fails rather than passing."""
+    missing = write_tree(tmp_path / "missing", setting_enum(cases(KEYS)), pins_file(pin_array(KEYS)), None)
+    expect_failure(run_check(missing), str(SETTING_LIST))
+    unbacked = list_enum(LIST_KEYS).replace("SettingList: String,", "SettingList:")
+    root = write_tree(tmp_path / "unbacked", setting_enum(cases(KEYS)), pins_file(pin_array(KEYS)), unbacked)
+    expect_failure(run_check(root), "enum SettingList", "not String-backed")
+    empty = write_tree(tmp_path / "empty", setting_enum(cases(KEYS)), pins_file(pin_array(KEYS)), list_enum([]))
+    expect_failure(run_check(empty), "no case found in `enum SettingList`")

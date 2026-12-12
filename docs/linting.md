@@ -165,7 +165,7 @@ The tool names each failure by the rule identifier TarotCore uses (`DeckDecoding
 | Step | Linux | macOS |
 | --- | --- | --- |
 | Static checks and the self-tests (lint rules, Xcode project checker, `scripts/ci/scripts_selftest.py`) | yes | yes |
-| `scripts/ci/settings_pins.py`: every `Setting` case is pinned off in the UI tests' `XCUIApplication.settingsOff`, and every pin names a case ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)) | yes | yes |
+| `scripts/ci/settings_pins.py`: every `Setting` case is pinned off (`NO`) and every `SettingList` case empty (`()`) in the UI tests' `XCUIApplication.settingsOff`, and every pin names a case ([ADR-0020](adr/0020-settings-live-in-their-own-module.md), [ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)) | yes | yes |
 | `scripts/generate-project.sh --check` | prints `SKIPPED` | yes |
 | `pytest scripts/ci/tests`: the coverage gate, the strict build checks, the archive guard and the settings pins, against committed or generated fixtures | yes | yes |
 | `pytest scripts/deck_tool/tests`: `scripts/deck validate` against every deck and base-text fixture; `build` and `budget` against scans and packs generated in a temporary directory; their output and exit codes | yes | yes |

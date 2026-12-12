@@ -71,6 +71,40 @@ struct DefaultsSettingsStoreTests {
     #expect(Set(Setting.allCases.map(\.rawValue)).count == Setting.allCases.count)
   }
 
+  @Test
+  func `no list setting shares a key with another setting`() {
+    let keys = Setting.allCases.map(\.rawValue) + SettingList.allCases.map(\.rawValue)
+    #expect(Set(keys).count == keys.count)
+  }
+
+  @Test(arguments: SettingList.allCases)
+  func `nothing stored reads as an empty list`(list: SettingList) async throws {
+    try await Self.withSuite("EmptyList.\(list.rawValue)") { store, _ in
+      #expect(await store.list(list).isEmpty)
+    }
+  }
+
+  @Test
+  func `a list round-trips through the defaults under its own key, in order`() async throws {
+    try await Self.withSuite("ListRoundTrip") { store, defaults in
+      await store.set(.recentCards, to: ["major.13", "major.17"])
+      #expect(await store.list(.recentCards) == ["major.13", "major.17"])
+      #expect(defaults.stringArray(forKey: "recentCards") == ["major.13", "major.17"])
+      let relaunched = try #require(DefaultsSettingsStore(suiteName: Self.suiteName("ListRoundTrip")))
+      #expect(await relaunched.list(.recentCards) == ["major.13", "major.17"], "a relaunch reads the same list")
+    }
+  }
+
+  @Test
+  func `a stored value that is not a list of strings reads as an empty list`() async throws {
+    try await Self.withSuite("ListGarbage") { store, defaults in
+      defaults.set("major.13", forKey: "recentCards")
+      #expect(await store.list(.recentCards).isEmpty)
+      defaults.set([1, 2], forKey: "recentCards")
+      #expect(await store.list(.recentCards).isEmpty)
+    }
+  }
+
   // MARK: Private
 
   /// This checkout's own part of every suite name: the first 8 hex digits
