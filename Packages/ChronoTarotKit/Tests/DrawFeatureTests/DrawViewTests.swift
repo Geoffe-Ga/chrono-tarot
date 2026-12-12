@@ -67,6 +67,27 @@ struct DrawViewTests {
     }
   }
 
+  /// The haptics are the same under Reduce Motion (UX-2, UX-5; re: #137).
+  /// Reduce Motion changes only how things move, and is read only by
+  /// DesignSystem's views that move them, none of which plays a haptic. The
+  /// haptics play on the model's counters, from a feature that never reads
+  /// Reduce Motion, so no setting of it can add, drop or change one.
+  @Test
+  func `under Reduce Motion the draw moves differently but plays the same haptics`() throws {
+    let packageSources = Self.viewSource.deletingLastPathComponent().deletingLastPathComponent()
+    let feature = try Self.swiftFiles(in: packageSources.appending(path: "DrawFeature"))
+    #expect(!feature.isEmpty)
+    for (name, text) in feature {
+      #expect(!text.contains("accessibilityReduceMotion"), "\(name) reads Reduce Motion beside the haptics it plays")
+    }
+    let design = try Self.swiftFiles(in: packageSources.appending(path: "DesignSystem"))
+    let readers = design.filter { $0.text.contains("accessibilityReduceMotion") }.map(\.name)
+    #expect(!readers.isEmpty, "DesignSystem's moving views read Reduce Motion")
+    for (name, text) in design {
+      #expect(!text.contains(".sensoryFeedback("), "\(name) plays a haptic in DesignSystem, beside Reduce Motion")
+    }
+  }
+
   @Test
   func `every destination lays out its sheet`() async throws {
     let model = try DrawModels.fixture()
@@ -134,4 +155,13 @@ struct DrawViewTests {
   /// DrawView's source, as written in the repository.
   private static let viewSource = Repository.root
     .appending(path: "Packages/ChronoTarotKit/Sources/DrawFeature/DrawView.swift")
+
+  /// The name and text of every Swift file under `directory`, at any depth.
+  private static func swiftFiles(in directory: URL) throws -> [(name: String, text: String)] {
+    let files = FileManager.default
+      .enumerator(at: directory, includingPropertiesForKeys: nil)?
+      .compactMap { $0 as? URL }
+      .filter { $0.pathExtension == "swift" } ?? []
+    return try files.map { try ($0.lastPathComponent, String(contentsOf: $0, encoding: .utf8)) }
+  }
 }

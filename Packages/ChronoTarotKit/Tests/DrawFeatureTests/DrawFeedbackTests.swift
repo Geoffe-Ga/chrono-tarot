@@ -108,15 +108,38 @@ struct DrawFeedbackTests {
     #expect(model.revealFeedback == 2, "a repeated card is still a new reveal (RNG-4)")
   }
 
+  /// A draw again from a revealed card that turns up the same card, the
+  /// same way up, changes nothing on screen under quick reveal. The reveal
+  /// haptic still plays: it is the only sign that the draw happened, and the
+  /// draw was saved (assumed default on #137, see `DrawModel.beginReveal`).
   @Test
   func `with quick reveal, the same card drawn twice plays the reveal haptic twice and the draw haptic never`(
   ) async throws {
     let model = try await repeatingModel(settings: InMemorySettingsStore(on: [.quickReveal]))
     await model.draw()
     #expect(model.phase == .revealed)
+    let screen = DrawScreen(model: model)
     await model.draw()
     #expect(model.phase == .revealed)
+    #expect(DrawScreen(model: model) == screen, "the same card the same way up: nothing on screen changes")
     #expect(model.drawFeedback == 0, "quick reveal plays one haptic per draw, the reveal's")
+    #expect(model.revealFeedback == 2, "the haptic says the unchanged screen is a new draw")
+  }
+
+  /// The same holds on a dimmed screen, where a draw shows its card at once
+  /// as quick reveal does (UX-6, re: #137).
+  @Test
+  func `on a dimmed screen, the same card drawn again from a revealed card still plays the reveal haptic`(
+  ) async throws {
+    let model = try await repeatingModel()
+    await model.draw()
+    await model.finishReveal()
+    model.noteAlwaysOn(true)
+    let screen = DrawScreen(model: model)
+    await model.draw()
+    #expect(model.phase == .revealed)
+    #expect(DrawScreen(model: model) == screen, "nothing on screen changes")
+    #expect(model.drawFeedback == 1, "only the first draw, on a lit screen, played the draw haptic")
     #expect(model.revealFeedback == 2)
   }
 
