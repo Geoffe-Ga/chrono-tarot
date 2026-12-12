@@ -13,8 +13,9 @@
 #      -warnings-as-errors and the three upcoming features (QE-1 to QE-3),
 #      which also confirms the setting names on the Xcode that ran it;
 #   3. swiftlint analyze, run on the compiler log, finds nothing in any of
-#      the repository's Swift files, and that log has no compile error, so
-#      analyze never passes over code the compiler did not build (QE-5, #161).
+#      the repository's Swift files, that log has no compile error, so
+#      analyze never passes over code the compiler did not build, and analyze
+#      printed no error line but the known SourceKit noise (QE-5, #161, #165).
 #
 # Logs and result bundles stay in .build/strict; the DerivedData it builds into
 # is removed at the end, so the disk does not fill up.
@@ -83,11 +84,14 @@ echo "==> swiftlint analyze (QE-5)"
 # "source location isn't inside this buffer", and still finds nothing. Neither
 # is from the compiler. The unused_import rule asks SourceKit about every
 # reference in a file, inactive #if blocks included, and SourceKit type-checks
-# the watchOS 27 call that ADR-0017 guards against the watchOS 26 SDK; a
-# `#if false` there prints the same. The file is still analysed: an unused
-# private function or import planted in CardFrame.swift is reported (#161).
-# What would skip code is a compile error in the log itself, which the check
-# below fails on, as it fails on fewer files than the repository has.
+# the watchOS 27 call inside the block that ADR-0017's guard switches off. The
+# SDK plays no part: a `#if false` there prints the same line. The file is still
+# analysed: an unused private function or import planted in CardFrame.swift is
+# reported (#161). The check below fails on any other error line in analyze's
+# output and names it: KNOWN_ANALYZE_ERRORS in strict_build.py holds the one
+# known line, keyed to its file, position and message (#165). It also fails on
+# a compile error in the log, which would leave code unanalysed, and on fewer
+# files than the repository has.
 # Every Swift file but the package manifest, which no target compiles.
 swift_files="$(cd "${ROOT}" && git ls-files --cached --others --exclude-standard -- '*.swift' ':!:**/Package.swift' | wc -l | tr -d ' ')"
 "${ROOT}/scripts/tools/swiftlint.sh" analyze --strict --compiler-log-path "${OUT}/build.log" 2>&1 |
