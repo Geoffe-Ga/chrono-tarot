@@ -54,11 +54,15 @@ struct JournalRowTests {
   /// line under the name that an upright row does not, so it stands taller
   /// (A11Y-4). On the Mac host the catalog is uncompiled and the line reads
   /// as its key, which still takes a line; the catalog test pins the words.
+  /// The name is long, so the text, not the thumbnail beside it, sets the
+  /// row's height whatever the platform's fonts.
   @Test
   func `a reversed row draws a line under the name that an upright row does not`() throws {
-    let reversed = try #require(Rendered.size(of: Self.row(Self.entry(.reversed)), width: Self.width))
-    let upright = try #require(Rendered.size(of: Self.row(Self.entry(.upright)), width: Self.width))
-    #expect(reversed.height > upright.height)
+    let reversed = JournalEntry.fixture(orientation: .reversed, cardTitle: Self.longWords)
+    let upright = JournalEntry.fixture(orientation: .upright, cardTitle: Self.longWords)
+    let reversedSize = try #require(Rendered.size(of: Self.row(reversed), width: Self.width))
+    let uprightSize = try #require(Rendered.size(of: Self.row(upright), width: Self.width))
+    #expect(reversedSize.height > uprightSize.height)
   }
 
   @Test(arguments: [
