@@ -26,6 +26,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0020](0020-settings-live-in-their-own-module.md) | Settings live in their own module, in the standard defaults for now | Accepted; amended by ADR-0022 |
 | [0021](0021-reference-reads-decks-through-deck-browsing.md) | Reference reads decks through DeckLibrary's read-only DeckBrowsing protocol | Accepted |
 | [0022](0022-list-settings-sit-beside-the-bool-settings.md) | List settings sit beside the Bool settings, and Reference reads only them | Accepted; the owner may revise it |
+| [0023](0023-the-journal-and-settings-live-in-the-app-group.md) | The journal is a versioned SwiftData store in the App Group, and the settings move there with a one-time copy | Accepted; the owner may revise it |
 
 ADRs 0001 to 0008 were decided by the owner on 2026-12-02, on a decision sheet that laid out the options, trade-offs, costs, and risks for each. Its source is [`../decisions/2026-12-02-chronotarot-scope.json`](../decisions/2026-12-02-chronotarot-scope.json); `.claude/skills/decide/scripts/build.py` turns it back into the page.
 
