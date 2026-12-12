@@ -1,5 +1,3 @@
-import SwiftUI
-
 /// How the surface of the orb or the card's outline is finished: Liquid
 /// Glass, or an opaque fill with an edge (UX-2). ``StageSurface`` draws what
 /// this decides, so the decision is tested without drawing.
