@@ -4,94 +4,150 @@ import Testing
 import TestSupport
 @testable import DesignSystem
 
+// MARK: - CardDetailPageTests
+
 /// The one card detail page Draw and Reference share (owner ruling 4 on
 /// #27): the art beside the heading, sized so the meaning is on screen as
-/// the page opens (S1), and each meaning with its keywords as chips.
+/// the page opens on every watch watchOS 26 runs on (S1, owner ruling on
+/// #36, 2026-12-12), and each meaning with its keywords as chips.
 @MainActor
 struct CardDetailPageTests {
   // MARK: Internal
 
   @Test(arguments: [false, true])
-  func `the page lays out its art, its slots and its meanings, upright or reversed`(isReversed: Bool) throws {
-    let art = CardDetailArt(
-      imageURL: URL(filePath: "/test/cards/major.00.heic"),
-      aspectRatio: Self.aspectRatio,
-      isReversed: isReversed,
-    )
-    let page = CardDetailPage(art: art) {
-      Text(verbatim: "Done")
-    } heading: {
+  func `the page lays out its art, its heading and its meanings, upright or reversed`(isReversed: Bool) throws {
+    let page = CardDetailPage(art: Self.art(isReversed: isReversed)) {
       Text(verbatim: "The Fool")
     } content: {
       Self.meanings
     }
     #expect(page.face.isReversed == isReversed)
-    let topless = CardDetailPage(art: art) {
-      Text(verbatim: "The Fool")
-    } content: {
-      Self.meanings
-    }
-    let width = Self.verifiedScreen.width
-    let drawn = try #require(Rendered.size(of: page, width: width))
-    let drawnTopless = try #require(Rendered.size(of: topless, width: width))
-    #expect(drawn.height > drawnTopless.height, "the top slot takes room above the art")
+    let drawn = try #require(Rendered.size(of: page, width: 208))
+    #expect(drawn.height > 0)
   }
 
   @Test
   func `a meaning's keywords take room below its text`() throws {
-    let width = Self.verifiedScreen.width
-    let bare = try #require(Rendered.size(
-      of: CardMeaning(heading: nil, text: "A meaning.", keywords: []),
-      width: width,
-    ))
+    let bare = try #require(Rendered.size(of: CardMeaning(heading: nil, text: "A meaning.", keywords: []), width: 208))
     let keyed = try #require(Rendered.size(
       of: CardMeaning(heading: nil, text: "A meaning.", keywords: ["one", "two"]),
-      width: width,
+      width: 208,
     ))
     #expect(keyed.height > bare.height)
   }
 
-  /// On every screen watchOS 26 runs on, below the navigation bar the S1
-  /// UI test measured there, the art leaves room for the first meaning's
-  /// heading and first line before the screen's foot, so the meaning is on
-  /// screen as detail opens (S1, owner ruling on #36, 2026-12-12). The page
-  /// is given the whole height below the bar, as if the screen's foot had no
-  /// inset: the most room the art can take, so the meaning's worst case.
+  /// The page sizes its art from the safe height it measured. Here it is
+  /// given that height, 142 points, as if measured: 142 less the top
+  /// padding (4), the gap below the row (8) and the first meaning's line
+  /// (40) leaves the row 90 points. In a 208-point page the row is 200
+  /// wide, where the art at its full 0.36 would be 72 wide and 124.36 high
+  /// (11 by 19). So the art narrows to 90 high, and the page is 34.36
+  /// points shorter than one with room to spare.
+  @Test
+  func `the page narrows the art to the row's budget from its measured height`() throws {
+    let roomy = try #require(Rendered.size(of: Self.page(visibleHeight: 1000), width: 208))
+    let short = try #require(Rendered.size(of: Self.page(visibleHeight: 142), width: 208))
+    #expect(abs((roomy.height - short.height) - 34.36) < 0.5, "roomy \(roomy.height), short \(short.height)")
+    let unmeasured = try #require(Rendered.size(of: Self.page(visibleHeight: nil), width: 208))
+    #expect(unmeasured.height == roomy.height, "until it is measured, the art takes its full fraction")
+  }
+
+  /// On every screen watchOS 26 runs on, the row of the art and the longest
+  /// heading the development pack has fits the height the page leaves it
+  /// below the navigation bar the S1 UI test measured there. The page is
+  /// given the whole height below the bar, down to the screen's edge, and
+  /// the meaning's heading and first line must fit above that edge.
   @Test(arguments: WatchScreen.watchOS26)
-  func `on every watch watchOS 26 runs on, the art leaves the first meaning's line on screen`(screen: WatchScreen) {
+  func `on every watch watchOS 26 runs on, the row leaves the first meaning's line on screen`(
+    screen: WatchScreen,
+  ) throws {
     let budget = CardDetailMetrics.rowBudget(
       visibleHeight: screen.height - screen.bar,
-      topHeight: 0,
       firstLine: CardDetailMetrics.firstMeaningLine,
     )
-    let width = CardDetailMetrics.artWidth(screenWidth: screen.width, budget: budget, aspectRatio: Self.aspectRatio)
-    let meaningTop = screen.bar + Spacing.small + width / Self.aspectRatio + Spacing.medium
-    #expect(meaningTop + CardDetailMetrics.firstMeaningLine <= screen.height, "\(screen.name)")
-    #expect(width >= CardDetailMetrics.minimumArtWidth, "\(screen.name): the art is still a card")
+    for heading in Self.longestHeadings {
+      let row = try #require(Rendered.size(of: Self.row(budget: budget, heading: heading), width: screen.rowWidth))
+      let meaningTop = screen.bar + Spacing.small + row.height + Spacing.medium
+      #expect(meaningTop + CardDetailMetrics.firstMeaningLine <= screen.height, "\(screen.name), row \(row.height)")
+    }
+  }
+
+  /// A title far longer than any card's, at 40 mm: the art gives the
+  /// heading width, down to its minimum, before the heading pushes the
+  /// meaning down.
+  @Test
+  func `beside a very long title the art narrows to give the heading room`() {
+    let screen = WatchScreen.watchOS26[0]
+    let budget = CardDetailMetrics.rowBudget(
+      visibleHeight: screen.height - screen.bar,
+      firstLine: CardDetailMetrics.firstMeaningLine,
+    )
+    let long = CardDetailHeading(details: Self.majorDetails) {
+      Text(verbatim: "The Hierophant of the Seven Pentacles and the Wheel of Fortune")
+    }
+    let short = CardDetailHeading(details: []) { Text(verbatim: "Sun") }
+    let artBesideLong = Self.artWidth(rowWidth: screen.rowWidth, budget: budget, heading: long)
+    let artBesideShort = Self.artWidth(rowWidth: screen.rowWidth, budget: budget, heading: short)
+    #expect(artBesideLong < artBesideShort)
+    #expect(artBesideLong >= CardDetailMetrics.minimumArtWidth)
+  }
+
+  /// A heading 120 high when narrower than 100 points and 70 when wider, in
+  /// a row 154 wide with a budget of 100: the art, 55.44 wide at its full
+  /// fraction, narrows a point at a time until the heading is at least 100
+  /// wide, at 45.44, where it is 45.44 × 19 / 11 = 78.49 high, taller than
+  /// the heading's 70.
+  @Test
+  func `the row narrows the art until the heading beside it fits`() throws {
+    let row = CardDetailRow(budget: 100, aspectRatio: Self.aspectRatio) {
+      Color.clear
+      StepHeading(narrowerThan: 100, tall: 120, short: 70) { EmptyView() }
+    }
+    let size = try #require(Rendered.size(of: row, width: 154))
+    #expect(abs(size.height - 78.49) < 0.05, "row \(size.height)")
+  }
+
+  /// A heading too tall for the budget at any width the art allows: the
+  /// art stops at 44 wide (76 high) and the row takes the heading's 120.
+  @Test
+  func `a heading too tall even beside the narrowest art sets the row's height`() throws {
+    let row = CardDetailRow(budget: 100, aspectRatio: Self.aspectRatio) {
+      Color.clear
+      StepHeading(narrowerThan: 200, tall: 120, short: 70) { EmptyView() }
+    }
+    let size = try #require(Rendered.size(of: row, width: 154))
+    #expect(size.height == 120)
   }
 
   @Test
-  func `the art takes its full fraction where the screen is tall enough, and shrinks only where it is not`() {
-    let full = 208 * CardDetailMetrics.artWidthFraction
-    #expect(CardDetailMetrics.artWidth(screenWidth: 208, budget: nil, aspectRatio: 0.5) == full)
-    #expect(CardDetailMetrics.artWidth(screenWidth: 208, budget: 1000, aspectRatio: 0.5) == full)
-    #expect(CardDetailMetrics.artWidth(screenWidth: 208, budget: 100, aspectRatio: 0.5) == 50)
-    #expect(CardDetailMetrics.artWidth(screenWidth: 208, budget: 10, aspectRatio: 0.5) == CardDetailMetrics
-      .minimumArtWidth)
+  func `the art takes its full fraction where it fits, narrows to the budget, and never below its minimum`() {
+    let none: (Double) -> Double = { _ in 0 }
+    #expect(CardDetailMetrics.artWidth(rowWidth: 200, budget: nil, aspectRatio: 0.5, headingHeight: none) == 72)
+    #expect(CardDetailMetrics.artWidth(rowWidth: 200, budget: 1000, aspectRatio: 0.5, headingHeight: none) == 72)
+    #expect(CardDetailMetrics.artWidth(rowWidth: 200, budget: 100, aspectRatio: 0.5, headingHeight: none) == 50)
+    #expect(CardDetailMetrics.artWidth(rowWidth: 200, budget: 10, aspectRatio: 0.5, headingHeight: none) == 44)
     #expect(CardDetailMetrics.artWidthFraction < 0.5, "the art is narrower than the heading beside it")
     #expect(CardDetailMetrics.minimumArtWidth > Spacing.rowThumbnail, "the smallest art is larger than a row's")
   }
 
+  /// A heading 120 high when narrower than 145 points and 80 when wider:
+  /// beside it the art, 50 wide for its own height, narrows to 47, where the
+  /// heading is 200 - 47 - 8 = 145 wide and fits the budget of 100.
   @Test
-  func `the art's budget is the page's safe height less the padding, what sits above, the gaps and the first line`() {
+  func `the art narrows further while the heading beside it is taller than the budget`() {
+    let heading: (Double) -> Double = { $0 < 145 ? 120 : 80 }
+    #expect(CardDetailMetrics.artWidth(rowWidth: 200, budget: 100, aspectRatio: 0.5, headingHeight: heading) == 47)
+    let tooTall: (Double) -> Double = { _ in 500 }
+    #expect(CardDetailMetrics.artWidth(rowWidth: 200, budget: 100, aspectRatio: 0.5, headingHeight: tooTall) == 44)
+  }
+
+  @Test
+  func `the row's budget is the page's safe height less the padding, the gap and the first line`() {
     let insets = EdgeInsets(top: 47.5, leading: 0, bottom: 20, trailing: 0)
     #expect(CardDetailMetrics.visibleHeight(197, insets: insets) == 129.5)
-    let bare = CardDetailMetrics.rowBudget(visibleHeight: 150, topHeight: 0, firstLine: 40)
-    #expect(bare == 150 - Spacing.small - Spacing.medium - 40)
-    let topped = CardDetailMetrics.rowBudget(visibleHeight: 150, topHeight: 30, firstLine: 40)
-    #expect(topped == bare - 30 - Spacing.medium, "what sits above takes its own height and a gap")
-    #expect(CardDetailMetrics.artHeight(inWidth: 100, aspectRatio: 0.5) == 100 * CardDetailMetrics
-      .artWidthFraction / 0.5)
+    #expect(CardDetailMetrics.rowBudget(visibleHeight: 150, firstLine: 40) == 98)
+    #expect(CardDetailMetrics.rowBudget(visibleHeight: 150, firstLine: 60) == 78)
+    #expect(CardDetailMetrics.firstMeaningLine == 40, "a meaning's heading and first line at the default size")
   }
 
   // MARK: Private
@@ -99,8 +155,24 @@ struct CardDetailPageTests {
   /// The development pack's art, 11 wide by 19 high.
   private static let aspectRatio = 11.0 / 19.0
 
-  /// The screen of the 46 mm Series 11 and 12 the UI tests run on, in points.
-  private static let verifiedScreen = CGSize(width: 208, height: 248)
+  /// A reversed major's details, the longest detail line the development
+  /// pack has.
+  private static let majorDetails = [
+    CardDetailHeadingDetail(Text(verbatim: "Reversed"), isSpoken: false),
+    CardDetailHeadingDetail(Text(verbatim: "XVIII")),
+    CardDetailHeadingDetail(Text(verbatim: "Major Arcana")),
+  ]
+
+  /// The development pack's longest title, and its longest detail line.
+  private static var longestHeadings: [CardDetailHeading<Text>] {
+    [
+      CardDetailHeading(details: [
+        CardDetailHeadingDetail(Text(verbatim: "Reversed"), isSpoken: false),
+        CardDetailHeadingDetail(Text(verbatim: "Pentacles")),
+      ]) { Text(verbatim: "Placeholder pentacles.14") },
+      CardDetailHeading(details: majorDetails) { Text(verbatim: "Placeholder major.18") },
+    ]
+  }
 
   /// Two meanings, one with keywords and one without, for a page's content.
   @ViewBuilder
@@ -108,4 +180,42 @@ struct CardDetailPageTests {
     CardMeaning(heading: Text(verbatim: "Upright"), text: "A first step.", keywords: ["beginnings"])
     CardMeaning(heading: nil, text: "A step with no keywords.", keywords: [])
   }
+
+  private static func art(isReversed: Bool = false) -> CardDetailArt {
+    CardDetailArt(
+      imageURL: URL(filePath: "/test/cards/major.00.heic"),
+      aspectRatio: aspectRatio,
+      isReversed: isReversed,
+    )
+  }
+
+  /// What a page with a one-letter heading scrolls, when its safe height is
+  /// `visibleHeight`.
+  private static func page(visibleHeight: Double?) -> some View {
+    CardDetailColumn(
+      face: FlippableCardFace(imageURL: art().imageURL, aspectRatio: aspectRatio, isReversed: false),
+      aspectRatio: aspectRatio,
+      visibleHeight: visibleHeight,
+      heading: Text(verbatim: "A"),
+      content: Text(verbatim: "A meaning."),
+    )
+  }
+
+  /// The art beside `heading` in a row with `budget`.
+  private static func row(budget: Double, heading: some View) -> some View {
+    CardDetailRow(budget: budget, aspectRatio: aspectRatio) {
+      FlippableCardFace(imageURL: art().imageURL, aspectRatio: aspectRatio, isReversed: false)
+      heading
+    }
+  }
+
+  /// The art's width the row chooses beside `heading`, from the heading's
+  /// drawn height at each width it tries.
+  private static func artWidth(rowWidth: Double, budget: Double, heading: some View) -> Double {
+    CardDetailMetrics.artWidth(rowWidth: rowWidth, budget: budget, aspectRatio: aspectRatio) { width in
+      Rendered.size(of: heading, width: width).map { Double($0.height) } ?? .infinity
+    }
+  }
 }
+
+// MARK: - StepHeading

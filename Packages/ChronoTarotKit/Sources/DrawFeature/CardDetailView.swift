@@ -43,7 +43,7 @@ struct CardDetailView: View {
 
   // MARK: Private
 
-  /// Done, back to the revealed card. It is an inline button at the top of
+  /// Done, back to the revealed card. It is an inline button at the foot of
   /// the content rather than a toolbar item: watchOS hosts a toolbar item in
   /// nested wrappers that each take its identifier, so it would not be one
   /// element to find or to focus.

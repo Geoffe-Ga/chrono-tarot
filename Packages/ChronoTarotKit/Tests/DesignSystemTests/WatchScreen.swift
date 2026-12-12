@@ -23,6 +23,12 @@ struct WatchScreen: CustomTestStringConvertible {
   let height: Double
   let bar: Double
 
+  /// The width of card detail's row of art and heading: the screen less
+  /// the page's padding on each side.
+  var rowWidth: Double {
+    width - 2 * 4
+  }
+
   var testDescription: String {
     name
   }

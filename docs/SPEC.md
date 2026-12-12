@@ -651,16 +651,16 @@ S1 is settled (owner ruling on #36, 2026-12-12; its row in section 3 says how it
 | 42 mm | Series 10 and 11 | 187 × 223 |
 | 44 mm | Series 6, SE (2nd generation), SE 3 | 184 × 224 |
 | 45 mm | Series 7, 8 and 9 | 198 × 242 |
-| 46 mm | Series 10, 11 and 12 | 208 × 248 |
-| 49 mm | Ultra and Ultra 2; Ultra 3 and 4 | 205 × 251; 211 × 257 |
+| 46 mm | Series 10 and 11 (Series 12 ships with watchOS 27) | 208 × 248 |
+| 49 mm | Ultra and Ultra 2; Ultra 3 (Ultra 4 ships with watchOS 27) | 205 × 251; 211 × 257 |
 
-CI runs the S1 UI test on the 46 mm and the 40 mm simulators, the smallest screen. A unit test checks the art's height against every screen above, with the navigation bar the S1 UI test measured on each.
+CI runs the S1 UI test on the 46 mm and the 40 mm simulators, the smallest screen. A unit test draws the art beside the development pack's longest title and its longest detail line, for every screen above, and checks the row leaves the meaning's heading and first line above the screen's edge, below the navigation bar the S1 UI test measured there. It runs on the Mac and on the watch simulator, and only the watch draws the watch's fonts.
 
 Crown stepping and card detail shipped on these defaults, which the owner may revise:
 
 - **Haptic.** Each move from one card to another plays the selection haptic. None plays as a list first settles, for the same card, or while the screen is dimmed in Always On.
 - **Snapping.** The list settles card by card, with a card aligned.
-- **Art.** Draw and Reference share one detail page. The art sits beside the card's heading, at 0.36 of the screen's width where the screen is tall enough. On a shorter screen it narrows until the first meaning's heading and first line fit below it within the page's safe area, and never below 44 pt wide, so it stays a card rather than a swatch. On the 40 mm simulator it is about 49.5 pt wide, against 75 on the 46 mm.
+- **Art.** Draw and Reference share one detail page. The art sits beside the card's heading, at 0.36 of the row's width where the page is tall enough. The page measures its safe height and leaves the row of art and heading what remains above the first meaning's heading and first line. The row is as tall as the taller of the two, so the art narrows until its own height fits, then further while the heading, which gains the width, is still too tall. It never narrows below 44 pt, so it stays a card rather than a swatch. On the 40 mm and 46 mm simulators the safe height holds it to about 49.5 and 52 pt wide; 0.36 of the row would be 55 and 72.
 - **Heading.** The card's name is set in the headline style, bold, rather than Draw's larger card title, and its details (orientation, numeral, group) share one line separated by middle dots, so the heading fits beside the narrowed art.
 - **Draw's Done.** In Draw's detail sheet, Done sits at the foot of the page, below the note action, not above the art, where on the 40 mm watch it pushed the meaning below the screen (y 188.5 of 197). The sheet's own close button stays at its top. With Done at the foot, Draw's meaning starts at y 143.5 on the 40 mm simulator.
 - **Text size.** S1 is measured at the default text size. At the largest accessibility sizes (AX5) the meaning cannot be on screen without a scroll on any watch, and the page scrolls to it; the art keeps its minimum width.
