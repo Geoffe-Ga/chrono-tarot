@@ -13,6 +13,10 @@ import SwiftUI
 /// so glass is drawn only where it is available; elsewhere the surface is
 /// opaque. Every glass API here is available from watchOS 26.0, the app's
 /// minimum (docs/SPEC.md Appendix B), so the watch always draws glass.
+///
+/// Which finish is drawn, and whether the glass answers touch, is
+/// ``SurfaceFinish``'s decision: glass stops answering touch while the
+/// screen is dimmed in Always On.
 struct StageSurface<SurfaceShape: InsettableShape>: ViewModifier {
   // MARK: Internal
 
@@ -26,26 +30,45 @@ struct StageSurface<SurfaceShape: InsettableShape>: ViewModifier {
   let appearance: GlassAppearance
   let style: MorphStyle
 
-  /// Whether the glass answers touch, as the orb does and the outline does not.
+  /// Whether the glass answers touch, as the orb does and the outline does
+  /// not, while the screen is lit.
   let isInteractive: Bool
 
   let namespace: Namespace.ID
 
   func body(content: Content) -> some View {
+    let finish = SurfaceFinish.decide(
+      appearance: appearance,
+      glassAvailable: Self.isGlassAvailable,
+      isInteractive: isInteractive,
+      isLuminanceReduced: isLuminanceReduced,
+    )
     // Applied after the content's other appearance modifiers (DS-3).
-    if #available(macOS 26.0, *), appearance == .glass {
+    if #available(macOS 26.0, *), case let .glass(answersTouch) = finish {
       content
-        .glassEffect(.regular.tint(fill).interactive(isInteractive), in: shape)
+        .glassEffect(.regular.tint(fill).interactive(answersTouch), in: shape)
         .glassEffectID(style == .morph ? Self.id : nil, in: namespace)
         .glassEffectTransition(glassEffectTransition)
     } else if style == .morph {
-      opaque(content).matchedGeometryEffect(id: Self.id, in: namespace)
+      opaque(content, edge: finish.edge).matchedGeometryEffect(id: Self.id, in: namespace)
     } else {
-      opaque(content)
+      opaque(content, edge: finish.edge)
     }
   }
 
   // MARK: Private
+
+  /// Whether this system draws Liquid Glass: always on the watch, and not on
+  /// the package's macOS 15 test host.
+  private static var isGlassAvailable: Bool {
+    if #available(macOS 26.0, *) {
+      true
+    } else {
+      false
+    }
+  }
+
+  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
   /// SwiftUI's transition for the style's ``GlassTransition``.
   @available(macOS 26.0, *)
@@ -56,13 +79,17 @@ struct StageSurface<SurfaceShape: InsettableShape>: ViewModifier {
     }
   }
 
-  /// `content` on an opaque fill with an edge that reaches 3:1 against the
-  /// screen, whatever the fill (WCAG 1.4.11).
-  private func opaque(_ content: Content) -> some View {
+  /// `content` on an opaque fill wearing `edge`, which reaches 3:1 against
+  /// the screen whatever the fill (WCAG 1.4.11).
+  private func opaque(_ content: Content, edge: SurfaceEdge?) -> some View {
     content.background {
       shape
         .fill(fill)
-        .overlay { shape.strokeBorder(Palette.orbEdge, lineWidth: OrbMetrics.edgeWidth) }
+        .overlay {
+          if let edge {
+            shape.strokeBorder(edge.color, lineWidth: edge.width)
+          }
+        }
     }
   }
 }
