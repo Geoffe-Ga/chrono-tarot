@@ -1,4 +1,7 @@
+import Foundation
+import SwiftUI
 import Testing
+import TestSupport
 @testable import DesignSystem
 
 /// The sparkle on the draw orb (docs/SPEC.md 6.3).
@@ -16,6 +19,24 @@ struct OrbGlyphTests {
   ) {
     #expect(abs(OrbMetrics.glyphSize(diameter: diameter) - expected) < 1e-9)
     #expect(OrbMetrics.glyphSize(diameter: diameter) < diameter)
+  }
+
+  /// What the orb draws, not only the point size it asks for: the sparkle's
+  /// drawn bounds fit well inside the circle at every orb size, and at the
+  /// largest text size are the same as at the default, so Dynamic Type never
+  /// grows it (re: #133, #152).
+  @MainActor
+  @Test(arguments: [OrbMetrics.minimumDiameter, 70, 180])
+  func `the glyph's drawn bounds fit inside the orb, at every text size`(diameter: Double) throws {
+    let glyph = DrawOrb.glyph(diameter: diameter)
+    let drawn = try #require(Rendered.size(of: glyph))
+    let largest = try #require(Rendered.size(of: glyph.dynamicTypeSize(.accessibility5)))
+    #expect(drawn == largest, "Dynamic Type must not resize the sparkle")
+    // The inscribed square of the circle: a glyph inside it never crosses
+    // the orb's edge.
+    let inscribed = diameter / 2.squareRoot()
+    #expect(drawn.width < inscribed && drawn.height < inscribed, "\(drawn) on an orb \(diameter) across")
+    #expect(drawn.height > OrbMetrics.glyphSize(diameter: diameter) / 2, "the sparkle is drawn at the orb's scale")
   }
 
   @Test

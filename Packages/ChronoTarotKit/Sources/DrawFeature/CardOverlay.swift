@@ -39,18 +39,18 @@ struct CardOverlay: View {
     }
   }
 
-  // MARK: Private
-
   /// "Reversed", on the line where a card's name goes: under the name in
   /// card detail, and at the foot of the card here, where the reveal shows
   /// the art and no name (owner ruling on #29). Not colour alone (A11Y-4).
-  private var reversedLabel: some View {
+  var reversedLabel: some View {
     cardNotice(DrawCopy.reversed.text.foregroundStyle(Palette.primaryText))
       .padding(Spacing.small)
       // Read as part of the card's label, which already says reversed.
       .accessibilityHidden(true)
       .accessibilityIdentifier("draw.reversed")
   }
+
+  // MARK: Private
 
   /// The info button, which opens card detail: a small icon with a hit
   /// target of the full minimum size.
@@ -89,7 +89,6 @@ struct CardOverlay: View {
       VStack(alignment: .leading, spacing: .zero) {
         if reveal.showsReversedLabel {
           reversedLabel
-            .fixedSize(horizontal: false, vertical: true)
         }
         if reveal.showsInfoButton {
           infoButton
@@ -101,10 +100,13 @@ struct CardOverlay: View {
 
   /// A notice over the card, on the scrim in a capsule, that no touch hits:
   /// a tap or a swipe on it reaches the card beneath (#121). VoiceOver still
-  /// finds it, which hit-testing does not decide.
+  /// finds it, which hit-testing does not decide. It takes every line its
+  /// words need, so at the accessibility text sizes it wraps rather than
+  /// truncates where the card leaves it too little height (A11Y-2, re: #146).
   private func cardNotice(_ notice: some View) -> some View {
     notice
       .font(Typography.caption)
+      .fixedSize(horizontal: false, vertical: true)
       .padding(Spacing.small)
       .background(Palette.scrim, in: Capsule())
       .allowsHitTesting(false)
