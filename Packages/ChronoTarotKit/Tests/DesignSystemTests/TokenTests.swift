@@ -3,6 +3,16 @@ import Testing
 @testable import DesignSystem
 
 struct TokenTests {
+  /// A rounded corner cuts in `radius * (1 - 1/√2)` at its diagonal. A
+  /// notice's backing must cut in less than the notice's padding, or the
+  /// corner of a wrapped line's words would spill onto the art (re: #146).
+  @Test
+  func `a notice's corners cut in less than its padding, so its words stay on the backing`() {
+    let cutIn = Corner.notice * (1 - 1 / 2.squareRoot())
+    #expect(cutIn < Spacing.small)
+    #expect(Corner.notice > 0)
+  }
+
   @Test
   func `spacing steps grow from small to large`() {
     #expect(Spacing.small < Spacing.medium)

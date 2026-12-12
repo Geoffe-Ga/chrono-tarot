@@ -18,9 +18,7 @@ struct DrawOrb: View {
 
   var body: some View {
     Button(action: orb.action) {
-      Image(systemName: "sparkles")
-        // Sized from the orb, not a text style: see OrbMetrics.glyphSize.
-        .font(.system(size: OrbMetrics.glyphSize(diameter: diameter)))
+      Self.glyph(diameter: diameter)
         .foregroundStyle(foreground.color)
         .frame(width: diameter, height: diameter)
         .contentShape(Circle())
@@ -37,6 +35,15 @@ struct DrawOrb: View {
     .handGestureShortcut(.primaryAction, isEnabled: orb.answersDoubleTap)
     .accessibilityLabel(orb.label)
     .accessibilityIdentifier(orb.identifier)
+  }
+
+  /// The sparkle on an orb `diameter` across, sized from the orb, not a
+  /// text style: see ``OrbMetrics/glyphSize(diameter:)``. It is decoration:
+  /// VoiceOver reads the orb's label, not the glyph.
+  static func glyph(diameter: Double) -> some View {
+    Image(systemName: "sparkles")
+      .font(.system(size: OrbMetrics.glyphSize(diameter: diameter)))
+      .accessibilityHidden(true)
   }
 }
 

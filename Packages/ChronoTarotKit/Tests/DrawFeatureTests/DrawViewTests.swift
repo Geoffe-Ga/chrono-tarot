@@ -13,11 +13,12 @@ struct DrawViewTests {
 
   @Test
   func `the draw view lays out the orb morphing, the card turning over, revealed, and put away`() async throws {
-    let model = try DrawModels.fixture(journal: FailingJournalStore())
+    let model = try DrawModels.fixture(journal: FailingJournalStore(), turnClock: InterruptedClock())
     await model.draw()
     #expect(model.phase == .morphing)
     _ = DrawView(model: model) { EmptyView() }.body
-    model.phase = .revealing
+    await model.finishReveal()
+    #expect(model.phase == .revealing)
     _ = DrawView(model: model) { EmptyView() }.body
     await model.finishReveal()
     #expect(model.phase == .revealed)
@@ -62,9 +63,9 @@ struct DrawViewTests {
       where file.pathExtension == "swift"
     {
       let text = try String(contentsOf: file, encoding: .utf8)
-      // The type may be named, to hold a token (`SensoryFeedback? = Haptics.draw`);
-      // a member of it, or a literal typed as it, is a haptic of the
-      // feature's own (#143).
+      // The type may be named, to hold a token
+      // (`SensoryFeedback? = Haptics.draw`); a member of it, or a literal
+      // typed as it, is a haptic of the feature's own (#143).
       for literal in ["SensoryFeedback.", "SensoryFeedback = .", "SensoryFeedback? = ."] {
         #expect(!text.contains(literal), "\(file.lastPathComponent) names a haptic: use a Haptics token")
       }
@@ -77,19 +78,25 @@ struct DrawViewTests {
   /// DesignSystem's views that move them, none of which plays a haptic. The
   /// haptics play on the model's counters, from a feature that never reads
   /// Reduce Motion, so no setting of it can add, drop or change one.
+  ///
+  /// Only code counts, not comments, which may name either: a file reads
+  /// Reduce Motion through its environment key path, and plays a haptic
+  /// through `sensoryFeedback` (re: #152).
   @Test
   func `under Reduce Motion the draw moves differently but plays the same haptics`() throws {
     let packageSources = Self.viewSource.deletingLastPathComponent().deletingLastPathComponent()
     let feature = try Self.swiftFiles(in: packageSources.appending(path: "DrawFeature"))
     #expect(!feature.isEmpty)
-    for (name, text) in feature {
-      #expect(!text.contains("accessibilityReduceMotion"), "\(name) reads Reduce Motion beside the haptics it plays")
+    for (name, code) in feature {
+      #expect(!code.contains(Self.readsReduceMotion), "\(name) reads Reduce Motion beside the haptics it plays")
     }
-    let design = try Self.swiftFiles(in: packageSources.appending(path: "DesignSystem"))
-    let readers = design.filter { $0.text.contains("accessibilityReduceMotion") }.map(\.name)
+    let package = try Self.swiftFiles(in: packageSources)
+    let readers = package.filter { $0.code.contains(Self.readsReduceMotion) }
+    let players = package.filter { $0.code.contains(".sensoryFeedback(") }.map(\.name)
     #expect(!readers.isEmpty, "DesignSystem's moving views read Reduce Motion")
-    for (name, text) in design {
-      #expect(!text.contains(".sensoryFeedback("), "\(name) plays a haptic in DesignSystem, beside Reduce Motion")
+    #expect(players.contains("DrawView.swift"), "DrawView plays the draw's haptics")
+    for (name, code) in readers {
+      #expect(!code.contains(".sensoryFeedback("), "\(name) plays a haptic beside the Reduce Motion it reads")
     }
   }
 
@@ -116,11 +123,15 @@ struct DrawViewTests {
 
   @Test
   func `the draw view lays out a reversed card as the orb morphs, as it turns over, and revealed`() async throws {
-    let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.reversals]))
+    let model = try DrawModels.fixture(
+      settings: InMemorySettingsStore(on: [.reversals]),
+      turnClock: InterruptedClock(),
+    )
     _ = try await DrawModels.firstReversed(by: model)
     #expect(model.phase == .morphing)
     _ = DrawView(model: model) { EmptyView() }.body
-    model.phase = .revealing
+    await model.finishReveal()
+    #expect(model.phase == .revealing)
     let turning = try #require(RevealScreen(model: model))
     #expect(turning.isReversed)
     #expect(!turning.showsReversedLabel, "the label waits until the card is face up")
@@ -161,12 +172,20 @@ struct DrawViewTests {
   private static let viewSource = Repository.root
     .appending(path: "Packages/ChronoTarotKit/Sources/DrawFeature/DrawView.swift")
 
-  /// The name and text of every Swift file under `directory`, at any depth.
-  private static func swiftFiles(in directory: URL) throws -> [(name: String, text: String)] {
+  /// How a view reads Reduce Motion: its environment key path.
+  private static let readsReduceMotion = "\\.accessibilityReduceMotion"
+
+  /// The name and code of every Swift file under `directory`, at any depth:
+  /// its lines that are not comments.
+  private static func swiftFiles(in directory: URL) throws -> [(name: String, code: String)] {
     let files = FileManager.default
       .enumerator(at: directory, includingPropertiesForKeys: nil)?
       .compactMap { $0 as? URL }
       .filter { $0.pathExtension == "swift" } ?? []
-    return try files.map { try ($0.lastPathComponent, String(contentsOf: $0, encoding: .utf8)) }
+    return try files.map { file in
+      let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+      let code = lines.filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+      return (file.lastPathComponent, code.joined(separator: "\n"))
+    }
   }
 }

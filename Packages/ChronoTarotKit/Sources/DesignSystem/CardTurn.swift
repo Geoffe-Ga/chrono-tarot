@@ -15,15 +15,20 @@ struct CardTurn: View {
 
   // MARK: Internal
 
+  /// The card's face, always upright: TurningCard turns a reversed card in
+  /// its own plane as it turns over, so turning the face too would turn it a
+  /// full turn, back upright (re: #149).
+  var face: CardFace {
+    CardFace(imageURL: imageURL, aspectRatio: aspectRatio, isReversed: false, loader: art)
+  }
+
   var body: some View {
     let style = RevealStyle(reduceMotion: reduceMotion)
     TurningCard(
       angle: isFaceUp ? 0 : Self.faceDown,
       style: style,
       isReversed: isReversed,
-      // The face is upright here: TurningCard turns a reversed card in its
-      // own plane as it turns over, so turning the face too would undo it.
-      face: CardFace(imageURL: imageURL, aspectRatio: aspectRatio, isReversed: false, loader: art),
+      face: face,
       back: CardBack(aspectRatio: aspectRatio),
     )
     .onAppear {

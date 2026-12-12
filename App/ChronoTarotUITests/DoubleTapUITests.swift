@@ -38,10 +38,13 @@ final class DoubleTapUITests: XCTestCase {
 
     // On the revealed card, Double Tap draws again. The info button going,
     // and staying gone while the new card's turn is held, is the proof: the
-    // card was on screen before the gesture, so its presence proves nothing.
-    // No outline appears, since no orb is on screen to morph from (re: #137).
+    // card was on screen before the gesture, so its presence alone proves
+    // nothing. But it must still be there, turning over: a regression that
+    // returned to the orb would also take the info button away. No outline
+    // appears, since no orb is on screen to morph from (re: #137, #152).
     XCUIDevice.shared.perform(handGesture: .doubleTap)
     XCTAssertTrue(info.waitForNonExistence(timeout: Self.timeout), "Double Tap on a revealed card should draw again")
+    XCTAssertTrue(card.exists, "the new card should turn over in the last one's place, not return to the orb")
     XCTAssertFalse(app.buttons["draw.outline"].exists, "a draw from a revealed card turns over in its place")
     keepScreenshot(of: app, named: "Draw, after a second Double Tap")
   }

@@ -39,20 +39,22 @@ struct DrawRevealTests {
 
   @Test
   func `the turn finishes after sleeping exactly Motion.reveal on the injected clock`() async throws {
-    let clock = RecordingClock()
-    let model = try DrawModels.fixture(clock: clock)
+    let turnClock = InterruptedClock()
+    let model = try DrawModels.fixture(turnClock: turnClock)
     await model.draw()
-    // The morph is over; DrawMorphTests covers waiting it out.
-    model.phase = .revealing
+    // The morph ends and the turn's first wait is cancelled, as when Draw
+    // leaves the screen; DrawMorphTests covers waiting out the morph.
+    await model.finishReveal()
+    #expect(model.phase == .revealing)
     await model.finishReveal()
     #expect(model.phase == .revealed)
-    #expect(await clock.sleeps == [Motion.reveal])
+    #expect(await turnClock.sleeps == [Motion.reveal])
   }
 
   /// The card's turn waits on a clock of its own, so a Debug hook can hold
   /// the turn and leave the morph alone, whatever either lasts (re: #134).
   @Test
-  func `the morph waits on the reveal clock and the card's turn on the turn clock`() async throws {
+  func `the morph waits on the model's clock and the card's turn on the turn clock`() async throws {
     let clock = RecordingClock()
     let turnClock = RecordingClock()
     let model = try DrawModels.fixture(clock: clock, turnClock: turnClock)

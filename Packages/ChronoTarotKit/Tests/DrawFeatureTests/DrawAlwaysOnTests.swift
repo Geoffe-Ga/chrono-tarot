@@ -4,7 +4,7 @@ import TestSupport
 @testable import DrawFeature
 
 /// Always On (UX-6): when the wrist drops and the screen dims, a reveal under
-/// way completes at once, the card stays on show, and the gradient rests
+/// way completes at once, the card stays on show, and the gradient freezes
 /// (assumed default on #30).
 @MainActor
 struct DrawAlwaysOnTests {
@@ -77,7 +77,7 @@ struct DrawAlwaysOnTests {
   }
 
   @Test
-  func `the gradient drifts behind the orb, and rests while the screen is dim`() async throws {
+  func `the gradient drifts behind the orb, and holds still while the screen is dim`() async throws {
     let model = try DrawModels.fixture()
     await model.loadDeck()
     #expect(DrawScreen(model: model).isGradientDrifting)

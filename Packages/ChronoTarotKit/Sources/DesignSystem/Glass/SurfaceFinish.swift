@@ -2,7 +2,7 @@
 /// Glass, or an opaque fill with an edge (UX-2). ``StageSurface`` draws what
 /// this decides, so the decision is tested without drawing.
 enum SurfaceFinish: Hashable {
-  /// Liquid Glass tinted with the surface's fill, answering touch when
+  /// Liquid Glass tinted with the surface's fill, reacting to touch when
   /// `isInteractive`.
   case glass(isInteractive: Bool)
 
@@ -21,10 +21,10 @@ enum SurfaceFinish: Hashable {
   }
 
   /// The finish for a surface drawn in `appearance`, where glass is
-  /// `glassAvailable` or not, that answers touch when `isInteractive`.
+  /// `glassAvailable` or not, that reacts to touch when `isInteractive`.
   ///
   /// It is opaque, with the orb's edge, wherever the appearance is opaque
-  /// or glass is unavailable. Glass answers touch only when asked to, and
+  /// or glass is unavailable. Glass reacts to touch only when asked to, and
   /// never while the screen is dimmed in Always On (`isLuminanceReduced`),
   /// when the wrist is down and the glass should not react (UX-6).
   static func decide(

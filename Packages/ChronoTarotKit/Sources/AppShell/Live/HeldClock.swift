@@ -4,7 +4,8 @@
 /// and every wait on it lasts a day, so the turn waits until the wearer
 /// skips it and the UI test's skipping tap lands while the card itself is
 /// turning over, however slow the simulator is. The morph waits on the
-/// reveal clock and runs at its own length. Release builds never have it.
+/// model's `clock`, not this one, and runs at its own length. Release
+/// builds never have it.
 ///
 /// It holds every wait, however short, because the model, not the clock,
 /// says which wait is the turn: the turn alone waits on this clock (#134).
