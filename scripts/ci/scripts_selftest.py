@@ -448,6 +448,15 @@ class Case:
     # worktree in that directory of the scratch directory, whose .git is a file
     # (#110). Its simulators are sim(MAIN, <os>), or sim(<path>, <os>).
     worktree: str | None = None
+    # Run the script through another spelling of the checkout's path, which
+    # reaches the same directory: "case", its directory name in capitals, or
+    # "firmlink", by way of macOS's /System/Volumes/Data. Where the filesystem
+    # has no such spelling (a case-sensitive one, or Linux), a symbolic link
+    # of that spelling stands in for it (#140).
+    spelling: str | None = None
+    # Commands run first, each in its own process, in the same fake world and
+    # checkout; the case checks the last command, ``command`` (#140).
+    before: list[list[str]] = field(default_factory=list)
 
 
 def write_executable(path: Path, text: str) -> None:
@@ -479,6 +488,51 @@ def checkout(scratch: Path, worktree: str | None) -> Path:
     return top
 
 
+# Where macOS's data volume, which holds every user's files, is also mounted.
+DATA_VOLUME = Path("/System/Volumes/Data")
+
+
+def spelled(top: Path, spelling: str | None) -> Path:
+    """Another path to the checkout at ``top``: the same directory, spelled as ``spelling`` says (see Case.spelling)."""
+    if spelling is None:
+        return top
+    if spelling == "case":
+        other = top.with_name(top.name.upper())
+        if not other.exists():
+            other.symlink_to(top)
+        return other
+    real = top.resolve()
+    other = DATA_VOLUME / real.relative_to(real.anchor)
+    if other.exists() and other.samefile(real):
+        return other
+    link = top.parent / "System-Volumes-Data"
+    link.symlink_to(top.parent)
+    return link / top.name
+
+
+def execute(argv: list[str], cwd: Path, env: dict[str, str]) -> tuple[int, str]:
+    """Run one command and return its exit status and output, stopping it if it runs too long."""
+    # Its own process group, so a script that runs on when it should have
+    # stopped (check-all running the whole gate, which runs this self-test
+    # again) is ended with everything it started.
+    with subprocess.Popen(
+        argv,
+        cwd=cwd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        start_new_session=True,
+    ) as process:
+        try:
+            output, _ = process.communicate(timeout=CASE_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            output, _ = process.communicate()
+            output += f"\n[still running after {CASE_TIMEOUT_SECONDS} s; stopped]"
+    return process.returncode, output
+
+
 def run(case: Case) -> Result:
     """Run one case's command inside its fake world."""
     script = ROOT / case.command[0]
@@ -493,8 +547,7 @@ def run(case: Case) -> Result:
         given_state, given_env = json.loads(replaced(json.dumps([case.extra_state, case.env]), names))
         top = ROOT
         if case.command[0] in WATCH_SCRIPTS:
-            top = checkout(Path(scratch), case.worktree)
-            script = top / case.command[0]
+            top = spelled(checkout(Path(scratch), case.worktree), case.spelling)
         bin_dir = Path(scratch) / "bin"
         bin_dir.mkdir()
         write_executable(bin_dir / "xcrun", FAKE_XCRUN)
@@ -537,27 +590,14 @@ def run(case: Case) -> Result:
             **given_env,
         }
         env.pop("DEVELOPER_DIR", None)
-        # Its own process group, so a script that runs on when it should have
-        # stopped (check-all running the whole gate, which runs this self-test
-        # again) is ended with everything it started.
-        with subprocess.Popen(
-            [str(script), *case.command[1:]],
-            cwd=top,
-            env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            start_new_session=True,
-        ) as process:
-            try:
-                output, _ = process.communicate(timeout=CASE_TIMEOUT_SECONDS)
-            except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
-                output, _ = process.communicate()
-                output += f"\n[still running after {CASE_TIMEOUT_SECONDS} s; stopped]"
+        status, output = 0, ""
+        for command in [*case.before, case.command]:
+            status, output = execute([str(top / command[0]), *command[1:]], top, env)
+            if status != 0:
+                break
         placeholders = {name: placeholder for placeholder, name in names.items()}
         final = json.loads(replaced(state_path.read_text(encoding="utf-8"), placeholders))
-    return Result(process.returncode, replaced(output, placeholders), final)
+    return Result(status, replaced(output, placeholders), final)
 
 
 TEST_ACTIONS = (["test"], ["test-without-building"])
@@ -853,6 +893,43 @@ SIMCTL_LISTINGS = [
 ]
 
 
+# JSON with the top-level key, but not the shape beneath it that the script
+# reads: each simctl listing, the step that reads it, the output, and what the
+# message must name (#140).
+WATCH_26_ID = WATCH_26["identifier"]
+MISSHAPEN_LISTINGS = [
+    ("list -j runtimes", ["--os", "26", "device"], {"runtimes": {}}, '["runtimes"] is a dict, not a list'),
+    (
+        "list -j runtimes",
+        ["--os", "26", "device"],
+        {"runtimes": [{key: value for key, value in WATCH_26.items() if key != "version"}]},
+        '["runtimes"][0] has no "version"',
+    ),
+    (
+        "list -j runtimes",
+        ["--os", "26", "device"],
+        {"runtimes": [{**WATCH_26, "version": "26.x"}]},
+        """["runtimes"][0]["version"] is '26.x'""",
+    ),
+    ("list -j devicetypes", ["--os", "26", "device"], {"devicetypes": ["x"]}, '["devicetypes"][0] is a str'),
+    (
+        "list -j devicetypes",
+        ["--os", "26", "device"],
+        {"devicetypes": [{"identifier": SERIES_11["identifier"]}]},
+        '["devicetypes"][0] has no "name"',
+    ),
+    ("list -j devices available", ["--os", "26", "device"], {"devices": []}, '["devices"] is a list, not a dict'),
+    (
+        "list -j devices available",
+        ["--os", "26", "device"],
+        {"devices": {WATCH_26_ID: [{"state": "Shutdown", "id": PINNED_26_ID}]}},
+        f'["devices"]["{WATCH_26_ID}"][0] has no "name"',
+    ),
+    ("list -j devices", ["clean"], {"devices": []}, '["devices"] is a list, not a dict'),
+    ("list -j devices", ["clean"], {"devices": {WATCH_26_ID: ["x"]}}, f'["devices"]["{WATCH_26_ID}"][0] is a str'),
+]
+
+
 def unreadable_output_cases() -> list[Case]:
     """One case per place watch-sim.sh parses a tool's output, given output it cannot read (#111).
 
@@ -868,7 +945,10 @@ def unreadable_output_cases() -> list[Case]:
             all_of(
                 expect(
                     status="nonzero",
-                    contains=("watch-sim.sh: ", f"'xcrun simctl {listing}'", *([f'"{key}"'] if raw == NO_KEY else [])),
+                    contains=(
+                        f"watch-sim.sh: cannot read the output of 'xcrun simctl {listing}'",
+                        *([f'"{key}"'] if raw == NO_KEY else []),
+                    ),
                     tests=0,
                 ),
                 stopped,
@@ -878,6 +958,23 @@ def unreadable_output_cases() -> list[Case]:
         )
         for listing, step, key in SIMCTL_LISTINGS
         for raw in (NOT_JSON, NO_KEY)
+    ]
+    cases += [
+        Case(
+            f"misshapen output of simctl {listing} ({named}) stops {' '.join(step)} with a message naming it",
+            ["scripts/watch-sim.sh", *step],
+            all_of(
+                expect(
+                    status="nonzero",
+                    contains=(f"watch-sim.sh: cannot read the output of 'xcrun simctl {listing}'", named),
+                    tests=0,
+                ),
+                stopped,
+            ),
+            runtimes=[WATCH_26],
+            extra_state={"raw_output": {listing: json.dumps(raw)}},
+        )
+        for listing, step, raw, named in MISSHAPEN_LISTINGS
     ]
     cases += [
         Case(
@@ -904,14 +1001,59 @@ def unreadable_output_cases() -> list[Case]:
     ]
     cases += [
         Case(
+            f"a misshapen xcresulttool test tree ({named}) fails the test run with a message naming it",
+            ["scripts/watch-sim.sh", "--os", "26", "test-without-building"],
+            all_of(
+                expect(
+                    status="nonzero",
+                    contains=("watch-sim.sh: cannot read the output of 'xcrun xcresulttool get test-results", named),
+                    tests=1,
+                ),
+                one_error,
+                lacks("Traceback"),
+            ),
+            runtimes=[WATCH_26],
+            extra_state={"result_tree_raw": json.dumps(raw)},
+            xctestruns=[XCTESTRUN],
+        )
+        for raw, named in (
+            ({"testNodes": {}}, '["testNodes"] is a dict, not a list'),
+            ({"testNodes": [{"children": "x"}]}, '["testNodes"][0]["children"] is a str, not a list'),
+            (
+                {"testNodes": [{"children": [{"name": "ChronoTarotUITests", "children": [7]}]}]},
+                '["testNodes"][0]["children"][0]["children"][0] is an int, not a dict',
+            ),
+        )
+    ]
+    # The message names the file and why it cannot be read, so a case passes
+    # only on the parse error, not on any other message about .xctestrun files.
+    cases += [
+        Case(
             f"an unreadable .xctestrun file ({reason}) fails build-for-testing with a message naming it",
             ["scripts/watch-sim.sh", "build-for-testing"],
-            all_of(expect(status="nonzero", contains=("watch-sim.sh: ", ".xctestrun"), tests=0), stopped),
+            all_of(
+                expect(
+                    status="nonzero",
+                    contains=("watch-sim.sh: cannot read the .xctestrun file ", f"{XCTESTRUN} ({named}"),
+                    tests=0,
+                ),
+                stopped,
+            ),
             extra_state={"xctestrun_raw": raw},
         )
-        for reason, raw in (
-            ("not a property list", "not a property list"),
-            ("a list, not a dictionary", plistlib.dumps([]).decode()),
+        for reason, raw, named in (
+            ("not a property list", "not a property list", "InvalidFileException"),
+            ("a list, not a dictionary", plistlib.dumps([]).decode(), "it holds a list, not a dictionary"),
+            (
+                "configurations that are not a list",
+                plistlib.dumps({"TestConfigurations": {}}).decode(),
+                'its ["TestConfigurations"] is a dict, not a list',
+            ),
+            (
+                "a test target that is not a dictionary",
+                plistlib.dumps({"TestConfigurations": [{"TestTargets": ["x"]}]}).decode(),
+                'its ["TestConfigurations"][0]["TestTargets"][0] is a str, not a dict',
+            ),
         )
     ]
     return cases
@@ -1313,13 +1455,38 @@ CASES = [
         },
     ),
     Case(
-        "the name is stable: a second device step in the same checkout reuses the simulator the first made",
-        ["scripts/watch-sim.sh", "--os", "26", "device", "device"],
+        "the name is stable: a second run in the same checkout, its own process, reuses the simulator the first made",
+        ["scripts/watch-sim.sh", "--os", "26", "device"],
         all_of(
             expect(status="zero", contains=(f"Simulator ready: {sim(MAIN, 26)}",)),
+            lacks("Created simulator"),
             created_only(sim(MAIN, 26), SERIES_11["identifier"], WATCH_26),
         ),
         runtimes=[WATCH_26],
+        before=[["scripts/watch-sim.sh", "--os", "26", "device"]],
+    ),
+    # One checkout reached through another spelling of its path is still one
+    # checkout: macOS's filesystem ignores letter case, and the data volume's
+    # firmlink gives every path a second spelling. pwd -P keeps the spelling it
+    # was given, so the name comes from the canonical path (#140).
+    *[
+        Case(
+            f"a checkout reached through its path spelled {how} keeps its own simulator",
+            ["scripts/watch-sim.sh", "--os", "26", "device"],
+            all_of(expect(status="zero", contains=(f"Simulator ready: {sim(MAIN, 26)}",)), created_nothing),
+            runtimes=[WATCH_26],
+            extra_state={"devices": {WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID)]}},
+            spelling=spelling,
+        )
+        for how, spelling in (("in capitals", "case"), ("through /System/Volumes/Data", "firmlink"))
+    ],
+    Case(
+        "clean in a checkout reached through its path in capitals deletes its own simulators",
+        ["scripts/watch-sim.sh", "clean"],
+        all_of(expect(status="zero", tests=0), deleted([PINNED_26_ID, DEFAULT_27_ID], shut_down=[])),
+        runtimes=[WATCH_26, WATCH_27_2],
+        extra_state=EVERY_CHECKOUT,
+        spelling="case",
     ),
     # clean deletes only watchOS simulators: a same-named iPhone simulator,
     # which watch-sim.sh never makes, is never its to delete (#114).
@@ -1372,6 +1539,58 @@ CASES = [
         )
         for step in ("device", "test", "clean")
     ],
+    # A simulator named as before #114 may still be in use by a checkout that
+    # runs an older copy of this script, so no name of that form is this
+    # checkout's to create, test on or delete (#140).
+    *[
+        Case(
+            f"a WATCH_SIM_DEVICE_NAME named as before #114, {name!r}, stops {step} before any simctl command",
+            ["scripts/watch-sim.sh", "--os", "26", step],
+            all_of(
+                expect(status="nonzero", contains=("WATCH_SIM_DEVICE_NAME", f"'{name}'", "before #114"), tests=0),
+                one_error,
+                ran_no_simctl,
+                created_nothing,
+                deleted([], shut_down=[]),
+            ),
+            runtimes=[WATCH_26, WATCH_27_2],
+            extra_state=EVERY_CHECKOUT,
+            env={"WATCH_SIM_DEVICE_NAME": name},
+        )
+        for name in ("ChronoTarot Watch 26", "ChronoTarot Watch 27", "ChronoTarot Watch 26 (lane-c)")
+        for step in ("device", "clean")
+    ],
+    # A missing state used to leave an empty field, which bash's read folds
+    # away with the tab around it, so the name was read as the state (#140).
+    Case(
+        "clean stops before deleting anything when simctl lists a device with no state",
+        ["scripts/watch-sim.sh", "clean"],
+        all_of(
+            expect(status="nonzero", contains=("'xcrun simctl list -j devices'", '"state"'), tests=0),
+            one_error,
+            lacks("Traceback"),
+            deleted([], shut_down=[]),
+        ),
+        runtimes=[WATCH_26, WATCH_27_2],
+        extra_state={
+            "devices": {
+                WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID)],
+                WATCH_27_2["identifier"]: [
+                    {key: value for key, value in simulator(sim(MAIN, 27), DEFAULT_27_ID).items() if key != "state"}
+                ],
+            }
+        },
+    ),
+    Case(
+        "clean reads an empty state as a state, and the name as the name",
+        ["scripts/watch-sim.sh", "clean"],
+        all_of(
+            expect(status="zero", contains=(f"Deleted simulator {sim(MAIN, 27)} ({DEFAULT_27_ID})",), tests=0),
+            deleted([DEFAULT_27_ID], shut_down=[DEFAULT_27_ID]),
+        ),
+        runtimes=[WATCH_27_2],
+        extra_state={"devices": {WATCH_27_2["identifier"]: [simulator(sim(MAIN, 27), DEFAULT_27_ID, "")]}},
+    ),
     Case(
         "short of disk, the build says clean would also delete this checkout's simulators",
         ["scripts/watch-sim.sh", "build-for-testing"],

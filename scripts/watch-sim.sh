@@ -63,12 +63,15 @@
 # on the same device: one run's teardown killed the other's UI test with
 # "signal kill" (#110). The name is "ChronoTarot Watch <os> (<dir> <hash>)",
 # where <dir> is the checkout's directory name and <hash> the first 8 hex
-# digits of the SHA-256 of its physical path, in the main checkout, a linked
-# worktree and CI's checkout alike (#114). WATCH_SIM_DEVICE_NAME replaces it
-# when set, and must start with "ChronoTarot Watch ", so clean can never take
-# a simulator someone named by hand. Two runs in one checkout still share one
-# simulator. clean deletes this checkout's simulators on watchOS runtimes only,
-# shutting a booted one down first. It lists, and never deletes, simulators
+# digits of the SHA-256 of its canonical path, in the main checkout, a linked
+# worktree and CI's checkout alike (#114), whatever letter case or firmlink
+# spelling the script was reached through (#140). WATCH_SIM_DEVICE_NAME
+# replaces it when set, and must start with "ChronoTarot Watch ", so clean can
+# never take a simulator someone named by hand, and must not be a name from
+# before #114, so clean never takes one an older checkout may still use (#140).
+# Two runs in one checkout still share one simulator. clean deletes this
+# checkout's simulators on watchOS runtimes only, shutting a booted one down
+# first. It lists, and never deletes, simulators
 # named as before #114 ("ChronoTarot Watch <os>" or "... (<dir>)", with no
 # hash), which a checkout running an older copy of this script may still use.
 #
@@ -121,44 +124,107 @@ usage() {
 }
 
 # The Python every parser of simctl, xcresulttool or .xctestrun output starts
-# with: load(raw, what, key) reads raw bytes as JSON, or as a property list with
-# plist=True, and returns the dictionary, which must have the top-level key if
-# one is given. Anything else stops the script with a message naming what it
-# could not read, and how that begins, never with a Python traceback (#111).
+# with: load(raw, what, shape) reads raw bytes as JSON, or as a property list
+# with plist=True, and returns the dictionary, which must have the shape given:
+# every part of it its caller reads (#140). A shape is a type, which the value
+# must be; a string, a regular expression a string value must match whole; a
+# list of one shape, which every item must have; or a dictionary of the keys
+# the value must have, each with its shape, where a key starting "?" may be
+# missing and "*" gives the shape of every value. Anything else stops the
+# script with a message naming what it could not read, where, and how that
+# begins, never with a Python traceback (#111).
 # Python exits 1, so the assignment of the command substitution fails, and set
 # -e ends the script there. A function that itself runs inside a command
 # substitution, as runtime and device_type do, is outside set -e's reach (bash
 # does not pass it into the subshell), so those two add `|| exit`; without it
 # the empty answer would go on to a second, wrong error.
+# It runs under Python 3.9, the oldest a Mac's /usr/bin/python3 may be.
 readonly LOAD_PY='
-import json, plistlib, sys
-def load(raw, what, key=None, plist=False):
+import json, plistlib, re, sys
+def kind(value):
+    name = type(value).__name__
+    return ("an " if name[0] in "aeiou" else "a ") + name
+def misfit(value, shape, where):
+    if isinstance(shape, dict):
+        if not isinstance(value, dict):
+            return where + " is " + kind(value) + ", not a dict"
+        for key, inner in shape.items():
+            name = key.lstrip("?")
+            if key == "*":
+                found = (misfit(v, inner, where + "[" + json.dumps(k) + "]") for k, v in value.items())
+            elif name in value:
+                found = (misfit(value[name], inner, where + "[" + json.dumps(name) + "]"),)
+            elif key.startswith("?"):
+                found = ()
+            elif where:
+                found = (where + " has no " + json.dumps(name),)
+            else:
+                found = ("it has no top-level " + json.dumps(name),)
+            problem = next((p for p in found if p), None)
+            if problem:
+                return problem
+        return None
+    if isinstance(shape, list):
+        if not isinstance(value, list):
+            return where + " is " + kind(value) + ", not a list"
+        return next((p for p in (misfit(v, shape[0], where + "[" + str(i) + "]") for i, v in enumerate(value)) if p), None)
+    if isinstance(shape, str):
+        if isinstance(value, str) and re.fullmatch(shape, value):
+            return None
+        return where + " is " + repr(value) + ", not of the form " + shape
+    return None if isinstance(value, shape) else where + " is " + kind(value) + ", not a " + shape.__name__
+def load(raw, what, shape=None, plist=False):
     try:
         doc = plistlib.loads(raw) if plist else json.loads(raw)
     except Exception as error:
-        reason = "it is empty" if not raw.strip() else f"{type(error).__name__}: {error}"
+        reason = "it is empty" if not raw.strip() else type(error).__name__ + ": " + str(error)
     else:
         if not isinstance(doc, dict):
-            reason = f"it holds a {type(doc).__name__}, not a dictionary"
-        elif key is not None and key not in doc:
-            reason = f"it has no top-level \"{key}\""
+            reason = "it holds " + kind(doc) + ", not a dictionary"
         else:
-            return doc
+            reason = misfit(doc, shape or {}, "")
+            if reason is None:
+                return doc
+            if not reason.startswith("it "):
+                reason = "its " + reason
     begins = raw[:200].decode("utf-8", "replace")
-    sys.exit(f"watch-sim.sh: cannot read {what} ({reason}); it begins {begins!r}")
+    sys.exit("watch-sim.sh: cannot read " + what + " (" + reason + "); it begins " + repr(begins))
+# The test tree xcresulttool prints: test nodes, each with any children.
+TEST_NODE = {"?name": str, "?nodeType": str, "?result": str}
+TEST_NODE["?children"] = [TEST_NODE]
+TEST_TREE = {"testNodes": [TEST_NODE]}
 '
 
-# What this checkout's simulator names end with: its directory's name and the
-# first 8 hex digits of the SHA-256 of its physical path, as bytes. Checkouts
-# in directories of one name, two worktrees called lane or two clones, still
-# differ, and one checkout's name never changes from run to run (#114).
-CHECKOUT_TAG="${ROOT##*/} $(python3 -c '
-import hashlib, os, sys
-print(hashlib.sha256(os.fsencode(sys.argv[1])).hexdigest()[:8])
+# What this checkout's simulator names end with: the name of its directory and
+# the first 8 hex digits of the SHA-256 of its path, as bytes. Checkouts in
+# directories of one name, two worktrees called lane or two clones, still
+# differ, and one checkout's name never changes from run to run (#114). The
+# path is the canonical one, the one the filesystem stores: pwd -P keeps the
+# spelling it was given, and macOS reaches one directory by many, through
+# letter case (the filesystem ignores it) and through the /System/Volumes/Data
+# firmlink. F_GETPATH asks the kernel for the directory's own path; where there
+# is none (Linux, whose filesystems are case-sensitive), realpath is canonical
+# (#140).
+CHECKOUT_TAG="$(python3 -c '
+import fcntl, hashlib, os, sys
+path = os.fsencode(os.path.realpath(sys.argv[1]))
+if hasattr(fcntl, "F_GETPATH"):
+    handle = os.open(path, os.O_RDONLY)
+    try:
+        path = fcntl.fcntl(handle, fcntl.F_GETPATH, bytes(1024)).split(b"\0", 1)[0]
+    finally:
+        os.close(handle)
+print(os.fsdecode(os.path.basename(path)), hashlib.sha256(path).hexdigest()[:8])
 ' "${ROOT}")"
 readonly CHECKOUT_TAG
 # Every simulator this script names starts with this, WATCH_SIM_DEVICE_NAME too.
 readonly NAME_PREFIX="ChronoTarot Watch "
+# Names as this script gave them before #114, "ChronoTarot Watch <os>" or
+# "ChronoTarot Watch <os> (<dir>)", are those that match LEGACY_NAME and not
+# HASHED_NAME. An older copy of the script may still use one, so none is ever
+# this checkout's. Each is a regular expression that bash and Python read alike.
+readonly LEGACY_NAME='^ChronoTarot Watch (26|27)( \(.*\))?$'
+readonly HASHED_NAME='^.* \(.* [0-9a-f]{8}\)$'
 
 # This checkout's simulator for watchOS <os>: WATCH_SIM_DEVICE_NAME if set,
 # otherwise "ChronoTarot Watch <os> (<CHECKOUT_TAG>)" (#110, #114).
@@ -241,7 +307,8 @@ runtime() {
   [[ ${WATCH_OS} == "26" ]] && build="${WATCHOS_26_RUNTIME_BUILD}"
   found="$(xcrun simctl list -j runtimes | python3 -c "${LOAD_PY}"'
 major, build = sys.argv[1], sys.argv[2]
-listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j runtimes\x27", "runtimes")
+shape = {"runtimes": [{"identifier": str, "version": "[0-9]+([.][0-9]+)*"}]}
+listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j runtimes\x27", shape)
 runtimes = [
     r for r in listed["runtimes"]
     if r.get("platform") == "watchOS" and r.get("isAvailable") and r["version"].split(".")[0] == major
@@ -266,7 +333,8 @@ device_type() {
   local found
   found="$(xcrun simctl list -j devicetypes | python3 -c "${LOAD_PY}"'
 name = sys.argv[1]
-listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devicetypes\x27", "devicetypes")
+shape = {"devicetypes": [{"identifier": str, "name": str}]}
+listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devicetypes\x27", shape)
 print(next((t["identifier"] for t in listed["devicetypes"] if t["name"] == name), ""))
 ' "${DEVICE_TYPE_NAME}")" || exit
   [[ -n ${found} ]] || die "this Xcode has no device type \"${DEVICE_TYPE_NAME}\" for watchOS ${WATCH_OS}. Select Xcode 27 (xcode-select -s, or DEVELOPER_DIR)."
@@ -291,7 +359,8 @@ ensure_device() {
 import re
 name, runtime = sys.argv[1], sys.argv[2]
 uuid = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
-listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devices available\x27", "devices")
+shape = {"devices": {"*": [{"name": str}]}}
+listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devices available\x27", shape)
 devices = [d for d in listed["devices"].get(runtime, []) if d["name"] == name]
 ids = [value for d in devices[:1] for value in d.values() if isinstance(value, str) and uuid.fullmatch(value)]
 print("none" if not devices else f"id {ids[0]}" if len(ids) == 1 else f"fields {len(ids)}")
@@ -427,7 +496,7 @@ if source.endswith(".xcresult"):
         return int(here) + sum(ran(child) for child in node.get("children", []))
     counts = {}
     what = f"the output of \x27xcrun xcresulttool get test-results tests --path {source}\x27"
-    for plan in load(sys.stdin.buffer.read(), what, "testNodes")["testNodes"]:
+    for plan in load(sys.stdin.buffer.read(), what, TEST_TREE)["testNodes"]:
         for bundle in plan.get("children", []):
             counts[bundle.get("name")] = counts.get(bundle.get("name"), 0) + ran(bundle)
     idle = [name for name in wanted if counts.get(name, 0) == 0]
@@ -437,7 +506,8 @@ if source.endswith(".xcresult"):
     print("idle " + ", ".join(idle) if idle else f"ran {targets}, {tests}")
     sys.exit(0)
 with open(source, "rb") as handle:
-    run = load(handle.read(), f"the .xctestrun file {source}", plist=True)
+    shape = {"?TestConfigurations": [{"?TestTargets": [dict]}]}
+    run = load(handle.read(), f"the .xctestrun file {source}", shape, plist=True)
 if "TestConfigurations" in run:
     named = {t.get("BlueprintName") for c in run["TestConfigurations"] for t in c.get("TestTargets", [])}
 else:
@@ -482,7 +552,7 @@ def ran(node, inside):
     inside = inside or (node.get("nodeType") == "Test Suite" and node.get("name") == suite)
     return int(here) + sum(ran(child, inside) for child in node.get("children", []))
 what = f"the output of \x27xcrun xcresulttool get test-results tests --path {source}\x27"
-print(sum(ran(plan, False) for plan in load(sys.stdin.buffer.read(), what, "testNodes")["testNodes"]))
+print(sum(ran(plan, False) for plan in load(sys.stdin.buffer.read(), what, TEST_TREE)["testNodes"]))
 ' "$1" "${DOUBLE_TAP_TESTS}" <<<"${tree}")"
   ((count > 0)) || die "${DOUBLE_TAP_TESTS} ran no tests on watchOS 26 (${1#"${ROOT}/"}); only this leg runs the Double Tap UI tests, so it must run them (#30)"
   echo "The Double Tap UI tests ran on watchOS 26: ${count} test$( ((count == 1)) || echo s)"
@@ -594,36 +664,36 @@ delete_simulators() {
   names=("${first}")
   [[ ${second} == "${first}" ]] || names+=("${second}")
   # One line per watchOS device of this checkout's ("own") or named as before
-  # #114 ("legacy"): "<kind>\t<id>\t<state>\t<name>", or
-  # "<kind>\tunclear\t<n>\t<name>" when n fields other than one hold a UUID.
+  # #114 ("legacy"): "<kind> <id> <state> <name>", or "<kind> unclear <n>
+  # <name>" when n fields other than one hold a UUID. The fields are separated
+  # by the unit separator (0x1F), not a tab: read folds runs of whitespace in
+  # IFS into one, so an empty state would have shifted the name into it (#140).
   listed="$(xcrun simctl list -j devices | python3 -c "${LOAD_PY}"'
-import re
-names = set(sys.argv[1:])
+legacy, hashed, names = sys.argv[1], sys.argv[2], set(sys.argv[3:])
 uuid = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
-legacy = re.compile(r"ChronoTarot Watch (?:26|27)(?: \(.*\))?")
-hashed = re.compile(r".* \(.* [0-9a-f]{8}\)")
-listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devices\x27", "devices")
+shape = {"devices": {"*": [{"name": str, "state": str}]}}
+listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devices\x27", shape)
 for runtime, devices in sorted(listed["devices"].items()):
     if not runtime.startswith("com.apple.CoreSimulator.SimRuntime.watchOS-"):
         continue
     for d in devices:
-        name = d.get("name", "")
+        name = d["name"]
         if name in names:
             kind = "own"
-        elif legacy.fullmatch(name) and not hashed.fullmatch(name):
+        elif re.fullmatch(legacy, name) and not re.fullmatch(hashed, name):
             kind = "legacy"
         else:
             continue
         ids = [value for value in d.values() if isinstance(value, str) and uuid.fullmatch(value)]
         first = ids[0] if len(ids) == 1 else "unclear"
-        second = d.get("state", "") if len(ids) == 1 else str(len(ids))
-        print(kind, first, second, name, sep="\t")
-' "${names[@]}")"
-  while IFS=$'\t' read -r kind id state name; do
+        second = d["state"] if len(ids) == 1 else str(len(ids))
+        print(kind, first, second, name, sep="\x1f")
+' "${LEGACY_NAME}" "${HASHED_NAME}" "${names[@]}")"
+  while IFS=$'\x1f' read -r kind id state name; do
     [[ ${kind} != "own" || ${id} != "unclear" ]] ||
       die "simctl lists a simulator ${name} with ${state} UUID-valued fields, not one, so its id is unclear; nothing was deleted. Look at 'xcrun simctl list -j devices', and delete it with 'xcrun simctl delete <id>'"
   done <<<"${listed}"
-  while IFS=$'\t' read -r kind id state name; do
+  while IFS=$'\x1f' read -r kind id state name; do
     [[ ${kind} == "own" ]] || continue
     deleted_any=1
     [[ ${state} == "Shutdown" ]] || xcrun simctl shutdown "${id}"
@@ -635,7 +705,7 @@ for runtime, devices in sorted(listed["devices"].items()):
     ((${#names[@]} == 1)) || joined+=" or ${names[1]}"
     echo "No simulator named ${joined} to delete"
   fi
-  while IFS=$'\t' read -r kind id state name; do
+  while IFS=$'\x1f' read -r kind id state name; do
     [[ ${kind} == "legacy" ]] || continue
     if [[ ${id} == "unclear" ]]; then
       echo "Not deleted: ${name}, named as before #114, with ${state} UUID-valued fields; find its id with 'xcrun simctl list -j devices' and, if no checkout still uses it, delete it with 'xcrun simctl delete <id>'"
@@ -663,9 +733,13 @@ main() {
   [[ ${BOOT_TIMEOUT_S} =~ ^[1-9][0-9]*$ ]] ||
     die "WATCH_SIM_BOOT_TIMEOUT_S is '${BOOT_TIMEOUT_S}'; it takes a whole number of seconds (default 600)"
   # Before any simctl call: clean deletes simulators of this name, so a name
-  # anyone might give a simulator by hand must never be this checkout's (#114).
+  # anyone might give a simulator by hand must never be this checkout's (#114),
+  # nor a name this script gave before #114, which a checkout running an older
+  # copy of it may still use (#140).
   [[ -z ${WATCH_SIM_DEVICE_NAME:-} || ${WATCH_SIM_DEVICE_NAME} == "${NAME_PREFIX}"* ]] ||
     die "WATCH_SIM_DEVICE_NAME is '${WATCH_SIM_DEVICE_NAME}'; it must start with '${NAME_PREFIX}', so clean never deletes a simulator this script did not name"
+  [[ -z ${WATCH_SIM_DEVICE_NAME:-} || ! ${WATCH_SIM_DEVICE_NAME} =~ ${LEGACY_NAME} || ${WATCH_SIM_DEVICE_NAME} =~ ${HASHED_NAME} ]] ||
+    die "WATCH_SIM_DEVICE_NAME is '${WATCH_SIM_DEVICE_NAME}', a name this script gave simulators before #114, which a checkout running an older copy of it may still use; give one that is not \"ChronoTarot Watch <os>\" or \"ChronoTarot Watch <os> (<dir>)\", so clean never deletes that simulator"
   local os step
   os="$(uname -s)"
   [[ ${os} == "Darwin" ]] || die "the watch simulator needs macOS"
