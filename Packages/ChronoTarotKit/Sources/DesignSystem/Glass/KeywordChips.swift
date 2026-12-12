@@ -21,22 +21,24 @@ public struct KeywordChips: View {
   // MARK: Public
 
   public var body: some View {
-    if !keywords.isEmpty {
+    if let label = Self.accessibilityLabel(for: keywords) {
       chips(finish: Self.finish(
         appearance: GlassAppearance(reduceTransparency: reduceTransparency, contrast: contrast),
         glassAvailable: LiquidGlass.isAvailable,
       ))
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(Text(verbatim: accessibilityLabel))
+      .accessibilityLabel(Text(verbatim: label))
     }
   }
 
   // MARK: Internal
 
   /// What VoiceOver reads for the set: the keywords as a list in the
-  /// wearer's language, "union, mutual regard, and a fair exchange".
-  var accessibilityLabel: String {
-    keywords.formatted(.list(type: .and))
+  /// wearer's language, "union, mutual regard, and a fair exchange". With
+  /// no keywords there is nothing to read, so the chips show nothing, not
+  /// even an empty element for VoiceOver to land on.
+  static func accessibilityLabel(for keywords: [String]) -> String? {
+    keywords.isEmpty ? nil : keywords.formatted(.list(type: .and))
   }
 
   /// How the chips are finished in `appearance`, where glass is

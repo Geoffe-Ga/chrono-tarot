@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import Testing
+import TestSupport
 @testable import DesignSystem
 
 /// A meaning's keywords as glass chips that flow onto as many rows as they
@@ -56,10 +57,20 @@ struct KeywordChipsTests {
 
   @Test
   func `the keywords read to VoiceOver as one list, in order`() {
-    let chips = KeywordChips(keywords: ["union", "a fair exchange"])
-    #expect(chips.accessibilityLabel == ["union", "a fair exchange"].formatted(.list(type: .and)))
-    _ = chips.body
-    _ = KeywordChips(keywords: []).body
+    let keywords = ["union", "a fair exchange"]
+    #expect(KeywordChips.accessibilityLabel(for: keywords) == keywords.formatted(.list(type: .and)))
+    #expect(KeywordChips.accessibilityLabel(for: []) == nil, "no keywords leave nothing for VoiceOver to land on")
+  }
+
+  @Test
+  func `keywords draw as chips, and no keywords draw nothing`() throws {
+    let drawn = try #require(Rendered.size(of: KeywordChips(keywords: ["union", "a fair exchange"]), width: 200))
+    #expect(drawn.width > 0)
+    #expect(drawn.height > 0)
+    #expect(
+      Rendered.size(of: KeywordChips(keywords: []), width: 200) == nil,
+      "a meaning with no keywords shows no chips",
+    )
   }
 
   @Test
