@@ -871,3 +871,11 @@ def test_the_guard_searches_for_the_argument_the_app_defines() -> None:
         expect(f'"{hook}"' in source, f"{archive_guard.HOOK_SOURCE} no longer defines {hook}")
     code = [line for line in source.splitlines() if line.strip()]
     expect(code[0] == "#if DEBUG" and code[-1] == "#endif", "the hook's whole file must be inside #if DEBUG")
+
+
+def test_the_hooks_debug_only_helpers_are_compiled_only_in_debug() -> None:
+    """The types only the hooks use are compiled out of Release with them, so none of their code ships."""
+    for name in ("PrefilledJournalStore.swift", "FailFirstReadDeckSource.swift", "HeldClock.swift"):
+        path = archive_guard.HOOK_SOURCE.parent / name
+        code = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        expect(code[0] == "#if DEBUG" and code[-1] == "#endif", f"{path.name}'s whole file must be inside #if DEBUG")
