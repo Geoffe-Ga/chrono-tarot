@@ -168,6 +168,7 @@ public final class DrawModel {
     do {
       let draw = try await service.draw()
       deckStatus = .ready(name: draw.deckName)
+      theme = draw.theme
       revealed = draw.card
       saveStatus = draw.saved ? .saved : .notSaved
       beginReveal(of: draw, quickly: quickReveal)

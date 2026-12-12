@@ -68,6 +68,7 @@ public actor LibraryDrawService: CardDrawing {
       card: card,
       orientation: drawn.orientation,
       deckName: deck.manifest.name,
+      theme: deck.manifest.theme,
       imageURL: imageURL,
       aspectRatio: deck.manifest.aspectRatio,
       drawnAt: drawnAt,

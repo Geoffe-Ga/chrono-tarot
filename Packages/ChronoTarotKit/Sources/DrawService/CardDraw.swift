@@ -7,12 +7,13 @@ public struct CardDraw: Equatable, Sendable {
   // MARK: Lifecycle
 
   /// A draw of `card`, lying `orientation`, from the deck named `deckName`
-  /// at `drawnAt`, whose art is in `imageURL` at the deck's `aspectRatio`. A
+  /// whose colours are `theme`, at `drawnAt`, whose art is in `imageURL` at the deck's `aspectRatio`. A
   /// `saveError` says why it was not saved; `nil` means it was.
   public init(
     card: ResolvedCard,
     orientation: Orientation,
     deckName: String,
+    theme: DeckTheme,
     imageURL: URL,
     aspectRatio: AspectRatio,
     drawnAt: Date,
@@ -21,6 +22,7 @@ public struct CardDraw: Equatable, Sendable {
     self.card = card
     self.orientation = orientation
     self.deckName = deckName
+    self.theme = theme
     self.imageURL = imageURL
     self.aspectRatio = aspectRatio
     self.drawnAt = drawnAt
@@ -37,6 +39,9 @@ public struct CardDraw: Equatable, Sendable {
 
   /// The name of the deck it was drawn from.
   public let deckName: String
+
+  /// The colours of that deck, which tint Draw (DS-6).
+  public let theme: DeckTheme
 
   /// The file of the card's full image, which the reveal shows. The draw
   /// service finds it, so the feature never imports the deck library

@@ -39,6 +39,7 @@ actor GatedDrawService: CardDrawing {
       card: card,
       orientation: .upright,
       deckName: deck.manifest.name,
+      theme: deck.manifest.theme,
       imageURL: URL(filePath: "/gated/cards/\(card.position.rawValue).heic"),
       aspectRatio: deck.manifest.aspectRatio,
       drawnAt: Self.drawnAt,
