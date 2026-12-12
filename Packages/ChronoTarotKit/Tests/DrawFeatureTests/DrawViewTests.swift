@@ -63,8 +63,11 @@ struct DrawViewTests {
     {
       let text = try String(contentsOf: file, encoding: .utf8)
       // The type may be named, to hold a token (`SensoryFeedback? = Haptics.draw`);
-      // a member of it is a haptic of the feature's own (#143).
-      #expect(!text.contains("SensoryFeedback."), "\(file.lastPathComponent) names a haptic: use a Haptics token")
+      // a member of it, or a literal typed as it, is a haptic of the
+      // feature's own (#143).
+      for literal in ["SensoryFeedback.", "SensoryFeedback = .", "SensoryFeedback? = ."] {
+        #expect(!text.contains(literal), "\(file.lastPathComponent) names a haptic: use a Haptics token")
+      }
       #expect(!text.contains(".sensoryFeedback(."), "\(file.lastPathComponent) plays a literal haptic")
     }
   }
