@@ -12,8 +12,9 @@ being pinned. This check reads both files and compares them.
 It passes only when the set of ``Setting`` raw values equals the set of pinned
 keys and every pin's value is ``NO``. It fails closed: a file it cannot find,
 an enum that is not String-backed, no cases, a case or raw value it cannot
-read, no ``settingsOff``, an array that is empty, odd-length or holds anything
-but string literals, or a key without its leading ``-``, each fails with a
+read (a case line that starts with an attribute or a modifier included), no
+``settingsOff``, an array that is empty, odd-length or holds anything but
+string literals, or a key without its leading ``-``, each fails with a
 message that names what it could not read.
 
 It compares keys only. A setting that is not a Bool (#43's active deck) needs a
@@ -38,6 +39,7 @@ PREFIX = "settings_pins:"
 ENUM_HEAD = re.compile(r"\benum\s+Setting\s*:\s*(?P<inherits>[^{]*)\{")
 BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 CASE_LINE = re.compile(r"^case\s+(?P<items>.*)$")
+CASE_WORD = re.compile(r"\bcase\b")
 CASE_ITEM = re.compile(r'^(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?:\s*=\s*"(?P<raw>[^"\\]*)")?$')
 SETTINGS_OFF = re.compile(r"\bstatic\s+let\s+settingsOff\s*=\s*\[(?P<body>[^\]]*)\]")
 STRING_LITERAL = re.compile(r'"(?P<text>[^"\\]*)"')
@@ -79,6 +81,11 @@ def setting_keys(text: str) -> list[str]:
     for raw_line in enum_body(strip_comments(text)).splitlines():
         line = raw_line.strip()
         if not (match := CASE_LINE.match(line)):
+            # A case after an attribute or a modifier (`@available(...) case
+            # oldKey`) still declares a setting, so it is refused, not skipped.
+            if CASE_WORD.search(line):
+                message = f"{SETTING}: cannot read the case line `{line}`"
+                raise PinError(message)
             continue
         for raw_item in match["items"].split(","):
             item = CASE_ITEM.match(raw_item.strip())

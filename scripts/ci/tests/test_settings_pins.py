@@ -152,6 +152,16 @@ def test_a_case_line_it_cannot_read_fails_closed(tmp_path: Path) -> None:
         expect_failure(run_check(root), "cannot read")
 
 
+def test_a_case_line_that_starts_with_an_attribute_fails_closed(tmp_path: Path) -> None:
+    """``@available(*, deprecated) case oldKey`` declares a setting, so it is refused, not skipped (#143)."""
+    for name, line in {
+        "attribute": "  @available(*, deprecated) case oldKey\n",
+        "modifier": "  indirect case oldKey\n",
+    }.items():
+        root = write_tree(tmp_path / name, setting_enum(cases(KEYS) + line), pins_file(pin_array(KEYS)))
+        expect_failure(run_check(root), "cannot read", "oldKey")
+
+
 def test_comments_in_the_enum_are_not_cases(tmp_path: Path) -> None:
     """A trailing comment, or a block comment whose line reads ``case``, declares nothing."""
     body = "  case reversals // the draw's\n  /*\n  case ghost\n  */\n  case quickReveal\n  case swipeHintRetired\n"
