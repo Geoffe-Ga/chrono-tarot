@@ -24,7 +24,11 @@ final class JournalReversedUITests: XCTestCase {
     app.launchArguments = XCUIApplication.reversedJournalEntry + XCUIApplication.settingsOff
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
-    XCTAssertTrue(app.buttons["draw.button"].waitForExistence(timeout: Self.timeout), "the app should open on Draw")
+    let drawButton = app.buttons["draw.button"]
+    XCTAssertTrue(drawButton.waitForExistence(timeout: Self.timeout), "the app should open on Draw")
+    // The swipe must not be the simulator's first synthesized touch (#87).
+    app.spendFirstTouch()
+    XCTAssertTrue(drawButton.isHittable, "the first-touch tap should leave Draw on screen")
     app.swipeLeft()
 
     let names = app.staticTexts.matching(identifier: "journal.entry")
@@ -57,6 +61,15 @@ final class JournalReversedUITests: XCTestCase {
     XCTAssertFalse(caption.frame.isEmpty, "the caption should be laid out: \(caption.frame)")
     XCTAssertTrue(reversedRow.frame.contains(caption.frame), "the caption should sit in the reversed row")
     XCTAssertFalse(uprightRow.frame.intersects(caption.frame), "the caption should not reach the upright row")
+    // Under the name: the name's element takes the whole row's frame, since
+    // its label speaks for the row, so the name's own line cannot be read.
+    // What can be: the row keeps at least a line above the caption, where
+    // the name is drawn.
+    XCTAssertGreaterThanOrEqual(
+      caption.frame.minY - reversedRow.frame.minY,
+      caption.frame.height,
+      "the caption should sit under the name, a line down the row: \(caption.frame) in \(reversedRow.frame)",
+    )
     keepScreenshot(of: app, named: "Journal, reversed and upright")
   }
 
