@@ -34,11 +34,16 @@ final class ReferenceSearchUITests: XCTestCase {
     let field = app.textFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "Reference should offer a search field")
     field.tap()
-    // The system's keyboard opens over the app. It draws its Search button
-    // at the top right but exposes no element for it, and a typed return
-    // does not submit, so the tap goes to the button's place.
+    // The system's keyboard opens over the app, full-screen and modal, and
+    // hands the query to the field only when Search commits it.
     app.typeText("XVI")
-    app.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0.1)).tap()
+    let search = app.buttons["Search"]
+    XCTAssertTrue(search.waitForExistence(timeout: Self.timeout), "the keyboard should offer Search")
+    search.tap()
+    XCTAssertTrue(
+      app.keyboards.firstMatch.waitForNonExistence(timeout: Self.timeout),
+      "Search was not pressed: the keyboard is still open",
+    )
 
     let tower = app.buttons["reference.search.result.major.16"]
     XCTAssertTrue(tower.waitForExistence(timeout: Self.timeout), "XVI should find The Tower")
