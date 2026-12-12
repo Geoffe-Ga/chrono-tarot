@@ -14,15 +14,18 @@ public extension CompositionRoot {
   /// generator (RNG-1), the deck packs in the app bundle, the settings in
   /// the standard defaults, and the real clocks.
   ///
-  /// The settings move to the App Group's defaults (DATA-5) with #37,
-  /// which owns a one-time migration of each setting from the standard
-  /// defaults (docs/adr/0020). A UI test pins each setting off for its launch with
-  /// `-<key> NO` arguments, which the defaults read first (QE-8).
+  /// The defaults are chosen here and nowhere else (#126): the settings
+  /// store is handed the standard defaults, and the `no_standard_defaults`
+  /// lint rule keeps every other module from naming them. The settings move
+  /// to the App Group's defaults (DATA-5) with #37, which changes only this
+  /// line and adds a one-time migration of each setting from the standard
+  /// defaults (docs/adr/0020). A UI test pins each setting off for its
+  /// launch with `-<key> NO` arguments, which the defaults read first (QE-8).
   static func live() -> CompositionRoot {
     CompositionRoot(
       generator: SystemRandomNumberGenerator(),
       deckSource: liveDeckSource(),
-      settings: DefaultsSettingsStore(),
+      settings: DefaultsSettingsStore(defaults: .standard),
       clock: revealClock(),
     ) {
       Date.now

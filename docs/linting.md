@@ -67,6 +67,7 @@ Each rule bans one thing Wrist Arcana did and names the replacement.
 | `no_dispatch_queue` | `DispatchQueue`, `OperationQueue`, locks | `async`/`await`, actors, task groups |
 | `no_unstructured_sleep` | `Task.sleep` | An injected `Clock` |
 | `no_wall_clock` | `Date()`, `Date.now`, `Calendar.current`, `Locale.current` outside `Live/` | The date and calendar passed in |
+| `no_standard_defaults` | `UserDefaults.standard`, `UserDefaults()`, `@AppStorage`, and `.standard` passed or assigned as the defaults, outside `Live/` | The defaults passed in: `DefaultsSettingsStore(defaults:)`, built in `Live/` ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)) |
 | `no_insecure_random` | `.random()`, `.randomElement()`, `.shuffled()` without `using:` | The injected `RandomNumberGenerator` |
 | `no_networking` | `URLSession`, `AsyncImage`, `WCSession`, and friends | Nothing: the app is offline |
 | `no_singletons` | `static let shared` | Build once in the composition root and inject |
@@ -74,6 +75,7 @@ Each rule bans one thing Wrist Arcana did and names the replacement.
 | `no_legacy_previews` | `PreviewProvider` | `#Preview` |
 | `no_hardcoded_colors` | `Color.purple`, `Color(red:…)` outside `DesignSystem/` | A colour token |
 | `no_hardcoded_fonts` | `.system(size:)`, `Font.custom` outside `DesignSystem/` | A text style |
+| `no_literal_haptics` | `SensoryFeedback`, `.sensoryFeedback(.…)`, the closure form `.sensoryFeedback(trigger:) {…}`, `WKHapticType` and `WKInterfaceDevice….play(` outside `DesignSystem/` | A `Haptics` token: `.sensoryFeedback(Haptics.draw, trigger:)` (DS-7) |
 | `no_xctest_unit_tests` | `import XCTest` outside UI test targets | Swift Testing |
 
 Three of these are what make the product claims true and testable: `no_networking` is the offline guarantee, `no_insecure_random` is the secure-draw guarantee, and `no_wall_clock` with `no_unstructured_sleep` is what lets the test suite run in zero time with no flakiness.
@@ -137,8 +139,9 @@ The tool names each failure by the rule identifier TarotCore uses (`DeckDecoding
 | Step | Linux | macOS |
 | --- | --- | --- |
 | Static checks and the self-tests (lint rules, Xcode project checker, `scripts/ci/scripts_selftest.py`) | yes | yes |
+| `scripts/ci/settings_pins.py`: every `Setting` case is pinned off in the UI tests' `XCUIApplication.settingsOff`, and every pin names a case ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)) | yes | yes |
 | `scripts/generate-project.sh --check` | prints `SKIPPED` | yes |
-| `pytest scripts/ci/tests`: the coverage gate, the strict build checks and the archive guard, against committed fixtures | yes | yes |
+| `pytest scripts/ci/tests`: the coverage gate, the strict build checks, the archive guard and the settings pins, against committed or generated fixtures | yes | yes |
 | `pytest scripts/deck_tool/tests`: `scripts/deck validate` against every deck and base-text fixture; `build` and `budget` against scans and packs generated in a temporary directory; their output and exit codes | yes | yes |
 | `scripts/test-package.sh`: `swift test` for ChronoTarotKit on the Mac host, then the coverage thresholds of the spec's section 12.3, per module (`scripts/ci/coverage_gate.py`) | not run, and says so | yes |
 | `scripts/strict-build.sh`: a clean build with no warnings, the strict compiler flags on every module, and `swiftlint analyze` | not run, and says so | yes |

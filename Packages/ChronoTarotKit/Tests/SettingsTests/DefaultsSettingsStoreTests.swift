@@ -4,7 +4,9 @@ import Testing
 
 /// The live store, over `UserDefaults` (DATA-5). There is no in-memory
 /// `UserDefaults`, so each test uses its own uniquely named suite and removes
-/// it afterwards; every other test uses `InMemorySettingsStore`.
+/// it afterwards, and none touches the standard defaults, which belong to the
+/// host running the tests (#129). Every other test uses
+/// `InMemorySettingsStore`.
 struct DefaultsSettingsStoreTests {
   // MARK: Internal
 
@@ -43,19 +45,24 @@ struct DefaultsSettingsStoreTests {
     #expect(DefaultsSettingsStore(suiteName: "NSGlobalDomain") == nil)
   }
 
+  /// Live/ hands the app's store the defaults to use (#126). Here they are a
+  /// suite of the test's own, passed in as a second instance over the same
+  /// suite, so the store's instance is never shared across isolation.
   @Test
-  func `the app's store reads and writes the standard defaults`() async {
-    // The value the test host held is put back afterwards, so nothing of the
-    // host's own defaults changes.
-    let standard = UserDefaults.standard
+  func `the store reads and writes exactly the defaults it is given`() async throws {
+    let name = Self.suiteName("Injected")
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defaults.removePersistentDomain(forName: name)
+    defer { defaults.removePersistentDomain(forName: name) }
     let key = Setting.swipeHintRetired.rawValue
-    let before = standard.object(forKey: key)
-    defer { standard.set(before, forKey: key) }
-    let store = DefaultsSettingsStore()
-    standard.set(true, forKey: key)
-    #expect(await store.isOn(.swipeHintRetired), "the store should read what the standard defaults hold")
+    defaults.set(true, forKey: key)
+    let store = try DefaultsSettingsStore(defaults: #require(UserDefaults(suiteName: name)))
+    #expect(await store.isOn(.swipeHintRetired), "the store should read what the given defaults hold")
+    #expect(await !store.isOn(.reversals))
     await store.set(.swipeHintRetired, to: false)
-    #expect(standard.object(forKey: key) as? Bool == false, "the store should write to the standard defaults")
+    await store.set(.reversals, to: true)
+    #expect(defaults.object(forKey: key) as? Bool == false, "the store should write to the given defaults")
+    #expect(defaults.bool(forKey: Setting.reversals.rawValue))
   }
 
   @Test
