@@ -171,15 +171,16 @@ A Mac without Xcode 27 cannot run the watchOS 27 leg (Xcode 27 needs macOS Tahoe
 
 ### Running gates in parallel
 
-Gates may run at once from different checkouts of one Mac, each in its own git worktree, because each checkout tests on its own simulator. Two runs that shared one simulator killed each other's UI tests: one run's install, launch or teardown ended the other's test with "signal kill" (#110). `scripts/watch-sim.sh` names the simulator:
+Gates may run at once from checkouts at different paths on one Mac, such as git worktrees or separate clones, because each checkout tests on simulators named for its own path. Two runs that shared one simulator killed each other's UI tests: one run's install, launch or teardown ended the other's test with "signal kill" (#110). `scripts/watch-sim.sh` names the simulator:
 
-- `WATCH_SIM_DEVICE_NAME`, when it is set: the exact name, used for both legs, each on its own runtime;
-- in a linked worktree (`git worktree add`, whose `.git` is a file): `ChronoTarot Watch <os> (<worktree directory>)`, for example `ChronoTarot Watch 26 (lane-a)`;
-- otherwise, in the main checkout and on CI: `ChronoTarot Watch <os>`, as before.
+- `WATCH_SIM_DEVICE_NAME`, when it is set: the exact name, used for both legs, each on its own runtime. It must start with `ChronoTarot Watch` and a space, or the script stops before it touches any simulator, so `clean` can never delete one you named by hand;
+- otherwise, in every checkout, the main one and CI's included: `ChronoTarot Watch <os> (<directory> <hash>)`, for example `ChronoTarot Watch 26 (lane-a 3f9c01b2)`. `<hash>` is the first 8 hex digits of the SHA-256 of the checkout's physical path (`pwd -P`), so two worktrees called `lane` in different folders, or two clones, never share a simulator, and one checkout keeps the same name from run to run (#114).
 
 So `git worktree add ../lane-a` and `cd ../lane-a && scripts/bootstrap.sh && CHECK_ALL_WATCH_OS=26 scripts/check-all.sh` runs a gate that never touches the main checkout's simulator, nor another worktree's. Two runs in the same checkout still share its simulator and its build products under `.build/`; run one gate per checkout at a time, or give the second run its own `WATCH_SIM_DEVICE_NAME` and `WATCH_SIM_DERIVED_DATA`. Each run holds several gigabytes of memory, so check available memory before starting another.
 
-Before removing a worktree, run `scripts/watch-sim.sh clean` in it. It deletes the build products and this checkout's simulators, the watchOS 26 and the watchOS 27 one, on any runtime, shutting a booted one down first; it leaves every other simulator alone. For a worktree already removed, find its simulators with `xcrun simctl list devices | grep "ChronoTarot Watch"` and delete each with `xcrun simctl delete <device id>`.
+Before removing a worktree, run `scripts/watch-sim.sh clean` in it. It deletes the build products and this checkout's simulators, the watchOS 26 and the watchOS 27 one, on watchOS runtimes only, shutting a booted one down first; it leaves every other simulator alone, and never touches a simulator of another platform, whatever its name. For a worktree already removed, find its simulators with `xcrun simctl list devices | grep "ChronoTarot Watch"` and delete each with `xcrun simctl delete <device id>`.
+
+Simulators made before #114 have no hash in their names: `ChronoTarot Watch 26`, `ChronoTarot Watch 27`, and `ChronoTarot Watch <os> (<worktree directory>)`. No checkout's `clean` deletes them now, because a checkout still running an older copy of the script may be using one. `clean` lists each of them, as `Not deleted: … named as before #114`, with the `xcrun simctl delete <device id>` command that removes it. Once no checkout on the Mac runs the older script, delete them with those commands.
 
 The simulator steps make the pre-push hook slower and heavier: on a Mac a push now builds the app and boots a simulator for each leg, minutes rather than seconds, and several gigabytes of memory while it runs. `scripts/watch-sim.sh` checks free disk and available memory before it builds and stops with a message when either is short.
 

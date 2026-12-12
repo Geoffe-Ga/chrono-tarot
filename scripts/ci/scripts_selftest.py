@@ -18,6 +18,7 @@ Usage: scripts/ci/scripts_selftest.py
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import plistlib
@@ -105,11 +106,66 @@ DEFAULT_27_ID = "27027027-0000-4000-8000-000000000272"
 LANE_A_26_ID = "a26a26a2-0000-4000-8000-00000000026a"
 LANE_B_26_ID = "b26b26b2-0000-4000-8000-00000000026b"
 LANE_B_27_ID = "b27b27b2-0000-4000-8000-00000000027b"
+# Simulators named as watch-sim.sh named them before #114, with no hash of the
+# checkout's path: the main checkout's two, and a worktree lane-c's.
+LEGACY_26_ID = "1e9a2600-0000-4000-8000-000000000026"
+LEGACY_27_ID = "1e9a2700-0000-4000-8000-000000000027"
+LEGACY_LANE_C_26_ID = "1e9ac260-0000-4000-8000-00000000026c"
+# Another checkout's simulator, at another path, and iPhone simulators.
+ELSEWHERE_26_ID = "e15e2600-0000-4000-8000-000000000026"
+IOS_ID = "10510510-0000-4000-8000-000000000105"
+IOS_LEGACY_ID = "10510510-0000-4000-8000-000000000106"
+IOS_26 = {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-2",
+    "version": "26.2",
+    "buildversion": "23C54",
+    "platform": "iOS",
+    "isAvailable": True,
+}
+# The directory checkout() makes the main checkout in.
+MAIN = "chrono-tarot"
+# A stand-in for a checkout's simulator name in a case: run() replaces it with
+# the real name, which depends on the case's temporary directory, before the
+# script runs, and puts it back in what the script printed and left behind.
+PLACEHOLDER = re.compile(r"<(\S+) watchOS (\d+) simulator>")
 
 
 def created_id(number: int) -> str:
     """The id the fake simctl gives the ``number``th simulator it creates."""
     return f"00000000-0000-4000-8000-{number:012d}"
+
+
+def sim(checkout: str, os_version: int) -> str:
+    """The simulator name watch-sim.sh gives the checkout in this directory of a case's scratch directory.
+
+    A placeholder: run() works out the real name with simulator_name().
+    """
+    return f"<{checkout} watchOS {os_version} simulator>"
+
+
+def simulator_name(top: Path, os_version: int) -> str:
+    """The name of a checkout's simulator, from its physical path, worked out apart from watch-sim.sh (#114).
+
+    The directory's name and the first 8 hex digits of the SHA-256 of the
+    path's bytes, so two checkouts in directories of one name still differ.
+    """
+    path = top.resolve()
+    digest = hashlib.sha256(os.fsencode(path)).hexdigest()[:8]
+    return f"ChronoTarot Watch {os_version} ({path.name} {digest})"
+
+
+def real_names(scratch: Path, own: str, given: str) -> dict[str, str]:
+    """Each placeholder in ``given``, and the case's own checkout's two, with the real name it stands for."""
+    found = {match[0]: (match[1], int(match[2])) for match in PLACEHOLDER.finditer(given)}
+    found |= {sim(own, version): (own, version) for version in (26, 27)}
+    return {placeholder: simulator_name(scratch / where, version) for placeholder, (where, version) in found.items()}
+
+
+def replaced(text: str, names: dict[str, str]) -> str:
+    """The text with each key of ``names`` replaced by its value."""
+    for old, new in names.items():
+        text = text.replace(old, new)
+    return text
 
 
 def simulator(name: str, device_id: str, state: str = "Shutdown") -> dict[str, str]:
@@ -379,8 +435,9 @@ class Case:
     xctestrun_targets: list[str] = field(default_factory=lambda: list(SCHEME_TARGETS))
     xctestrun_configurations: bool = False
     # The watch scripts run from a checkout made for the case: the main
-    # checkout, whose .git is a directory as CI's is, or, given a name, a linked
-    # worktree in a directory of that name, whose .git is a file (#110).
+    # checkout, whose .git is a directory as CI's is, or, given a path, a linked
+    # worktree in that directory of the scratch directory, whose .git is a file
+    # (#110). Its simulators are sim(MAIN, <os>), or sim(<path>, <os>).
     worktree: str | None = None
 
 
@@ -400,10 +457,10 @@ def checkout(scratch: Path, worktree: str | None) -> Path:
     It links to the real scripts, app and package, so the scripts under test
     are this tree's. Without ``worktree`` it is a main checkout, whose .git is a
     directory, as CI's is; with one it is a linked worktree in a directory of
-    that name, whose .git is a file naming the main checkout's git directory.
+    that path, whose .git is a file naming the main checkout's git directory.
     """
-    top = scratch / (worktree or "chrono-tarot")
-    top.mkdir()
+    top = scratch / (worktree or MAIN)
+    top.mkdir(parents=True)
     for part in ("scripts", "App", "Packages"):
         (top / part).symlink_to(ROOT / part)
     if worktree is None:
@@ -423,6 +480,8 @@ def run(case: Case) -> Result:
             {"created": [], "booted": [], "xcodebuild": [], "calls": [], "shutdown": [], "deleted": []},
         )
     with tempfile.TemporaryDirectory() as scratch:
+        names = real_names(Path(scratch), case.worktree or MAIN, json.dumps([case.extra_state, case.env]))
+        given_state, given_env = json.loads(replaced(json.dumps([case.extra_state, case.env]), names))
         top = ROOT
         if case.command[0] in WATCH_SCRIPTS:
             top = checkout(Path(scratch), case.worktree)
@@ -446,7 +505,7 @@ def run(case: Case) -> Result:
             "calls": [],
             "shutdown": [],
             "deleted": [],
-            **case.extra_state,
+            **given_state,
         }
         state_path.write_text(json.dumps(state), encoding="utf-8")
         # The build products live in the scratch directory, never in the tree.
@@ -466,7 +525,7 @@ def run(case: Case) -> Result:
             "WATCH_SIM_MIN_FREE_MB": "0",
             "WATCH_SIM_DERIVED_DATA": str(derived_data),
             "WATCH_SIM_PACKAGE_DERIVED_DATA": str(Path(scratch) / "PackageDerivedData"),
-            **case.env,
+            **given_env,
         }
         env.pop("DEVELOPER_DIR", None)
         # Its own process group, so a script that runs on when it should have
@@ -487,8 +546,9 @@ def run(case: Case) -> Result:
                 os.killpg(process.pid, signal.SIGKILL)
                 output, _ = process.communicate()
                 output += f"\n[still running after {CASE_TIMEOUT_SECONDS} s; stopped]"
-        final = json.loads(state_path.read_text(encoding="utf-8"))
-    return Result(process.returncode, output, final)
+        placeholders = {name: placeholder for placeholder, name in names.items()}
+        final = json.loads(replaced(state_path.read_text(encoding="utf-8"), placeholders))
+    return Result(process.returncode, replaced(output, placeholders), final)
 
 
 TEST_ACTIONS = (["test"], ["test-without-building"])
@@ -562,16 +622,21 @@ def all_of(*checks: Callable[[Result], list[str]]) -> Callable[[Result], list[st
     return lambda result: [problem for check in checks for problem in check(result)]
 
 
-def created_on(name: str, device_type: str, runtime: dict[str, Any]) -> Callable[[Result], list[str]]:
-    """Check that the script created exactly this simulator and tested on it."""
+def created_only(name: str, device_type: str, runtime: dict[str, Any]) -> Callable[[Result], list[str]]:
+    """Check that the script created exactly this simulator, once."""
 
     def check(result: Result) -> list[str]:
         wanted = {"name": name, "type": device_type, "runtime": runtime["identifier"]}
-        if result.state["created"] != [wanted]:
-            return [f"created {result.state['created']}, expected [{wanted}]"]
-        return tested_on(f"platform=watchOS Simulator,id={created_id(1)}")(result)
+        return (
+            [] if result.state["created"] == [wanted] else [f"created {result.state['created']}, expected [{wanted}]"]
+        )
 
     return check
+
+
+def created_on(name: str, device_type: str, runtime: dict[str, Any]) -> Callable[[Result], list[str]]:
+    """Check that the script created exactly this simulator and tested on it."""
+    return all_of(created_only(name, device_type, runtime), tested_on(f"platform=watchOS Simulator,id={created_id(1)}"))
 
 
 def booted_before_test(device_id: str) -> Callable[[Result], list[str]]:
@@ -605,6 +670,12 @@ def booted_before_test(device_id: str) -> Callable[[Result], list[str]]:
         return []
 
     return check
+
+
+def ran_no_simctl(result: Result) -> list[str]:
+    """Check that the script stopped before it ran any simctl command."""
+    calls = [call for call in result.state["calls"] if call[:1] == ["simctl"]]
+    return [f"ran {calls} before stopping"] if calls else []
 
 
 def created_nothing(result: Result) -> list[str]:
@@ -706,20 +777,42 @@ def built_for_any_simulator(result: Result) -> list[str]:
 
 
 # A Mac where the main checkout and two linked worktrees, lane-a and lane-b,
-# have each run the gate: every checkout's simulators, two of them booted.
+# have each run the gate: every checkout's simulators, two of them booted. It
+# also holds simulators named as before #114, with no hash: the main
+# checkout's, and those of a worktree lane-c that ran the older script.
 EVERY_CHECKOUT = {
     "devices": {
         WATCH_26["identifier"]: [
-            simulator("ChronoTarot Watch 26", PINNED_26_ID),
-            simulator("ChronoTarot Watch 26 (lane-a)", LANE_A_26_ID, "Booted"),
-            simulator("ChronoTarot Watch 26 (lane-b)", LANE_B_26_ID, "Booted"),
+            simulator(sim(MAIN, 26), PINNED_26_ID),
+            simulator(sim("lane-a", 26), LANE_A_26_ID, "Booted"),
+            simulator(sim("lane-b", 26), LANE_B_26_ID, "Booted"),
+            simulator("ChronoTarot Watch 26", LEGACY_26_ID),
+            simulator("ChronoTarot Watch 26 (lane-c)", LEGACY_LANE_C_26_ID),
         ],
         WATCH_27_2["identifier"]: [
-            simulator("ChronoTarot Watch 27", DEFAULT_27_ID),
-            simulator("ChronoTarot Watch 27 (lane-b)", LANE_B_27_ID),
+            simulator(sim(MAIN, 27), DEFAULT_27_ID),
+            simulator(sim("lane-b", 27), LANE_B_27_ID),
+            simulator("ChronoTarot Watch 27", LEGACY_27_ID),
         ],
     }
 }
+# What clean prints for a simulator named as before #114, which it leaves alone.
+LEGACY_HINT = "named as before #114"
+
+
+def legacy_listed(*device_ids: str) -> Callable[[Result], list[str]]:
+    """Check that clean named exactly these simulators as left alone, each with the command that deletes it."""
+
+    def check(result: Result) -> list[str]:
+        listed = [line for line in result.output.splitlines() if LEGACY_HINT in line]
+        wanted = [f"'xcrun simctl delete {device_id}'" for device_id in device_ids]
+        problems = [f"lists no line with {text}" for text in wanted if not any(text in line for line in listed)]
+        if len(listed) != len(device_ids):
+            problems.append(f"listed {len(listed)} simulators as left alone, expected {len(device_ids)}: {listed}")
+        return problems
+
+    return check
+
 
 # Output that watch-sim.sh cannot read: text that is not JSON, and JSON without
 # the top-level key the script reads.
@@ -924,7 +1017,7 @@ CASES = [
         ["scripts/test-watch.sh", "27"],
         all_of(
             expect(status="zero", contains=("Xcode 27.2", "watchOS 27.2"), tests=1),
-            created_on("ChronoTarot Watch 27", SERIES_12["identifier"], WATCH_27_2),
+            created_on(sim(MAIN, 27), SERIES_12["identifier"], WATCH_27_2),
         ),
         runtimes=[WATCH_26, WATCH_27_2, WATCH_27_0],
     ),
@@ -933,7 +1026,7 @@ CASES = [
         ["scripts/test-watch.sh", "26"],
         all_of(
             expect(status="zero", tests=1),
-            created_on("ChronoTarot Watch 26", SERIES_11["identifier"], WATCH_26),
+            created_on(sim(MAIN, 26), SERIES_11["identifier"], WATCH_26),
         ),
         runtimes=[WATCH_26, WATCH_27_2],
     ),
@@ -959,10 +1052,10 @@ CASES = [
             tested_on(f"platform=watchOS Simulator,id={PINNED_26_ID}"),
         ),
         runtimes=[WATCH_26],
-        extra_state={"devices": {WATCH_26["identifier"]: [simulator("ChronoTarot Watch 26", PINNED_26_ID)]}},
+        extra_state={"devices": {WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID)]}},
     ),
-    # A Mac that had "ChronoTarot Watch 26" on another runtime before the pin has
-    # two simulators of that name. Addressed by name, simctl could boot one and
+    # A Mac that had this checkout's simulator on another runtime before the pin
+    # has two simulators of that name. Addressed by name, simctl could boot one and
     # xcodebuild the other, which brings back the #85 race (#89).
     Case(
         "a same-named simulator on another watchOS 26 runtime is never booted or tested on",
@@ -976,8 +1069,8 @@ CASES = [
         runtimes=[WATCH_26_5, WATCH_26],
         extra_state={
             "devices": {
-                WATCH_26_5["identifier"]: [simulator("ChronoTarot Watch 26", STALE_26_ID)],
-                WATCH_26["identifier"]: [simulator("ChronoTarot Watch 26", PINNED_26_ID)],
+                WATCH_26_5["identifier"]: [simulator(sim(MAIN, 26), STALE_26_ID)],
+                WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID)],
             }
         },
     ),
@@ -988,43 +1081,42 @@ CASES = [
         "a same-named simulator with two UUID-valued fields stops the script instead of creating a duplicate",
         ["scripts/test-watch.sh", "26"],
         all_of(
-            expect(status="nonzero", contains=("ChronoTarot Watch 26", "2 UUID-valued fields"), tests=0),
+            expect(status="nonzero", contains=(sim(MAIN, 26), "2 UUID-valued fields"), tests=0),
             created_nothing,
         ),
         runtimes=[WATCH_26],
         extra_state={
-            "devices": {
-                WATCH_26["identifier"]: [{**simulator("ChronoTarot Watch 26", PINNED_26_ID), "pairedId": STALE_26_ID}]
-            }
+            "devices": {WATCH_26["identifier"]: [{**simulator(sim(MAIN, 26), PINNED_26_ID), "pairedId": STALE_26_ID}]}
         },
     ),
     Case(
         "a same-named simulator with no UUID-valued field stops the script instead of creating a duplicate",
         ["scripts/watch-sim.sh", "--os", "26", "device"],
         all_of(
-            expect(status="nonzero", contains=("ChronoTarot Watch 26", "0 UUID-valued fields"), tests=0),
+            expect(status="nonzero", contains=(sim(MAIN, 26), "0 UUID-valued fields"), tests=0),
             created_nothing,
         ),
         runtimes=[WATCH_26],
-        extra_state={"devices": {WATCH_26["identifier"]: [simulator("ChronoTarot Watch 26", "not-a-uuid")]}},
+        extra_state={"devices": {WATCH_26["identifier"]: [simulator(sim(MAIN, 26), "not-a-uuid")]}},
     ),
     Case(
         "with only a same-named simulator on another runtime, one is created on the pinned runtime and used",
         ["scripts/test-watch.sh", "26", "--without-building"],
         all_of(
             expect(status="zero", tests=1),
-            created_on("ChronoTarot Watch 26", SERIES_11["identifier"], WATCH_26),
+            created_on(sim(MAIN, 26), SERIES_11["identifier"], WATCH_26),
             booted_before_test(created_id(1)),
         ),
         runtimes=[WATCH_26_5, WATCH_26],
-        extra_state={"devices": {WATCH_26_5["identifier"]: [simulator("ChronoTarot Watch 26", STALE_26_ID)]}},
+        extra_state={"devices": {WATCH_26_5["identifier"]: [simulator(sim(MAIN, 26), STALE_26_ID)]}},
         xctestruns=[XCTESTRUN],
     ),
     # Two gates running at once from two checkouts of one Mac shared the one
     # simulator, and one run's install, launch or teardown killed the other's
-    # UI test with "signal kill" (#110). Each checkout now has its own.
+    # UI test with "signal kill" (#110). Each checkout now has its own, named
+    # for its directory and a hash of its path, the main checkout too (#114).
     Case(
-        "the main checkout tests on the default simulator, as CI's checkout does, and no worktree's",
+        "the main checkout tests on its own simulator, and no worktree's, nor the one named as before #114",
         ["scripts/test-watch.sh", "26"],
         all_of(
             expect(status="zero", tests=1),
@@ -1036,11 +1128,11 @@ CASES = [
         extra_state=EVERY_CHECKOUT,
     ),
     Case(
-        "a linked worktree tests on a simulator of its own, named for its directory",
+        "a linked worktree tests on a simulator of its own, named for its directory and path, not as before #114",
         ["scripts/test-watch.sh", "26"],
         all_of(
-            expect(status="zero", contains=("ChronoTarot Watch 26 (lane-c)",), tests=1),
-            created_on("ChronoTarot Watch 26 (lane-c)", SERIES_11["identifier"], WATCH_26),
+            expect(status="zero", contains=(sim("lane-c", 26),), tests=1),
+            created_on(sim("lane-c", 26), SERIES_11["identifier"], WATCH_26),
             booted_before_test(created_id(1)),
         ),
         runtimes=[WATCH_26, WATCH_27_2],
@@ -1092,8 +1184,8 @@ CASES = [
             expect(
                 status="zero",
                 contains=(
-                    "Deleted simulator ChronoTarot Watch 26 (lane-b)",
-                    "Deleted simulator ChronoTarot Watch 27 (lane-b)",
+                    f"Deleted simulator {sim('lane-b', 26)}",
+                    f"Deleted simulator {sim('lane-b', 27)}",
                 ),
                 tests=0,
             ),
@@ -1104,11 +1196,16 @@ CASES = [
         worktree="lane-b",
     ),
     Case(
-        "clean in the main checkout deletes the default simulators and no worktree's",
+        "clean in the main checkout deletes its own simulators, and lists those named as before #114",
         ["scripts/watch-sim.sh", "clean"],
         all_of(
-            expect(status="zero", contains=("Deleted simulator ChronoTarot Watch 26 ",), tests=0),
+            expect(
+                status="zero",
+                contains=(f"Deleted simulator {sim(MAIN, 26)}", f"Deleted simulator {sim(MAIN, 27)}"),
+                tests=0,
+            ),
             deleted([PINNED_26_ID, DEFAULT_27_ID], shut_down=[]),
+            legacy_listed(LEGACY_26_ID, LEGACY_27_ID, LEGACY_LANE_C_26_ID),
         ),
         runtimes=[WATCH_26, WATCH_27_2],
         extra_state=EVERY_CHECKOUT,
@@ -1120,22 +1217,20 @@ CASES = [
         runtimes=[WATCH_26, WATCH_27_2],
         extra_state=EVERY_CHECKOUT,
         worktree="lane-b",
-        env={"WATCH_SIM_DEVICE_NAME": "ChronoTarot Watch 26 (lane-a)"},
+        env={"WATCH_SIM_DEVICE_NAME": sim("lane-a", 26)},
     ),
     Case(
         "clean stops before deleting anything when one of this checkout's simulators has an unclear id",
         ["scripts/watch-sim.sh", "clean"],
         all_of(
-            expect(status="nonzero", contains=("ChronoTarot Watch 27 (lane-b)", "2 UUID-valued fields"), tests=0),
+            expect(status="nonzero", contains=(sim("lane-b", 27), "2 UUID-valued fields"), tests=0),
             deleted([], shut_down=[]),
         ),
         runtimes=[WATCH_26, WATCH_27_2],
         extra_state={
             "devices": {
                 **EVERY_CHECKOUT["devices"],
-                WATCH_27_2["identifier"]: [
-                    {**simulator("ChronoTarot Watch 27 (lane-b)", LANE_B_27_ID), "pairedId": DEFAULT_27_ID}
-                ],
+                WATCH_27_2["identifier"]: [{**simulator(sim("lane-b", 27), LANE_B_27_ID), "pairedId": DEFAULT_27_ID}],
             }
         },
         worktree="lane-b",
@@ -1144,12 +1239,118 @@ CASES = [
         "clean in a worktree that made no simulator deletes nothing, and says so",
         ["scripts/watch-sim.sh", "clean"],
         all_of(
-            expect(status="zero", contains=("No simulator named ChronoTarot Watch 26 (lane-c)",), tests=0),
+            expect(
+                status="zero", contains=(f"No simulator named {sim('lane-c', 26)} or {sim('lane-c', 27)}",), tests=0
+            ),
             deleted([], shut_down=[]),
+            legacy_listed(LEGACY_26_ID, LEGACY_27_ID, LEGACY_LANE_C_26_ID),
         ),
         runtimes=[WATCH_26, WATCH_27_2],
         extra_state=EVERY_CHECKOUT,
         worktree="lane-c",
+    ),
+    # Names are unique per checkout path, not per directory name: two
+    # worktrees named lane, or two clones, never share a simulator (#114).
+    Case(
+        "a worktree never takes the simulator of a worktree of the same directory name at another path",
+        ["scripts/watch-sim.sh", "--os", "26", "device"],
+        all_of(
+            expect(status="zero", contains=(sim("a/lane", 26),)),
+            created_only(sim("a/lane", 26), SERIES_11["identifier"], WATCH_26),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={
+            "devices": {
+                WATCH_26["identifier"]: [
+                    simulator(sim("b/lane", 26), ELSEWHERE_26_ID),
+                    simulator("ChronoTarot Watch 26 (lane)", LEGACY_LANE_C_26_ID),
+                ]
+            }
+        },
+        worktree="a/lane",
+    ),
+    Case(
+        "a main checkout never takes the simulator of another clone, nor the unhashed default",
+        ["scripts/watch-sim.sh", "--os", "26", "device"],
+        all_of(
+            expect(status="zero", contains=(sim(MAIN, 26),)),
+            created_only(sim(MAIN, 26), SERIES_11["identifier"], WATCH_26),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={
+            "devices": {
+                WATCH_26["identifier"]: [
+                    simulator(sim(f"elsewhere/{MAIN}", 26), ELSEWHERE_26_ID),
+                    simulator("ChronoTarot Watch 26", LEGACY_26_ID),
+                ]
+            }
+        },
+    ),
+    Case(
+        "the name is stable: a second device step in the same checkout reuses the simulator the first made",
+        ["scripts/watch-sim.sh", "--os", "26", "device", "device"],
+        all_of(
+            expect(status="zero", contains=(f"Simulator ready: {sim(MAIN, 26)}",)),
+            created_only(sim(MAIN, 26), SERIES_11["identifier"], WATCH_26),
+        ),
+        runtimes=[WATCH_26],
+    ),
+    # clean deletes only watchOS simulators: a same-named iPhone simulator,
+    # which watch-sim.sh never makes, is never its to delete (#114).
+    Case(
+        "clean never deletes a simulator on a runtime other than watchOS, even one of this checkout's names",
+        ["scripts/watch-sim.sh", "clean"],
+        all_of(expect(status="zero", tests=0), deleted([PINNED_26_ID], shut_down=[]), legacy_listed()),
+        runtimes=[WATCH_26, IOS_26],
+        extra_state={
+            "devices": {
+                WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID)],
+                IOS_26["identifier"]: [
+                    simulator(sim(MAIN, 26), IOS_ID, "Booted"),
+                    simulator("ChronoTarot Watch 26", IOS_LEGACY_ID),
+                ],
+            }
+        },
+    ),
+    Case(
+        "clean never deletes an iPhone simulator of the WATCH_SIM_DEVICE_NAME name",
+        ["scripts/watch-sim.sh", "clean"],
+        all_of(expect(status="zero", tests=0), deleted([LANE_A_26_ID], shut_down=[])),
+        runtimes=[WATCH_26, IOS_26],
+        extra_state={
+            "devices": {
+                WATCH_26["identifier"]: [simulator("ChronoTarot Watch run-7", LANE_A_26_ID)],
+                IOS_26["identifier"]: [simulator("ChronoTarot Watch run-7", IOS_ID)],
+            }
+        },
+        env={"WATCH_SIM_DEVICE_NAME": "ChronoTarot Watch run-7"},
+    ),
+    *[
+        Case(
+            f"a WATCH_SIM_DEVICE_NAME without the ChronoTarot prefix stops {step} before any simctl command",
+            ["scripts/watch-sim.sh", "--os", "26", step],
+            all_of(
+                expect(status="nonzero", contains=("WATCH_SIM_DEVICE_NAME", "'ChronoTarot Watch '"), tests=0),
+                ran_no_simctl,
+                created_nothing,
+                deleted([], shut_down=[]),
+            ),
+            runtimes=[WATCH_26, IOS_26],
+            extra_state={
+                "devices": {
+                    WATCH_26["identifier"]: [simulator("Apple Watch Series 11 (46mm)", LANE_A_26_ID, "Booted")],
+                    IOS_26["identifier"]: [simulator("Apple Watch Series 11 (46mm)", IOS_ID, "Booted")],
+                }
+            },
+            env={"WATCH_SIM_DEVICE_NAME": "Apple Watch Series 11 (46mm)"},
+        )
+        for step in ("device", "test", "clean")
+    ],
+    Case(
+        "short of disk, the build says clean would also delete this checkout's simulators",
+        ["scripts/watch-sim.sh", "build-for-testing"],
+        expect(status="nonzero", contains=("not enough free disk", "clean", "this checkout's simulators"), tests=0),
+        env={"WATCH_SIM_MIN_FREE_MB": "999999999"},
     ),
     Case(
         "a simulator that fails to boot fails the script before any test runs",
@@ -1217,7 +1418,7 @@ CASES = [
             built_package_tests_then_ran_them(created_id(1)),
             booted_before_test(created_id(1)),
             ran_targets(PACKAGE_TEST_TARGETS),
-            created_on("ChronoTarot Watch 26", SERIES_11["identifier"], WATCH_26),
+            created_on(sim(MAIN, 26), SERIES_11["identifier"], WATCH_26),
         ),
         runtimes=[WATCH_26_5, WATCH_26],
         extra_state=XCODE_26,
@@ -1387,7 +1588,7 @@ CASES = [
         all_of(
             expect(status="zero", contains=("Test the built products on watchOS 26",), tests=1),
             ran_built_products(XCTESTRUN),
-            created_on("ChronoTarot Watch 26", SERIES_11["identifier"], WATCH_26),
+            created_on(sim(MAIN, 26), SERIES_11["identifier"], WATCH_26),
             booted_before_test(created_id(1)),
         ),
         runtimes=[WATCH_26],
@@ -1406,7 +1607,7 @@ CASES = [
         ["scripts/test-watch.sh", "26", "--without-building"],
         all_of(
             expect(status="zero", tests=1),
-            created_on("ChronoTarot Watch 26", SERIES_11["identifier"], WATCH_26),
+            created_on(sim(MAIN, 26), SERIES_11["identifier"], WATCH_26),
         ),
         runtimes=[WATCH_26_5, WATCH_26, WATCH_26_4],
         xctestruns=[XCTESTRUN],
