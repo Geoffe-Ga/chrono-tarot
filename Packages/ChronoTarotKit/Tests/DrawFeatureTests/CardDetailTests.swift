@@ -76,6 +76,7 @@ struct CardDetailTests {
       journal: InMemoryJournalStore(),
       generator: SeededGenerator(seed: 7),
       settings: InMemorySettingsStore(),
+      makeID: SequentialIDs().next,
     ) { DrawModels.now }.draw()
     return CardDraw(
       card: drawn.card,

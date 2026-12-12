@@ -50,6 +50,12 @@ public final class DrawModel {
   /// Whether the card on show reached the journal.
   public private(set) var saveStatus = SaveStatus.notDrawn
 
+  /// How many draws the journal has saved since launch: raised once for
+  /// each draw that was saved, never for one that was not. AppShell reloads
+  /// the Journal each time it rises, so a draw saved after the wearer swiped
+  /// to the Journal still shows up there (docs/SPEC.md 6.1).
+  public private(set) var savedDraws = 0
+
   /// Whether a draw has been asked for and has not finished.
   public private(set) var isDrawing = false
 
@@ -189,6 +195,9 @@ public final class DrawModel {
       theme = draw.theme
       revealed = draw.card
       saveStatus = draw.saved ? .saved : .notSaved
+      if draw.saved {
+        savedDraws += 1
+      }
       beginReveal(of: draw, quickly: quickReveal)
       // Announced as the card starts to turn, the moment the not-saved line
       // appears over it (FR-DRAW-4).

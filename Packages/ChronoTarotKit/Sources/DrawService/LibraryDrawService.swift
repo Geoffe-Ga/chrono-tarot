@@ -15,22 +15,26 @@ public actor LibraryDrawService: CardDrawing {
   // MARK: Lifecycle
 
   /// A service that draws from `library`'s default deck with `generator`,
-  /// reversed only while `settings` has reversals on, saves to `journal`,
-  /// and stamps each draw with `now()`.
+  /// reversed only while `settings` has reversals on, saves to `journal`
+  /// under an id from `makeID()`, and stamps each draw with `now()`.
   ///
   /// `now` stamps the journal entry and nothing else: the engine never reads
-  /// the time (RNG-6).
+  /// the time (RNG-6). `makeID` names the journal entry and nothing else:
+  /// the id is never taken from `generator`, so it cannot change which
+  /// cards a seeded generator draws.
   public init(
     library: DeckLibrary,
     journal: any JournalStore,
     generator: any RandomNumberGenerator & Sendable,
     settings: any SettingsStore,
+    makeID: @escaping @Sendable () -> UUID,
     now: @escaping @Sendable () -> Date,
   ) {
     self.library = library
     self.journal = journal
     self.generator = generator
     self.settings = settings
+    self.makeID = makeID
     self.now = now
   }
 
@@ -56,6 +60,7 @@ public actor LibraryDrawService: CardDrawing {
     var saveError: JournalError?
     do {
       try await journal.append(JournalEntry(
+        id: makeID(),
         position: card.position,
         orientation: drawn.orientation,
         cardTitle: card.name,
@@ -82,6 +87,7 @@ public actor LibraryDrawService: CardDrawing {
   private let journal: any JournalStore
   private var generator: any RandomNumberGenerator & Sendable
   private let settings: any SettingsStore
+  private let makeID: @Sendable () -> UUID
   private let now: @Sendable () -> Date
 
   /// What `read` gets from the library, with a library failure reported as

@@ -13,13 +13,15 @@ struct InMemoryJournalStoreTests {
   @Test
   func `entries come back in the order they were appended`() async throws {
     let store: any JournalStore = InMemoryJournalStore()
-    let first = JournalEntry(
+    let first = try JournalEntry(
+      id: #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001")),
       position: CardPosition.allCases[0],
       orientation: .upright,
       cardTitle: "The Fool",
       drawnAt: Date(timeIntervalSince1970: 0),
     )
-    let second = JournalEntry(
+    let second = try JournalEntry(
+      id: #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002")),
       position: CardPosition.allCases[1],
       orientation: .upright,
       cardTitle: "The Magician",
