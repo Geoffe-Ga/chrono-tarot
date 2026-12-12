@@ -24,10 +24,10 @@ Three checks, one per subcommand:
     ``swiftlint analyze`` analyzed as many files as the repository has Swift
     files, so it cannot pass by finding no compiler arguments, and the
     compiler log it read has no compile error, so it cannot pass on code the
-    compiler never built (QE-5, #161). Diagnostics SourceKit prints into
-    analyze's own output are not compile errors: on Xcode 26 the unused_import
-    rule's requests type-check code inside inactive ``#if`` blocks, and
-    SourceKit reports what fails there, while the file is still analysed.
+    compiler never built (QE-5, #161). Analyze's own output may hold no
+    ``error:`` line but the known SourceKit noise in ``KNOWN_ANALYZE_ERRORS``,
+    each entry keyed to its file and message, so a new SourceKit error that
+    could cost coverage fails the step and is named (#165).
 
 Usage:
     scripts/ci/strict_build.py warnings RESULTS.json...
@@ -67,6 +67,36 @@ _DRIVER = "builtin-SwiftDriver -- "
 _COMPILE_ERROR = re.compile(r"^(?:\S.*?: )?(?:fatal )?error: .*$|^\*\* (?:[A-Z]+ )*FAILED \*\*$", re.MULTILINE)
 # How many compile errors a failure names; it counts them all.
 _ERRORS_SHOWN = 10
+# An error line in swiftlint analyze's output: a SourceKit diagnostic
+# ("<file>:<line>:<column>: error: ..."), a fatal one, or SwiftLint's own
+# "Error: ...". The source line and carets SourceKit echoes under a diagnostic
+# hold no "error:" and are not counted.
+_ANALYZE_ERROR = re.compile(r"\berror:", re.IGNORECASE)
+# The error lines swiftlint analyze is known to print without passing over any
+# code, and why. Each pattern must match a whole line and names the file, the
+# line and column, and the message, so a new error in the same file, the same
+# message in another file, or the same message at another line still fails.
+# Add an entry only with evidence that its line costs no coverage, as #161 has.
+KNOWN_ANALYZE_ERRORS: dict[str, re.Pattern[str]] = {
+    # On Xcode 26 (Swift 6.2) the unused_import rule asks SourceKit about every
+    # reference in CardFrame.swift, inside the inactive
+    # `#if compiler(>=6.4) && os(watchOS)` block too. SourceKit type-checks the
+    # watchOS 27 call that ADR-0017 guards there and prints the failure. A
+    # `#if false` in its place prints the same line, so neither the SDK nor the
+    # guard's conditions play a part. The file is still analysed: an unused
+    # private function or import planted in it is reported (#161). Xcode 27
+    # prints nothing here. The line and column are exact: if the call moves,
+    # the step fails and names the new position, to be checked and copied here.
+    # Remove this entry with the compiler(>=6.4) guard, when the strict build
+    # no longer runs on Xcode 26.
+    "CardFrame.swift concentricCornerRadii (ADR-0017)": re.compile(
+        r"(?:.*/)?Packages/ChronoTarotKit/Sources/DesignSystem/CardFrame\.swift:39:58: "
+        r"error: value of type 'GeometryProxy' has no member 'concentricCornerRadii'"
+    ),
+}
+# SourceKit's bare "source location isn't inside this buffer", which Xcode 26
+# prints eight times beside the entry above, holds no "error:", so it needs no
+# entry and passes as it is. Inside an error line it fails like any other.
 _ANALYZED = re.compile(r"Done analyzing! Found (?P<violations>\d+) violations?, \d+ serious in (?P<files>\d+) files?\.")
 
 
@@ -173,19 +203,43 @@ def package_targets(package: dict[str, Any]) -> set[str]:
     return {str(target.get("name")) for target in targets if isinstance(target, dict)}
 
 
+def _named(errors: list[str]) -> str:
+    """The first errors, joined, with a marker when there are more."""
+    return "; ".join(errors[:_ERRORS_SHOWN]) + ("; ..." if len(errors) > _ERRORS_SHOWN else "")
+
+
+def unknown_analyze_errors(output: str) -> list[str]:
+    """The error lines in swiftlint analyze's output that no ``KNOWN_ANALYZE_ERRORS`` entry matches whole."""
+    lines = (line.strip() for line in output.splitlines())
+    return [
+        line
+        for line in lines
+        if _ANALYZE_ERROR.search(line) and not any(known.fullmatch(line) for known in KNOWN_ANALYZE_ERRORS.values())
+    ]
+
+
 def analyzed_problems(output: str, expected_files: int, log: str) -> list[str]:
     """Problems with a swiftlint analyze run over a compiler log.
 
-    No summary, violations, fewer files than expected, or a compile error in
-    the log it read: code that did not compile gives SourceKit nothing to
-    index, so analyze can pass over it without a word (#161).
+    No summary, violations, fewer files than expected, a compile error in the
+    log it read, or an error line in its own output that is not known noise:
+    code that did not compile, or that SourceKit could not type-check, can be
+    passed over without a violation (#161, #165).
     """
     problems: list[str] = []
     errors = [match.group(0).strip() for match in _COMPILE_ERROR.finditer(log)]
     if errors:
         count = "a compile error" if len(errors) == 1 else f"{len(errors)} compile errors"
-        shown = "; ".join(errors[:_ERRORS_SHOWN]) + ("; ..." if len(errors) > _ERRORS_SHOWN else "")
-        problems.append(f"the compiler log swiftlint analyze read has {count}, so it may have skipped code: {shown}")
+        problems.append(
+            f"the compiler log swiftlint analyze read has {count}, so it may have skipped code: {_named(errors)}"
+        )
+    unknown = unknown_analyze_errors(output)
+    if unknown:
+        count = "an error" if len(unknown) == 1 else f"{len(unknown)} errors"
+        problems.append(
+            f"swiftlint analyze printed {count} outside the known SourceKit noise, "
+            f"so it may have skipped code: {_named(unknown)}"
+        )
     match = _ANALYZED.search(output)
     if match is None:
         return [*problems, "swiftlint analyze printed no summary line; did it run?"]

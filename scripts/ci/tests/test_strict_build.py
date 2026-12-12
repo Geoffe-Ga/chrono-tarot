@@ -138,15 +138,22 @@ CLEAN_LOG = "\n".join(
         "",
     )
 )
-# What SwiftLint 0.65.1 printed, beside its summary, while it analysed
-# CardFrame.swift on Xcode 26.3: SourceKit type-checking code inside an
-# inactive #if block for the unused_import rule (#161). The file was analysed.
-SOURCEKIT_NOISE = (
-    "/x/Sources/DesignSystem/CardFrame.swift:39:58: error: value of type 'GeometryProxy' has no member "
-    "'concentricCornerRadii'\n"
-    "    if #available(watchOS 27, *), let concentric = proxy.concentricCornerRadii {\n"
-    "source location isn't inside this buffer\n"
+# Everything but the progress lines that SwiftLint 0.65.1 printed, beside its
+# summary, on Xcode 26.3, with the checkout's path shortened to /x (#165):
+# SourceKit type-checking code inside an inactive #if block in CardFrame.swift
+# for the unused_import rule, with the source line and carets it echoes, and
+# eight bare "buffer" lines. Every file was analysed (#161).
+CARD_FRAME_NOISE = (
+    "/x/Packages/ChronoTarotKit/Sources/DesignSystem/CardFrame.swift:39:58: error: value of type 'GeometryProxy' "
+    "has no member 'concentricCornerRadii'"
 )
+BUFFER_NOISE = "source location isn't inside this buffer"
+SOURCEKIT_NOISE = (
+    "Analyzing Swift files in current working directory\n"
+    f"{CARD_FRAME_NOISE}\n"
+    "    if #available(watchOS 27, *), let concentric = proxy.concentricCornerRadii {\n"
+    "                                                   ~~~~~ ^~~~~~~~~~~~~~~~~~~~~\n"
+) + f"{BUFFER_NOISE}\n" * 8
 
 
 def test_a_compile_error_in_the_compiler_log_fails_a_clean_analyze() -> None:
@@ -179,10 +186,96 @@ def test_a_compile_error_is_named_when_analyze_printed_no_summary() -> None:
     expect(error in named and "no summary line" in missing, f"got {problems}")
 
 
-def test_sourcekit_noise_beside_a_clean_compiler_log_passes() -> None:
-    """SourceKit's diagnostics in analyze's output are not compile errors in its log, which compiled every file."""
+def test_the_known_sourcekit_noise_beside_a_clean_compiler_log_passes() -> None:
+    """The allowlisted SourceKit lines in analyze's output pass: the file was analysed, and the log is clean."""
     problems = strict_build.analyzed_problems(SOURCEKIT_NOISE + SUMMARY, 26, CLEAN_LOG)
     expect(problems == [], f"expected none, got {problems}")
+
+
+def test_each_known_sourcekit_line_passes_on_its_own() -> None:
+    """The allowlisted CardFrame.swift line and the bare buffer line, which holds no ``error:``, each pass alone."""
+    for line in (CARD_FRAME_NOISE, BUFFER_NOISE):
+        problems = strict_build.analyzed_problems(f"{line}\n{SUMMARY}", 26, CLEAN_LOG)
+        expect(problems == [], f"{line!r} failed: {problems}")
+
+
+def test_an_unknown_sourcekit_error_in_analyze_output_fails_and_is_named() -> None:
+    """An error line analyze prints that is not allowlisted fails, though it found nothing, and is named (#165)."""
+    error = "/x/Sources/DrawFeature/DrawView.swift:12:3: error: cannot find 'shuffle' in scope"
+    problems = strict_build.analyzed_problems(f"{SOURCEKIT_NOISE}{error}\n{SUMMARY}", 26, CLEAN_LOG)
+    wanted = (
+        f"swiftlint analyze printed an error outside the known SourceKit noise, so it may have skipped code: {error}"
+    )
+    expect(problems == [wanted], f"got {problems}")
+
+
+def test_every_unknown_error_in_analyze_output_is_named() -> None:
+    """Several unknown errors are counted and each is named, a SwiftLint ``Error:`` included."""
+    errors = [
+        "/x/A.swift:1:2: error: cannot find 'y' in scope",
+        "<unknown>:0: fatal error: module map file not found",
+        "Error: Could not read compiler log",
+    ]
+    problems = strict_build.analyzed_problems("\n".join(errors) + "\n" + SUMMARY, 26, CLEAN_LOG)
+    expect(len(problems) == 1 and "printed 3 errors" in problems[0], f"got {problems}")
+    expect(all(error in problems[0] for error in errors), f"not every error is named: {problems}")
+
+
+def test_the_card_frame_message_in_another_file_fails() -> None:
+    """The known message is allowlisted for CardFrame.swift only: the same error in another file fails."""
+    moved = CARD_FRAME_NOISE.replace("CardFrame.swift", "CardBack.swift")
+    problems = strict_build.analyzed_problems(f"{moved}\n{SUMMARY}", 26, CLEAN_LOG)
+    expect(len(problems) == 1 and moved in problems[0], f"got {problems}")
+
+
+def test_the_card_frame_message_in_a_file_whose_name_ends_the_same_fails() -> None:
+    """The entry names the whole file: ``NotCardFrame.swift`` in the same directory is another file."""
+    other = CARD_FRAME_NOISE.replace("/CardFrame.swift", "/NotCardFrame.swift")
+    problems = strict_build.analyzed_problems(f"{other}\n{SUMMARY}", 26, CLEAN_LOG)
+    expect(len(problems) == 1 and other in problems[0], f"got {problems}")
+
+
+def test_every_allowlist_entry_matches_a_line_analyze_really_printed() -> None:
+    """No entry in the allowlist is dead: each matches a line of the recorded Xcode 26 output."""
+    lines = SOURCEKIT_NOISE.splitlines()
+    for name, known in strict_build.KNOWN_ANALYZE_ERRORS.items():
+        expect(any(known.fullmatch(line) for line in lines), f"{name} matches no recorded line")
+
+
+def test_another_message_in_card_frame_fails() -> None:
+    """A different error in CardFrame.swift fails, even at the known line and column."""
+    other = CARD_FRAME_NOISE.replace("'concentricCornerRadii'", "'safeAreaInsets2'")
+    problems = strict_build.analyzed_problems(f"{other}\n{SUMMARY}", 26, CLEAN_LOG)
+    expect(len(problems) == 1 and other in problems[0], f"got {problems}")
+
+
+def test_the_card_frame_message_at_another_line_fails() -> None:
+    """The entry is keyed to its line too: the message at another line is a new reference, and fails."""
+    moved = CARD_FRAME_NOISE.replace(":39:58:", ":52:58:")
+    problems = strict_build.analyzed_problems(f"{moved}\n{SUMMARY}", 26, CLEAN_LOG)
+    expect(len(problems) == 1 and moved in problems[0], f"got {problems}")
+
+
+def test_the_card_frame_message_with_more_after_it_fails() -> None:
+    """An entry matches the whole line, not a prefix of it."""
+    longer = CARD_FRAME_NOISE + "; did you mean 'cornerRadii'?"
+    problems = strict_build.analyzed_problems(f"{longer}\n{SUMMARY}", 26, CLEAN_LOG)
+    expect(len(problems) == 1 and longer in problems[0], f"got {problems}")
+
+
+def test_the_buffer_message_as_an_error_in_a_file_fails() -> None:
+    """The buffer noise is allowlisted as SourceKit prints it, bare: inside a located error line it fails."""
+    located = f"/x/Sources/DesignSystem/CardFrame.swift:39:58: error: {BUFFER_NOISE}"
+    problems = strict_build.analyzed_problems(f"{located}\n{SUMMARY}", 26, CLEAN_LOG)
+    expect(len(problems) == 1 and located in problems[0], f"got {problems}")
+
+
+def test_an_unknown_error_is_named_when_analyze_printed_no_summary() -> None:
+    """A run that printed no summary still names the unknown error, which may be why it stopped."""
+    error = "Error: Could not read compiler log"
+    problems = strict_build.analyzed_problems(error + "\n", 26, CLEAN_LOG)
+    named, missing = problems
+    expect(error in named and "no summary line" in missing, f"got {problems}")
 
 
 def test_the_analyzed_check_reads_the_compiler_log(tmp_path: Path) -> None:
