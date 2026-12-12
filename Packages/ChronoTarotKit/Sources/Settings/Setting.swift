@@ -4,7 +4,9 @@
 ///
 /// The raw value is the setting's key in the defaults. A UI test pins a
 /// setting for its launch by passing `-<key> NO` as launch arguments, which
-/// `UserDefaults` reads ahead of anything stored (QE-8).
+/// `UserDefaults` reads ahead of anything stored (QE-8). Every case must be
+/// pinned off in `XCUIApplication.settingsOff`; `scripts/ci/settings_pins.py`
+/// fails the gate when a case is added or renamed without it (#124).
 public enum Setting: String, CaseIterable, Sendable {
   /// Whether a draw may come up reversed (FR-DRAW-3, ADR-0003).
   case reversals

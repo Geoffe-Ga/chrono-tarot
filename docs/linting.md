@@ -137,8 +137,9 @@ The tool names each failure by the rule identifier TarotCore uses (`DeckDecoding
 | Step | Linux | macOS |
 | --- | --- | --- |
 | Static checks and the self-tests (lint rules, Xcode project checker, `scripts/ci/scripts_selftest.py`) | yes | yes |
+| `scripts/ci/settings_pins.py`: every `Setting` case is pinned off in the UI tests' `XCUIApplication.settingsOff`, and every pin names a case ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)) | yes | yes |
 | `scripts/generate-project.sh --check` | prints `SKIPPED` | yes |
-| `pytest scripts/ci/tests`: the coverage gate, the strict build checks and the archive guard, against committed fixtures | yes | yes |
+| `pytest scripts/ci/tests`: the coverage gate, the strict build checks, the archive guard and the settings pins, against committed or generated fixtures | yes | yes |
 | `pytest scripts/deck_tool/tests`: `scripts/deck validate` against every deck and base-text fixture; `build` and `budget` against scans and packs generated in a temporary directory; their output and exit codes | yes | yes |
 | `scripts/test-package.sh`: `swift test` for ChronoTarotKit on the Mac host, then the coverage thresholds of the spec's section 12.3, per module (`scripts/ci/coverage_gate.py`) | not run, and says so | yes |
 | `scripts/strict-build.sh`: a clean build with no warnings, the strict compiler flags on every module, and `swiftlint analyze` | not run, and says so | yes |
