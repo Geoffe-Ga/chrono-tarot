@@ -33,6 +33,13 @@ struct LibraryDrawServiceTests {
   }
 
   @Test
+  func `a draw carries the deck's theme, so Draw is tinted even when the draw loaded the deck`() async throws {
+    let draw = try await Self.service(journal: InMemoryJournalStore()).draw()
+    let theme = try await FixtureDeckSource.deck("fixture-deck").manifest.theme
+    #expect(draw.theme == theme)
+  }
+
+  @Test
   func `a draw carries its card's image file and the deck's proportions, for the reveal`() async throws {
     let library = try DeckLibrary(source: FixtureDeckSource.fixtures("fixture-deck"))
     let service = LibraryDrawService(

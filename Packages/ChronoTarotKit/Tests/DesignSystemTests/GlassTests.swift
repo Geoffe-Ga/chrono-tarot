@@ -98,8 +98,35 @@ struct GlassTests {
   }
 
   @Test
-  func `the orb's share of the screen is the assumed 45 percent`() {
-    #expect(OrbMetrics.screenShare == 0.45)
+  func `the orb's share of the width is the assumed 45 percent`() {
+    #expect(OrbMetrics.widthShare == 0.45)
+  }
+
+  /// The orb's area never asks for less than a tap target, so where the
+  /// prompt leaves less than that (large Dynamic Type), the stage scrolls
+  /// instead of drawing the orb over the prompt.
+  @Test
+  func `the orb's area is at least a tap target tall, and a scrolling stage shows the smallest orb`() {
+    #expect(OrbMetrics.minimumDiameter == Spacing.tapTarget)
+    #expect(OrbMetrics.diameter(width: 200, height: OrbMetrics.minimumDiameter) == OrbMetrics.minimumDiameter)
+    #expect(OrbMetrics.diameter(width: 200, height: 10) == OrbMetrics.minimumDiameter)
+  }
+
+  @Test
+  func `under Reduce Motion the glass materializes and fades, and otherwise it morphs`() {
+    #expect(MorphStyle.morph.glassTransition == .matchedGeometry)
+    #expect(MorphStyle.crossFade.glassTransition == .materialize)
+  }
+
+  /// WCAG 1.4.11: a control's boundary reaches 3:1 against what is around
+  /// it. The opaque orb's edge sits on the black screen while the deck loads,
+  /// and on the deck's gradient after.
+  @Test
+  func `the opaque orb's edge reaches 3 to 1 against the black screen`() {
+    let ratio = Self.ratio(Palette.orbEdge, .black)
+    #expect(ratio >= 3, "the orb's edge reaches only \(ratio)")
+    #expect(Self.ratio(Palette.neutralOrb, .black) < 3, "the fill alone does not, which is why the edge is there")
+    #expect(OrbMetrics.edgeWidth > 0)
   }
 
   // MARK: Private

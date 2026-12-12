@@ -15,6 +15,16 @@ struct MeshDriftTests {
     #expect(MeshDrift.amplitude == 0.08)
   }
 
+  /// A drift this slow moves a point at most about 0.025 of the screen a
+  /// second, so 30 frames a second is smooth, and redrawing at the display's
+  /// full rate would only spend the battery (NFR-3).
+  @Test
+  func `the gradient redraws at most 30 times a second`() {
+    #expect(Motion.gradientFrameInterval == 1.0 / 30)
+    let fastest = 2 * Double.pi * MeshDrift.amplitude / Motion.seconds(Motion.gradientPeriod)
+    #expect(fastest * Motion.gradientFrameInterval < 0.001, "a point moves under a thousandth per frame")
+  }
+
   @Test
   func `at rest the points lie on an even grid`() {
     #expect(MeshDrift.points(at: 7.3, isDrifting: false) == Self.grid)

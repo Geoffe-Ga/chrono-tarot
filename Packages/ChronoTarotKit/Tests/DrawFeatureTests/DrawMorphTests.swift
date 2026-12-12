@@ -56,7 +56,10 @@ struct DrawMorphTests {
     await model.draw()
     async let waiting: Void = model.finishReveal()
     // Bounded, so a model that never waits fails here rather than hanging.
-    for _ in 0 ..< 10000 where await !clock.isHeld {
+    for _ in 0 ..< 10000 {
+      if await clock.isHeld {
+        break
+      }
       await Task.yield()
     }
     let held = await clock.isHeld
@@ -149,6 +152,41 @@ struct DrawMorphTests {
     #expect(screen.orbTint == nil, "nil draws the neutral token")
     #expect(screen.orbForeground == .light)
     #expect(screen.gradient.isEmpty)
+  }
+
+  @Test
+  func `a draw before the deck's load has finished still brings the deck's theme`() async throws {
+    let model = try DrawModels.fixture()
+    await model.draw()
+    let theme = try await FixtureDeckSource.deck("fixture-deck").manifest.theme
+    #expect(model.theme == theme)
+    #expect(DrawScreen(model: model).orbTint == DeckTint(theme.accent))
+  }
+
+  @Test
+  func `the gradient drifts behind the orb and the outline, and rests behind the card`() async throws {
+    let model = try DrawModels.fixture()
+    await model.loadDeck()
+    #expect(DrawScreen(model: model).isGradientDrifting, "behind the orb")
+    await model.draw()
+    #expect(DrawScreen(model: model).isGradientDrifting, "behind the outline")
+    model.phase = .revealing
+    #expect(!DrawScreen(model: model).isGradientDrifting, "the card covers the stage while it turns")
+    model.tapCard()
+    #expect(!DrawScreen(model: model).isGradientDrifting, "and once it is revealed")
+    model.returnToDrawControl()
+    #expect(DrawScreen(model: model).isGradientDrifting)
+  }
+
+  @Test
+  func `UI tests tell the outline from the card`() async throws {
+    let model = try DrawModels.fixture()
+    await model.draw()
+    #expect(RevealScreen(model: model)?.cardIdentifier == "draw.outline")
+    model.phase = .revealing
+    #expect(RevealScreen(model: model)?.cardIdentifier == "draw.card")
+    model.tapCard()
+    #expect(RevealScreen(model: model)?.cardIdentifier == "draw.card")
   }
 
   @Test
