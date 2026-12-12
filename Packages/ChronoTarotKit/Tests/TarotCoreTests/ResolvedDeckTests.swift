@@ -151,11 +151,7 @@ struct ResolvedDeckTests {
   // MARK: Private
 
   private static func fixtureDeck() throws -> ResolvedDeck {
-    try ResolvedDeck(
-      manifest: DeckManifest.decode(from: Fixture.data("decks/fixture-deck/deck.json")),
-      base: baseText(),
-      files: Fixture.files(in: "decks/fixture-deck"),
-    )
+    try Fixture.deck("fixture-deck")
   }
 
   private static func baseText() throws -> BaseText {

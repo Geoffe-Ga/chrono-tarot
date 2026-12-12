@@ -4,14 +4,15 @@ import os
 public import TarotCore
 
 /// The Reference area's state: the active deck's groups, each group's cards,
-/// a card's detail and the way it lies, and the path through them (FR-REF-1
-/// to FR-REF-4).
+/// a card's detail and the way it lies, a search over the deck's cards, and
+/// the path through them (FR-REF-1 to FR-REF-5).
 ///
 /// It reads the deck through ``DeckBrowsing``, which can only read, so
 /// browsing never records a reading (FR-REF-7). The path is a plain value
 /// the navigation stack binds to (ARCH-11), and every page is pushed through
 /// ``open(_:)-(CardGroup)`` or ``open(_:)-(CardPosition)``, so what opening
-/// a card does is decided here, in one place (ARCH-12).
+/// a card does is decided here, in one place (ARCH-12). A search result opens
+/// its card the same way.
 @MainActor
 @Observable
 public final class ReferenceModel {
@@ -39,6 +40,35 @@ public final class ReferenceModel {
   /// Which way up the open card lies (FR-REF-4). Every card opens upright,
   /// and opening another card sets it upright again (assumed default on #33).
   public private(set) var orientation = Orientation.upright
+
+  /// What the wearer has typed into search (FR-REF-5). The search field binds
+  /// to it, and ``results`` follow it as it changes, with nothing to submit.
+  public var query = ""
+
+  /// Whether the wearer is searching: the query holds more than white space.
+  /// While searching, the first page shows ``results`` instead of the groups.
+  public var isSearching: Bool {
+    query.contains { !$0.isWhitespace }
+  }
+
+  /// The cards the query finds, best first (FR-REF-5), each with its group's
+  /// name and its thumbnail (NFR-3). Empty for a blank query, and until the
+  /// deck is read: searching never reads the deck itself.
+  public var results: [ReferenceSearchResult] {
+    guard let browsed else {
+      return []
+    }
+
+    return browsed.search.results(for: query).map { card in
+      ReferenceSearchResult(
+        position: card.position,
+        name: card.name,
+        groupName: browsed.deck.manifest.groups[card.position.group],
+        thumbnailURL: browsed.images.url(.thumbnail, at: card.position),
+        aspectRatio: browsed.aspectRatio,
+      )
+    }
+  }
 
   /// The deck's five groups, in group order, each with the deck's own name
   /// and its count. Empty until the deck is read.
@@ -165,10 +195,22 @@ public final class ReferenceModel {
 
   // MARK: Private
 
-  /// The deck that was read, and where its images are.
+  /// The deck that was read, where its images are, and the search over its
+  /// cards, built once with the deck.
   private struct Browsed {
+    // MARK: Lifecycle
+
+    init(deck: ResolvedDeck, images: DeckImages) {
+      self.deck = deck
+      self.images = images
+      self.search = CardSearch(deck: deck)
+    }
+
+    // MARK: Internal
+
     let deck: ResolvedDeck
     let images: DeckImages
+    let search: CardSearch
 
     /// The art's width over its height.
     var aspectRatio: Double {
