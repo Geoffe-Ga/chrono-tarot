@@ -81,8 +81,8 @@ struct CompositionRootTests {
       clock: ImmediateClock(),
     ) { Date(timeIntervalSince1970: 0) }
     await root.settings.load()
-    root.settings.quickReveal = true
-    root.settings.reversals = true
+    root.settings.change(.quickReveal, to: true)
+    root.settings.change(.reversals, to: true)
     await root.settings.save()
     #expect(await settings.isOn(.reversals))
     await root.draw.draw()
