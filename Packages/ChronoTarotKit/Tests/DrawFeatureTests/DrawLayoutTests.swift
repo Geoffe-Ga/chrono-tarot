@@ -1,5 +1,5 @@
+import CoreGraphics
 import DesignSystem
-import SwiftUI
 import Testing
 import TestSupport
 @testable import DrawFeature
