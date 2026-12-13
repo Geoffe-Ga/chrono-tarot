@@ -14,6 +14,17 @@
 # declares on this platform. It fails, and never passes for want of data, when
 # a module is below its threshold, missing from the report, or has no
 # executable lines, and when no file in the report is under Sources at all.
+#
+# The coverage build makes every profile counter update atomic (#202). Swift
+# Testing runs tests on parallel threads, and LLVM's profile counters are plain
+# load-add-store increments by default, so two threads hitting one counter at
+# once lose an update. llvm-cov derives many region counts by subtracting one
+# counter from another, so a lost update can make a branch read as never run,
+# and the gate passed or failed on the same code from run to run (TarotCore
+# read 795/797 lines in one CI run and 797/797 in the next, on #198). swiftc
+# has no -fprofile-update=atomic of its own. The LLVM option below makes the
+# instrumentation pass emit the same atomic adds that clang's flag asks for,
+# and -Xllvm hands it to that pass. docs/linting.md has the measurements.
 set -euo pipefail
 
 # From the script's own path, not from git: in a linked worktree git exports
@@ -33,11 +44,14 @@ swift_cmd() {
   fi
 }
 
+# Passed to the codecov-path query too, so it names the build the tests ran.
+readonly ATOMIC_COUNTERS=(-Xswiftc -Xllvm -Xswiftc -instrprof-atomic-counter-update-all)
+
 cd "${ROOT}"
 swift_cmd --version
-swift_cmd test --package-path "${PACKAGE}" --enable-code-coverage
+swift_cmd test --package-path "${PACKAGE}" --enable-code-coverage "${ATOMIC_COUNTERS[@]}"
 
-codecov="$(swift_cmd test --package-path "${PACKAGE}" --show-codecov-path)"
+codecov="$(swift_cmd test --package-path "${PACKAGE}" --show-codecov-path "${ATOMIC_COUNTERS[@]}")"
 # The modules the package declares here: all of them on macOS, TarotCore on Linux.
 description="$(mktemp)"
 trap 'rm -f "${description}"' EXIT
