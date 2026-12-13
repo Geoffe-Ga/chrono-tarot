@@ -25,7 +25,7 @@ scripts/lint-swift.sh --fix   # format Swift and apply the lint fixes that are s
 | --- | --- | --- |
 | Hygiene hooks | `pre-commit-hooks` v6: YAML/TOML/JSON checks, private keys, whitespace, 250 KB file cap | Kept. Added merge-conflict, case-conflict, symlink, shebang, BOM, and submodule checks, and a block on committing to `main` |
 | Secrets | `detect-secrets` with a baseline | Kept. The baseline is empty; checksum and commit-SHA pin lines are excluded by pattern, not by file, so a real secret in those files is still caught |
-| SwiftFormat | 2-space indent, before-first wrapping, `--self init-only`, installed from Homebrew, skipped on Linux | Same base style. Pinned to 0.64.7, runs on Linux too, 120-column limit, file headers stripped, 30 more opt-in rules |
+| SwiftFormat | 2-space indent, before-first wrapping, `--self init-only`, installed from Homebrew, skipped on Linux | Same base style. Pinned to 0.64.8, runs on Linux too, 120-column limit, file headers stripped, 30 more opt-in rules |
 | SwiftLint | Not used | Added, `--strict`, every opt-in rule on, 17 project rules |
 | Python | ruff (7 rule families), isort, bandit, mypy strict | ruff with every rule (`select = ["ALL"]`), which covers isort and bandit; mypy strict |
 | Shell | Not linted | shellcheck with every optional check, and shfmt |
@@ -41,7 +41,7 @@ SwiftFormat owns layout. SwiftLint owns meaning. No rule is on in both, so the t
 
 SwiftFormat's opt-in rules worth knowing:
 
-- `organizeDeclarations` and `markTypes` sort each type's members and write the `// MARK:` comments. Wrist Arcana kept that order by hand.
+- `organizeDeclarations` and `markTypes` sort each type's members and write the `// MARK:` comments. Wrist Arcana kept that order by hand. `organizeDeclarations` is the costliest rule here (about 0.2 to 0.5 s of CPU on the largest models), so the pin stays at 0.64.8 or later: SwiftFormat aborts a rule that overruns its budget of 1 s plus 1 ms per token, 0.64.7 measured that budget on the wall clock and failed intermittently on a busy CI runner (#197), and 0.64.8 measures the rule's own CPU time.
 - `preferSwiftTesting`, `preferStructSwiftTestingSuites`, and `noGuardInTests` keep unit tests in Swift Testing.
 - Test names are raw identifiers, so a test reads as a sentence: ``func `draw saves to the journal`()``.
 

@@ -47,7 +47,7 @@ struct DeckLibraryTests {
   }
 
   @Test
-  func `a load that failed is tried again on the next request`() async throws {
+  func `a load that failed is tried again on the next request`() async {
     let missing = FileManager.default.temporaryDirectory.appending(path: "no-such-decks-\(UUID().uuidString)")
     let source = CountingDeckSource(wrapping: BundleDeckSource(roots: [missing]))
     let library = DeckLibrary(source: source)
@@ -92,7 +92,7 @@ struct DeckLibraryTests {
   }
 
   @Test
-  func `a source with no packs loads, and has no default deck`() async throws {
+  func `a source with no packs loads, and has no default deck`() async {
     let source = CountingDeckSource(wrapping: FixtureDeckSource(packs: []))
     let library = DeckLibrary(source: source)
     await #expect(throws: DeckLibraryError.noFreeDeck) { try await library.defaultDeck() }
