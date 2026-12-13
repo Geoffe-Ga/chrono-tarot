@@ -37,6 +37,7 @@ struct DebugLaunchHooksTests {
     #expect(DebugLaunchHooks.holdReveal.utf8.count > 15)
     #expect(DebugLaunchHooks.inMemoryJournal.utf8.count > 15)
     #expect(DebugLaunchHooks.reversedJournalEntry.utf8.count > 15)
+    #expect(DebugLaunchHooks.reduceMotion.utf8.count > 15)
   }
 
   @Test

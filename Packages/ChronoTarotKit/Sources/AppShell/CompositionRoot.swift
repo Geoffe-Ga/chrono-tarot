@@ -119,4 +119,15 @@ public final class CompositionRoot {
 
     await reference.load()
   }
+
+  // MARK: Internal
+
+  #if DEBUG
+  /// Whether the root turns Reduce Motion on for every view below it, which
+  /// a Debug build does when a UI test launched it with
+  /// `-ChronoTarotUITestReduceMotion` (QE-8). Only `live()` reads the launch
+  /// arguments and sets it (ARCH-6); a root built by hand leaves Reduce
+  /// Motion to the wearer. Release has no such property.
+  var reducesMotion = false
+  #endif
 }

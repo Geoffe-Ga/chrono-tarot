@@ -38,6 +38,14 @@ enum DebugLaunchHooks {
   /// text.
   static let reversedJournalEntry = "-ChronoTarotUITestReversedJournalEntry"
 
+  /// Turns Reduce Motion on below the app's root for the launch, whatever
+  /// the simulator's setting, so a UI test runs the cross-fades that stand
+  /// in for the morph and the turns (QE-8, UX-2). The root sets the value
+  /// every view reads through `\.accessibilityReduceMotion`
+  /// (`ReduceMotionLaunch`), so no feature has a flag of its own. The
+  /// archive guard searches for this exact text.
+  static let reduceMotion = "-ChronoTarotUITestReduceMotion"
+
   /// The entries `reversedJournalEntry` opens the journal with: The Fool from
   /// the development pack, drawn upright and, a minute later, reversed, so
   /// the reversed entry is the newer. Every field is fixed, with nothing from
@@ -76,6 +84,12 @@ enum DebugLaunchHooks {
       store = UnavailableJournalStore()
     }
     return prefilled ? PrefilledJournalStore(wrapping: store, entries: reversedJournalFixtures) : store
+  }
+
+  /// Whether the app was launched with `reduceMotion`, so the root turns
+  /// Reduce Motion on for every view below it.
+  static func reducesMotion(arguments: [String]) -> Bool {
+    arguments.contains(reduceMotion)
   }
 
   /// `source`, or `source` wrapped to fail its first read when the app was

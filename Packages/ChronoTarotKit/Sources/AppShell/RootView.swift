@@ -45,6 +45,13 @@ public struct RootView: View {
     // `CompositionRoot.pageChanged()`, which is tested; this is its only
     // caller.
     .task(id: root.pageKey) { await root.pageChanged() }
+    // A Debug build launched by a UI test with
+    // `-ChronoTarotUITestReduceMotion` turns Reduce Motion on for every page,
+    // through the environment the features read (QE-8, UX-2). The
+    // composition root read the argument once, at launch.
+    #if DEBUG
+    .modifier(ReduceMotionLaunch(isOn: root.reducesMotion))
+    #endif
   }
 
   // MARK: Private
