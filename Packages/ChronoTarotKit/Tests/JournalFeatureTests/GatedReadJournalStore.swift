@@ -18,16 +18,40 @@ actor GatedReadJournalStore: JournalStore {
     gate != nil
   }
 
+  /// Whether a full read is being held.
+  var isEntriesHeld: Bool {
+    entriesGate != nil
+  }
+
   func append(_ entry: JournalEntry) {
     saved.append(entry)
   }
 
-  func entries() throws(JournalError) -> [JournalEntry] {
+  func entries() async throws(JournalError) -> [JournalEntry] {
     if failsNextEntries {
       failsNextEntries = false
       throw .unavailable
     }
-    return sorted
+    guard holdsNextEntries else {
+      return sorted
+    }
+
+    holdsNextEntries = false
+    let answer = heldEntries.sorted { $0.precedes($1) }
+    await withCheckedContinuation { entriesGate = $0 }
+    return answer
+  }
+
+  /// Holds the next full read, which then answers `answer`.
+  func holdNextEntries(answering answer: [JournalEntry]) {
+    holdsNextEntries = true
+    heldEntries = answer
+  }
+
+  /// Lets the held full read answer.
+  func releaseEntries() {
+    entriesGate?.resume()
+    entriesGate = nil
   }
 
   /// A page of what it holds, newest first. A held page is cut from the
@@ -81,6 +105,9 @@ actor GatedReadJournalStore: JournalStore {
   private var holdsNextRead = false
   private var failsNextRead = false
   private var failsNextEntries = false
+  private var holdsNextEntries = false
+  private var heldEntries: [JournalEntry] = []
+  private var entriesGate: CheckedContinuation<Void, Never>?
   private var heldAnswer: [JournalEntry] = []
   private var gate: CheckedContinuation<Void, Never>?
 

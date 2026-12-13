@@ -49,13 +49,18 @@ struct CardPlaceholderTests {
   /// art with no file is read as gone when it has a label, and is
   /// decorative while on its way.
   @Test
-  func `the face is read as gone only when its art is gone`() {
+  func `the face is read as gone only when its art is gone`() throws {
     let failed = CardArtLoader.Art.failed(.undecodable(Self.url))
     #expect(FlippableCardFace.spokenLabel("Gone", imageURL: nil, art: .loading) == "Gone")
     #expect(FlippableCardFace.spokenLabel(nil, imageURL: nil, art: .loading) == nil)
     #expect(FlippableCardFace.spokenLabel("Gone", imageURL: Self.url, art: .loading) == nil)
     #expect(FlippableCardFace.spokenLabel("Gone", imageURL: Self.url, art: failed) == "Gone")
     #expect(FlippableCardFace.spokenLabel(nil, imageURL: Self.url, art: failed) == nil)
+    let decoded = try CardArtLoader.Art.decoded(DecodedCardImage(Self.image()))
+    #expect(
+      FlippableCardFace.spokenLabel("Gone", imageURL: Self.url, art: decoded) == nil,
+      "art that decodes is decorative",
+    )
   }
 
   @Test
@@ -125,6 +130,20 @@ struct CardPlaceholderTests {
     DeckTint(red: 0x1B, green: 0x10, blue: 0x30),
     DeckTint(red: 0x3B, green: 0x2A, blue: 0x7A),
   ]
+
+  /// A one-pixel image, as a decode would give.
+  private static func image() throws -> CGImage {
+    let context = try #require(CGContext(
+      data: nil,
+      width: 1,
+      height: 1,
+      bitsPerComponent: 8,
+      bytesPerRow: 4,
+      space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue,
+    ))
+    return try #require(context.makeImage())
+  }
 
   /// The pixels `view` draws in a 30 by 50 point frame.
   private static func pixels(_ view: some View) throws -> Data {
