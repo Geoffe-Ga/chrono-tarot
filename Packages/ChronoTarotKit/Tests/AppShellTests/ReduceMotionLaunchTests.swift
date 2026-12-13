@@ -14,6 +14,8 @@ import TestSupport
 /// compiles it out, and the archive guard proves it.
 @MainActor
 struct ReduceMotionLaunchTests {
+  // MARK: Internal
+
   @Test
   func `without the argument the root leaves Reduce Motion to the wearer`() {
     #expect(!DebugLaunchHooks.reducesMotion(arguments: ["ChronoTarot"]))
@@ -45,46 +47,39 @@ struct ReduceMotionLaunchTests {
     #expect(!root.reducesMotion)
   }
 
-  /// The override writes the value the features read through
-  /// `\.accessibilityReduceMotion`, so their reveal and morph become
-  /// cross-fades (UX-2).
-  @Test
-  func `on, the override makes the features read Reduce Motion on`() {
-    var environment = EnvironmentValues()
-    #expect(!environment.accessibilityReduceMotion, "a new environment starts with Reduce Motion off")
-    ReduceMotionLaunch.apply(isOn: true, to: &environment)
-    #expect(environment.accessibilityReduceMotion)
-    #expect(RevealStyle(reduceMotion: environment.accessibilityReduceMotion) == .crossFade)
-    #expect(MorphStyle(reduceMotion: environment.accessibilityReduceMotion) == .crossFade)
-  }
-
-  /// Off, the override changes nothing: the wearer's own setting passes
-  /// through either way, and the argument never turns Reduce Motion off.
-  @Test(arguments: [false, true])
-  func `off, the override leaves the wearer's setting as it is`(wearer: Bool) {
-    var environment = EnvironmentValues()
-    environment[keyPath: ReduceMotionLaunch.setting] = wearer
-    ReduceMotionLaunch.apply(isOn: false, to: &environment)
-    #expect(environment.accessibilityReduceMotion == wearer)
-  }
-
-  @Test
-  func `on, the override keeps Reduce Motion on when the wearer has it on`() {
-    var environment = EnvironmentValues()
-    environment[keyPath: ReduceMotionLaunch.setting] = true
-    ReduceMotionLaunch.apply(isOn: true, to: &environment)
-    #expect(environment.accessibilityReduceMotion)
-  }
-
-  /// Drawn off screen, a view under the modifier reads Reduce Motion on
-  /// through the environment, as the features' views do, and only when the
-  /// modifier is on.
+  /// Drawn off screen with the wearer's Reduce Motion off, a view under the
+  /// modifier reads Reduce Motion on, as the features' views read it, only
+  /// when the launch turned the override on.
   @Test
   func `a view drawn under the modifier reads Reduce Motion as the launch set it`() throws {
     let on = try #require(Rendered.size(of: MotionSizedView().modifier(ReduceMotionLaunch(isOn: true))))
     let off = try #require(Rendered.size(of: MotionSizedView().modifier(ReduceMotionLaunch(isOn: false))))
     #expect(on.width == MotionSizedView.crossFadeWidth)
     #expect(off.width == MotionSizedView.turnOverWidth)
+  }
+
+  /// With the wearer's own Reduce Motion on, the modifier never turns it
+  /// off, whether the launch turned the override on or not: a Debug build
+  /// keeps the wearer's setting (UX-2).
+  @Test(arguments: [false, true])
+  func `a view drawn under the modifier keeps the wearer's Reduce Motion on`(isOn: Bool) throws {
+    let view = MotionSizedView()
+      .modifier(ReduceMotionLaunch(isOn: isOn))
+      .environment(\._accessibilityReduceMotion, true)
+    let size = try #require(Rendered.size(of: view))
+    #expect(size.width == MotionSizedView.crossFadeWidth)
+  }
+
+  /// The probe a UI test reads is laid over the root only when the launch
+  /// turned the override on, so a Debug build launched without the argument
+  /// adds no element to the accessibility tree. The probe draws nothing, so
+  /// this reads the modifier's source: its one probe sits under `if isOn`.
+  @Test
+  func `the probe is laid over the root only when the override is on`() throws {
+    let lines = try String(contentsOf: Self.modifierSource, encoding: .utf8).split(separator: "\n")
+    let code = lines.filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
+    #expect(code.matches(of: /ReduceMotionProbe\(\)/).count == 1, "the modifier lays one probe")
+    #expect(code.contains(/if isOn \{\s*ReduceMotionProbe\(\)\s*\}/), "the probe sits under `if isOn`")
   }
 
   /// The probe a UI test reads names the reveal style the features would
@@ -95,14 +90,11 @@ struct ReduceMotionLaunchTests {
     #expect(ReduceMotionProbe.value(for: .turnOver) == "turn over")
     #expect(ReduceMotionProbe.identifier == "debug.revealStyle")
   }
-}
 
-private extension ReduceMotionLaunch {
-  /// What the modifier does to `environment`: it writes its setting with
-  /// Reduce Motion as the launch decides, given the wearer's.
-  static func apply(isOn: Bool, to environment: inout EnvironmentValues) {
-    let wearer = environment[keyPath: setting]
-    environment[keyPath: setting] = reducesMotion(wearer: wearer, isOn: isOn)
-  }
+  // MARK: Private
+
+  /// The modifier's source, as written in the repository.
+  private static let modifierSource = Repository.root
+    .appending(path: "Packages/ChronoTarotKit/Sources/AppShell/Live/ReduceMotionLaunch.swift")
 }
 #endif
