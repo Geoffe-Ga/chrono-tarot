@@ -17,7 +17,7 @@ struct JournalDayTests {
 
   /// The date `year`-`month`-`day`.
   static func key(_ year: Int, _ month: Int, _ day: Int) -> JournalDay.Key {
-    JournalDay.Key(year: year, month: month, day: day)
+    JournalDay.Key(era: 1, year: year, month: month, isLeapMonth: false, day: day)
   }
 
   /// The entry numbered `number`, drawn `seconds` after 1970 in the zone `zone`.
@@ -35,7 +35,7 @@ struct JournalDayTests {
 
     let days = JournalDay.group([entry], calendar: london)
 
-    #expect(days.map(\.key) == [JournalDay.Key(year: 2026, month: 12, day: 13)])
+    #expect(days.map(\.key) == [Self.key(2026, 12, 13)])
     #expect(days.first?.entries == [entry])
   }
 
@@ -139,5 +139,40 @@ struct JournalDayTests {
 
     #expect(day.title(locale: Locale(identifier: "en_US"), calendar: london) == "Dec 13, 2026")
     #expect(day.title(locale: Locale(identifier: "en_GB"), calendar: london) == "13 Dec 2026")
+  }
+
+  /// Heisei 1 and Reiwa 1 both have a 1 May, thirty years apart. A day is
+  /// named by its era too, so they stay two days.
+  @Test
+  func `days with the same year, month and day in two Japanese eras are two days`() throws {
+    var japanese = Calendar(identifier: .japanese)
+    japanese.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+    let heisei = Self.entry(1, at: 610_021_800, in: "Asia/Tokyo") // 1989-05-01 19:30 JST
+    let reiwa = Self.entry(2, at: 1_556_681_400, in: "Asia/Tokyo") // 2019-05-01 12:30 JST
+
+    let days = JournalDay.group([heisei, reiwa], calendar: japanese)
+
+    #expect(days.map(\.entries) == [[reiwa], [heisei]])
+    #expect(days.map(\.key.year) == [1, 1])
+    #expect(days.map(\.key.month) == [5, 5])
+    #expect(days.map(\.key.day) == [1, 1])
+  }
+
+  /// In 2020 the Chinese calendar had a leap fourth month after the fourth.
+  /// The first day of each is a different day, the leap month's the later.
+  @Test
+  func `the first of a Chinese month and the first of its leap month are two days, the leap one later`() throws {
+    var chinese = Calendar(identifier: .chinese)
+    chinese.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))
+    let fourth = Self.entry(1, at: 1_587_616_200, in: "Asia/Shanghai") // 2020-04-23 12:30 CST
+    let leap = Self.entry(2, at: 1_590_208_200, in: "Asia/Shanghai") // 2020-05-23 12:30 CST
+
+    let days = JournalDay.group([fourth, leap], calendar: chinese)
+
+    #expect(days.map(\.entries) == [[leap], [fourth]])
+    #expect(days.map(\.key.month) == [4, 4])
+    #expect(days.map(\.key.day) == [1, 1])
+    #expect(days.map(\.key.isLeapMonth) == [true, false])
+    #expect(days[1].key < days[0].key)
   }
 }

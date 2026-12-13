@@ -42,8 +42,8 @@ struct JournalModelTests {
     await model.load()
     #expect(try model.days == JournalDay.group(model.entries, calendar: JournalModels.london()))
     #expect(model.days.map(\.key) == [
-      JournalDay.Key(year: 2027, month: 1, day: 15),
-      JournalDay.Key(year: 2026, month: 12, day: 13),
+      JournalDay.Key(era: 1, year: 2027, month: 1, isLeapMonth: false, day: 15),
+      JournalDay.Key(era: 1, year: 2026, month: 12, isLeapMonth: false, day: 13),
     ])
   }
 

@@ -23,21 +23,35 @@ public struct JournalDay: Identifiable, Hashable, Sendable {
 
   // MARK: Public
 
-  /// A date as a calendar names it: its year, month and day. It is the
-  /// section's identity, so a day keeps its place in the list across
-  /// reloads, however many entries are added before it.
+  /// A date as a calendar names it: its era, year, month, whether the month
+  /// is a leap month, and day. It is the section's identity, so a day keeps
+  /// its place in the list across reloads, however many entries are added
+  /// before it.
+  ///
+  /// The era and the leap month are part of it because some calendars reuse
+  /// the rest: the Japanese calendar starts its year count again with each
+  /// era, and the Chinese calendar can follow a month with a leap month of
+  /// the same number.
   public struct Key: Hashable, Comparable, Sendable {
-    /// The year.
+    /// The era.
+    public let era: Int
+
+    /// The year of the era.
     public let year: Int
 
     /// The month of the year, from 1.
     public let month: Int
 
+    /// Whether the month is a leap month, which follows the ordinary month
+    /// of the same number.
+    public let isLeapMonth: Bool
+
     /// The day of the month, from 1.
     public let day: Int
 
     public static func < (lhs: Self, rhs: Self) -> Bool {
-      (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
+      (lhs.era, lhs.year, lhs.month, lhs.isLeapMonth ? 1 : 0, lhs.day)
+        < (rhs.era, rhs.year, rhs.month, rhs.isLeapMonth ? 1 : 0, rhs.day)
     }
   }
 
@@ -86,10 +100,15 @@ public struct JournalDay: Identifiable, Hashable, Sendable {
   static func key(of entry: JournalEntry, calendar: Calendar) -> Key {
     var local = calendar
     local.timeZone = zone(of: entry, calendar: calendar)
+    let instant = entry.drawnAt
     return Key(
-      year: local.component(.year, from: entry.drawnAt),
-      month: local.component(.month, from: entry.drawnAt),
-      day: local.component(.day, from: entry.drawnAt),
+      era: local.component(.era, from: instant),
+      year: local.component(.year, from: instant),
+      month: local.component(.month, from: instant),
+      // `component(.isLeapMonth, from:)` answers 0 even in a leap month;
+      // the month's components carry the flag.
+      isLeapMonth: local.dateComponents([.month], from: instant).isLeapMonth == true,
+      day: local.component(.day, from: instant),
     )
   }
 
