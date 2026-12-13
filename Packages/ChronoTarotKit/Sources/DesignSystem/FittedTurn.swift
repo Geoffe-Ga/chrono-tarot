@@ -22,15 +22,21 @@ struct FittedTurn: ViewModifier, @MainActor Animatable {
       .scaleEffect(Self.scale(degrees: degrees, aspectRatio: aspectRatio))
   }
 
-  /// The scale at which a card `aspectRatio` wide and one tall, turned
-  /// `degrees` in its own plane, just fits within its upright frame: the
-  /// smaller of the frame's width and height over the turned card's.
-  nonisolated static func scale(degrees: Double, aspectRatio: Double) -> Double {
-    let radians = degrees * .pi / 180
+  /// The scale at which a card `aspectRatio` wide and one tall, showing
+  /// `foreshortening` of its width (|cos| of a turn about its vertical
+  /// axis, as Draw's reveal turns it over) and turned `degrees` in its own
+  /// plane, just fits within its upright frame: the smaller of the frame's
+  /// width and height over the turned card's, and never more than full size
+  /// (re: #158, #187).
+  nonisolated static func scale(degrees: Double, aspectRatio: Double, foreshortening: Double = 1) -> Double {
+    // The box repeats every half turn, and folding the angle into one makes a
+    // card upright or reversed exactly full size, as sin(.pi) is not zero.
+    let radians = degrees.truncatingRemainder(dividingBy: 180) * .pi / 180
     let cosine = abs(Foundation.cos(radians))
     let sine = abs(Foundation.sin(radians))
-    let turnedWidth = aspectRatio * cosine + sine
-    let turnedHeight = aspectRatio * sine + cosine
-    return min(aspectRatio / turnedWidth, 1 / turnedHeight)
+    let shownWidth = aspectRatio * foreshortening
+    let turnedWidth = shownWidth * cosine + sine
+    let turnedHeight = shownWidth * sine + cosine
+    return min(1, aspectRatio / turnedWidth, 1 / turnedHeight)
   }
 }

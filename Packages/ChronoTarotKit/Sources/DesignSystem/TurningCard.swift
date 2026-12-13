@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 /// A card at `angle` degrees through its turn: 180 shows the back, 0 the face.
@@ -8,6 +9,10 @@ import SwiftUI
 /// A reversed card makes its half turn in its own plane on the same angle,
 /// so it lies upside down exactly when the turn ends, and a card that starts
 /// face up starts reversed. With Reduce Motion it lies reversed throughout.
+///
+/// Partway through, a reversed card turned off its axis in its own plane
+/// is wider and taller than the frame it lies in upright, so it is made as
+/// much smaller as it must be to stay within it (re: #187).
 struct TurningCard<Face: View, Back: View>: View, @MainActor Animatable {
   // MARK: Internal
 
@@ -19,6 +24,8 @@ struct TurningCard<Face: View, Back: View>: View, @MainActor Animatable {
   var angle: Double
   let style: RevealStyle
   let isReversed: Bool
+  /// The card's width over its height, which the fit keeps it within.
+  let aspectRatio: Double
   let face: Face
   let back: Back
 
@@ -28,7 +35,9 @@ struct TurningCard<Face: View, Back: View>: View, @MainActor Animatable {
   }
 
   var body: some View {
-    turned.rotationEffect(.degrees(Self.planeRotation(angle: angle, style: style, isReversed: isReversed)))
+    turned
+      .rotationEffect(.degrees(Self.planeRotation(angle: angle, style: style, isReversed: isReversed)))
+      .scaleEffect(Self.fit(angle: angle, style: style, isReversed: isReversed, aspectRatio: aspectRatio))
   }
 
   /// How far the card is turned in its own plane at `angle` through the
@@ -44,6 +53,23 @@ struct TurningCard<Face: View, Back: View>: View, @MainActor Animatable {
     case .turnOver: return halfTurn - angle
     case .crossFade: return halfTurn
     }
+  }
+
+  /// The scale at which the card, at `angle` through the turn, stays within
+  /// the frame it lies in upright: the 3D turn shows |cos angle| of its
+  /// width, and the plane rotation turns what it shows. An upright card
+  /// only narrows and a cross-fade turns nothing, so both stay full size.
+  nonisolated static func fit(angle: Double, style: RevealStyle, isReversed: Bool, aspectRatio: Double) -> Double {
+    let foreshortening: Double =
+      switch style {
+      case .turnOver: abs(Foundation.cos(angle * .pi / 180))
+      case .crossFade: 1
+      }
+    return FittedTurn.scale(
+      degrees: planeRotation(angle: angle, style: style, isReversed: isReversed),
+      aspectRatio: aspectRatio,
+      foreshortening: foreshortening,
+    )
   }
 
   // MARK: Private

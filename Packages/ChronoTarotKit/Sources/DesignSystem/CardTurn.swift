@@ -28,6 +28,7 @@ struct CardTurn: View {
       angle: isFaceUp ? 0 : Self.faceDown,
       style: style,
       isReversed: isReversed,
+      aspectRatio: aspectRatio,
       face: face,
       back: CardBack(aspectRatio: aspectRatio),
     )
