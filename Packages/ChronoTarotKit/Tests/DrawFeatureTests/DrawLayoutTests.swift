@@ -1,5 +1,5 @@
-import CoreGraphics
 import DesignSystem
+import SwiftUI
 import Testing
 import TestSupport
 @testable import DrawFeature
@@ -57,7 +57,9 @@ struct DrawLayoutTests {
   private static func wordHeights(width: Double, showsNotSaved: Bool) throws -> [OrbStageFit: Double] {
     var heights: [OrbStageFit: Double] = [:]
     for fit in OrbStageFit.allCases {
+      // At the default text size, where S2 is measured, whatever the host's.
       let words = DrawWords(deckName: "Development Deck", showsNotSaved: showsNotSaved, fit: fit)
+        .dynamicTypeSize(.large)
       heights[fit] = try #require(Rendered.size(of: words, width: width)).height
     }
     return heights
