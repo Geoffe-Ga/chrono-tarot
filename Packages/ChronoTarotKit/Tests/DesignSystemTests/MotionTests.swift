@@ -20,14 +20,26 @@ struct MotionTests {
 
   @Test
   func `the turn's spring has visibly settled when the reveal ends, so nothing snaps`() {
-    // SwiftUI's spring with no bounce is critically damped, with angular
-    // frequency 2π over its duration: the share of the turn still to go at
-    // time t is (1 + ωt)e^(-ωt).
-    let omega = 2 * Double.pi / Motion.seconds(Motion.turnPace)
-    let time = omega * Motion.seconds(Motion.reveal)
-    let remainingDegrees = 180 * (1 + time) / Self.exponential(time)
-    #expect(remainingDegrees < 0.5, "the card is \(remainingDegrees)° from face up when the reveal ends")
+    let remaining = Self.remainingDegrees(pace: Motion.turnPace, after: Motion.reveal)
+    #expect(remaining < 0.5, "the card is \(remaining)° from face up when the reveal ends")
     #expect(Motion.turnPace < Motion.reveal)
+  }
+
+  /// The flip's half turn runs on a spring paced shorter than ``Motion/flip``,
+  /// as the reveal's does, so it has settled when the 0.4 second cross-fade
+  /// would have ended, and the two styles really last the same (re: #158).
+  @Test
+  func `the flip's spring has visibly settled when the flip ends, as the cross-fade has`() {
+    let remaining = Self.remainingDegrees(pace: Motion.flipPace, after: Motion.flip)
+    #expect(remaining < 0.5, "the card is \(remaining)° from its new way up when the flip ends")
+    #expect(Motion.flipPace < Motion.flip)
+    #expect(Motion.flipPace == .milliseconds(300))
+  }
+
+  @Test
+  func `the flip's half turn runs at the flip's pace, and its cross-fade lasts the whole flip`() {
+    #expect(Motion.animation(forFlip: .turnOver, isLuminanceReduced: false) == .spring(duration: 0.3))
+    #expect(Motion.animation(forFlip: .crossFade, isLuminanceReduced: false) == .easeInOut(duration: 0.4))
   }
 
   @Test
@@ -105,13 +117,12 @@ struct MotionTests {
     TurningCard<EmptyView, EmptyView>.planeRotation(angle: angle, style: style, isReversed: isReversed)
   }
 
-  /// e to the power `power`, as (1 + power/2²⁰) squared twenty times, which is
-  /// accurate to a few parts in 10⁵ here and needs no maths library.
-  private static func exponential(_ power: Double) -> Double {
-    var value = 1 + power / 1_048_576
-    for _ in 0 ..< 20 {
-      value *= value
-    }
-    return value
+  /// How many degrees of a half turn SwiftUI's own spring with no bounce,
+  /// paced at `pace`, as `Animation.spring(duration:)` runs it, still has to
+  /// go after `elapsed`. The spring is evaluated at that time directly, with
+  /// no clock.
+  private static func remainingDegrees(pace: Duration, after elapsed: Duration) -> Double {
+    let spring = Spring(duration: Motion.seconds(pace), bounce: 0)
+    return 180 - spring.value(target: 180.0, time: Motion.seconds(elapsed))
   }
 }
