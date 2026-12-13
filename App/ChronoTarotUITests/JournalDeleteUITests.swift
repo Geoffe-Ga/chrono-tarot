@@ -56,7 +56,11 @@ final class JournalDeleteUITests: XCTestCase {
     XCTAssertTrue(newest.waitForExistence(timeout: Self.timeout), "the Journal should list the pre-filled entries")
     XCTAssertEqual(newest.label, Self.reversedLabel, "the newest row should be the reversed entry")
     newest.swipeLeft()
-    let swipeDelete = app.buttons["journal.swipeDelete"]
+    // A swipe action's identifier may not reach XCUITest on every runtime,
+    // so its English title finds it too.
+    let swipeDelete = app.buttons
+      .matching(NSPredicate(format: "identifier == %@ OR label == %@", "journal.swipeDelete", "Delete"))
+      .firstMatch
     XCTAssertTrue(swipeDelete.waitForExistence(timeout: Self.timeout), "a swipe should offer Delete")
     swipeDelete.tap()
     let reversedRow = rows.matching(NSPredicate(format: "label == %@", Self.reversedLabel)).firstMatch

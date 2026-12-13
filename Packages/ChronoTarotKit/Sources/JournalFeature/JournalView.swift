@@ -68,9 +68,6 @@ public struct JournalView: View {
   /// The list of draws, under a header for each day.
   var list: some View {
     List {
-      if model.canSelect {
-        selectionControls
-      }
       if model.deleteFailure != nil {
         JournalCopy.deleteFailed
           .text
@@ -91,6 +88,9 @@ public struct JournalView: View {
           .accessibilityIdentifier("journal.empty")
       }
       ForEach(model.days) { section(for: $0) }
+      if model.canSelect {
+        selectionFooter
+      }
       // A page that fails is reported at the end, where the wearer scrolled
       // to, rather than at the top, out of sight.
       if model.pageFailed {
@@ -105,6 +105,17 @@ public struct JournalView: View {
     // has reached the Journal whatever the journal holds.
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("journal.page")
+  }
+
+  /// The selection controls, as a footer under the last day rather than
+  /// rows, so the entries stay the list's only cells and the controls never
+  /// push the newest down.
+  var selectionFooter: some View {
+    Section {
+      EmptyView()
+    } footer: {
+      VStack(spacing: Spacing.small) { selectionControls }
+    }
   }
 
   /// Select, or while choosing, Delete N Entries, Delete All and Done, one
