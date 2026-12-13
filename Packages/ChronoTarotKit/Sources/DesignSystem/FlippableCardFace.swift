@@ -53,7 +53,7 @@ public struct FlippableCardFace: View {
         .opacity(layers.reversed)
     }
     .animation(Motion.animation(forFlip: style, isLuminanceReduced: isLuminanceReduced), value: isReversed)
-    .modifier(UnavailableArtLabel(label: unavailableLabel))
+    .modifier(UnavailableArtLabel(label: Self.spokenLabel(unavailableLabel, imageURL: imageURL, art: art.art)))
   }
 
   // MARK: Internal
@@ -78,8 +78,22 @@ public struct FlippableCardFace: View {
   let tint: [DeckTint]
 
   /// What VoiceOver reads for art that is gone, or `nil` when the art is
-  /// hidden from it.
+  /// always hidden from it.
   let unavailableLabel: String?
+
+  /// What VoiceOver reads for the face: `label` when the art is gone,
+  /// because it has no file or its file could not be decoded, and nothing
+  /// while it is on its way or once it decodes, when it is decorative.
+  nonisolated static func spokenLabel(_ label: String?, imageURL: URL?, art: CardArtLoader.Art) -> String? {
+    guard imageURL != nil else {
+      return label
+    }
+
+    if case .failed = art {
+      return label
+    }
+    return nil
+  }
 
   /// How the layers lie for a card that is reversed or not, in `style`:
   /// with motion the turning layer alone shows, turned a half turn when

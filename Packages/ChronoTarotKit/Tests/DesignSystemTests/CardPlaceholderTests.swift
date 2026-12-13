@@ -45,6 +45,35 @@ struct CardPlaceholderTests {
     #expect(finding.unavailableLabel == nil)
   }
 
+  /// Art with a file is read as gone only once its file fails to decode;
+  /// art with no file is read as gone when it has a label, and is
+  /// decorative while on its way.
+  @Test
+  func `the face is read as gone only when its art is gone`() {
+    let failed = CardArtLoader.Art.failed(.undecodable(Self.url))
+    #expect(FlippableCardFace.spokenLabel("Gone", imageURL: nil, art: .loading) == "Gone")
+    #expect(FlippableCardFace.spokenLabel(nil, imageURL: nil, art: .loading) == nil)
+    #expect(FlippableCardFace.spokenLabel("Gone", imageURL: Self.url, art: .loading) == nil)
+    #expect(FlippableCardFace.spokenLabel("Gone", imageURL: Self.url, art: failed) == "Gone")
+    #expect(FlippableCardFace.spokenLabel(nil, imageURL: Self.url, art: failed) == nil)
+  }
+
+  @Test
+  func `art read as gone keeps everything else`() {
+    let art = CardDetailArt(imageURL: Self.url, aspectRatio: 0.6, isReversed: true, tint: Self.gradient)
+    let labelled = art.readingGone(as: "Gone")
+    #expect(labelled == CardDetailArt(
+      imageURL: Self.url,
+      aspectRatio: 0.6,
+      isReversed: true,
+      tint: Self.gradient,
+      unavailableLabel: "Gone",
+    ))
+    let placeholder = CardDetailArt.placeholder(aspectRatio: 0.6, isReversed: false, tint: [], unavailableLabel: nil)
+    #expect(placeholder.readingGone(as: "Gone").imageURL == nil)
+    #expect(placeholder.readingGone(as: "Gone").unavailableLabel == "Gone")
+  }
+
   @Test
   func `the detail page's face carries its art's placeholder`() {
     let art = CardDetailArt.placeholder(

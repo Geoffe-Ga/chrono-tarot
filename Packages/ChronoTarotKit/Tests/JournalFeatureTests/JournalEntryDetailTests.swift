@@ -81,6 +81,19 @@ struct JournalEntryDetailTests {
     #expect(Self.plain(londonDate).hasPrefix("Dec 12, 2026"))
     #expect(Self.plain(londonDate).hasSuffix("3:30 PM"))
     #expect(unknownDate == londonDate, "an unknown zone is read in the calendar's, London's")
+
+    // In a calendar far from GMT, so the calendar's zone, not GMT, is the
+    // fallback: Tokyo's date and time.
+    var tokyoCalendar = Calendar(identifier: .gregorian)
+    tokyoCalendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+    let inTokyo = try await JournalModel(
+      store: JournalModels.store(holding: [unknown]),
+      decks: JournalModels.library(),
+      calendar: tokyoCalendar,
+    )
+    await inTokyo.load(findingArt: false)
+    let unknownInTokyo = try #require(inTokyo.detail(for: unknown.id, locale: english)).date
+    #expect(unknownInTokyo == tokyoDate, "an unknown zone is read in the calendar's, Tokyo's")
   }
 
   @Test
@@ -131,15 +144,65 @@ struct JournalEntryDetailTests {
     let kept = try #require(model.detail(for: Self.tower.id, locale: Self.posix))
     #expect(kept.art != .finding, "a reload keeps the art found")
 
-    await store.holdNextRead(answering: [Self.fool])
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask { await model.load() }
-      while await !store.isHeld {
-        await Task.yield()
-      }
-      await store.release()
-    }
-    #expect(model.path.isEmpty, "the entry is gone, so its detail is popped")
+    await store.remove(Self.tower.id)
+    await model.load()
+    #expect(model.path.isEmpty, "the entry is gone from the journal, so its detail is popped")
+  }
+
+  /// AC 10: a reload reads as many entries as are loaded, so after a save
+  /// the oldest loaded entry falls outside its window. It is not gone, so
+  /// its open detail stays, and still reads as it did.
+  @Test
+  func `a reload keeps an open detail whose entry is past the reload's window`() async throws {
+    let entries = JournalModels.entries(60)
+    let store = await JournalModels.gated(holding: entries)
+    let model = try JournalModels.model(store)
+    await model.load()
+    await model.loadMore()
+    let oldest = try #require(model.entries.last)
+    #expect(model.entries.count == 60)
+    model.open(oldest)
+
+    await store.append(JournalEntry.fixture(
+      id: SequentialIDs.id(500),
+      drawnAt: Date(timeIntervalSince1970: 1_900_000_000),
+    ))
+    await model.load()
+
+    #expect(!model.entries.contains(oldest), "the reload's window stops short of the oldest entry")
+    #expect(model.path == [.entry(oldest.id)], "its entry is still in the journal, so its detail stays")
+    #expect(try #require(model.detail(for: oldest.id, locale: Self.posix)).entry == oldest)
+  }
+
+  /// Closing a detail forgets the entry it opened, so an entry later gone
+  /// from the journal has no detail to show.
+  @Test
+  func `a closed detail forgets its entry`() async throws {
+    let store = GatedReadJournalStore()
+    await store.append(Self.fool)
+    await store.append(Self.tower)
+    let model = try JournalModels.model(store)
+    await model.load()
+    model.open(Self.tower)
+    model.path = []
+    await store.remove(Self.tower.id)
+    await model.load()
+    #expect(model.detail(for: Self.tower.id, locale: Self.posix) == nil)
+  }
+
+  /// A store that cannot say whether an entry is gone pops nothing.
+  @Test
+  func `a reload that cannot confirm an entry is gone keeps its detail`() async throws {
+    let store = GatedReadJournalStore()
+    await store.append(Self.fool)
+    await store.append(Self.tower)
+    let model = try JournalModels.model(store)
+    await model.load()
+    model.open(Self.tower)
+    await store.remove(Self.tower.id)
+    await store.failNextEntries()
+    await model.load()
+    #expect(model.path == [.entry(Self.tower.id)])
   }
 
   @Test

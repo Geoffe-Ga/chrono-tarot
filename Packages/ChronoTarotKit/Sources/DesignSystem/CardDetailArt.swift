@@ -8,18 +8,32 @@ public struct CardDetailArt: Hashable, Sendable {
   /// The art at `imageURL`, `aspectRatio` wide over high, lying reversed if
   /// `isReversed`. While it decodes, or if it cannot be decoded, a
   /// placeholder in `tint`'s gradient fills its place, or in the neutral
-  /// placeholder colour when `tint` is empty.
-  public init(imageURL: URL, aspectRatio: Double, isReversed: Bool, tint: [DeckTint] = []) {
+  /// placeholder colour when `tint` is empty. If it cannot be decoded,
+  /// VoiceOver reads the placeholder as `unavailableLabel`, when there is
+  /// one; art that decodes stays decorative.
+  public init(
+    imageURL: URL,
+    aspectRatio: Double,
+    isReversed: Bool,
+    tint: [DeckTint] = [],
+    unavailableLabel: String? = nil,
+  ) {
     self.init(
-      imageURL: imageURL,
+      file: imageURL,
       aspectRatio: aspectRatio,
       isReversed: isReversed,
       tint: tint,
-      unavailableLabel: nil,
+      unavailableLabel: unavailableLabel,
     )
   }
 
-  private init(imageURL: URL?, aspectRatio: Double, isReversed: Bool, tint: [DeckTint], unavailableLabel: String?) {
+  private init(
+    file imageURL: URL?,
+    aspectRatio: Double,
+    isReversed: Bool,
+    tint: [DeckTint],
+    unavailableLabel: String?,
+  ) {
     self.imageURL = imageURL
     self.aspectRatio = aspectRatio
     self.isReversed = isReversed
@@ -44,7 +58,8 @@ public struct CardDetailArt: Hashable, Sendable {
   public let tint: [DeckTint]
 
   /// What VoiceOver reads for a placeholder that stands for art that is
-  /// gone, or `nil` when the art, or the placeholder, is decorative.
+  /// gone: art with no file, or a file that cannot be decoded. `nil` keeps
+  /// the art, and its placeholder, decorative.
   public let unavailableLabel: String?
 
   /// No art, only a placeholder `aspectRatio` wide over high, lying
@@ -62,11 +77,17 @@ public struct CardDetailArt: Hashable, Sendable {
     unavailableLabel: String?,
   ) -> Self {
     Self(
-      imageURL: nil,
+      file: nil,
       aspectRatio: aspectRatio,
       isReversed: isReversed,
       tint: tint,
       unavailableLabel: unavailableLabel,
     )
+  }
+
+  /// The same art, read by VoiceOver as `label` if it is gone: if it has no
+  /// file, or its file cannot be decoded.
+  public func readingGone(as label: String) -> Self {
+    Self(file: imageURL, aspectRatio: aspectRatio, isReversed: isReversed, tint: tint, unavailableLabel: label)
   }
 }

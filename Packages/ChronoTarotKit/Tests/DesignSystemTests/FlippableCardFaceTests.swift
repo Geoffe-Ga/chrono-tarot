@@ -71,9 +71,14 @@ struct FlippableCardFaceTests {
 
   /// The views apply what the tests above decide, which building a body
   /// cannot check: the face turns its art through ``FittedTurn``, and the
-  /// turn both rotates and scales it (re: #158).
+  /// turn both rotates and scales it (re: #158); and VoiceOver reads art
+  /// that is gone by the label the face decides (#39).
   @Test(arguments: [
     ("FlippableCardFace.swift", ".modifier(FittedTurn(degrees: layers.turn, aspectRatio: aspectRatio))"),
+    (
+      "FlippableCardFace.swift",
+      ".modifier(UnavailableArtLabel(label: Self.spokenLabel(unavailableLabel, imageURL: imageURL, art: art.art)))",
+    ),
     ("FittedTurn.swift", ".rotationEffect(.degrees(degrees))"),
     ("FittedTurn.swift", ".scaleEffect(Self.scale(degrees: degrees, aspectRatio: aspectRatio))"),
   ])

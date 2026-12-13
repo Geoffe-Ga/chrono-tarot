@@ -86,16 +86,22 @@ public struct JournalView: View {
   }
 
   /// The page a route pushes: an entry's detail, which looks up its art
-  /// while it shows. An entry no longer loaded has no page; the model pops
-  /// it.
+  /// while it shows.
   @ViewBuilder
   func destination(for route: JournalRoute) -> some View {
     switch route {
     case let .entry(id):
-      if let detail = model.detail(for: id, locale: locale) {
-        JournalEntryDetailView(detail: detail)
-          .task(id: id) { await model.findArt(forDetail: id) }
-      }
+      detailView(for: route)
+        .task(id: id) { await model.findArt(forDetail: id) }
+    }
+  }
+
+  /// The detail `route` shows, or `nil` for an entry neither loaded nor
+  /// opened, which has no page.
+  func detailView(for route: JournalRoute) -> JournalEntryDetailView? {
+    switch route {
+    case let .entry(id):
+      model.detail(for: id, locale: locale).map { JournalEntryDetailView(detail: $0) }
     }
   }
 

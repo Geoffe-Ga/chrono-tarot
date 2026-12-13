@@ -1,10 +1,12 @@
+import Foundation
 import Journal
 
 /// A journal that can hold a page read until the test releases it, and then
 /// answers it from a list the test chose, as a store that does not order its
 /// reads could answer late with what it held earlier. It lets a test start
 /// a newer load, or cancel the held one, while the held read is outstanding.
-/// It can also fail its next page read, once.
+/// It can also fail its next page read, or its next full read, once, and
+/// lose an entry, as a delete would.
 actor GatedReadJournalStore: JournalStore {
   // MARK: Internal
 
@@ -20,8 +22,12 @@ actor GatedReadJournalStore: JournalStore {
     saved.append(entry)
   }
 
-  func entries() -> [JournalEntry] {
-    saved.sorted { $0.precedes($1) }
+  func entries() throws(JournalError) -> [JournalEntry] {
+    if failsNextEntries {
+      failsNextEntries = false
+      throw .unavailable
+    }
+    return sorted
   }
 
   /// A page of what it holds, newest first. A held page is cut from the
@@ -33,7 +39,7 @@ actor GatedReadJournalStore: JournalStore {
       throw .unavailable
     }
     guard holdsNextRead else {
-      return entries().newestFirstPage(from: offset, limit: limit)
+      return sorted.newestFirstPage(from: offset, limit: limit)
     }
 
     holdsNextRead = false
@@ -46,6 +52,16 @@ actor GatedReadJournalStore: JournalStore {
   func holdNextRead(answering answer: [JournalEntry]) {
     holdsNextRead = true
     heldAnswer = answer
+  }
+
+  /// Loses the entry with `id`, as a delete would.
+  func remove(_ id: UUID) {
+    saved.removeAll { $0.id == id }
+  }
+
+  /// Makes the next full read fail as unavailable.
+  func failNextEntries() {
+    failsNextEntries = true
   }
 
   /// Makes the next page read fail as unavailable.
@@ -64,6 +80,12 @@ actor GatedReadJournalStore: JournalStore {
   private var saved: [JournalEntry] = []
   private var holdsNextRead = false
   private var failsNextRead = false
+  private var failsNextEntries = false
   private var heldAnswer: [JournalEntry] = []
   private var gate: CheckedContinuation<Void, Never>?
+
+  /// What it holds, oldest first.
+  private var sorted: [JournalEntry] {
+    saved.sorted { $0.precedes($1) }
+  }
 }

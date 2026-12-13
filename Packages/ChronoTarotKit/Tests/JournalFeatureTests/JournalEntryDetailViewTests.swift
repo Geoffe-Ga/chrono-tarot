@@ -34,8 +34,10 @@ struct JournalEntryDetailViewTests {
     for note in [nil, "A quiet morning."] {
       let view = JournalEntryDetailView(detail: Self.detail(.reversed, note: note, art: art))
       _ = view.body
+      // The page scrolls, so it fills the screen it is given, whatever it
+      // holds.
       let size = try #require(Rendered.size(of: view, width: Self.width, height: 400))
-      #expect(size.height > 0)
+      #expect(size == CGSize(width: Self.width, height: 400))
     }
   }
 
@@ -43,6 +45,8 @@ struct JournalEntryDetailViewTests {
   func `art still being found is a plain placeholder, decorative, in a tall card's proportions`() {
     let art = JournalEntryDetailView(detail: Self.detail(.reversed, art: .finding)).art
     #expect(art == .placeholder(aspectRatio: 11.0 / 19.0, isReversed: true, tint: [], unavailableLabel: nil))
+    let upright = JournalEntryDetailView(detail: Self.detail(.upright, art: .finding)).art
+    #expect(!upright.isReversed, "an upright entry's placeholder lies upright")
   }
 
   @Test
@@ -52,11 +56,20 @@ struct JournalEntryDetailViewTests {
       art: .found(CardDetailArt(imageURL: Self.url, aspectRatio: 0.6, isReversed: false, tint: Self.tint)),
     ))
     .art
-    #expect(art == CardDetailArt(imageURL: Self.url, aspectRatio: 0.6, isReversed: false, tint: Self.tint))
+    // Read as unavailable if its image cannot be decoded (FR-JRN-10).
+    #expect(art == CardDetailArt(
+      imageURL: Self.url,
+      aspectRatio: 0.6,
+      isReversed: false,
+      tint: Self.tint,
+      unavailableLabel: JournalCopy.artUnavailable.string,
+    ))
   }
 
   @Test
   func `a gone deck's art is a plain placeholder read as unavailable`() {
+    let upright = JournalEntryDetailView(detail: Self.detail(.upright, art: .missing)).art
+    #expect(!upright.isReversed, "an upright entry's placeholder lies upright")
     let art = JournalEntryDetailView(detail: Self.detail(.reversed, art: .missing)).art
     #expect(art == .placeholder(
       aspectRatio: 11.0 / 19.0,
@@ -123,8 +136,22 @@ struct JournalEntryDetailViewTests {
     _ = view.body
     _ = view.list
     _ = view.destination(for: .entry(entry.id))
-    _ = view.destination(for: .entry(SequentialIDs.id(999)))
-    #expect(model.path == [.entry(entry.id)])
+    let page = try #require(view.detailView(for: .entry(entry.id)))
+    #expect(page.detail.entry == entry)
+    #expect(view.detailView(for: .entry(SequentialIDs.id(999))) == nil)
+  }
+
+  /// ARCH-8: the detail page looks up its art in a task keyed on its entry,
+  /// which `ImageRenderer` does not run, so the view's source is checked for
+  /// it, as a line of its own.
+  @Test
+  func `the detail page looks up its art while it shows`() throws {
+    let source = try String(
+      contentsOf: Repository.root.appending(path: "Packages/ChronoTarotKit/Sources/JournalFeature/JournalView.swift"),
+      encoding: .utf8,
+    )
+    let lines = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+    #expect(lines.contains(".task(id: id) { await model.findArt(forDetail: id) }"))
   }
 
   // MARK: Private

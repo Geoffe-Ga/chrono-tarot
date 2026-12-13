@@ -50,7 +50,8 @@ struct JournalEntryDetail: Equatable {
   /// The art as the detail page draws it. Art still being found is a plain
   /// placeholder; a deck that cannot be found leaves a plain placeholder
   /// that VoiceOver reads as `unavailableLabel`; and a found deck's art is
-  /// as found.
+  /// as found, read as `unavailableLabel` too if its image cannot be
+  /// decoded.
   /// The placeholders take a tall card's proportions, as a row's do.
   func cardDetailArt(unavailableLabel: String) -> CardDetailArt {
     switch art {
@@ -63,7 +64,7 @@ struct JournalEntryDetail: Equatable {
       )
 
     case let .found(art):
-      art
+      art.readingGone(as: unavailableLabel)
 
     case .missing:
       .placeholder(

@@ -72,12 +72,14 @@ public final class JournalModel {
   public var path: [JournalRoute] = [] {
     didSet {
       detailArt = detailArt.filter { path.contains(.entry($0.key)) }
+      opened = opened.filter { path.contains(.entry($0.key)) }
     }
   }
 
   /// Opens `entry`'s detail, unless it is already the page on top.
   public func open(_ entry: JournalEntry) {
     let route = JournalRoute.entry(entry.id)
+    opened[entry.id] = entry
     guard path.last != route else {
       return
     }
@@ -93,7 +95,7 @@ public final class JournalModel {
   /// on the path, or whose art is already found. Art that answers after its
   /// detail was closed, or after its task was cancelled, changes nothing.
   public func findArt(forDetail id: UUID) async {
-    guard detailArt[id] == nil, path.contains(.entry(id)), let entry = entries.first(where: { $0.id == id }) else {
+    guard detailArt[id] == nil, path.contains(.entry(id)), let entry = entry(id) else {
       return
     }
 
@@ -207,7 +209,7 @@ public final class JournalModel {
   /// The detail of the loaded entry with `id`, its date formatted for
   /// `locale`, or `nil` if no loaded entry has it.
   func detail(for id: UUID, locale: Locale) -> JournalEntryDetail? {
-    guard let entry = entries.first(where: { $0.id == id }) else {
+    guard let entry = entry(id) else {
       return nil
     }
 
@@ -242,6 +244,10 @@ public final class JournalModel {
   /// The art found for each detail on the path, by entry id.
   private var detailArt: [UUID: JournalEntryArt] = [:]
 
+  /// Each entry whose detail is on the path, as it was opened, so a detail
+  /// stays readable when a reload's window no longer reaches its entry.
+  private var opened: [UUID: JournalEntry] = [:]
+
   /// The number of the last read started, so an older read can tell it was
   /// overtaken.
   @ObservationIgnored private var latestLoad = 0
@@ -266,6 +272,7 @@ public final class JournalModel {
       }
 
       show(page, art: found, full: page.count == count)
+      await popDeletedDetails(after: load)
 
     case .failure:
       guard isCurrent(load) else {
@@ -317,6 +324,27 @@ public final class JournalModel {
     await loadMore()
   }
 
+  /// The loaded entry with `id`, or the one whose detail was opened with
+  /// it, or `nil`.
+  private func entry(_ id: UUID) -> JournalEntry? {
+    entries.first { $0.id == id } ?? opened[id]
+  }
+
+  /// Pops each detail whose entry the journal no longer holds, after the
+  /// reload numbered `load`. An entry outside the reload's window, such as
+  /// the oldest after a draw is saved, is not gone, so its detail stays; only
+  /// a store that answers without it pops it. A store that cannot be read
+  /// pops nothing, and nor does a reload a newer one overtook.
+  private func popDeletedDetails(after load: Int) async {
+    let shown = Set(entries.map(\.id))
+    let unseen = JournalRoute.entries(on: path, notIn: shown)
+    guard !unseen.isEmpty, case let .success(held) = await store.holding(unseen), isCurrent(load) else {
+      return
+    }
+
+    path = JournalRoute.keeping(path) { shown.contains($0) || held.contains($0) }
+  }
+
   /// Starts a read, and returns its number.
   private func begin() -> Int {
     latestLoad += 1
@@ -335,15 +363,6 @@ public final class JournalModel {
   private func show(_ loaded: [JournalEntry], art found: [String: DeckArt], full: Bool) {
     entries = loaded
     days = JournalDay.group(loaded, calendar: calendar)
-    let ids = Set(loaded.map(\.id))
-    let kept = path.filter { route in
-      switch route {
-      case let .entry(id): ids.contains(id)
-      }
-    }
-    if kept != path {
-      path = kept
-    }
     art = found
     hasMore = full
     loadFailed = false

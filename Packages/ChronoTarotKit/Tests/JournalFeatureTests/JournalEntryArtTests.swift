@@ -47,6 +47,21 @@ struct JournalEntryArtTests {
     #expect(art.unavailableLabel == nil)
   }
 
+  @Test
+  func `an upright entry's found art lies upright`() async throws {
+    let upright = JournalEntry.fixture(id: SequentialIDs.id(3), orientation: .upright)
+    let model = try await Self.model(holding: [upright])
+    model.open(upright)
+    await model.findArt(forDetail: upright.id)
+    let detail = try #require(model.detail(for: upright.id, locale: Self.posix))
+    guard case let .found(art) = detail.art else {
+      Issue.record("the art should be found, not \(detail.art)")
+      return
+    }
+
+    #expect(!art.isReversed)
+  }
+
   /// FR-JRN-10, IAP-4: an entry whose deck cannot be found keeps all its
   /// words, and its art is a plain placeholder: no colours are known.
   @Test
