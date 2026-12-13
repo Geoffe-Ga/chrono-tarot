@@ -698,14 +698,21 @@ Also open, for the owner: details of Journal entry detail (7.3, #39). Entry deta
 - **Failed deck lookup.** Not reported as an error: the entry is readable, so only the art falls back.
 - **VoiceOver.** The heading reads name, orientation and deck, as the row does. The line under the name is not read again.
 
+Also open, for the owner: how Draw's reveal keeps the turning card within its frame (UX-1, #192). The reveal shipped on these defaults, which the owner may revise:
+
+- **Perspective.** The card turns over with SwiftUI's default `perspective: 1`, which puts the eye the card's longer side away, so mid-turn its near edge is drawn taller than the frame.
+- **Shrinking to fit.** To stay within its frame the card is made smaller mid-turn by exactly that magnification. Edge on, an upright card is 27/38 ≈ 71% of full size for an 11:19 card, and 50% for a square card or a wider one. A reversed card, which also turns in its own plane, shrinks edge on to about 41% for an 11:19 card, where it would be about 58% without perspective. Face down and face up it is full size.
+- **The alternatives.** `perspective: 0` would turn the card flat, with no depth, and keep an upright card at full height throughout. A perspective between 0 and 1 would trade depth for size.
+- **Card detail.** Card detail's flip turns only in the card's plane, with no 3D turn, so none of this applies to it. Reduce Motion's cross-fade turns nothing and is never scaled.
+
 Also open, for the owner: details of notes and deletes (7.3, #40, #41). They shipped on these defaults, which the owner may revise:
 
 - **Where notes are edited.** From the Journal's entry detail and from Draw's card detail, in one editor: a text field with the characters left under it, Save, Delete Note when the entry has a note, and Cancel. Card detail's action reads Add Note or Edit Note. A card whose save failed has no entry, so its action stays disabled and VoiceOver's hint says why.
 - **Cleaning.** "Blank" lines are lines of white space only. Tabs become spaces, every line-ending form becomes one line break, and the 500 characters are counted as the wearer sees them, after cleaning. A draft longer than that says only the first 500 characters are kept; the save keeps them.
 - **Cancel and failure.** Cancel, or dismissing the editor, writes nothing. A save that fails keeps the draft, says why, and plays the failure haptic; a note for an entry deleted meanwhile says the entry no longer exists. A note saved plays the success haptic.
 - **Swipe delete.** No confirmation, and not offered while choosing entries.
-- **Selection.** Select puts the list in a choosing mode with a checkmark on each row; Delete N Entries asks "Delete N entries?" first. Delete All is offered only while choosing, and asks "Delete all N entries? This can't be undone." with the journal's whole count, not just the rows loaded.
-- **Delete from detail.** Entry detail has a Delete button, which asks "Delete 1 entry?" and then returns to the list.
+- **Selection.** Select, under the last day of the list, puts it in a choosing mode with a checkmark on each row; Delete N Entries asks "Delete N entries?" first. Delete All is offered only while choosing, and asks "Delete all N entries? This can't be undone." with the journal's whole count, not just the rows loaded.
+- **Delete from detail.** Entry detail has a Delete Entry button, which asks "Delete 1 entry?" and then returns to the list.
 - **Failure.** A row leaves only once the store has deleted it. A delete that fails leaves every row and says the entries could not be deleted.
 - **Note in Always On.** Hidden in Always On and the app switcher, in the editor, on card detail and in entry detail, as the row's preview is.
 
