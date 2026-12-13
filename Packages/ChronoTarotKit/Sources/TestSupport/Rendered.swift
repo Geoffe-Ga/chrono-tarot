@@ -37,6 +37,14 @@ public enum Rendered {
   /// A pixel counts when the view covers an eighth of it or more
   /// (`covered`): a 3D turn turned again in its plane leaves faint streaks,
   /// all but transparent, off its corners, which are not the view.
+  ///
+  /// The view must draw something, if only faintly. One that draws no
+  /// pixel, such as `Color.clear`, may be handed a recycled bitmap of the
+  /// same size that `ImageRenderer` never cleared, still holding what
+  /// another test drew, so its box is not to be trusted (re: #195). The
+  /// pixels are read from `cgImage` all the same: drawing into a cleared
+  /// context through `render(rasterizationScale:renderer:)` instead
+  /// projects a 3D turn's perspective differently from the screen.
   public static func drawnBox(of view: some View, width: Double, height: Double) -> CGRect? {
     let renderer = ImageRenderer(content: view.frame(width: width * 3, height: height * 3))
     renderer.scale = scale

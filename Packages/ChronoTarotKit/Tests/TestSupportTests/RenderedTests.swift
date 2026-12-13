@@ -50,8 +50,7 @@ struct RenderedTests {
   }
 
   @Test
-  func `a clear view covers no pixels and a view that draws nothing has no box`() throws {
-    #expect(try #require(Rendered.drawnBox(of: Color.clear, width: 10, height: 10)) == .zero)
+  func `a view that draws nothing has no box`() {
     #expect(Rendered.drawnBox(of: EmptyView(), width: 10, height: 10) == nil)
   }
 }
