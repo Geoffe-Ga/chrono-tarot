@@ -62,6 +62,9 @@ struct JournalCopyTests {
   /// The English wording. The orientations match Draw's, so a card reads
   /// the same way in both areas (owner ruling 3 on #29).
   private static let drafted: [JournalCopy: String] = [
+    .artUnavailable: "Card art unavailable",
+    .meaningHeading: "Meaning when drawn",
+    .noteHeading: "Note",
     .loadFailed: "The journal could not be opened",
     .pageFailed: "Older draws could not be loaded",
     .empty: "Draw a card and it appears here",
