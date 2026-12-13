@@ -2,6 +2,14 @@ import Testing
 @testable import TarotCore
 
 /// How a note is cleaned before it is kept (FR-JRN-4, docs/SPEC.md 8.6).
+///
+/// Serialized, so only one test at a time runs the sanitizer. Coverage
+/// counters are not atomic, and llvm-cov works some line counts out by
+/// subtracting one counter from another, so sixty parameterized cases racing
+/// through the same loop could lose an increment and report a line that ran
+/// as never run: TarotCore read 99.74% on Linux on one run (CI job
+/// 151052473789) and 100% on the run before, on the same code.
+@Suite(.serialized)
 struct NoteSanitizerTests {
   /// One input and what cleaning makes of it.
   struct Case: CustomTestStringConvertible {
