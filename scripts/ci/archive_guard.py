@@ -33,8 +33,9 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
   forget to arm it.
 * The watch app holds no UI-test hook (QE-8): no file in it contains the
   text of any Debug-only launch argument: the one that makes the deck
-  source fail, the one that holds the reveal, and the one that keeps the
-  journal in memory. ``#if DEBUG`` compiles the
+  source fail, the one that holds the reveal, the one that keeps the
+  journal in memory, the one that opens it holding a reversed entry, and
+  the one that turns Reduce Motion on. ``#if DEBUG`` compiles the
   hooks out of Release, and this proves it on what would ship. Each argument
   is longer than 15 bytes, so Swift keeps it as text in the binary rather
   than packing it into a small-string immediate.
@@ -79,15 +80,18 @@ DEVELOPMENT_MANIFEST = ROOT / DEVELOPMENT_DECKS / DEVELOPMENT_ID / MANIFEST
 # The Debug-only launch arguments a UI test uses (QE-8): one makes the app's
 # deck source fail its first read, so a UI test can drive the deck-failure
 # screen; one holds the reveal until it is skipped; one keeps the journal in
-# memory, so a UI test counts only its own draws; and one opens that journal
-# already holding a reversed entry, so a UI test sees one without a seed.
+# memory, so a UI test counts only its own draws; one opens that journal
+# already holding a reversed entry, so a UI test sees one without a seed; and
+# one turns Reduce Motion on below the app's root, so a UI test runs the
+# cross-fades (UX-2).
 # Their text must never be in a Release watch app. HOOK_SOURCE defines them; a
 # test keeps the two in step.
 UI_TEST_HOOK = "-ChronoTarotUITestFailFirstDeckLoad"
 HOLD_REVEAL_HOOK = "-ChronoTarotUITestHoldReveal"
 IN_MEMORY_JOURNAL_HOOK = "-ChronoTarotUITestInMemoryJournal"
 REVERSED_JOURNAL_HOOK = "-ChronoTarotUITestReversedJournalEntry"
-UI_TEST_HOOKS = (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK, REVERSED_JOURNAL_HOOK)
+REDUCE_MOTION_HOOK = "-ChronoTarotUITestReduceMotion"
+UI_TEST_HOOKS = (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK, REVERSED_JOURNAL_HOOK, REDUCE_MOTION_HOOK)
 HOOK_SOURCE = ROOT / "Packages" / "ChronoTarotKit" / "Sources" / "AppShell" / "Live" / "DebugLaunchHooks.swift"
 # How much of a file is read at a time when searching it for the hook.
 SCAN_CHUNK = 1 << 20
