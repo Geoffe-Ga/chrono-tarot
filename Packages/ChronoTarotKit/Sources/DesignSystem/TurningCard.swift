@@ -11,14 +11,21 @@ import SwiftUI
 /// face up starts reversed. With Reduce Motion it lies reversed throughout.
 ///
 /// Partway through, a reversed card turned off its axis in its own plane
-/// is wider and taller than the frame it lies in upright, so it is made as
-/// much smaller as it must be to stay within it (re: #187).
+/// is wider and taller than the frame it lies in upright, and the turn's
+/// perspective draws the near edge of any card taller than the frame, so it
+/// is made as much smaller as it must be to stay within it (re: #187, #192).
 struct TurningCard<Face: View, Back: View>: View, @MainActor Animatable {
   // MARK: Internal
 
   /// A half turn, from the back to the face, or from upright to reversed.
   nonisolated static var halfTurn: Double {
     180
+  }
+
+  /// The perspective the reveal turns the card over with: SwiftUI's own
+  /// default, which puts the eye the card's longer side away from it.
+  nonisolated static var perspective: Double {
+    1
   }
 
   var angle: Double
@@ -57,8 +64,10 @@ struct TurningCard<Face: View, Back: View>: View, @MainActor Animatable {
 
   /// The scale at which the card, at `angle` through the turn, stays within
   /// the frame it lies in upright: the 3D turn shows |cos angle| of its
-  /// width, and the plane rotation turns what it shows. An upright card
-  /// only narrows and a cross-fade turns nothing, so both stay full size.
+  /// width, its near edge magnified by the turn's perspective, and the plane
+  /// rotation turns what it shows. Even an upright card, which only narrows,
+  /// is made smaller as its near edge grows taller (re: #192). A cross-fade
+  /// turns nothing, so it stays full size.
   nonisolated static func fit(angle: Double, style: RevealStyle, isReversed: Bool, aspectRatio: Double) -> Double {
     let foreshortening: Double =
       switch style {
@@ -69,6 +78,7 @@ struct TurningCard<Face: View, Back: View>: View, @MainActor Animatable {
       degrees: planeRotation(angle: angle, style: style, isReversed: isReversed),
       aspectRatio: aspectRatio,
       foreshortening: foreshortening,
+      perspective: perspective,
     )
   }
 
@@ -91,7 +101,7 @@ struct TurningCard<Face: View, Back: View>: View, @MainActor Animatable {
           .rotation3DEffect(.degrees(Self.edgeOn * 2), axis: (x: 0, y: 1, z: 0))
           .opacity(showsFace ? 0 : 1)
       }
-      .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0))
+      .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: Self.perspective)
 
     case .crossFade:
       let backShare = min(max(angle / (Self.edgeOn * 2), 0), 1)

@@ -696,6 +696,13 @@ Also open, for the owner: details of Journal entry detail (7.3, #39). Entry deta
 - **Failed deck lookup.** Not reported as an error: the entry is readable, so only the art falls back.
 - **VoiceOver.** The heading reads name, orientation and deck, as the row does. The line under the name is not read again.
 
+Also open, for the owner: how Draw's reveal keeps the turning card within its frame (UX-1, #192). The reveal shipped on these defaults, which the owner may revise:
+
+- **Perspective.** The card turns over with SwiftUI's default `perspective: 1`, which puts the eye the card's longer side away, so mid-turn its near edge is drawn taller than the frame.
+- **Shrinking to fit.** To stay within its frame the card is made smaller mid-turn by exactly that magnification. Edge on, an upright card is 27/38 ≈ 71% of full size for an 11:19 card, and 50% for a square card or a wider one. A reversed card, which also turns in its own plane, shrinks edge on to about 41% for an 11:19 card, where it would be about 58% without perspective. Face down and face up it is full size.
+- **The alternatives.** `perspective: 0` would turn the card flat, with no depth, and keep an upright card at full height throughout. A perspective between 0 and 1 would trade depth for size.
+- **Card detail.** Card detail's flip turns only in the card's plane, with no 3D turn, so none of this applies to it. Reduce Motion's cross-fade turns nothing and is never scaled.
+
 Also open, for the owner: how far UI tests run with reduced motion (QE-8, #188). The launch argument shipped on these defaults, which the owner may revise:
 
 - **What it proves.** One UI test launches with `-ChronoTarotUITestReduceMotion`, reads that the features chose the cross-fade, and draws a card whose cross-fade reveal ends by itself. The suite is not run a second time with reduced motion: that would double the watch legs' UI-test time, and the package's tests already check each cross-fade (UX-2).
