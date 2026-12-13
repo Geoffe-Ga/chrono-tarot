@@ -54,8 +54,7 @@ struct CardArtTests {
 
   @Test
   func `the view's task takes the step these tests drive`() throws {
-    let source = try String(contentsOf: Self.sources.appending(path: "CardArt.swift"), encoding: .utf8)
-    let lines = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DesignSystem/CardArt.swift")
     let step = "await Self.load(imageURL, into: loader, decodes: decodes, maxPixelSize: size)"
     #expect(lines.contains(step), "CardArt's task must run \(step), as a line of its own")
     #expect(
@@ -74,9 +73,6 @@ struct CardArtTests {
 
   /// A card file that is not there.
   private static let missing = Repository.developmentDecks.appending(path: "development/cards/missing.heic")
-
-  /// DesignSystem's sources, as written in the repository.
-  private static let sources = Repository.root.appending(path: "Packages/ChronoTarotKit/Sources/DesignSystem")
 
   private static func loader(_ decoder: CountingCardDecoder) -> CardArtLoader {
     CardArtLoader { url, size throws(CardImageError) in
