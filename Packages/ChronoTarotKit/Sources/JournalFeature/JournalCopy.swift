@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import TarotCore
 
 /// Every line of text the Journal area shows or reads out, by its key in
 /// JournalFeature's own String Catalog, `Localizable.xcstrings` (NFR-7,
@@ -8,6 +9,17 @@ import SwiftUI
 /// The views read their words only through this type, so a test can check
 /// that each line is in the catalog and that the catalog holds nothing else.
 enum JournalCopy: String, CaseIterable {
+  /// VoiceOver's label for entry detail's placeholder when the entry's deck,
+  /// and so its art, cannot be found (FR-JRN-10, A11Y-1).
+  case artUnavailable = "journal.detail.artUnavailable"
+
+  /// The heading over the meaning in entry detail: the meaning as it was
+  /// when the card was drawn (FR-JRN-3).
+  case meaningHeading = "journal.detail.meaning"
+
+  /// The heading over the note in entry detail (FR-JRN-3).
+  case noteHeading = "journal.detail.note"
+
   /// Shown when the journal cannot be read (ARCH-9).
   case loadFailed = "journal.loadFailed"
 
@@ -45,5 +57,13 @@ enum JournalCopy: String, CaseIterable {
   /// The line as a view, looked up in JournalFeature's catalog.
   var text: Text {
     Text(LocalizedStringKey(rawValue), bundle: Self.bundle)
+  }
+
+  /// The line that names `orientation`.
+  static func orientation(_ orientation: Orientation) -> JournalCopy {
+    switch orientation {
+    case .upright: .upright
+    case .reversed: .reversed
+    }
   }
 }

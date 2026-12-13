@@ -2,7 +2,6 @@ public import DeckLibrary
 public import Foundation
 public import Journal
 public import Observation
-import TarotCore
 
 /// The Journal area's state: the saved draws loaded so far, newest first and
 /// grouped by day, and the thumbnails their rows show (FR-JRN-1).
@@ -12,6 +11,12 @@ import TarotCore
 /// does, the model asks for the next page, which the view's page task then
 /// loads (ARCH-12). A reload reads as many entries as are already loaded, so
 /// a draw saved since shows at the top and the wearer keeps their place.
+///
+/// Tapping an entry pushes its detail onto ``path``, a plain value the view's
+/// stack is bound to, so the system's Back clears it (ARCH-11). Detail shows
+/// the entry's own snapshot at once, and looks up only its art, through the
+/// same deck lookup (FR-JRN-3, FR-JRN-10, docs/adr/0025). Opening detail
+/// reads no page of the journal.
 @MainActor
 @Observable
 public final class JournalModel {
@@ -61,6 +66,46 @@ public final class JournalModel {
 
   /// The calendar every date in the Journal is read through.
   public let calendar: Calendar
+
+  /// The pages pushed past the list, which the view's stack is bound to
+  /// (ARCH-11). Art found for a detail no longer on it is forgotten.
+  public var path: [JournalRoute] = [] {
+    didSet {
+      detailArt = detailArt.filter { path.contains(.entry($0.key)) }
+      opened = opened.filter { path.contains(.entry($0.key)) }
+    }
+  }
+
+  /// Opens `entry`'s detail, unless it is already the page on top.
+  public func open(_ entry: JournalEntry) {
+    let route = JournalRoute.entry(entry.id)
+    opened[entry.id] = entry
+    guard path.last != route else {
+      return
+    }
+
+    path.append(route)
+  }
+
+  /// Looks up the art of the entry with `id` for its detail: the card's
+  /// full image in its deck, the deck's aspect ratio and its colours. The
+  /// view's detail page runs it in a task of its own (ARCH-8).
+  ///
+  /// It does nothing for an entry that is not loaded, whose detail is not
+  /// on the path, or whose art is already found. Art that answers after its
+  /// detail was closed, or after its task was cancelled, changes nothing.
+  public func findArt(forDetail id: UUID) async {
+    guard detailArt[id] == nil, path.contains(.entry(id)), let entry = entry(id) else {
+      return
+    }
+
+    let found = await decks.detailArt(of: entry)
+    guard !Task.isCancelled, path.contains(.entry(id)) else {
+      return
+    }
+
+    detailArt[id] = found
+  }
 
   /// Reads the journal again from the newest entry: one page, or as many
   /// entries as are loaded, whichever is more. Call it whenever the Journal
@@ -161,6 +206,28 @@ public final class JournalModel {
     ))
   }
 
+  /// The detail of the loaded entry with `id`, its date formatted for
+  /// `locale`, or `nil` if no loaded entry has it.
+  func detail(for id: UUID, locale: Locale) -> JournalEntryDetail? {
+    guard let entry = entry(id) else {
+      return nil
+    }
+
+    return JournalEntryDetail(entry: entry, date: date(of: entry, locale: locale), art: detailArt[id] ?? .finding)
+  }
+
+  /// The date and time `entry` was drawn, in the zone it was drawn in, in
+  /// the locale's abbreviated date and short time (NFR-7).
+  func date(of entry: JournalEntry, locale: Locale) -> String {
+    entry.drawnAt.formatted(Date.FormatStyle(
+      date: .abbreviated,
+      time: .shortened,
+      locale: locale,
+      calendar: calendar,
+      timeZone: JournalDay.zone(of: entry, calendar: calendar),
+    ))
+  }
+
   /// `day`'s header in `locale`.
   func title(of day: JournalDay, locale: Locale) -> String {
     day.title(locale: locale, calendar: calendar)
@@ -173,6 +240,13 @@ public final class JournalModel {
 
   /// The art of each deck the loaded entries come from, by deck id.
   private var art: [String: DeckArt] = [:]
+
+  /// The art found for each detail on the path, by entry id.
+  private var detailArt: [UUID: JournalEntryArt] = [:]
+
+  /// Each entry whose detail is on the path, as it was opened, so a detail
+  /// stays readable when a reload's window no longer reaches its entry.
+  private var opened: [UUID: JournalEntry] = [:]
 
   /// The number of the last read started, so an older read can tell it was
   /// overtaken.
@@ -198,6 +272,7 @@ public final class JournalModel {
       }
 
       show(page, art: found, full: page.count == count)
+      await popDeletedDetails(after: load)
 
     case .failure:
       guard isCurrent(load) else {
@@ -249,6 +324,27 @@ public final class JournalModel {
     await loadMore()
   }
 
+  /// The loaded entry with `id`, or the one whose detail was opened with
+  /// it, or `nil`.
+  private func entry(_ id: UUID) -> JournalEntry? {
+    entries.first { $0.id == id } ?? opened[id]
+  }
+
+  /// Pops each detail whose entry the journal no longer holds, after the
+  /// reload numbered `load`. An entry outside the reload's window, such as
+  /// the oldest after a draw is saved, is not gone, so its detail stays; only
+  /// a store that answers without it pops it. A store that cannot be read
+  /// pops nothing, and nor does a reload a newer one overtook.
+  private func popDeletedDetails(after load: Int) async {
+    let shown = Set(entries.map(\.id))
+    let unseen = JournalRoute.entries(on: path, notIn: shown)
+    guard !unseen.isEmpty, case let .success(held) = await store.holding(unseen), isCurrent(load) else {
+      return
+    }
+
+    path = JournalRoute.keeping(path) { shown.contains($0) || held.contains($0) }
+  }
+
   /// Starts a read, and returns its number.
   private func begin() -> Int {
     latestLoad += 1
@@ -287,23 +383,8 @@ public final class JournalModel {
   private func art(for page: [JournalEntry], known: [String: DeckArt]) async -> [String: DeckArt] {
     var found = known
     for deckID in Set(page.map(\.deckID)).sorted() where found[deckID] == nil {
-      found[deckID] = await lookUp(deckID)
+      found[deckID] = await decks.rowArt(ofDeck: deckID)
     }
     return found
-  }
-
-  /// The art of the deck `deckID`. A deck that cannot be found, because it
-  /// was removed or its pack cannot be read, is not a journal failure: the
-  /// entry keeps its own words (FR-JRN-10), and its row shows a placeholder.
-  /// The library logs why a pack could not be read.
-  private func lookUp(_ deckID: String) async -> DeckArt {
-    do {
-      let deck = try await decks.deck(id: deckID)
-      let images = try await decks.images(inDeck: deckID)
-      let ratio = deck.manifest.aspectRatio
-      return .found(images, aspectRatio: Double(ratio.width) / Double(ratio.height))
-    } catch {
-      return .missing
-    }
   }
 }
