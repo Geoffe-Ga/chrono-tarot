@@ -94,16 +94,17 @@ struct JournalEditViewTests {
 
   /// A11Y-2 and UX-6: while choosing, the controls wrap rather than
   /// truncate at the largest text size, and a checkmarked row lays out
-  /// dimmed in Always On. The controls are offered half the screen, which
-  /// their words do not fit on one line of even on the Mac host, where
-  /// `ImageRenderer` does not scale Dynamic Type (`Rendered`); on the watch
-  /// legs `.accessibility5` is real too. They are drawn in the plain button
+  /// dimmed in Always On. Each control is offered a quarter of the screen,
+  /// narrower than even Done at the largest text size on the watch (half
+  /// the screen held it on one line there), and narrower than the words on
+  /// the Mac host, where `ImageRenderer` does not scale Dynamic Type
+  /// (`Rendered`); on the watch legs `.accessibility5` is real too. They are drawn in the plain button
   /// style because a Mac push button never wraps its title, whatever its
   /// text allows; the plain style draws the label as it is on every host.
   /// Held to one line, each control is shorter, so any one control limited
-  /// to one line, which truncates instead, fails. The parts
-  /// are drawn, not the whole page, whose NavigationStack `ImageRenderer`
-  /// cannot draw on watchOS 27.
+  /// to one line, which truncates instead, fails. The parts are drawn, not
+  /// the whole page, whose NavigationStack `ImageRenderer` cannot draw on
+  /// watchOS 27.
   @Test
   func `the selection controls reflow at the largest text size, and a chosen row lays out in Always On`(
   ) async throws {
@@ -209,11 +210,12 @@ struct JournalEditViewTests {
   )
 
   /// Whether `control`, at the largest text size in the plain button style
-  /// and offered half the screen, takes more lines than when held to one.
+  /// and offered a quarter of the screen, takes more lines than when held
+  /// to one.
   private static func wraps(_ control: some View) throws -> Bool {
     let drawn = control.buttonStyle(.plain).dynamicTypeSize(.accessibility5)
-    let wrapped = try #require(Rendered.size(of: drawn, width: width / 2))
-    let oneLine = try #require(Rendered.size(of: drawn.lineLimit(1), width: width / 2))
+    let wrapped = try #require(Rendered.size(of: drawn, width: width / 4))
+    let oneLine = try #require(Rendered.size(of: drawn.lineLimit(1), width: width / 4))
     return wrapped.height > oneLine.height
   }
 
