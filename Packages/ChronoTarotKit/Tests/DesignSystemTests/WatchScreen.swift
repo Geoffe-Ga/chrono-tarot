@@ -1,3 +1,4 @@
+import DesignSystem
 import Testing
 
 /// A watch screen watchOS 26 runs on, in points, with the navigation bar over
@@ -24,9 +25,9 @@ struct WatchScreen: CustomTestStringConvertible {
   let bar: Double
 
   /// The width of card detail's row of art and heading: the screen less
-  /// the page's padding on each side.
+  /// the page's padding, `Spacing.small`, on each side.
   var rowWidth: Double {
-    width - 2 * 4
+    width - 2 * Spacing.small
   }
 
   var testDescription: String {

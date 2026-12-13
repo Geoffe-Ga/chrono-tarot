@@ -1,4 +1,3 @@
-import Foundation
 import Settings
 import TarotCore
 import Testing
@@ -67,34 +66,48 @@ struct ReferenceCrownTests {
     #expect(model.stepFeedback == 1)
   }
 
+  // The tests below pin wiring in the views' source, because no behaviour
+  // reaches it: drawing a page off screen fires no `onChange` (and drawing
+  // ReferenceView hung the watchOS 27 test run), `sensoryFeedback` plays
+  // nothing a test can observe, and `destination(for:)` returns an opaque
+  // view whose binding a test cannot take out. Each line is matched whole
+  // after trimming, so reindenting or moving a line keeps the pin, and
+  // changing what it passes breaks it. The decisions behind the wiring are
+  // the model's, and the tests above check them with no view drawn.
+
   /// The page tells the model the dimming it reads from its environment, as
-  /// it changes and when the page appears. Pinned in the source: drawing the
-  /// page off screen to observe it hung the watchOS 27 test run.
+  /// it changes and when the page appears.
   @Test
   func `the page tells its model whether the screen is dimmed in Always On`() throws {
-    let source = try Self.source(of: "ReferenceView.swift")
-    #expect(source.contains("@Environment(\\.isLuminanceReduced) private var isLuminanceReduced"))
-    let wiring = ".onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }"
-    #expect(source.contains(wiring))
+    for line in [
+      "@Environment(\\.isLuminanceReduced) private var isLuminanceReduced",
+      ".onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }",
+    ] {
+      let present = try Self.has(line, in: "ReferenceView.swift")
+      #expect(present, "ReferenceView.swift must have \(line) as a line of its own")
+    }
   }
 
   /// The list's scroll position is the model's focus through a key-path
   /// binding, the same binding on every redraw, as Draw binds its own.
-  /// Pinned in the source.
   @Test
   func `the list binds the model's focus directly, never through a binding rebuilt on each redraw`() throws {
-    let source = try Self.source(of: "ReferenceView.swift")
-    #expect(source.contains("focus: $model.focusedCard,"))
-    #expect(!source.contains("Binding {"), "no binding built from closures")
-    #expect(!source.contains("Binding(get:"), "no binding built from closures")
+    let binds = try Self.has("focus: $model.focusedCard,", in: "ReferenceView.swift")
+    #expect(binds, "ReferenceView.swift must bind focus: $model.focusedCard, as a line of its own")
+    for closureBinding in ["Binding {", "Binding(get:"] {
+      let built = try Self.count(closureBinding, in: "ReferenceView.swift")
+      #expect(built == 0, "no binding built from closures: \(built) lines with \(closureBinding)")
+    }
   }
 
   @Test
   func `the group's list lays out, and plays the detent once, on the list, never on a row`() throws {
-    let source = try Self.source(of: "ReferenceCardList.swift")
-    #expect(source.components(separatedBy: ".sensoryFeedback(").count == 2)
-    #expect(source.contains(".sensoryFeedback(Haptics.step, trigger: stepFeedback)"))
-    #expect(try !Self.source(of: "ReferenceCardRowView.swift").contains(".sensoryFeedback("))
+    let onList = try Self.count(".sensoryFeedback(", in: "ReferenceCardList.swift")
+    #expect(onList == 1, "the list plays feedback on \(onList) lines")
+    let detent = try Self.has(".sensoryFeedback(Haptics.step, trigger: stepFeedback)", in: "ReferenceCardList.swift")
+    #expect(detent, "the list plays Haptics.step on the model's count of steps")
+    let onRow = try Self.count(".sensoryFeedback(", in: "ReferenceCardRowView.swift")
+    #expect(onRow == 0, "a row plays feedback on \(onRow) lines")
   }
 
   // MARK: Private
@@ -103,9 +116,20 @@ struct ReferenceCrownTests {
     try #require(CardPosition(rawValue: raw))
   }
 
-  /// The text of a ReferenceFeature source file.
-  private static func source(of file: String) throws -> String {
-    let sources = Repository.root.appending(path: "Packages/ChronoTarotKit/Sources/ReferenceFeature")
-    return try String(contentsOf: sources.appending(path: file), encoding: .utf8)
+  /// Whether the ReferenceFeature source `file` has `line` as a whole line,
+  /// trimmed. A pin compares a Bool, so a failure reports its message, not
+  /// the whole file.
+  private static func has(_ line: String, in file: String) throws -> Bool {
+    try lines(of: file).contains(line)
+  }
+
+  /// How many lines of the ReferenceFeature source `file` contain `text`.
+  private static func count(_ text: String, in file: String) throws -> Int {
+    try lines(of: file).count { $0.contains(text) }
+  }
+
+  /// The trimmed lines of a ReferenceFeature source file.
+  private static func lines(of file: String) throws -> [String] {
+    try Repository.sourceLines("Packages/ChronoTarotKit/Sources/ReferenceFeature/\(file)")
   }
 }
