@@ -20,11 +20,19 @@ public enum Motion {
   /// #28: 0.35 seconds).
   public static let morph = Duration.milliseconds(350)
 
-  /// How long a card in detail takes to flip between upright and reversed:
-  /// a half turn in its own plane, or with Reduce Motion a cross-fade of the
-  /// same length (FR-REF-4, assumed default on #33: 0.4 seconds). It is
-  /// shorter than ``reveal``, because the wearer asked for it and is waiting.
+  /// How long a card in detail takes to flip between upright and reversed
+  /// (FR-REF-4, assumed default on #33: 0.4 seconds): a half turn in its own
+  /// plane, whose spring runs at ``flipPace`` and has settled when this time
+  /// ends, or with Reduce Motion an even cross-fade lasting exactly this
+  /// time. It is shorter than ``reveal``, because the wearer asked for it and
+  /// is waiting.
   public static let flip = Duration.milliseconds(400)
+
+  /// The pace of the flip's spring. A spring with no bounce runs on past its
+  /// pace, so, as ``turnPace`` is for the reveal, it is set shorter than
+  /// ``flip``, in the same proportion: the card is within half a degree of
+  /// its new way up when ``flip`` ends, as the cross-fade is (re: #158).
+  public static let flipPace = Duration.milliseconds(300)
 
   /// How slowly the gradient behind the orb drifts: one full cycle of its
   /// mesh (docs/SPEC.md 6.3, assumed default on #28: 20 seconds).
@@ -73,7 +81,8 @@ public enum Motion {
   }
 
   /// The animation a card in detail flips with in `style`: a spring with no
-  /// bounce for the half turn, and an even fade lasting ``flip`` for Reduce
+  /// bounce, paced at ``flipPace``, for the half turn, which has settled by
+  /// the time ``flip`` ends, and an even fade lasting ``flip`` for Reduce
   /// Motion (UX-2). Nothing moves while the screen is dimmed in Always On
   /// (`isLuminanceReduced`, UX-6): the card lies the other way at once.
   public static func animation(forFlip style: RevealStyle, isLuminanceReduced: Bool) -> Animation? {
@@ -82,7 +91,7 @@ public enum Motion {
     }
 
     switch style {
-    case .turnOver: return .spring(duration: seconds(flip))
+    case .turnOver: return .spring(duration: seconds(flipPace))
     case .crossFade: return .easeInOut(duration: seconds(flip))
     }
   }

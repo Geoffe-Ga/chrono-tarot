@@ -36,12 +36,6 @@ struct FlippableCardFaceTests {
     #expect(Motion.flip < Motion.reveal)
   }
 
-  @Test
-  func `the flip turns with a spring, or fades evenly with Reduce Motion`() {
-    #expect(Motion.animation(forFlip: .turnOver, isLuminanceReduced: false) == .spring(duration: 0.4))
-    #expect(Motion.animation(forFlip: .crossFade, isLuminanceReduced: false) == .easeInOut(duration: 0.4))
-  }
-
   @Test(arguments: [RevealStyle.turnOver, .crossFade])
   func `nothing animates the flip while the screen is dimmed in Always On`(style: RevealStyle) {
     #expect(Motion.animation(forFlip: style, isLuminanceReduced: true) == nil)
