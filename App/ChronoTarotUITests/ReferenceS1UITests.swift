@@ -77,7 +77,12 @@ final class ReferenceS1UITests: XCTestCase {
   private static let interactionBudget = 3
 
   /// Far enough to turn the Crown past the end of any group's list, in
-  /// whole rotations of the Crown.
+  /// whole rotations of the Crown. Measured on CI (PR #172, runs
+  /// 49030149287 and 49039154318), one rotation carries the Major Arcana's
+  /// list 10 to 13 cards on watchOS 26 and 27, so four carry it at least 40,
+  /// about twice the 21 steps to its last card. `rotateDigitalCrown` returns
+  /// only once the turn has run (11.5 s or more), and the wait for the card
+  /// starts then: on passing runs it was hittable 0.1 to 0.4 s later.
   private static let crownToTheEnd: CGFloat = 4
 
   /// The height, in points, of a meaning's heading and first line of text.
