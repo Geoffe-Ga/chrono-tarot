@@ -123,6 +123,27 @@ public final class NoteEditorModel: Identifiable {
     ask(.delete)
   }
 
+  /// Reads the note as the journal holds it now, which the screen does as
+  /// it opens. Draw's card detail and the Journal's entry detail each open
+  /// the editor on their own copy of the note, and either may be stale, so
+  /// the editor starts from the stored note, and a Save never puts back the
+  /// text another editor replaced. A draft the wearer has already changed is
+  /// kept. An entry the journal no longer holds, or a read that fails,
+  /// leaves the editor as it opened: a read is no write, and the save
+  /// reports what fails (FR-JRN-9).
+  public func loadStored() async {
+    let opened = draft
+    guard case let .success(held) = await store.held([entryID]), let entry = held.first else {
+      return
+    }
+
+    let unchanged = draft == opened && opened == (stored ?? "")
+    stored = entry.note
+    if unchanged {
+      draft = entry.note ?? ""
+    }
+  }
+
   /// Runs the write asked for, if one was asked for and none is running.
   public func completeRequest() async {
     guard let request, !inFlight else {

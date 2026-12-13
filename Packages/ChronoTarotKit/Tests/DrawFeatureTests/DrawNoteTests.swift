@@ -125,6 +125,22 @@ struct DrawNoteTests {
     _ = view.detailSheet(for: detail)
   }
 
+  /// A note edited elsewhere, in the Journal, shows when Draw reads it back,
+  /// only for the card on show, and counts as no save of Draw's.
+  @Test
+  func `a note read back from the journal shows on the card on show, and nowhere else`() async throws {
+    let model = try await Self.detailShown()
+    let entryID = try #require(model.revealedEntryID)
+    model.noteSaved("Written in Draw.", forEntry: entryID)
+    model.noteRead("Edited in the Journal.", forEntry: entryID)
+    #expect(model.revealedNote == "Edited in the Journal.")
+    model.editNote()
+    #expect(model.noteEditor?.note == "Edited in the Journal.", "Edit Note starts from the note read back")
+    model.noteRead("Another entry's.", forEntry: SequentialIDs.id(99))
+    #expect(model.revealedNote == "Edited in the Journal.")
+    #expect(model.savedNotes == 1, "a read is not a save, so it neither plays the haptic nor reloads the Journal")
+  }
+
   // MARK: Private
 
   /// A model with seed 7's first card drawn, saved and revealed, and its

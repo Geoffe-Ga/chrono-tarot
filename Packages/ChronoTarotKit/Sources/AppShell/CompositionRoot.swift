@@ -122,12 +122,18 @@ public final class CompositionRoot {
   ///
   /// - Draw is told whether its page is on screen, so its gradient freezes
   ///   while another page shows (re: #134).
+  /// - Coming back on screen, Draw reads the note of the card it shows as
+  ///   the journal holds it, so a note edited in the Journal meanwhile shows
+  ///   there, and Draw's editor opens on it (re: PR #198 review).
   /// - Reference loads its deck if, and only if, its page is on screen. A
   ///   page the wearer has not opened never reads the deck, so a failure
   ///   meant for Draw's first read, such as the UI tests' failing deck
   ///   source (QE-8), is never used up by Reference.
   public func pageChanged() async {
     draw.noteOnScreen(navigation.selectedArea == .draw)
+    if navigation.selectedArea == .draw {
+      await readDrawnNote()
+    }
     guard navigation.selectedArea == .reference else {
       return
     }
@@ -140,4 +146,21 @@ public final class CompositionRoot {
   /// The one journal store: the draw service saves to it, the Journal lists
   /// it, and the note editor Draw presents writes to it.
   private let journalStore: any JournalStore
+
+  /// Reads the note of the card Draw shows, if it was saved, and hands it
+  /// to Draw. A read that fails leaves Draw showing what it last knew; the
+  /// editor reads the note again as it opens, and its save reports any
+  /// failure (FR-JRN-9).
+  private func readDrawnNote() async {
+    guard let id = draw.revealedEntryID else {
+      return
+    }
+
+    do {
+      let held = try await journalStore.holding([id])
+      draw.noteRead(held.first?.note, forEntry: id)
+    } catch {
+      // A read, not a write: Draw keeps the note it last showed.
+    }
+  }
 }

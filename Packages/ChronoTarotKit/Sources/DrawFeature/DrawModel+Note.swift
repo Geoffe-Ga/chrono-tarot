@@ -22,6 +22,18 @@ public extension DrawModel {
     noteEditor = NoteTarget(entryID: entryID, note: revealedNote)
   }
 
+  /// Shows `note` as the note of the entry `id` as the journal holds it
+  /// now, if that entry's card is on show: a note edited in the Journal shows
+  /// here when Draw comes back on screen (re: PR #198 review). It is no save
+  /// of Draw's, so it counts nothing.
+  func noteRead(_ note: String?, forEntry id: UUID) {
+    guard revealedEntryID == id else {
+      return
+    }
+
+    revealedNote = note
+  }
+
   /// Shows `note` as the note of the entry `id`, as the editor saved it, if
   /// that entry's card is still on show, closes its editor, and counts the
   /// save, for its haptic and the Journal's reload. A save that lands after

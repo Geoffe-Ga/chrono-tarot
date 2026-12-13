@@ -39,16 +39,44 @@ struct CompositionRootNoteTests {
     #expect(root.journal.entries.map(\.note) == ["Asked about the move."])
   }
 
+  /// The card's note edited in the Journal shows on Draw when its page
+  /// comes back, and Draw's editor then starts from it, so a Save there
+  /// cannot overwrite the Journal's edit with the old note.
+  @Test
+  func `a note edited in the Journal shows on Draw when it comes back, and its editor starts from it`(
+  ) async throws {
+    let store = InMemoryJournalStore()
+    let root = try Self.root(journal: store)
+    await root.draw.draw()
+    await root.draw.finishReveal()
+    let entryID = try #require(root.draw.revealedEntryID)
+    root.draw.noteSaved("Written in Draw.", forEntry: entryID)
+    root.navigation.selectedArea = .journal
+    await root.pageChanged()
+    _ = try await store.setNote("Edited in the Journal.", forEntry: entryID)
+    root.navigation.selectedArea = .draw
+    await root.pageChanged()
+    #expect(root.draw.revealedNote == "Edited in the Journal.")
+    root.draw.showInfo()
+    root.draw.editNote()
+    let target = try #require(root.draw.noteEditor)
+    let editor = root.noteEditor(for: target) { _ in
+      // Nothing is saved here.
+    }
+    await editor.loadStored()
+    #expect(editor.draft == "Edited in the Journal.")
+  }
+
   // MARK: Private
 
   /// A root over the fixture deck, seeded with 7, with a journal in memory.
-  private static func root() throws -> CompositionRoot {
+  private static func root(journal: any JournalStore = InMemoryJournalStore()) throws -> CompositionRoot {
     var gregorian = Calendar(identifier: .gregorian)
     gregorian.timeZone = .gmt
     return try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
-      journal: InMemoryJournalStore(),
+      journal: journal,
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
       turnClock: ImmediateClock(),
