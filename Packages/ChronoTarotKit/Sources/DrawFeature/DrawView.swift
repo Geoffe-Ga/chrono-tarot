@@ -139,18 +139,18 @@ public struct DrawView<SettingsContent: View>: View {
             answersDoubleTap: screen.doubleTap == .draw,
             action: model.requestDraw,
           ),
-          prompt: prompt(screen.content),
+          prompt: { prompt(screen.content, fit: $0) },
           card: card(screen.content, answersDoubleTap: screen.doubleTap == .draw),
         )
       }
     }
   }
 
-  /// What sits above the orb at the draw control.
+  /// What sits above the orb at the draw control, laid out as `fit` says.
   @ViewBuilder
-  private func prompt(_ content: DrawScreen.Content) -> some View {
+  private func prompt(_ content: DrawScreen.Content, fit: OrbStageFit) -> some View {
     if case let .draw(deckName, showsNotSaved) = content {
-      draw(deckName: deckName, showsNotSaved: showsNotSaved)
+      DrawWords(deckName: deckName, showsNotSaved: showsNotSaved, fit: fit)
     }
   }
 
@@ -172,29 +172,6 @@ public struct DrawView<SettingsContent: View>: View {
       .buttonStyle(.plain)
       .handGestureShortcut(.primaryAction, isEnabled: answersDoubleTap)
       .accessibilityHidden(true)
-  }
-
-  /// The deck's name, the prompt and the not-saved line, above the orb.
-  private func draw(deckName: String?, showsNotSaved: Bool) -> some View {
-    VStack(spacing: Spacing.medium) {
-      if let deckName {
-        Text(verbatim: deckName)
-          .font(Typography.caption)
-          .foregroundStyle(Palette.secondaryText)
-          .accessibilityIdentifier("draw.deckName")
-      }
-      DrawCopy.prompt
-        .text
-        .font(Typography.body)
-        .foregroundStyle(Palette.secondaryText)
-      if showsNotSaved {
-        NotSavedLine()
-      }
-    }
-    .multilineTextAlignment(.center)
-    // The orb below takes what height is left, so the words take theirs
-    // first and wrap rather than truncate (A11Y-2).
-    .fixedSize(horizontal: false, vertical: true)
   }
 
   /// The drawn card at full height: while the orb morphs, the space it will

@@ -14,21 +14,24 @@ public import SwiftUI
 ///
 /// The outline is glass only while it is the outline. Once the stage shows
 /// the card, nothing glass is left on it (DS-1), and glass never sits on
-/// glass (DS-4). `prompt` and `card` are built by the caller when it makes
-/// the stage, so whatever they hold is laid out with the caller.
+/// glass (DS-4). `card` is built by the caller when it makes the stage, and
+/// `prompt` by the caller for each layout the stage tries, so whatever they
+/// hold is laid out with the caller.
 public struct DrawStage<Prompt: View, Card: View>: View {
   // MARK: Lifecycle
 
   /// A stage showing `phase`. The orb is tinted with `tint`, or the neutral
   /// token while there is none, and wears its glyph in `foreground`; `orb`
-  /// says what pressing it does. `prompt` sits above the orb, and `card` is
-  /// shown at the outline and after it, framed as the card will be.
+  /// says what pressing it does. `prompt(fit)` sits above the orb, laid out
+  /// as `fit` says: at its spacing, and without the prompt itself where it
+  /// gives way (``OrbStageFit``). `card` is shown at the outline and after
+  /// it, framed as the card will be.
   public init(
     phase: DrawStagePhase,
     tint: DeckTint?,
     foreground: OrbForeground,
     orb: OrbAction,
-    prompt: Prompt,
+    prompt: @escaping @MainActor (OrbStageFit) -> Prompt,
     card: Card,
   ) {
     self.phase = phase
@@ -48,9 +51,11 @@ public struct DrawStage<Prompt: View, Card: View>: View {
       switch phase {
       case .orb:
         // The first layout that fits the height wins (OrbStageFit): the orb
-        // under the words, or, where the words leave less than a tap target
-        // at large Dynamic Type, the words and the smallest orb scrolling,
-        // so the orb never lies over the words.
+        // under the words, closer to them on a shorter page, then under the
+        // deck's name alone; or, where even that leaves less than a tap
+        // target at large Dynamic Type, the words and the smallest orb
+        // scrolling, so the orb never lies over the words. Each layout's
+        // height is measured on the page, not taken from the device (#175).
         ViewThatFits(in: .vertical) {
           ForEach(OrbStageFit.allCases, id: \.self) { fit in
             orbLayout(fit, appearance: appearance, style: style)
@@ -82,7 +87,7 @@ public struct DrawStage<Prompt: View, Card: View>: View {
   private let tint: DeckTint?
   private let foreground: OrbForeground
   private let orb: OrbAction
-  private let prompt: Prompt
+  private let prompt: @MainActor (OrbStageFit) -> Prompt
   private let card: Card
 
   /// The orb and the outline: the deck's accent, or the neutral token while
@@ -96,14 +101,17 @@ public struct DrawStage<Prompt: View, Card: View>: View {
   private func orbLayout(_ fit: OrbStageFit, appearance: GlassAppearance, style: MorphStyle) -> some View {
     if fit.scrolls {
       ScrollView {
-        VStack(spacing: Spacing.medium) {
-          prompt
+        VStack(spacing: fit.spacing) {
+          prompt(fit)
           orbButton(diameter: fit.orbDiameter(width: .zero, height: .zero), appearance: appearance, style: style)
         }
       }
+      // Opens at the orb, below the words, so it is on the page from the
+      // start and the words scroll into view above it.
+      .defaultScrollAnchor(.bottom)
     } else {
-      VStack(spacing: Spacing.medium) {
-        prompt
+      VStack(spacing: fit.spacing) {
+        prompt(fit)
         GeometryReader { proxy in
           orbButton(
             diameter: fit.orbDiameter(width: proxy.size.width, height: proxy.size.height),
@@ -152,7 +160,14 @@ public struct DrawStage<Prompt: View, Card: View>: View {
     tint: gold,
     foreground: .dark,
     orb: OrbAction(label: Text(verbatim: "Draw a card"), identifier: "draw.button") { phase = .outline },
-    prompt: Text(verbatim: "Tap the orb for a card").font(Typography.body),
+    prompt: { layout in
+      VStack(spacing: layout.spacing) {
+        Text(verbatim: "Development Deck").font(Typography.caption)
+        if layout.showsPrompt {
+          Text(verbatim: "Tap the orb for a card").font(Typography.body)
+        }
+      }
+    },
     card: Button {
       phase = phase == .outline ? .card : .orb
     } label: {

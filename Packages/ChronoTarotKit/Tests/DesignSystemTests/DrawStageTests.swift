@@ -21,7 +21,7 @@ struct DrawStageTests {
         orb: OrbAction(label: Text(verbatim: "Draw"), identifier: "draw.button") {
           // A layout test draws nothing.
         },
-        prompt: Text(verbatim: "prompt"),
+        prompt: { fit in Text(verbatim: fit.showsPrompt ? "prompt" : "name") },
         card: Color.clear,
       )
       _ = stage.body
@@ -61,6 +61,13 @@ struct DrawStageTests {
     // OrbStageFit's room for the orb: without it the stage never falls back
     // to scrolling.
     ("Glass/DrawStage.swift", ".frame(minHeight: fit.minimumOrbHeight)"),
+    // Each layout's own gaps and words: without them every layout asks for
+    // the same height, and the shorter ones are never taken (#175).
+    ("Glass/DrawStage.swift", "VStack(spacing: fit.spacing) {"),
+    ("Glass/DrawStage.swift", "prompt(fit)"),
+    // A scrolling stage opens at the orb, so it is on the page from the
+    // start (#175).
+    ("Glass/DrawStage.swift", ".defaultScrollAnchor(.bottom)"),
     // The opaque surface's edge, which reaches 3:1 against the screen.
     ("Glass/StageSurface.swift", "shape.strokeBorder(edge.color, lineWidth: edge.width)"),
     // Always On's say in the finish: glass stops answering touch when dim.
@@ -92,6 +99,18 @@ struct DrawStageTests {
     let source = try String(contentsOf: Self.sources.appending(path: file), encoding: .utf8)
     let lines = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
     #expect(lines.contains(application), "\(file) must apply \(application), as a line of its own")
+  }
+
+  /// Both of the stage's layouts, the one with the orb in the height left
+  /// and the scrolling one, set the words and the orb at the layout's own
+  /// gap and give the words the layout they are in. A layout that ignored
+  /// either would ask `ViewThatFits` for the wrong height (#175).
+  @Test
+  func `every layout of the stage lays out the words and the orb as the layout says`() throws {
+    let source = try String(contentsOf: Self.sources.appending(path: "Glass/DrawStage.swift"), encoding: .utf8)
+    let lines = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+    #expect(lines.count { $0 == "VStack(spacing: fit.spacing) {" } == 2)
+    #expect(lines.count { $0 == "prompt(fit)" } == 2)
   }
 
   // MARK: Private
