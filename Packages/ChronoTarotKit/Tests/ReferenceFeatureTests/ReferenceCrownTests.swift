@@ -79,34 +79,53 @@ struct ReferenceCrownTests {
   /// it changes and when the page appears.
   @Test
   func `the page tells its model whether the screen is dimmed in Always On`() throws {
-    let lines = try Self.lines(of: "ReferenceView.swift")
-    #expect(lines.contains("@Environment(\\.isLuminanceReduced) private var isLuminanceReduced"))
-    #expect(lines
-      .contains(".onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }"))
+    for line in [
+      "@Environment(\\.isLuminanceReduced) private var isLuminanceReduced",
+      ".onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }",
+    ] {
+      let present = try Self.has(line, in: "ReferenceView.swift")
+      #expect(present, "ReferenceView.swift must have \(line) as a line of its own")
+    }
   }
 
   /// The list's scroll position is the model's focus through a key-path
   /// binding, the same binding on every redraw, as Draw binds its own.
   @Test
   func `the list binds the model's focus directly, never through a binding rebuilt on each redraw`() throws {
-    let lines = try Self.lines(of: "ReferenceView.swift")
-    #expect(lines.contains("focus: $model.focusedCard,"))
-    #expect(!lines.contains { $0.contains("Binding {") }, "no binding built from closures")
-    #expect(!lines.contains { $0.contains("Binding(get:") }, "no binding built from closures")
+    let binds = try Self.has("focus: $model.focusedCard,", in: "ReferenceView.swift")
+    #expect(binds, "ReferenceView.swift must bind focus: $model.focusedCard, as a line of its own")
+    for closureBinding in ["Binding {", "Binding(get:"] {
+      let built = try Self.count(closureBinding, in: "ReferenceView.swift")
+      #expect(built == 0, "no binding built from closures: \(built) lines with \(closureBinding)")
+    }
   }
 
   @Test
   func `the group's list lays out, and plays the detent once, on the list, never on a row`() throws {
-    let lines = try Self.lines(of: "ReferenceCardList.swift")
-    #expect(lines.count { $0.contains(".sensoryFeedback(") } == 1)
-    #expect(lines.contains(".sensoryFeedback(Haptics.step, trigger: stepFeedback)"))
-    #expect(try !Self.lines(of: "ReferenceCardRowView.swift").contains { $0.contains(".sensoryFeedback(") })
+    let onList = try Self.count(".sensoryFeedback(", in: "ReferenceCardList.swift")
+    #expect(onList == 1, "the list plays feedback on \(onList) lines")
+    let detent = try Self.has(".sensoryFeedback(Haptics.step, trigger: stepFeedback)", in: "ReferenceCardList.swift")
+    #expect(detent, "the list plays Haptics.step on the model's count of steps")
+    let onRow = try Self.count(".sensoryFeedback(", in: "ReferenceCardRowView.swift")
+    #expect(onRow == 0, "a row plays feedback on \(onRow) lines")
   }
 
   // MARK: Private
 
   private static func position(_ raw: String) throws -> CardPosition {
     try #require(CardPosition(rawValue: raw))
+  }
+
+  /// Whether the ReferenceFeature source `file` has `line` as a whole line,
+  /// trimmed. A pin compares a Bool, so a failure reports its message, not
+  /// the whole file.
+  private static func has(_ line: String, in file: String) throws -> Bool {
+    try lines(of: file).contains(line)
+  }
+
+  /// How many lines of the ReferenceFeature source `file` contain `text`.
+  private static func count(_ text: String, in file: String) throws -> Int {
+    try lines(of: file).count { $0.contains(text) }
   }
 
   /// The trimmed lines of a ReferenceFeature source file.

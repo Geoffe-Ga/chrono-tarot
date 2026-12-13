@@ -32,9 +32,16 @@ public enum Repository {
   /// line of wiring no behaviour can reach then matches the whole line
   /// however it is indented, and never a fragment of a longer line.
   public static func sourceLines(_ path: String) throws -> [String] {
-    let source = try String(contentsOf: root.appending(path: path), encoding: .utf8)
-    return source.split(separator: "\n", omittingEmptySubsequences: false).map { line in
-      line.trimmingCharacters(in: .whitespaces)
+    try lines(of: String(contentsOf: root.appending(path: path), encoding: .utf8))
+  }
+
+  /// The lines of `source`, each trimmed of the spaces around it, whether
+  /// it ends its lines with LF, CRLF or CR. CRLF is one `Character` in
+  /// Swift, so splitting on `"\n"` alone would leave a CRLF file as one
+  /// line, and a pin that counts lines would pass on it whatever it holds.
+  public static func lines(of source: String) -> [String] {
+    source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { line in
+      line.trimmingCharacters(in: .whitespacesAndNewlines)
     }
   }
 }

@@ -100,7 +100,8 @@ struct CardDetailPageTests {
       "} action: { visibleHeight = $0 }",
       "private var firstLine = CardDetailMetrics.firstMeaningLine",
     ] {
-      #expect(lines.contains(line), "CardDetailPage.swift must have \(line) as a line of its own")
+      let present = lines.contains(line)
+      #expect(present, "CardDetailPage.swift must have \(line) as a line of its own")
     }
     let firstLine = try #require(lines.firstIndex(of: "private var firstLine = CardDetailMetrics.firstMeaningLine"))
     try #require(firstLine > 0)
@@ -127,13 +128,16 @@ struct CardDetailPageTests {
     }
   }
 
-  /// What the row costs (re: #184): beside the development pack's longest
-  /// headings, on every screen watchOS 26 runs on, the heading fits beside
-  /// the art at its first width, so the row measures it twice, once to
-  /// choose the art's width and once at the width it places it at, and a
-  /// cache would save nothing worth keeping.
+  /// What the row costs (re: #184). Beside the development pack's longest
+  /// headings, on every screen watchOS 26 runs on, at the default text size,
+  /// the heading fits beside the art at its first width. So each call of
+  /// `CardDetailRow.frames` measures it twice: once to choose the art's
+  /// width, and once at the width it places it at. A layout pass sizes the
+  /// row and then places it, about four measurements, and a cache would
+  /// save nothing worth keeping. At accessibility sizes the art steps
+  /// narrower and each step costs one more; this test does not cover those.
   @Test(arguments: WatchScreen.watchOS26)
-  func `beside every heading the pack has, the row measures the heading twice`(screen: WatchScreen) {
+  func `at the default text size, each frames call measures the pack's longest headings twice`(screen: WatchScreen) {
     let budget = CardDetailMetrics.rowBudget(
       visibleHeight: screen.height - screen.bar,
       firstLine: CardDetailMetrics.firstMeaningLine,

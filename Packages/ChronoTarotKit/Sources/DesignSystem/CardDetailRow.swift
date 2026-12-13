@@ -7,10 +7,14 @@ import SwiftUI
 ///
 /// The row keeps no cache. With the development pack's longest headings, on
 /// every watch watchOS 26 runs on, the heading fits beside the art at its
-/// first width, so a pass measures it twice (re: #184, measured by
-/// `CardDetailRowTests`). Only a heading too tall for the budget, as at the
-/// largest accessibility text sizes, steps the art narrower a point at a
-/// time, down to ``CardDetailMetrics/minimumArtWidth``.
+/// first width at the default text size. Each call of
+/// ``frames(origin:rowWidth:budget:aspectRatio:headingHeight:)`` then
+/// measures it twice, and a layout pass, which sizes the row and then
+/// places it, about four times (re: #184, measured by `CardDetailPageTests`).
+/// A heading too tall for the budget, as at the largest accessibility text
+/// sizes, steps the art narrower a point at a time, down to
+/// ``CardDetailMetrics/minimumArtWidth``. That costs a measurement for each
+/// step, up to about thirty on the widest screen.
 struct CardDetailRow: Layout {
   // MARK: Internal
 
@@ -37,9 +41,15 @@ struct CardDetailRow: Layout {
   /// right of it, a medium gap away, in the rest of the row, both from the
   /// row's top.
   ///
-  /// SwiftUI offers a row it asks for its ideal size 10 points, narrower
-  /// than the narrowest art. The row then reports the width it draws, so
-  /// nothing it draws lies outside its frame.
+  /// Offered a width narrower than the art and the gap beside it, the row
+  /// reports that width instead, whatever the offer: SwiftUI's 10-point
+  /// stand-in when it asks for the row's ideal size, or any other narrow
+  /// width. Once the page is measured the art never narrows below
+  /// ``CardDetailMetrics/minimumArtWidth``, so the row is then at least that
+  /// and the gap wide. Before then the art takes its fraction of whatever
+  /// width the row is offered. Either way the art lies within the row's
+  /// frame. A heading given no width may still draw past it, as any view
+  /// offered less than it needs does.
   static func frames(
     origin: CGPoint,
     rowWidth: Double,

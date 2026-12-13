@@ -106,12 +106,28 @@ struct CardDetailRowTests {
     "return measuredFrames(rowWidth: width, origin: .zero, subviews: subviews).size",
   ])
   func `the row places its views at the frames it decides`(line: String) throws {
-    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DesignSystem/CardDetailRow.swift")
-    #expect(lines.contains(line), "CardDetailRow.swift must have \(line) as a line of its own")
+    let present = try Self.lines.contains(line)
+    #expect(present, "CardDetailRow.swift must have \(line) as a line of its own")
+  }
+
+  /// The row places each of its two views once, and nothing else: a third
+  /// `place`, of either view at another frame, would pass the pins above,
+  /// which only check that the right lines are there.
+  @Test
+  func `the row places each of its two views once`() throws {
+    let places = try Self.lines.count { $0.contains(".place(") }
+    #expect(places == 2, "CardDetailRow.swift places views \(places) times")
   }
 
   // MARK: Private
 
   /// The development pack's art, 11 wide by 19 high.
   private static let aspectRatio = 11.0 / 19.0
+
+  /// The trimmed lines of CardDetailRow.swift.
+  private static var lines: [String] {
+    get throws {
+      try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DesignSystem/CardDetailRow.swift")
+    }
+  }
 }
