@@ -35,6 +35,15 @@ public struct JournalView: View {
           .accessibilityIdentifier("journal.empty")
       }
       ForEach(model.days) { section(for: $0) }
+      // A page that fails is reported at the end, where the wearer scrolled
+      // to, rather than at the top, out of sight.
+      if model.pageFailed {
+        JournalCopy.pageFailed
+          .text
+          .font(Typography.caption)
+          .foregroundStyle(Palette.warning)
+          .accessibilityIdentifier("journal.pageFailed")
+      }
     }
     // One identifier for the page in every state, so a UI test can tell it
     // has reached the Journal whatever the journal holds.

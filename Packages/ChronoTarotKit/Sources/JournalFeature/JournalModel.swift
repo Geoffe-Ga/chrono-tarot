@@ -45,9 +45,14 @@ public final class JournalModel {
   /// page read was full.
   public private(set) var hasMore = false
 
-  /// Whether the last read failed, so the view can say so (ARCH-9). The
+  /// Whether the last reload failed, so the view can say so (ARCH-9). The
   /// entries already loaded stay shown.
   public private(set) var loadFailed = false
+
+  /// Whether the last page of older entries failed to read, so the view can
+  /// say so at the end of the list, where the wearer is (ARCH-9). The next
+  /// of the last rows to appear asks for the page again.
+  public private(set) var pageFailed = false
 
   /// The page the view should load next, named by its offset, or `nil` when
   /// none is wanted. The view keys its page task on it, so each page is
@@ -72,58 +77,34 @@ public final class JournalModel {
   /// A load whose task was cancelled, or that a newer load started after,
   /// changes nothing when its read answers: a store need not answer reads in
   /// the order they were made, and an older answer must not replace a newer.
+  ///
+  /// A page asked for while the load runs is read once it has finished.
   public func load(findingArt: Bool = true) async {
-    let load = begin()
-    defer { running -= 1 }
-    let count = max(entries.count, Self.pageSize)
-    switch await read(from: 0, limit: count) {
-    case let .success(page):
-      let found = findingArt ? await art(for: page, known: [:]) : art
-      guard isCurrent(load) else {
-        return
-      }
-
-      show(page, art: found, full: page.count == count)
-
-    case .failure:
-      guard isCurrent(load) else {
-        return
-      }
-
-      loadFailed = true
-    }
-    pageRequest = nil
+    await reload(findingArt: findingArt)
+    await loadPendingPage()
   }
 
   /// Adds the next page after the entries loaded. It does nothing when
-  /// nothing remains or while a read is running, and a page that a newer
-  /// load overtook, or whose task was cancelled, adds nothing. An entry
-  /// already shown is not shown twice, which a draw saved between two pages
-  /// would otherwise cause.
+  /// nothing remains, and a page that a newer load overtook, or whose task
+  /// was cancelled, adds nothing. An entry already shown is not shown twice,
+  /// which a draw saved between two pages would otherwise cause.
+  ///
+  /// A page asked for while another read runs is not read beside it: it is
+  /// read once that read has finished, if it is still the next page.
+  ///
+  /// A page that cannot be read is reported, and is no longer asked for, so
+  /// a row appearing later asks for it again.
   public func loadMore() async {
-    guard hasMore, running == 0 else {
+    guard hasMore else {
+      return
+    }
+    guard running == 0 else {
+      pendingPage = entries.count
       return
     }
 
-    let load = begin()
-    defer { running -= 1 }
-    switch await read(from: entries.count, limit: Self.pageSize) {
-    case let .success(page):
-      let found = await art(for: page, known: art)
-      guard isCurrent(load) else {
-        return
-      }
-
-      let shown = Set(entries.map(\.id))
-      show(entries + page.filter { !shown.contains($0.id) }, art: found, full: page.count == Self.pageSize)
-
-    case .failure:
-      guard isCurrent(load) else {
-        return
-      }
-
-      loadFailed = true
-    }
+    await readNextPage()
+    await loadPendingPage()
   }
 
   /// Notes that `entry`'s row appeared. If it is one of the last
@@ -200,6 +181,74 @@ public final class JournalModel {
   /// How many reads are running.
   @ObservationIgnored private var running = 0
 
+  /// The offset of a page asked for while a read was running, to be read
+  /// once no read runs.
+  @ObservationIgnored private var pendingPage: Int?
+
+  /// Reads the journal again from the newest entry (``load(findingArt:)``).
+  private func reload(findingArt: Bool) async {
+    let load = begin()
+    defer { running -= 1 }
+    let count = max(entries.count, Self.pageSize)
+    switch await read(from: 0, limit: count) {
+    case let .success(page):
+      let found = findingArt ? await art(for: page, known: [:]) : art
+      guard isCurrent(load) else {
+        return
+      }
+
+      show(page, art: found, full: page.count == count)
+
+    case .failure:
+      guard isCurrent(load) else {
+        return
+      }
+
+      loadFailed = true
+    }
+    pageRequest = nil
+  }
+
+  /// Reads the page after the entries loaded (``loadMore()``).
+  private func readNextPage() async {
+    let load = begin()
+    defer { running -= 1 }
+    switch await read(from: entries.count, limit: Self.pageSize) {
+    case let .success(page):
+      let found = await art(for: page, known: art)
+      guard isCurrent(load) else {
+        return
+      }
+
+      let shown = Set(entries.map(\.id))
+      show(entries + page.filter { !shown.contains($0.id) }, art: found, full: page.count == Self.pageSize)
+
+    case .failure:
+      guard isCurrent(load) else {
+        return
+      }
+
+      pageFailed = true
+      pageRequest = nil
+    }
+  }
+
+  /// Reads the page asked for while a read ran, if it is still the next
+  /// page and no read runs now. A page asked for by a task since cancelled
+  /// stays asked for.
+  private func loadPendingPage() async {
+    guard running == 0, !Task.isCancelled, let pending = pendingPage else {
+      return
+    }
+
+    pendingPage = nil
+    guard pending == entries.count else {
+      return
+    }
+
+    await loadMore()
+  }
+
   /// Starts a read, and returns its number.
   private func begin() -> Int {
     latestLoad += 1
@@ -221,6 +270,7 @@ public final class JournalModel {
     art = found
     hasMore = full
     loadFailed = false
+    pageFailed = false
   }
 
   /// A page of the journal, or why it could not be read.

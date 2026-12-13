@@ -100,22 +100,49 @@ struct JournalPagingTests {
     #expect(model.entries == JournalModels.newestFirst(JournalModels.entries(60)))
   }
 
+  /// A page asked for while a load is running is not read beside it, nor
+  /// lost when the load ends: it is read once the load has finished.
   @Test
-  func `loading more while a load is running reads nothing`() async throws {
-    let store = await JournalModels.gated(holding: JournalModels.entries(120))
+  func `a page asked for while a load is running is read once the load finishes`() async throws {
+    let saved = JournalModels.entries(120)
+    let store = await JournalModels.gated(holding: saved)
     let model = try JournalModels.model(store)
     await model.load()
-    await store.holdNextRead(answering: JournalModels.entries(120))
+    let last = try #require(model.entries.last)
+    await store.holdNextRead(answering: saved)
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
       while await !store.isHeld {
         await Task.yield()
       }
-      await model.loadMore()
+      model.rowAppeared(last)
+      await model.loadRequestedPage()
       #expect(await store.pageReads == 2, "the page was not asked for while the load ran")
       await store.release()
     }
-    #expect(model.entries.count == 50)
+    #expect(await store.pageReads == 3)
+    #expect(model.entries == Array(JournalModels.newestFirst(saved).prefix(100)))
+  }
+
+  /// A page asked for while that same page is being read is not read again
+  /// once it lands: it is no longer the next page.
+  @Test
+  func `a page asked for while it is being read is read once`() async throws {
+    let saved = JournalModels.entries(200)
+    let store = await JournalModels.gated(holding: saved)
+    let model = try JournalModels.model(store)
+    await model.load()
+    await store.holdNextRead(answering: saved)
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await model.loadMore() }
+      while await !store.isHeld {
+        await Task.yield()
+      }
+      await model.loadMore()
+      await store.release()
+    }
+    #expect(await store.pageReads == 2)
+    #expect(model.entries == Array(JournalModels.newestFirst(saved).prefix(100)))
   }
 
   @Test
@@ -155,23 +182,45 @@ struct JournalPagingTests {
     #expect(model.hasMore)
   }
 
-  /// ARCH-9: a page that cannot be read is reported, the entries already
-  /// shown stay, and a later read that works clears the failure.
+  /// ARCH-9: a page that cannot be read is reported at the end of the
+  /// list, the entries already shown stay, and the next of the last rows to
+  /// appear asks for the page again, which clears the failure when it reads.
   @Test
-  func `a page that cannot be read is reported and keeps the entries shown, until a read works`() async throws {
+  func `a page that cannot be read is reported, keeps the entries shown, and is asked for again`() async throws {
+    let store = await JournalModels.gated(holding: JournalModels.entries(120))
+    let model = try JournalModels.model(store)
+    await model.load()
+    let last = try #require(model.entries.last)
+    await store.failNextRead()
+    model.rowAppeared(last)
+    #expect(model.pageRequest == 50)
+
+    await model.loadRequestedPage()
+
+    #expect(model.pageFailed)
+    #expect(!model.loadFailed, "the journal opened; only the older page failed")
+    #expect(model.entries.count == 50)
+    #expect(model.hasMore)
+    #expect(model.pageRequest == nil, "a failed page is no longer asked for, so asking again is a change")
+    model.rowAppeared(last)
+    #expect(model.pageRequest == 50)
+    await model.loadRequestedPage()
+    #expect(!model.pageFailed)
+    #expect(model.entries.count == 100)
+  }
+
+  @Test
+  func `a reload that works clears a page's failure`() async throws {
     let store = await JournalModels.gated(holding: JournalModels.entries(120))
     let model = try JournalModels.model(store)
     await model.load()
     await store.failNextRead()
-
     await model.loadMore()
+    #expect(model.pageFailed)
 
-    #expect(model.loadFailed)
-    #expect(model.entries.count == 50)
-    #expect(model.hasMore)
-    await model.loadMore()
-    #expect(!model.loadFailed)
-    #expect(model.entries.count == 100)
+    await model.load()
+
+    #expect(!model.pageFailed)
   }
 
   @Test

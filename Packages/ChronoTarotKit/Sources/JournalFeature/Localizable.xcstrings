@@ -60,6 +60,18 @@
           }
         }
       }
+    },
+    "journal.pageFailed" : {
+      "comment" : "Shown at the end of the Journal when older saved draws cannot be read. The draws above it are still shown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Older draws could not be loaded"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
