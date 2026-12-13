@@ -100,6 +100,10 @@ public final class JournalModel {
   /// FR-JRN-9). The next delete or load that works clears it.
   public internal(set) var deleteFailure: JournalError?
 
+  /// The write that failed with ``deleteFailure``, or `nil`, so the line
+  /// names what failed: a count, or a delete, and which entries.
+  public internal(set) var failedWrite: JournalWrite?
+
   /// The delete asked for and not yet finished, or `nil`.
   public internal(set) var write: JournalWrite?
 
@@ -394,6 +398,7 @@ public final class JournalModel {
     loadFailed = false
     pageFailed = false
     deleteFailure = nil
+    failedWrite = nil
   }
 
   /// A page of the journal, or why it could not be read.

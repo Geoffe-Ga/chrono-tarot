@@ -21,12 +21,16 @@ import TarotCore
 ///
 /// Under the note, Add Note or Edit Note opens the note editor (FR-JRN-4),
 /// and Delete Entry asks to delete the entry; the model decides what each
-/// does (ARCH-12).
+/// does (ARCH-12). A delete that fails leaves the page shown, and a line
+/// under Delete Entry says so (FR-JRN-9).
 struct JournalEntryDetailView: View {
   // MARK: Internal
 
   /// The entry shown.
   let detail: JournalEntryDetail
+
+  /// Why the page's last delete failed, or `nil` if it did not.
+  let failure: JournalCopy?
 
   /// Opens the note editor on the entry.
   let editNote: () -> Void
@@ -76,6 +80,14 @@ struct JournalEntryDetailView: View {
         Label { JournalCopy.deleteEntry.text } icon: { Image(systemName: "trash") }
       }
       .accessibilityIdentifier("journal.detail.delete")
+      if let failure {
+        failure
+          .text
+          .font(Typography.caption)
+          .foregroundStyle(Palette.warning)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityIdentifier("journal.detail.deleteFailed")
+      }
     }
     .accessibilityIdentifier("journal.detail")
   }
@@ -120,6 +132,7 @@ struct JournalEntryDetailView: View {
   return NavigationStack {
     JournalEntryDetailView(
       detail: detail,
+      failure: nil,
       editNote: JournalEntryDetailView.previewAction,
       delete: JournalEntryDetailView.previewAction,
     )

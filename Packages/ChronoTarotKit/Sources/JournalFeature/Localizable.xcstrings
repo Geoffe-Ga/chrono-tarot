@@ -26,7 +26,7 @@
       }
     },
     "journal.delete.all" : {
-      "comment" : "A button at the top of the Journal that asks to delete every saved draw.",
+      "comment" : "A button under the Journal's list, while choosing draws, that asks to delete every saved draw.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -85,6 +85,18 @@
         }
       }
     },
+    "journal.delete.countFailed" : {
+      "comment" : "Shown in the Journal when the journal could not be counted before deleting every saved draw, so nothing was asked and nothing was deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The entries could not be counted, so nothing was deleted"
+          }
+        }
+      }
+    },
     "journal.delete.entry" : {
       "comment" : "A button in a saved draw's detail that asks to delete the draw.",
       "extractionState" : "manual",
@@ -98,7 +110,7 @@
       }
     },
     "journal.delete.failed" : {
-      "comment" : "Shown in the Journal when draws the wearer asked to delete could not be deleted.",
+      "comment" : "Shown in the Journal, and in a saved draw's detail, when draws the wearer asked to delete could not be deleted.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

@@ -167,6 +167,7 @@ struct JournalEntryDetailViewTests {
   private static func page(_ detail: JournalEntryDetail) -> JournalEntryDetailView {
     JournalEntryDetailView(
       detail: detail,
+      failure: nil,
       editNote: JournalEntryDetailView.previewAction,
       delete: JournalEntryDetailView.previewAction,
     )

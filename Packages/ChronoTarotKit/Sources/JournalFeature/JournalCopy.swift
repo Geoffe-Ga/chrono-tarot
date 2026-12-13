@@ -63,6 +63,10 @@ enum JournalCopy: String, CaseIterable {
   /// Asks to delete the entry whose detail shows.
   case deleteEntry = "journal.delete.entry"
 
+  /// Shown when the journal could not be counted before Delete All, so
+  /// nothing was asked or deleted (ARCH-9, FR-JRN-9).
+  case countFailed = "journal.delete.countFailed"
+
   /// Shown when entries could not be deleted (ARCH-9, FR-JRN-9).
   case deleteFailed = "journal.delete.failed"
 

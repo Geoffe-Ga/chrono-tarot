@@ -99,6 +99,7 @@ struct JournalCopyTests {
     .confirmDeleteAll: "Delete all %lld entries? This can't be undone.",
     .confirmDeleteSelected: "Delete %lld entries?",
     .deleteEntry: "Delete Entry",
+    .countFailed: "The entries could not be counted, so nothing was deleted",
     .deleteFailed: "The entries could not be deleted",
     .deleteSelected: "Delete %lld Entries",
     .addNote: "Add Note",

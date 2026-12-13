@@ -66,8 +66,8 @@ public struct JournalView: View {
   /// The list of draws, under a header for each day.
   var list: some View {
     List {
-      if model.deleteFailure != nil {
-        JournalCopy.deleteFailed
+      if let failure = model.writeFailureCopy {
+        failure
           .text
           .font(Typography.caption)
           .foregroundStyle(Palette.warning)
@@ -200,7 +200,12 @@ public struct JournalView: View {
     switch route {
     case let .entry(id):
       model.detail(for: id, locale: locale).map { detail in
-        JournalEntryDetailView(detail: detail, editNote: { model.editNote(id) }, delete: { model.requestDelete(id) })
+        JournalEntryDetailView(
+          detail: detail,
+          failure: model.deleteFailed(for: id) ? .deleteFailed : nil,
+          editNote: { model.editNote(id) },
+          delete: { model.requestDelete(id) },
+        )
       }
     }
   }

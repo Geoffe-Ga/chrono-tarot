@@ -94,6 +94,28 @@ public extension JournalModel {
     ask(.countAll)
   }
 
+  /// The line saying what failed: the count before Delete All, or a
+  /// delete. A failed count deleted nothing, so it never reads as a
+  /// failed delete.
+  internal var writeFailureCopy: JournalCopy? {
+    failedWrite.map { $0 == .countAll ? .countFailed : .deleteFailed }
+  }
+
+  /// Whether the last write was a delete of the entry with `id` that
+  /// failed, so its detail, which stays shown, says so.
+  internal func deleteFailed(for id: UUID) -> Bool {
+    switch failedWrite {
+    case let .delete(ids),
+         let .deleteSelected(ids):
+      ids.contains(id)
+    case .deleteAll:
+      true
+    case .countAll,
+         nil:
+      false
+    }
+  }
+
   /// Asks the wearer to confirm deleting the entry with `id`, from its
   /// detail.
   func requestDelete(_ id: UUID) {
@@ -131,9 +153,11 @@ public extension JournalModel {
       try await run(write)
     } catch {
       deleteFailure = error
+      failedWrite = write
       return
     }
     deleteFailure = nil
+    failedWrite = nil
     guard write != .countAll else {
       return
     }
