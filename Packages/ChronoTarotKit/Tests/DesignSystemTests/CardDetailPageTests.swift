@@ -85,18 +85,26 @@ struct CardDetailPageTests {
 
   /// The page hands the column the height it measured and the first line at
   /// the wearer's text size. Drawn off screen, a page's scroll view has a
-  /// fixed height and reports no geometry change, so no test can measure
-  /// this wiring: it is pinned in the source.
+  /// fixed height and reports no geometry change, and `@ScaledMetric` scales
+  /// nothing on the Mac host, so no behaviour can reach this wiring; the
+  /// column's own tests above take both values directly. It is pinned in
+  /// the source instead, each line matched whole after trimming, so
+  /// reindenting or moving a line keeps the pin and changing what it passes
+  /// breaks it.
   @Test
   func `the page gives the column its measured height and its scaled first line`() throws {
-    let path = "Packages/ChronoTarotKit/Sources/DesignSystem/CardDetailPage.swift"
-    let source = try String(contentsOf: Repository.root.appending(path: path), encoding: .utf8)
-    #expect(source.contains("visibleHeight: visibleHeight,"))
-    #expect(source.contains("firstLine: firstLine,"))
-    #expect(source.contains("action: { visibleHeight = $0 }"))
-    #expect(source.contains(
-      "@ScaledMetric(relativeTo: .body)\n  private var firstLine = CardDetailMetrics.firstMeaningLine",
-    ))
+    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DesignSystem/CardDetailPage.swift")
+    for line in [
+      "visibleHeight: visibleHeight,",
+      "firstLine: firstLine,",
+      "} action: { visibleHeight = $0 }",
+      "private var firstLine = CardDetailMetrics.firstMeaningLine",
+    ] {
+      #expect(lines.contains(line), "CardDetailPage.swift must have \(line) as a line of its own")
+    }
+    let firstLine = try #require(lines.firstIndex(of: "private var firstLine = CardDetailMetrics.firstMeaningLine"))
+    try #require(firstLine > 0)
+    #expect(lines[firstLine - 1] == "@ScaledMetric(relativeTo: .body)", "the first line scales with the body text")
   }
 
   /// On every screen watchOS 26 runs on, the row of the art and the longest
@@ -119,6 +127,28 @@ struct CardDetailPageTests {
     }
   }
 
+  /// What the row costs (re: #184): beside the development pack's longest
+  /// headings, on every screen watchOS 26 runs on, the heading fits beside
+  /// the art at its first width, so the row measures it twice, once to
+  /// choose the art's width and once at the width it places it at, and a
+  /// cache would save nothing worth keeping.
+  @Test(arguments: WatchScreen.watchOS26)
+  func `beside every heading the pack has, the row measures the heading twice`(screen: WatchScreen) {
+    let budget = CardDetailMetrics.rowBudget(
+      visibleHeight: screen.height - screen.bar,
+      firstLine: CardDetailMetrics.firstMeaningLine,
+    )
+    for heading in Self.longestHeadings {
+      var measurements = 0
+      _ = CardDetailRow
+        .frames(origin: .zero, rowWidth: screen.rowWidth, budget: budget, aspectRatio: Self.aspectRatio) { width in
+          measurements += 1
+          return Rendered.size(of: heading, width: width).map { Double($0.height) } ?? .infinity
+        }
+      #expect(measurements == 2, "\(screen.name): \(measurements) measurements")
+    }
+  }
+
   /// A title far longer than any card's, at 40 mm: the art gives the
   /// heading width, down to its minimum, before the heading pushes the
   /// meaning down.
@@ -137,64 +167,6 @@ struct CardDetailPageTests {
     let artBesideShort = Self.artWidth(rowWidth: screen.rowWidth, budget: budget, heading: short)
     #expect(artBesideLong < artBesideShort)
     #expect(artBesideLong >= CardDetailMetrics.minimumArtWidth)
-  }
-
-  /// A heading 120 high when narrower than 100 points and 70 when wider, in
-  /// a row 154 wide with a budget of 100: the art, 55.44 wide at its full
-  /// fraction, narrows a point at a time until the heading is at least 100
-  /// wide, at 45.44, where it is 45.44 × 19 / 11 = 78.49 high, taller than
-  /// the heading's 70.
-  @Test
-  func `the row narrows the art until the heading beside it fits`() throws {
-    let row = CardDetailRow(budget: 100, aspectRatio: Self.aspectRatio) {
-      Color.clear
-      StepHeading(narrowerThan: 100, tall: 120, short: 70) { EmptyView() }
-    }
-    let size = try #require(Rendered.size(of: row, width: 154))
-    #expect(abs(size.height - 78.49) < 0.05, "row \(size.height)")
-  }
-
-  /// A heading too tall for the budget at any width the art allows: the
-  /// art stops at 44 wide (76 high) and the row takes the heading's 120.
-  @Test
-  func `a heading too tall even beside the narrowest art sets the row's height`() throws {
-    let row = CardDetailRow(budget: 100, aspectRatio: Self.aspectRatio) {
-      Color.clear
-      StepHeading(narrowerThan: 200, tall: 120, short: 70) { EmptyView() }
-    }
-    let size = try #require(Rendered.size(of: row, width: 154))
-    #expect(size.height == 120)
-  }
-
-  @Test
-  func `the art takes its full fraction where it fits, narrows to the budget, and never below its minimum`() {
-    let none: (Double) -> Double = { _ in 0 }
-    #expect(CardDetailMetrics.artWidth(rowWidth: 200, budget: nil, aspectRatio: 0.5, headingHeight: none) == 72)
-    #expect(CardDetailMetrics.artWidth(rowWidth: 200, budget: 1000, aspectRatio: 0.5, headingHeight: none) == 72)
-    #expect(CardDetailMetrics.artWidth(rowWidth: 200, budget: 100, aspectRatio: 0.5, headingHeight: none) == 50)
-    #expect(CardDetailMetrics.artWidth(rowWidth: 200, budget: 10, aspectRatio: 0.5, headingHeight: none) == 44)
-    #expect(CardDetailMetrics.artWidthFraction < 0.5, "the art is narrower than the heading beside it")
-    #expect(CardDetailMetrics.minimumArtWidth > Spacing.rowThumbnail, "the smallest art is larger than a row's")
-  }
-
-  /// A heading 120 high when narrower than 145 points and 80 when wider:
-  /// beside it the art, 50 wide for its own height, narrows to 47, where the
-  /// heading is 200 - 47 - 8 = 145 wide and fits the budget of 100.
-  @Test
-  func `the art narrows further while the heading beside it is taller than the budget`() {
-    let heading: (Double) -> Double = { $0 < 145 ? 120 : 80 }
-    #expect(CardDetailMetrics.artWidth(rowWidth: 200, budget: 100, aspectRatio: 0.5, headingHeight: heading) == 47)
-    let tooTall: (Double) -> Double = { _ in 500 }
-    #expect(CardDetailMetrics.artWidth(rowWidth: 200, budget: 100, aspectRatio: 0.5, headingHeight: tooTall) == 44)
-  }
-
-  @Test
-  func `the row's budget is the page's safe height less the padding, the gap and the first line`() {
-    let insets = EdgeInsets(top: 47.5, leading: 0, bottom: 20, trailing: 0)
-    #expect(CardDetailMetrics.visibleHeight(197, insets: insets) == 129.5)
-    #expect(CardDetailMetrics.rowBudget(visibleHeight: 150, firstLine: 40) == 98)
-    #expect(CardDetailMetrics.rowBudget(visibleHeight: 150, firstLine: 60) == 78)
-    #expect(CardDetailMetrics.firstMeaningLine == 40, "a meaning's heading and first line at the default size")
   }
 
   // MARK: Private

@@ -26,4 +26,15 @@ public enum Repository {
   public static var developmentDecks: URL {
     root.appending(path: "DevelopmentDecks", directoryHint: .isDirectory)
   }
+
+  /// The lines of the source file at `path` under the repository's top
+  /// directory, each trimmed of the spaces around it. A test that pins a
+  /// line of wiring no behaviour can reach then matches the whole line
+  /// however it is indented, and never a fragment of a longer line.
+  public static func sourceLines(_ path: String) throws -> [String] {
+    let source = try String(contentsOf: root.appending(path: path), encoding: .utf8)
+    return source.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+      line.trimmingCharacters(in: .whitespaces)
+    }
+  }
 }
