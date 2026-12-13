@@ -71,6 +71,22 @@ struct SwiftDataJournalStoreTests {
     ])
   }
 
+  /// FR-JRN-2, end to end: reading a page maps that page's rows and no
+  /// others, so a page of a 120-entry journal costs twenty rows, not 120.
+  @Test(arguments: [(0, 20), (100, 50), (119, 5)])
+  func `reading a page maps only that page's rows`(offset: Int, limit: Int) async throws {
+    let store = try SwiftDataJournalStore.inMemory()
+    for entry in Entries.many(120) {
+      try await store.append(entry)
+    }
+    let before = await store.rowsMapped
+
+    let page = try await store.page(newestFirstFrom: offset, limit: limit)
+
+    #expect(page.count == min(limit, 120 - offset))
+    #expect(await store.rowsMapped - before == page.count)
+  }
+
   @Test
   func `a page of a row this version cannot read is reported as unreadable`() async throws {
     let store = try SwiftDataJournalStore.inMemory()

@@ -112,6 +112,10 @@ public actor SwiftDataJournalStore: JournalStore {
     Schema(versionedSchema: JournalSchema.self)
   }
 
+  /// How many rows the store has mapped into entries since it was opened.
+  /// Tests read it to prove a page maps only its own rows (FR-JRN-2).
+  private(set) var rowsMapped = 0
+
   /// The fetch for one page: the reverse of ``entries()``'s order, with
   /// SQLite skipping `offset` rows and stopping after `limit`, so only the
   /// page's rows are fetched and mapped (FR-JRN-2).
@@ -159,6 +163,7 @@ public actor SwiftDataJournalStore: JournalStore {
     for row in rows {
       try entries.append(JournalRecord.entry(from: row))
     }
+    rowsMapped += rows.count
     return entries
   }
 }
