@@ -94,17 +94,18 @@ struct JournalEditViewTests {
 
   /// A11Y-2 and UX-6: while choosing, the controls wrap rather than
   /// truncate at the largest text size, and a checkmarked row lays out
-  /// dimmed in Always On. Each control is offered a quarter of the screen,
-  /// narrower than even Done at the largest text size on the watch (half
-  /// the screen held it on one line there), and narrower than the words on
-  /// the Mac host, where `ImageRenderer` does not scale Dynamic Type
-  /// (`Rendered`); on the watch legs `.accessibility5` is real too. They are drawn in the plain button
-  /// style because a Mac push button never wraps its title, whatever its
-  /// text allows; the plain style draws the label as it is on every host.
-  /// Held to one line, each control is shorter, so any one control limited
-  /// to one line, which truncates instead, fails. The parts are drawn, not
-  /// the whole page, whose NavigationStack `ImageRenderer` cannot draw on
-  /// watchOS 27.
+  /// dimmed in Always On. Each control, at `.accessibility5` and offered a
+  /// quarter of the screen, is measured against its own words drawn as
+  /// plain text at the same size and width: the same text engine lays out
+  /// both, so they agree on every SDK and host, however that engine breaks
+  /// a line, unless the control holds its words to fewer lines. Whether a
+  /// word as short as Done breaks at all is the engine's choice, not this
+  /// view's (CI's SDK kept it whole where the Mac broke it), so the test
+  /// never asks that a control wrap, only that it wraps as its words do.
+  /// They are drawn in the plain button style because a Mac push button
+  /// never wraps its title, whatever its text allows. The parts are drawn,
+  /// not the whole page, whose NavigationStack `ImageRenderer` cannot draw
+  /// on watchOS 27.
   @Test
   func `the selection controls reflow at the largest text size, and a chosen row lays out in Always On`(
   ) async throws {
@@ -114,9 +115,10 @@ struct JournalEditViewTests {
     model.beginSelecting()
     model.toggle(entries[1].id)
     let view = JournalView(model: model)
-    #expect(try Self.wraps(view.deleteSelectedControl), "Delete N Entries wraps rather than truncates")
-    #expect(try Self.wraps(view.deleteAllControl), "Delete All wraps rather than truncates")
-    #expect(try Self.wraps(view.selectDoneControl), "Done wraps rather than truncates")
+    let selected = JournalCopy.deleteSelected.counting(model.selection.count)
+    #expect(try Self.lines(of: view.deleteSelectedControl) == Self.lines(of: Text(verbatim: selected)))
+    #expect(try Self.lines(of: view.deleteAllControl) == Self.lines(of: Text(verbatim: JournalCopy.deleteAll.string)))
+    #expect(try Self.lines(of: view.selectDoneControl) == Self.lines(of: Text(verbatim: JournalCopy.selectDone.string)))
     let chosen = JournalRow(
       entry: entries[1],
       thumbnail: nil,
@@ -209,14 +211,11 @@ struct JournalEditViewTests {
     note: "Asked about the move.",
   )
 
-  /// Whether `control`, at the largest text size in the plain button style
-  /// and offered a quarter of the screen, takes more lines than when held
-  /// to one.
-  private static func wraps(_ control: some View) throws -> Bool {
-    let drawn = control.buttonStyle(.plain).dynamicTypeSize(.accessibility5)
-    let wrapped = try #require(Rendered.size(of: drawn, width: width / 4))
-    let oneLine = try #require(Rendered.size(of: drawn.lineLimit(1), width: width / 4))
-    return wrapped.height > oneLine.height
+  /// The height `content` takes at the largest text size, in the plain
+  /// button style, offered a quarter of the screen.
+  private static func lines(of content: some View) throws -> Double {
+    let drawn = content.buttonStyle(.plain).dynamicTypeSize(.accessibility5)
+    return try #require(Rendered.size(of: drawn, width: width / 4)).height
   }
 
   /// What an editor here announces: nothing, since the views are what is
