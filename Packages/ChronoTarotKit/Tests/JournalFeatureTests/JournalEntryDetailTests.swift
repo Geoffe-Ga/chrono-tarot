@@ -1,5 +1,3 @@
-import DeckLibrary
-import DesignSystem
 import Foundation
 import Journal
 import TarotCore

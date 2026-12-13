@@ -2,7 +2,6 @@ public import DeckLibrary
 public import Foundation
 public import Journal
 public import Observation
-import TarotCore
 
 /// The Journal area's state: the saved draws loaded so far, newest first and
 /// grouped by day, and the thumbnails their rows show (FR-JRN-1).
