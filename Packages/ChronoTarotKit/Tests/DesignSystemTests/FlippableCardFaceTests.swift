@@ -18,15 +18,52 @@ struct FlippableCardFaceTests {
   }
 
   @Test
-  func `with Reduce Motion nothing turns and the reversed art fades in`() {
+  func `with Reduce Motion nothing turns and the reversed art fades in over the upright`() {
     #expect(FlippableCardFace.layers(isReversed: false, style: .crossFade) == .init(turn: 0, turning: 1, reversed: 0))
-    #expect(FlippableCardFace.layers(isReversed: true, style: .crossFade) == .init(turn: 0, turning: 0, reversed: 1))
+    #expect(FlippableCardFace.layers(isReversed: true, style: .crossFade) == .init(turn: 0, turning: 1, reversed: 1))
   }
 
+  /// The upright layer never fades: the reversed layer fades in over it, or
+  /// out of it, so midway through the cross-fade the card is as bright as at
+  /// either end (re: #158). Two layers at half opacity each would let half
+  /// of the black behind show through.
   @Test(arguments: [RevealStyle.turnOver, .crossFade], [false, true])
-  func `exactly one layer of art shows once the flip settles`(style: RevealStyle, isReversed: Bool) {
-    let layers = FlippableCardFace.layers(isReversed: isReversed, style: style)
-    #expect(layers.turning + layers.reversed == 1)
+  func `the turning layer stays opaque, so the cross-fade never dims`(style: RevealStyle, isReversed: Bool) {
+    #expect(FlippableCardFace.layers(isReversed: isReversed, style: style).turning == 1)
+  }
+
+  /// At every angle of the half turn the framed card, scaled as
+  /// ``FittedTurn`` scales it, fits within the frame it lies in upright, so
+  /// it never overflows the screen's edges edge on (re: #158).
+  @Test(arguments: [0.0, 15, 45, 60, 90, 120, 135, 165, 180])
+  func `the turning card fits inside its upright frame at every angle`(degrees: Double) {
+    for aspectRatio in [11.0 / 19.0, 0.6, 1.0, 1.5] {
+      let scale = FittedTurn.scale(degrees: degrees, aspectRatio: aspectRatio)
+      let (width, height) = Self.boundingBox(degrees: degrees, aspectRatio: aspectRatio, scale: scale)
+      #expect(width <= aspectRatio + 1e-9, "\(degrees)° at \(aspectRatio) is \(width) wide")
+      #expect(height <= 1 + 1e-9, "\(degrees)° at \(aspectRatio) is \(height) tall")
+      #expect(scale > 0 && scale <= 1)
+    }
+  }
+
+  /// The card is only made smaller as far as it must be, so it is full size
+  /// upright and reversed, and as large as fits edge on.
+  @Test
+  func `the turning card is full size when it settles, and as large as fits edge on`() {
+    let aspectRatio = 11.0 / 19.0
+    #expect(abs(FittedTurn.scale(degrees: 0, aspectRatio: aspectRatio) - 1) < 1e-9)
+    #expect(abs(FittedTurn.scale(degrees: 180, aspectRatio: aspectRatio) - 1) < 1e-9)
+    #expect(abs(FittedTurn.scale(degrees: 90, aspectRatio: aspectRatio) - aspectRatio) < 1e-9)
+    #expect(abs(FittedTurn.scale(degrees: 90, aspectRatio: 1.5) - 1 / 1.5) < 1e-9)
+    #expect(abs(FittedTurn.scale(degrees: 45, aspectRatio: 1) - 1 / 2.0.squareRoot()) < 1e-9)
+  }
+
+  @Test
+  func `the turn animates its angle`() {
+    var turn = FittedTurn(degrees: 0, aspectRatio: 0.6)
+    turn.animatableData = 90
+    #expect(turn.degrees == 90)
+    #expect(turn.animatableData == 90)
   }
 
   @Test
@@ -51,4 +88,13 @@ struct FlippableCardFaceTests {
   // MARK: Private
 
   private static let url = URL(filePath: "/nowhere/cards/major.00.heic")
+
+  /// The width and height of the box around a card `aspectRatio` wide and
+  /// one tall, scaled by `scale` and turned `degrees` in its own plane.
+  private static func boundingBox(degrees: Double, aspectRatio: Double, scale: Double) -> (Double, Double) {
+    let radians = degrees * .pi / 180
+    let cosine = abs(Foundation.cos(radians))
+    let sine = abs(Foundation.sin(radians))
+    return (scale * (aspectRatio * cosine + sine), scale * (aspectRatio * sine + cosine))
+  }
 }

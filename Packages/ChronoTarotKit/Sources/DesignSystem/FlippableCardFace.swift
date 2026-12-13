@@ -5,9 +5,11 @@ public import SwiftUI
 /// Reference's card detail does (FR-REF-4).
 ///
 /// When `isReversed` changes, the framed card turns a half turn in its own
-/// plane over ``Motion/flip``. With Reduce Motion on, nothing turns: the
-/// reversed art fades in over the upright, or out of it (UX-2). In Always On
-/// it lies the other way at once (UX-6).
+/// plane over ``Motion/flip``, made smaller as it turns so that it never
+/// overflows the frame it lies in upright (``FittedTurn``). With Reduce
+/// Motion on, nothing turns: the reversed art fades in over the upright, or
+/// out of it, and the upright never fades, so the card does not dim midway
+/// (UX-2). In Always On it lies the other way at once (UX-6).
 ///
 /// The art is decoded once, by a loader this view owns, and both layers show
 /// that one decode: a flip never decodes again or shows the placeholder. The
@@ -34,7 +36,7 @@ public struct FlippableCardFace: View {
     ZStack {
       CardArt(imageURL: imageURL, loader: art)
         .cardFrame(aspectRatio: aspectRatio)
-        .rotationEffect(.degrees(layers.turn))
+        .modifier(FittedTurn(degrees: layers.turn, aspectRatio: aspectRatio))
         .opacity(layers.turning)
       CardArt(imageURL: imageURL, loader: art, decodes: false)
         .cardFrame(aspectRatio: aspectRatio)
@@ -63,14 +65,15 @@ public struct FlippableCardFace: View {
   /// How the layers lie for a card that is reversed or not, in `style`:
   /// with motion the turning layer alone shows, turned a half turn when
   /// reversed; with Reduce Motion nothing turns, and the reversed layer
-  /// shows in place of the turning one.
+  /// shows over the turning one, which stays opaque beneath it so the fade
+  /// never lets the black behind show through.
   nonisolated static func layers(isReversed: Bool, style: RevealStyle) -> Layers {
     switch style {
     case .turnOver:
       Layers(turn: isReversed ? TurningCard<EmptyView, EmptyView>.halfTurn : 0, turning: 1, reversed: 0)
 
     case .crossFade:
-      Layers(turn: 0, turning: isReversed ? 0 : 1, reversed: isReversed ? 1 : 0)
+      Layers(turn: 0, turning: 1, reversed: isReversed ? 1 : 0)
     }
   }
 
