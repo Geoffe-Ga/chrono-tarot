@@ -19,6 +19,13 @@ struct JournalViewTests {
     let failed = try JournalModels.model(FailingJournalStore())
     await failed.load()
     _ = JournalView(model: failed).body
+    let store = await JournalModels.gated(holding: JournalModels.entries(60))
+    let pageFailed = try JournalModels.model(store)
+    await pageFailed.load()
+    await store.failNextRead()
+    await pageFailed.loadMore()
+    #expect(pageFailed.pageFailed)
+    _ = JournalView(model: pageFailed).body
     let listed = try await JournalModels.model(JournalModels.store(holding: JournalModels.entries(3)))
     await listed.load()
     let view = JournalView(model: listed)
@@ -46,6 +53,19 @@ struct JournalViewTests {
       width: Self.width,
     ))
     #expect(long.height > short.height)
+  }
+
+  /// A11Y-1: VoiceOver reads each day's header as a heading. Traits cannot
+  /// be read back from a SwiftUI view in a unit test, so the header's source
+  /// is checked for the modifier.
+  @Test
+  func `a day's header is a heading`() throws {
+    let source = try String(
+      contentsOf: Repository.root
+        .appending(path: "Packages/ChronoTarotKit/Sources/JournalFeature/JournalDayHeader.swift"),
+      encoding: .utf8,
+    )
+    #expect(source.contains(".accessibilityAddTraits(.isHeader)"))
   }
 
   // MARK: Private
