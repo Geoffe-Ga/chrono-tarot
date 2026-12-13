@@ -51,6 +51,22 @@ struct DrawLayoutTests {
     #expect(compactNotSaved > compact, "the not-saved line stays when the prompt gives way")
   }
 
+  /// Offered less height than its words and Retry need together, as on the
+  /// 40 mm watch, the deck-failure screen keeps to that height: the words
+  /// scroll and Retry stays below them, on the page, rather than the whole
+  /// screen running past its foot with Retry out of reach (#175). Offered
+  /// room to spare, it takes only what the words and Retry need.
+  @Test
+  func `the deck-failure screen keeps Retry on a short page, scrolling the words above it`() throws {
+    let view = DeckFailedView(screen: DeckFailedScreen(isRetrying: false), answersDoubleTap: true) {
+      // A layout test retries nothing.
+    }
+    let roomy = try #require(Rendered.size(of: view, width: 150, height: 1000))
+    let short = try #require(Rendered.size(of: view, width: 150, height: roomy.height / 2))
+    #expect(short.height <= roomy.height / 2, "short \(short.height), offered \(roomy.height / 2)")
+    #expect(roomy.height < 1000, "with room to spare it takes only what it needs")
+  }
+
   // MARK: Private
 
   /// The words' height in each layout, at `width`.
