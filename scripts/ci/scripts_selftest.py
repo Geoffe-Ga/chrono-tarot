@@ -1327,34 +1327,46 @@ CASES = [
         ),
         runtimes=[WATCH_26, WATCH_27_2],
     ),
-    # S1 must hold on the smallest screen watchOS 26 runs on (owner ruling on
-    # #36), so CI runs the UI test on a 40 mm simulator too, its own device.
+    # S1 and S2 must hold on the smallest screen watchOS 26 runs on (owner
+    # ruling on #36), so CI runs every UI test on a 40 mm simulator too, its
+    # own device (#175).
     Case(
-        "WATCH_SIM_SCREEN=40mm runs the S1 UI test alone on its own SE 3 (40mm) simulator",
+        "WATCH_SIM_SCREEN=40mm runs every UI test on its own SE 3 (40mm) simulator",
         ["scripts/test-watch.sh", "26", "--without-building"],
         all_of(
-            expect(status="zero", tests=1),
+            expect(status="zero", contains=("The Double Tap UI tests ran on watchOS 26: 3 tests",), tests=1),
             created_on(sim(MAIN, 26, "40mm"), SE_3_40["identifier"], WATCH_26),
             booted_before_test(created_id(1)),
-            only_tested("ChronoTarotUITests/ReferenceS1UITests"),
-            lacks("Double Tap UI tests ran"),
+            only_tested("ChronoTarotUITests"),
             # Its own bundle, so CI keeps both screens' results.
             bundle_named("watchos26-40mm-test-without-building.xcresult"),
             # Never left booted after its one step.
             shut_down_after_test(created_id(1)),
         ),
         runtimes=[WATCH_26],
-        # No Double Tap test runs on the 40 mm screen, and the run passes:
-        # that check belongs to the 46 mm run.
         extra_state={
             "devices": {WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID)]},
-            "double_tap_tests": 0,
+            "double_tap_tests": 3,
         },
         xctestruns=[XCTESTRUN],
         env={"WATCH_SIM_SCREEN": "40mm"},
     ),
+    # Double Tap is S2's other half, and the 40 mm watches deliver it on
+    # watchOS 26 as the 46 mm ones do, so a 40 mm run that ran none fails.
     Case(
-        "a failed 40 mm S1 run still shuts its simulator down, and fails",
+        "a 40 mm run on watchOS 26 with no Double Tap UI test fails",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(
+            expect(status="nonzero", contains=("DoubleTapUITests ran no tests on watchOS 26",), tests=1),
+            shut_down_after_test(created_id(1)),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"double_tap_tests": 0},
+        xctestruns=[XCTESTRUN],
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    Case(
+        "a failed 40 mm run still shuts its simulator down, and fails",
         ["scripts/test-watch.sh", "26", "--without-building"],
         all_of(expect(status="nonzero", tests=1), shut_down_after_test(created_id(1))),
         runtimes=[WATCH_26],
@@ -1382,7 +1394,7 @@ CASES = [
             tried_to_shut_down(created_id(1)),
         ),
         runtimes=[WATCH_26],
-        extra_state={"shutdown_status": 1, "double_tap_tests": 0},
+        extra_state={"shutdown_status": 1},
         xctestruns=[XCTESTRUN],
         env={"WATCH_SIM_SCREEN": "40mm"},
     ),
@@ -2611,8 +2623,8 @@ def check_watch_jobs(blocks: dict[str, str]) -> list[str]:
         # The package tests' result bundle is kept as the UI test's is.
         if not re.search(r"(?m)^ +\.build/PackageDerivedData/Logs/Test/\*\.xcresult$", blocks[job]):
             problems.append(f"ci.yml: {job} must also keep .build/PackageDerivedData/Logs/Test/*.xcresult")
-    # S1 must hold on the smallest screen watchOS 26 runs on (owner ruling on
-    # #36): the UI test runs again on the 40 mm simulator.
+    # S1 and S2 must hold on the smallest screen watchOS 26 runs on (owner
+    # ruling on #36): every UI test runs again on the 40 mm simulator (#175).
     small = r"(?m)^ +env:\n +WATCH_SIM_SCREEN: 40mm\n +run: scripts/test-watch\.sh 26 --without-building$"
     if not re.search(small, blocks["test-watchos-26"]):
         problems.append(
@@ -2622,7 +2634,7 @@ def check_watch_jobs(blocks: dict[str, str]) -> list[str]:
 
 
 def check_gate_small_screen() -> list[str]:
-    """Check that check-all.sh runs S1 on the 40 mm screen in its watchOS 26 leg, as CI does (owner ruling on #36)."""
+    """Check that check-all.sh runs the UI tests on the 40 mm screen in its watchOS 26 leg, as CI does (#36, #175)."""
     text = CHECK_ALL.read_text(encoding="utf-8")
     build = '"${ROOT}/scripts/watch-sim.sh" --os 26 build-for-testing'
     call = 'WATCH_SIM_SCREEN=40mm "${ROOT}/scripts/test-watch.sh" 26 --without-building'
