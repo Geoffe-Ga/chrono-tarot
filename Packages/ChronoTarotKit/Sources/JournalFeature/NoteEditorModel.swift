@@ -128,12 +128,19 @@ public final class NoteEditorModel: Identifiable {
   /// the editor on their own copy of the note, and either may be stale, so
   /// the editor starts from the stored note, and a Save never puts back the
   /// text another editor replaced. A draft the wearer has already changed is
-  /// kept. An entry the journal no longer holds, or a read that fails,
+  /// kept, and a save that lands while the note is read is newer than what
+  /// the read answers, so the read then changes nothing. An entry the
+  /// journal no longer holds, or a read that fails,
   /// leaves the editor as it opened: a read is no write, and the save
   /// reports what fails (FR-JRN-9).
   public func loadStored() async {
     let opened = draft
-    guard case let .success(held) = await store.held([entryID]), let entry = held.first else {
+    let savesBefore = savesLanded
+    guard
+      case let .success(held) = await store.held([entryID]),
+      let entry = held.first,
+      savesLanded == savesBefore
+    else {
       return
     }
 
@@ -158,6 +165,7 @@ public final class NoteEditorModel: Identifiable {
     do {
       let entry = try await store.setNote(request == .save ? draft : nil, forEntry: entryID)
       stored = entry.note
+      savesLanded += 1
       failure = nil
       onSaved(entry)
     } catch {
@@ -184,6 +192,10 @@ public final class NoteEditorModel: Identifiable {
   /// Whether a write is in the store now, so a second completion cannot
   /// start another.
   @ObservationIgnored private var inFlight = false
+
+  /// How many saves have landed, so a read of the stored note can tell it
+  /// answered from before one.
+  @ObservationIgnored private var savesLanded = 0
 
   private func ask(_ write: Write) {
     request = write

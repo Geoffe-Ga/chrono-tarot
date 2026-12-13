@@ -35,6 +35,44 @@ struct NoteEditorRefreshTests {
   }
 
   @Test
+  func `a draft typed while the stored note is being read is kept`() async {
+    let store = await JournalModels.gated(holding: [Self.entry])
+    let edited = JournalEntry.fixture(id: Self.entry.id, note: "Edited in the Journal.")
+    await store.holdNextHolding(answering: [edited])
+    let editor = Self.editor(store, note: "Written in Draw.")
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await editor.loadStored() }
+      while await !store.isHoldingHeld {
+        await Task.yield()
+      }
+      editor.draft = "Typed during the read."
+      await store.releaseHolding()
+    }
+    #expect(editor.draft == "Typed during the read.")
+    #expect(editor.stored == "Edited in the Journal.")
+  }
+
+  @Test
+  func `a save that lands while the stored note is being read is not undone by the read`() async {
+    let store = await JournalModels.gated(holding: [Self.entry])
+    await store.holdNextHolding(answering: [Self.entry])
+    let editor = Self.editor(store, note: "Written in Draw.")
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await editor.loadStored() }
+      while await !store.isHoldingHeld {
+        await Task.yield()
+      }
+      editor.draft = "Saved during the read."
+      editor.requestSave()
+      await editor.completeRequest()
+      await store.releaseHolding()
+    }
+    #expect(editor.stored == "Saved during the read.", "the read answered from before the save")
+    #expect(editor.draft == "Saved during the read.")
+    #expect(!editor.canSave)
+  }
+
+  @Test
   func `an entry the journal no longer holds, or cannot read, leaves the editor as it opened`() async {
     let gone = Self.editor(InMemoryJournalStore(), note: "Written in Draw.")
     await gone.loadStored()
