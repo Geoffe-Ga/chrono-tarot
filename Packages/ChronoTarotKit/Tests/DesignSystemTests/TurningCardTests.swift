@@ -84,13 +84,16 @@ struct TurningCardTests {
   }
 
   /// The shared fit: a card showing `foreshortening` of its width, turned in
-  /// its own plane, is scaled as card detail's flip is when it shows all of
-  /// it, and is never made larger than full size when it shows less.
+  /// its own plane, is scaled to just fit its frame when it shows all of it,
+  /// as card detail's flip is, and is never made larger than full size, nor
+  /// smaller, when it shows less.
   @Test(arguments: [0.0, 30, 45, 90, 135, 180])
-  func `the shared fit is card detail's when the card shows its whole width`(degrees: Double) {
+  func `the shared fit just fits the frame when the card shows its whole width`(degrees: Double) {
     for aspectRatio in Self.aspectRatios {
       let whole = FittedTurn.scale(degrees: degrees, aspectRatio: aspectRatio, foreshortening: 1)
-      #expect(whole == FittedTurn.scale(degrees: degrees, aspectRatio: aspectRatio))
+      let (width, height) = Self.planeBox(degrees: degrees, width: aspectRatio)
+      let expected = min(1, aspectRatio / width, 1 / height)
+      #expect(abs(whole - expected) < 1e-12, "\(degrees)° at \(aspectRatio): \(whole), not \(expected)")
       for foreshortening in [0.0, 0.25, 0.5, 1] {
         let fit = FittedTurn.scale(degrees: degrees, aspectRatio: aspectRatio, foreshortening: foreshortening)
         #expect(fit > 0 && fit <= 1, "\(degrees)° at \(aspectRatio), showing \(foreshortening): \(fit)")
@@ -115,8 +118,12 @@ struct TurningCardTests {
   }
 
   /// The view applies what the tests above decide, which building a body
-  /// cannot check: the reveal scales the turned card by its fit (re: #187).
+  /// cannot check: the reveal turns the card over about its vertical axis
+  /// with no perspective of its own, which is what the fit models, and
+  /// scales the turned card by its fit (re: #187).
   @Test(arguments: [
+    ".rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0))",
+    ".rotation3DEffect(.degrees(Self.edgeOn * 2), axis: (x: 0, y: 1, z: 0))",
     ".rotationEffect(.degrees(Self.planeRotation(angle: angle, style: style, isReversed: isReversed)))",
     ".scaleEffect(Self.fit(angle: angle, style: style, isReversed: isReversed, aspectRatio: aspectRatio))",
   ])
@@ -149,11 +156,17 @@ struct TurningCardTests {
     scale: Double,
   ) -> (Double, Double) {
     let shown = style == .turnOver ? abs(Foundation.cos(angle * .pi / 180)) : 1
-    let width = aspectRatio * shown
     let plane = TurningCard<EmptyView, EmptyView>.planeRotation(angle: angle, style: style, isReversed: isReversed)
-    let radians = plane * .pi / 180
+    let (width, height) = planeBox(degrees: plane, width: aspectRatio * shown)
+    return (scale * width, scale * height)
+  }
+
+  /// The width and height of the box around a card `width` wide and one
+  /// tall, turned `degrees` in its own plane.
+  private static func planeBox(degrees: Double, width: Double) -> (Double, Double) {
+    let radians = degrees * .pi / 180
     let cosine = abs(Foundation.cos(radians))
     let sine = abs(Foundation.sin(radians))
-    return (scale * (width * cosine + sine), scale * (width * sine + cosine))
+    return (width * cosine + sine, width * sine + cosine)
   }
 }
