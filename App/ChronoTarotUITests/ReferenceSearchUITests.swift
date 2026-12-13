@@ -33,7 +33,16 @@ final class ReferenceSearchUITests: XCTestCase {
     app.collectionViews["reference.groups"].swipeDown()
     let field = app.textFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "Reference should offer a search field")
+    // The field exists while it is still tucked under the title, where a tap
+    // lands on the title, not the field, and no keyboard opens: wait until it
+    // is on screen (#89).
+    let fieldShown = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: field)
+    wait(for: [fieldShown], timeout: Self.timeout)
     field.tap()
+    XCTAssertTrue(
+      app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout),
+      "tapping the search field should open the keyboard",
+    )
     // The system's keyboard opens over the app, full-screen and modal, and
     // hands the query to the field only when Search commits it.
     app.typeText("XVI")

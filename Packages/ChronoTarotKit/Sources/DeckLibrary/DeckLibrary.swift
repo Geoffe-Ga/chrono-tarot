@@ -22,7 +22,7 @@ public import TarotCore
 /// to the callers waiting: the first of them takes the load over in its own
 /// task, and the rest go on waiting for that. Only the cancelled caller gets
 /// the error. A load that succeeds is kept whoever was cancelled.
-public actor DeckLibrary: DeckBrowsing {
+public actor DeckLibrary: DeckBrowsing, DeckLookup {
   // MARK: Lifecycle
 
   /// A library over `source`. Nothing is read until a deck is asked for.

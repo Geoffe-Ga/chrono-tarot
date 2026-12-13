@@ -34,8 +34,10 @@ public struct RootView: View {
     // ends, so a reload on the page alone could read the journal too early.
     // Keyed on both, the Journal reloads once more when the save lands, and
     // nothing depends on when the swipe is reported. A key change cancels the
-    // last load, which then changes nothing (`JournalModel.load()`).
-    .task(id: root.journalReloadKey) { await journal.load() }
+    // last load, which then changes nothing (`JournalModel.load()`). The
+    // decks are read only while the Journal is on screen, which
+    // `CompositionRoot.reloadJournal()` decides, and tests.
+    .task(id: root.journalReloadKey) { await root.reloadJournal() }
     // At launch, on every change of page and on each Retry of Reference:
     // Draw's gradient freezes while another page is on screen (re: #134), and
     // Reference loads its deck only while its page is on screen, never for a

@@ -11,6 +11,10 @@ enum JournalCopy: String, CaseIterable {
   /// Shown when the journal cannot be read (ARCH-9).
   case loadFailed = "journal.loadFailed"
 
+  /// Shown at the end of the Journal when a page of older draws cannot be
+  /// read (ARCH-9).
+  case pageFailed = "journal.pageFailed"
+
   /// Shown when the journal holds no draws yet (FR-JRN-8).
   case empty = "journal.empty"
 

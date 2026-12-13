@@ -18,7 +18,8 @@ public import Settings
 /// built here and shared by the draw service and Reference, so every pack is
 /// read once per launch (docs/SPEC.md 2.3), and both show the same active
 /// deck. Reference gets it only as read-only browsing, so it can never write
-/// the journal (FR-REF-7, docs/adr/0021). So
+/// the journal (FR-REF-7, docs/adr/0021), and the Journal gets it only as a
+/// lookup of decks by id, for its rows' thumbnails (docs/adr/0025). So
 /// is the one settings store: the Settings screen writes it, and the draw
 /// service and Draw read it on every draw. Reference gets it only as a store
 /// of lists, for the cards last viewed, so it can never read a switch such
@@ -30,8 +31,8 @@ public final class CompositionRoot {
   /// Builds the app's objects around `generator`, the decks in `deckSource`,
   /// `journal`, `settings`, `clock`, which the orb's morph is waited out on,
   /// `turnClock`, which the card's turn is waited out on, `makeID`, which
-  /// names each journal entry, `timeZone`, which each entry records, and
-  /// `now`.
+  /// names each journal entry, `timeZone`, which each entry records, `now`,
+  /// and `calendar`, which the Journal reads dates through (ARCH-6).
   public init(
     generator: any RandomNumberGenerator & Sendable,
     deckSource: any DeckSource,
@@ -42,6 +43,7 @@ public final class CompositionRoot {
     makeID: @escaping @Sendable () -> UUID,
     timeZone: @escaping @Sendable () -> TimeZone,
     now: @escaping @Sendable () -> Date,
+    calendar: Calendar,
   ) {
     let library = DeckLibrary(source: deckSource)
     let service = LibraryDrawService(
@@ -56,7 +58,7 @@ public final class CompositionRoot {
     self.navigation = RootModel()
     self.draw = DrawModel(service: service, settings: settings, clock: clock, turnClock: turnClock)
     self.reference = ReferenceModel(library: library, recents: settings)
-    self.journal = JournalModel(store: store)
+    self.journal = JournalModel(store: store, decks: library, calendar: calendar)
     self.settings = SettingsModel(store: settings)
   }
 
@@ -88,6 +90,16 @@ public final class CompositionRoot {
   /// ``pageChanged()`` (ARCH-8).
   public var pageKey: PageChange {
     PageChange(area: navigation.selectedArea, referenceAttempt: reference.loadAttempt)
+  }
+
+  /// Reloads the Journal, which the root view does at launch, on every
+  /// change of page and on every draw saved (docs/SPEC.md 6.1). The
+  /// Journal looks up its rows' decks only while its page is on screen, so
+  /// a failure meant for Draw's first read of the decks, such as the UI
+  /// tests' failing deck source (QE-8), is never used up by a Journal the
+  /// wearer has not opened, as with Reference in ``pageChanged()``.
+  public func reloadJournal() async {
+    await journal.load(findingArt: navigation.selectedArea == .journal)
   }
 
   /// Everything a change of page does, in one place the root view calls at
