@@ -92,7 +92,10 @@ final class JournalDeleteUITests: XCTestCase {
     let delete = app.buttons["journal.detail.delete"]
     reach(delete, in: app)
     delete.tap()
-    let confirm = app.buttons["journal.confirmDelete"]
+    // watchOS shows the dialog as a system sheet, which drops its buttons'
+    // identifiers, so its Delete is found by its English title. Detail's own
+    // button reads Delete Entry, so the title names only the dialog's.
+    let confirm = app.buttons["Delete"]
     XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "a delete from detail should ask first")
     confirm.tap()
     XCTAssertTrue(title.waitForNonExistence(timeout: Self.timeout), "the deleted entry's detail should close")

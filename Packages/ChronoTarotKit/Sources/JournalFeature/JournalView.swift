@@ -44,9 +44,7 @@ public struct JournalView: View {
       presenting: model.confirmation,
     ) { confirmed in
       Button(role: .destructive) { model.confirm(confirmed) } label: { JournalCopy.delete.text }
-        .accessibilityIdentifier("journal.confirmDelete")
       Button(role: .cancel, action: model.cancel) { JournalCopy.cancel.text }
-        .accessibilityIdentifier("journal.confirmCancel")
     }
     // A note saved plays the system's success, as the editor closes on it
     // (UX-5).
