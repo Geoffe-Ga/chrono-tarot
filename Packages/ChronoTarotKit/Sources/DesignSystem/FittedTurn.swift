@@ -28,7 +28,22 @@ struct FittedTurn: ViewModifier, @MainActor Animatable {
   /// plane, just fits within its upright frame: the smaller of the frame's
   /// width and height over the turned card's, and never more than full size
   /// (re: #158, #187).
-  nonisolated static func scale(degrees: Double, aspectRatio: Double, foreshortening: Double = 1) -> Double {
+  ///
+  /// `perspective` is the one the turn about the vertical axis is drawn
+  /// with, as `rotation3DEffect` takes it: it puts the eye the card's longer
+  /// side over `perspective` from the card, so the near edge, half the
+  /// card's width times the turn's |sin| nearer, is drawn that much farther
+  /// from the centre. Its corners lie farthest out however the card then
+  /// turns in its plane, so the whole box grows by the near edge's
+  /// magnification, and the card is made that much smaller. No perspective,
+  /// the default, draws the turn flat, as card detail's flip, which turns
+  /// only in the card's plane, needs (re: #192).
+  nonisolated static func scale(
+    degrees: Double,
+    aspectRatio: Double,
+    foreshortening: Double = 1,
+    perspective: Double = 0,
+  ) -> Double {
     // The box repeats every half turn, and folding the angle into one makes a
     // card upright or reversed exactly full size, as sin(.pi) is not zero.
     let radians = degrees.truncatingRemainder(dividingBy: 180) * .pi / 180
@@ -37,6 +52,11 @@ struct FittedTurn: ViewModifier, @MainActor Animatable {
     let shownWidth = aspectRatio * foreshortening
     let turnedWidth = shownWidth * cosine + sine
     let turnedHeight = shownWidth * sine + cosine
-    return min(1, aspectRatio / turnedWidth, 1 / turnedHeight)
+    // The near edge is drawn 1/(1 − nearer/eye) as far out, so the card is made
+    // (1 − nearer/eye) as large; both in units of the card's height.
+    let turnSine = (1 - foreshortening * foreshortening).squareRoot()
+    let eye = max(aspectRatio, 1)
+    let unmagnified = 1 - perspective * aspectRatio / 2 * turnSine / eye
+    return min(1, unmagnified * aspectRatio / turnedWidth, unmagnified / turnedHeight)
   }
 }
