@@ -63,7 +63,7 @@ public actor RecoveringJournalStore: JournalStore {
 
   public func holding(_ ids: Set<UUID>) throws(JournalError) -> [JournalEntry] {
     try failIfDue()
-    return saved.filter { ids.contains($0.id) }
+    return saved.filter { ids.contains($0.id) }.sorted { $0.precedes($1) }
   }
 
   // MARK: Private

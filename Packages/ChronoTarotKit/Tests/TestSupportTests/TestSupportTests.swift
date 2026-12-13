@@ -164,6 +164,13 @@ struct TestSupportTests {
       try await store.setNote("Lost.", forEntry: SequentialIDs.id(9))
     }
     #expect(try await store.holding([first.id, SequentialIDs.id(9)]) == [first.withNote("Kept.")])
+    let between = JournalEntry.fixture(id: SequentialIDs.id(3), drawnAt: Date(timeIntervalSince1970: 30))
+    try await store.append(between)
+    #expect(
+      try await store.holding([second.id, between.id]) == [between, second],
+      "held entries come oldest first, whatever order they were saved in",
+    )
+    try await store.delete([between.id])
     #expect(try await store.count() == 2)
     try await store.delete([first.id])
     #expect(try await store.entries() == [second])

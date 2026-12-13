@@ -49,7 +49,7 @@ actor GatedJournalStore: JournalStore {
   }
 
   func holding(_ ids: Set<UUID>) -> [JournalEntry] {
-    saved.filter { ids.contains($0.id) }
+    saved.filter { ids.contains($0.id) }.sorted { $0.precedes($1) }
   }
 
   /// Lets the first save finish.

@@ -71,6 +71,7 @@ struct PrefilledJournalStoreTests {
     let store = PrefilledJournalStore(wrapping: InMemoryJournalStore(), entries: [Self.entry(10)])
     try await store.append(Self.entry(20))
     #expect(try await store.page(newestFirstFrom: 2, limit: 5).isEmpty)
+    #expect(try await store.page(newestFirstFrom: 0, limit: 0).isEmpty)
     #expect(try await store.page(newestFirstFrom: -1, limit: 1) == [Self.entry(20)])
   }
 
@@ -114,6 +115,18 @@ struct PrefilledJournalStoreTests {
     #expect(try await store.entries() == [saved.withNote("Saved.")])
     try await store.deleteAll()
     #expect(try await store.count() == 0)
+  }
+
+  /// Delete all takes the fixed entries too, not only what the wrapped
+  /// store saved.
+  @Test
+  func `delete all empties the fixed entries and the saved ones`() async throws {
+    let store = PrefilledJournalStore(wrapping: InMemoryJournalStore(), entries: [Self.entry(10), Self.entry(30)])
+    try await store.append(Self.entry(20))
+    try await store.deleteAll()
+    #expect(try await store.entries().isEmpty)
+    #expect(try await store.count() == 0)
+    #expect(try await store.holding([Self.entry(10).id, Self.entry(30).id]).isEmpty)
   }
 
   /// A delete the wrapped store refuses deletes no fixed entry either, and
