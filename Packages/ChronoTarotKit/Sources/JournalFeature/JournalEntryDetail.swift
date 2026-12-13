@@ -1,0 +1,78 @@
+import DesignSystem
+import Foundation
+import Journal
+import TarotCore
+
+/// What entry detail shows of one saved draw (FR-JRN-3): the entry's own
+/// snapshot of the card's name, the deck's name and the meaning, never the
+/// deck's words now (FR-JRN-10), with its date and time formatted, its
+/// orientation, its note, and its art.
+struct JournalEntryDetail: Equatable {
+  /// The entry shown.
+  let entry: JournalEntry
+
+  /// The date and time of the draw, in the zone it was drawn in, formatted
+  /// for the locale (NFR-7).
+  let date: String
+
+  /// The card's art, or what stands in its place.
+  let art: JournalEntryArt
+
+  /// Whether the card was drawn reversed, so its art lies turned a half
+  /// turn and the "Reversed" caption shows under its name (owner ruling 3 on
+  /// #29).
+  var isReversed: Bool {
+    entry.orientation == .reversed
+  }
+
+  /// The orientation's line in JournalFeature's catalog.
+  var orientationCopy: JournalCopy {
+    JournalCopy.orientation(entry.orientation)
+  }
+
+  /// VoiceOver's label for the card: its name, orientation and deck, as
+  /// the entry's row reads it (A11Y-1).
+  var accessibilityLabel: String {
+    accessibilityLabel(format: JournalCopy.entryLabel.string)
+  }
+
+  /// The note, without the blank space around it, or `nil` if the entry has
+  /// none or only blank space.
+  var note: String? {
+    entry.trimmedNote
+  }
+
+  /// The entry's label laid out by `format`, whose three placeholders take
+  /// the card's name, its orientation and the deck's name, in that order.
+  func accessibilityLabel(format: String) -> String {
+    entry.accessibilityLabel(format: format)
+  }
+
+  /// The art as the detail page draws it. Art still being found is a plain
+  /// placeholder; a deck that cannot be found leaves a plain placeholder
+  /// that VoiceOver reads as `unavailableLabel`; and a found deck's art is
+  /// as found.
+  /// The placeholders take a tall card's proportions, as a row's do.
+  func cardDetailArt(unavailableLabel: String) -> CardDetailArt {
+    switch art {
+    case .finding:
+      .placeholder(
+        aspectRatio: JournalThumbnail.placeholderAspectRatio,
+        isReversed: isReversed,
+        tint: [],
+        unavailableLabel: nil,
+      )
+
+    case let .found(art):
+      art
+
+    case .missing:
+      .placeholder(
+        aspectRatio: JournalThumbnail.placeholderAspectRatio,
+        isReversed: isReversed,
+        tint: [],
+        unavailableLabel: unavailableLabel,
+      )
+    }
+  }
+}

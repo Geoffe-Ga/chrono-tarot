@@ -1,6 +1,42 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "journal.detail.artUnavailable" : {
+      "comment" : "Read by VoiceOver in a saved draw's detail in place of the card's picture, when the deck it was drawn from can no longer be found.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card art unavailable"
+          }
+        }
+      }
+    },
+    "journal.detail.meaning" : {
+      "comment" : "A heading in a saved draw's detail, over the card's meaning as it read when the card was drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meaning when drawn"
+          }
+        }
+      }
+    },
+    "journal.detail.note" : {
+      "comment" : "A heading in a saved draw's detail, over the note the wearer wrote about the draw.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        }
+      }
+    },
     "journal.empty" : {
       "comment" : "Shown in the Journal before any card has been drawn: how to make the first entry.",
       "extractionState" : "manual",

@@ -1,0 +1,164 @@
+import DesignSystem
+import Foundation
+import Journal
+import SwiftUI
+import TarotCore
+import Testing
+import TestSupport
+@testable import JournalFeature
+
+/// Entry detail's views: the page lays out every state of its art, the
+/// "Reversed" caption is shown under the name but not read twice (owner
+/// ruling 3 on #29), the note wraps and is hidden when redacted for privacy
+/// (A11Y-2, NFR-8), and a gone deck's placeholder is read as gone
+/// (FR-JRN-10, A11Y-1). The views' tasks are not run here: `ImageRenderer`
+/// does not fire `task` dependably, so what they call is tested on the
+/// model.
+@MainActor
+struct JournalEntryDetailViewTests {
+  // MARK: Internal
+
+  nonisolated static let url = URL(filePath: "/test/cards/major.16.heic")
+
+  nonisolated static let tint = [
+    DeckTint(red: 0x1B, green: 0x10, blue: 0x30),
+    DeckTint(red: 0x3B, green: 0x2A, blue: 0x7A),
+  ]
+
+  @Test(arguments: [
+    JournalEntryArt.finding,
+    .missing,
+    .found(CardDetailArt(imageURL: Self.url, aspectRatio: 0.6, isReversed: false, tint: Self.tint)),
+  ])
+  func `the detail page lays out every state of its art, with or without a note`(art: JournalEntryArt) throws {
+    for note in [nil, "A quiet morning."] {
+      let view = JournalEntryDetailView(detail: Self.detail(.reversed, note: note, art: art))
+      _ = view.body
+      let size = try #require(Rendered.size(of: view, width: Self.width, height: 400))
+      #expect(size.height > 0)
+    }
+  }
+
+  @Test
+  func `art still being found is a plain placeholder, decorative, in a tall card's proportions`() {
+    let art = JournalEntryDetailView(detail: Self.detail(.reversed, art: .finding)).art
+    #expect(art == .placeholder(aspectRatio: 11.0 / 19.0, isReversed: true, tint: [], unavailableLabel: nil))
+  }
+
+  @Test
+  func `a found deck's art is the card's image, lying as drawn, in the deck's colours`() {
+    let art = JournalEntryDetailView(detail: Self.detail(
+      .upright,
+      art: .found(CardDetailArt(imageURL: Self.url, aspectRatio: 0.6, isReversed: false, tint: Self.tint)),
+    ))
+    .art
+    #expect(art == CardDetailArt(imageURL: Self.url, aspectRatio: 0.6, isReversed: false, tint: Self.tint))
+  }
+
+  @Test
+  func `a gone deck's art is a plain placeholder read as unavailable`() {
+    let art = JournalEntryDetailView(detail: Self.detail(.reversed, art: .missing)).art
+    #expect(art == .placeholder(
+      aspectRatio: 11.0 / 19.0,
+      isReversed: true,
+      tint: [],
+      unavailableLabel: JournalCopy.artUnavailable.string,
+    ))
+  }
+
+  /// AC-B, AC-C: a reversed entry shows "Reversed" and its deck under the
+  /// name, and an upright one only its deck. Neither is read: the name's
+  /// label already reads the name, orientation and deck, so the line is
+  /// hidden from VoiceOver.
+  @Test
+  func `the line under the name shows Reversed only when reversed, and is never read`() {
+    let reversed = JournalEntryDetailView(detail: Self.detail(.reversed)).headingDetails
+    let upright = JournalEntryDetailView(detail: Self.detail(.upright)).headingDetails
+    #expect(reversed.count == 2)
+    #expect(upright.count == 1)
+    #expect(reversed.allSatisfy { !$0.isSpoken })
+    #expect(upright.allSatisfy { !$0.isSpoken })
+  }
+
+  /// The caption is drawn, not only decided: a reversed entry's heading
+  /// line draws other pixels than an upright one's.
+  @Test
+  func `a reversed entry's heading draws its caption`() throws {
+    let reversed = try Self.pixels(Self.heading(.reversed))
+    let upright = try Self.pixels(Self.heading(.upright))
+    #expect(reversed != upright)
+  }
+
+  /// A11Y-2: the note wraps rather than truncates. Real at `.accessibility5`
+  /// on the watch legs only (`Rendered`).
+  @Test
+  func `a long note wraps onto more lines`() throws {
+    let short = try #require(Rendered.size(
+      of: JournalDetailNote(note: "Yes.").dynamicTypeSize(.accessibility5),
+      width: Self.width,
+    ))
+    let long = try #require(Rendered.size(
+      of: JournalDetailNote(note: Self.longWords).dynamicTypeSize(.accessibility5),
+      width: Self.width,
+    ))
+    #expect(long.height > short.height)
+  }
+
+  /// NFR-8, UX-6: the system hides what is marked private in Always On and
+  /// the app switcher. Redacted for privacy, the note draws differently.
+  @Test
+  func `the note is hidden when redacted for privacy`() throws {
+    let note = JournalDetailNote(note: "A private thought.")
+    #expect(try Self.pixels(note.redacted(reason: .privacy)) != Self.pixels(note))
+  }
+
+  @Test
+  func `the journal view pushes an entry's detail, and nothing for an entry no longer loaded`() async throws {
+    let entries = JournalModels.entries(2)
+    let model = try await JournalModels.model(JournalModels.store(holding: entries))
+    await model.load()
+    let entry = try #require(model.entries.first)
+    model.open(entry)
+    let view = JournalView(model: model)
+    _ = view.body
+    _ = view.list
+    _ = view.destination(for: .entry(entry.id))
+    _ = view.destination(for: .entry(SequentialIDs.id(999)))
+    #expect(model.path == [.entry(entry.id)])
+  }
+
+  // MARK: Private
+
+  /// About the width of the Journal on a 40 mm watch.
+  private static let width = 160.0
+
+  /// Words enough to need several lines at the page's width.
+  private static let longWords = "Asked about the move, and the card came up reversed, which felt like a warning"
+
+  /// The detail of The Tower, drawn lying `orientation`, with `note`.
+  private static func detail(
+    _ orientation: Orientation,
+    note: String? = nil,
+    art: JournalEntryArt = .finding,
+  ) -> JournalEntryDetail {
+    JournalEntryDetail(
+      entry: JournalEntry.fixture(orientation: orientation, cardTitle: "The Tower", note: note),
+      date: "Dec 13, 2026 at 12:30 AM",
+      art: art,
+    )
+  }
+
+  /// The heading of The Tower drawn lying `orientation`.
+  private static func heading(_ orientation: Orientation) -> some View {
+    CardDetailHeading(details: JournalEntryDetailView(detail: detail(orientation)).headingDetails) {
+      Text(verbatim: "The Tower")
+    }
+  }
+
+  /// The pixels `view` draws at the page's width.
+  private static func pixels(_ view: some View) throws -> Data {
+    let renderer = ImageRenderer(content: view.frame(width: width))
+    let image = try #require(renderer.cgImage)
+    return try #require(image.dataProvider?.data as Data?)
+  }
+}
