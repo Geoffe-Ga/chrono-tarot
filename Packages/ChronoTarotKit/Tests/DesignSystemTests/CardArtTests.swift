@@ -39,10 +39,26 @@ struct CardArtTests {
   }
 
   @Test
-  func `art that cannot be decoded reads as unavailable`() async {
+  func `art that cannot be decoded reads as unavailable`() async throws {
+    let garbage = try Self.temporaryFile(named: "CardArtTests-garbage.heic", holding: Data("not an image".utf8))
     let loader = CardArtLoader()
-    await CardArt.load(Self.empty, into: loader, decodes: true, maxPixelSize: 200)
-    #expect(loader.art == .failed(.undecodable(Self.empty)))
+    await CardArt.load(garbage, into: loader, decodes: true, maxPixelSize: 200)
+    #expect(loader.art == .failed(.undecodable(garbage)))
+    try FileManager.default.removeItem(at: garbage)
+  }
+
+  /// ImageIO opens an empty file on watchOS 26 and fails to decode it, but
+  /// on watchOS 27 will not open it at all, so the error names it
+  /// undecodable on one and unreadable on the other. Either way the card
+  /// shows the emblem of art that cannot be shown and VoiceOver reads its
+  /// label, which is what this pins.
+  @Test
+  func `an empty art file reads as unavailable`() async throws {
+    let empty = try Self.temporaryFile(named: "CardArtTests-empty.heic", holding: Data())
+    let loader = CardArtLoader()
+    await CardArt.load(empty, into: loader, decodes: true, maxPixelSize: 200)
+    #expect(FlippableCardFace.spokenLabel("gone", imageURL: empty, art: loader.art) == "gone")
+    try FileManager.default.removeItem(at: empty)
   }
 
   @Test
@@ -68,11 +84,16 @@ struct CardArtTests {
   /// A real 308 × 532 card from the development pack.
   private static let card = Repository.developmentDecks.appending(path: "development/cards/major.00.heic")
 
-  /// A card file that holds no image.
-  private static let empty = Repository.fixtures.appending(path: "decks/fixture-deck/cards/major.00.heic")
+  /// A card file that is not there: no test writes this name.
+  private static let missing = FileManager.default.temporaryDirectory.appending(path: "CardArtTests-missing.heic")
 
-  /// A card file that is not there.
-  private static let missing = Repository.developmentDecks.appending(path: "development/cards/missing.heic")
+  /// Writes `contents` to a file of its own in the test process's temporary
+  /// directory, which the process can always read on every platform.
+  private static func temporaryFile(named name: String, holding contents: Data) throws -> URL {
+    let url = FileManager.default.temporaryDirectory.appending(path: name)
+    try contents.write(to: url)
+    return url
+  }
 
   private static func loader(_ decoder: CountingCardDecoder) -> CardArtLoader {
     CardArtLoader { url, size throws(CardImageError) in
