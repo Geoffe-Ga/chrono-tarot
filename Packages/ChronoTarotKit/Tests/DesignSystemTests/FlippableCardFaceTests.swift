@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TestSupport
 @testable import DesignSystem
 
 /// A card in detail flips between upright and reversed (FR-REF-4): with
@@ -12,23 +13,14 @@ struct FlippableCardFaceTests {
 
   @Test
   func `with motion the art turns a half turn when reversed and none when upright`() {
-    #expect(FlippableCardFace.layers(isReversed: false, style: .turnOver) == .init(turn: 0, turning: 1, reversed: 0))
-    #expect(FlippableCardFace.layers(isReversed: true, style: .turnOver) == .init(turn: 180, turning: 1, reversed: 0))
+    #expect(FlippableCardFace.layers(isReversed: false, style: .turnOver) == .init(turn: 0, reversed: 0))
+    #expect(FlippableCardFace.layers(isReversed: true, style: .turnOver) == .init(turn: 180, reversed: 0))
   }
 
   @Test
   func `with Reduce Motion nothing turns and the reversed art fades in over the upright`() {
-    #expect(FlippableCardFace.layers(isReversed: false, style: .crossFade) == .init(turn: 0, turning: 1, reversed: 0))
-    #expect(FlippableCardFace.layers(isReversed: true, style: .crossFade) == .init(turn: 0, turning: 1, reversed: 1))
-  }
-
-  /// The upright layer never fades: the reversed layer fades in over it, or
-  /// out of it, so midway through the cross-fade the card is as bright as at
-  /// either end (re: #158). Two layers at half opacity each would let half
-  /// of the black behind show through.
-  @Test(arguments: [RevealStyle.turnOver, .crossFade], [false, true])
-  func `the turning layer stays opaque, so the cross-fade never dims`(style: RevealStyle, isReversed: Bool) {
-    #expect(FlippableCardFace.layers(isReversed: isReversed, style: style).turning == 1)
+    #expect(FlippableCardFace.layers(isReversed: false, style: .crossFade) == .init(turn: 0, reversed: 0))
+    #expect(FlippableCardFace.layers(isReversed: true, style: .crossFade) == .init(turn: 0, reversed: 1))
   }
 
   /// At every angle of the half turn the framed card, scaled as
@@ -77,6 +69,20 @@ struct FlippableCardFaceTests {
     #expect(Motion.animation(forFlip: style, isLuminanceReduced: true) == nil)
   }
 
+  /// The views apply what the tests above decide, which building a body
+  /// cannot check: the face turns its art through ``FittedTurn``, and the
+  /// turn both rotates and scales it (re: #158).
+  @Test(arguments: [
+    ("FlippableCardFace.swift", ".modifier(FittedTurn(degrees: layers.turn, aspectRatio: aspectRatio))"),
+    ("FittedTurn.swift", ".rotationEffect(.degrees(degrees))"),
+    ("FittedTurn.swift", ".scaleEffect(Self.scale(degrees: degrees, aspectRatio: aspectRatio))"),
+  ])
+  func `the views apply the turn the tests decide`(file: String, application: String) throws {
+    let source = try String(contentsOf: Self.sources.appending(path: file), encoding: .utf8)
+    let lines = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+    #expect(lines.contains(application), "\(file) must apply \(application), as a line of its own")
+  }
+
   @Test(arguments: [false, true])
   func `the face keeps which way up it lies, and lays out`(isReversed: Bool) {
     let face = FlippableCardFace(imageURL: Self.url, aspectRatio: 11.0 / 19.0, isReversed: isReversed)
@@ -87,6 +93,9 @@ struct FlippableCardFaceTests {
   // MARK: Private
 
   private static let url = URL(filePath: "/nowhere/cards/major.00.heic")
+
+  /// DesignSystem's sources, as written in the repository.
+  private static let sources = Repository.root.appending(path: "Packages/ChronoTarotKit/Sources/DesignSystem")
 
   /// The width and height of the box around a card `aspectRatio` wide and
   /// one tall, scaled by `scale` and turned `degrees` in its own plane.

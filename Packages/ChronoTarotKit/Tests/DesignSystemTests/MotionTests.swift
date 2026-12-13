@@ -117,23 +117,12 @@ struct MotionTests {
     TurningCard<EmptyView, EmptyView>.planeRotation(angle: angle, style: style, isReversed: isReversed)
   }
 
-  /// How many degrees of a half turn a spring with no bounce, paced at
-  /// `pace`, still has to go after `elapsed`. SwiftUI's spring with no
-  /// bounce is critically damped, with angular frequency 2π over its pace:
-  /// the share of the turn still to go at time t is (1 + ωt)e^(-ωt).
+  /// How many degrees of a half turn SwiftUI's own spring with no bounce,
+  /// paced at `pace`, as `Animation.spring(duration:)` runs it, still has to
+  /// go after `elapsed`. The spring is evaluated at that time directly, with
+  /// no clock.
   private static func remainingDegrees(pace: Duration, after elapsed: Duration) -> Double {
-    let omega = 2 * Double.pi / Motion.seconds(pace)
-    let time = omega * Motion.seconds(elapsed)
-    return 180 * (1 + time) / exponential(time)
-  }
-
-  /// e to the power `power`, as (1 + power/2²⁰) squared twenty times, which is
-  /// accurate to a few parts in 10⁵ here and needs no maths library.
-  private static func exponential(_ power: Double) -> Double {
-    var value = 1 + power / 1_048_576
-    for _ in 0 ..< 20 {
-      value *= value
-    }
-    return value
+    let spring = Spring(duration: Motion.seconds(pace), bounce: 0)
+    return 180 - spring.value(target: 180.0, time: Motion.seconds(elapsed))
   }
 }

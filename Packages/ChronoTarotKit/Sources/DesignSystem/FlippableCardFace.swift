@@ -37,7 +37,6 @@ public struct FlippableCardFace: View {
       CardArt(imageURL: imageURL, loader: art)
         .cardFrame(aspectRatio: aspectRatio)
         .modifier(FittedTurn(degrees: layers.turn, aspectRatio: aspectRatio))
-        .opacity(layers.turning)
       CardArt(imageURL: imageURL, loader: art, decodes: false)
         .cardFrame(aspectRatio: aspectRatio)
         .rotationEffect(.degrees(TurningCard<EmptyView, EmptyView>.halfTurn))
@@ -49,14 +48,13 @@ public struct FlippableCardFace: View {
   // MARK: Internal
 
   /// How the two layers of art lie: the turning layer, which decodes the
-  /// art, and the reversed layer, which lies a half turn round throughout
-  /// and only fades in with Reduce Motion.
+  /// art and never fades, and the reversed layer, which lies a half turn
+  /// round throughout and only fades in, over the turning layer, with Reduce
+  /// Motion. The turning layer stays opaque beneath it, so the fade never
+  /// lets the black behind show through and the card does not dim midway.
   struct Layers: Equatable {
     /// How far the turning layer is turned in its own plane, in degrees.
     let turn: Double
-
-    /// The turning layer's opacity.
-    let turning: Double
 
     /// The reversed layer's opacity.
     let reversed: Double
@@ -65,15 +63,14 @@ public struct FlippableCardFace: View {
   /// How the layers lie for a card that is reversed or not, in `style`:
   /// with motion the turning layer alone shows, turned a half turn when
   /// reversed; with Reduce Motion nothing turns, and the reversed layer
-  /// shows over the turning one, which stays opaque beneath it so the fade
-  /// never lets the black behind show through.
+  /// shows over the turning one.
   nonisolated static func layers(isReversed: Bool, style: RevealStyle) -> Layers {
     switch style {
     case .turnOver:
-      Layers(turn: isReversed ? TurningCard<EmptyView, EmptyView>.halfTurn : 0, turning: 1, reversed: 0)
+      Layers(turn: isReversed ? TurningCard<EmptyView, EmptyView>.halfTurn : 0, reversed: 0)
 
     case .crossFade:
-      Layers(turn: 0, turning: 1, reversed: isReversed ? 1 : 0)
+      Layers(turn: 0, reversed: isReversed ? 1 : 0)
     }
   }
 
