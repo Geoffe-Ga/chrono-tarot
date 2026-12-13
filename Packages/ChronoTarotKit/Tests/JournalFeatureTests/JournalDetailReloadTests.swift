@@ -164,11 +164,4 @@ struct JournalDetailReloadTests {
     cardTitle: "The Tower",
     drawnAt: Date(timeIntervalSince1970: 1_800_000_060),
   )
-
-  /// A loaded model over a journal holding `entries`.
-  private static func model(holding entries: [JournalEntry]) async throws -> JournalModel {
-    let model = try await JournalModels.model(JournalModels.store(holding: entries))
-    await model.load()
-    return model
-  }
 }
