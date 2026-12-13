@@ -357,6 +357,8 @@ One SwiftData model, versioned from the first release.
 
 The journal lists entries oldest first by `drawnAt`, and entries drawn at the same instant by `id`; the Journal area reads them newest first, a page at a time, in exactly the reverse of that order (FR-JRN-2). The orientation and kind are stored as fixed names, never a Swift encoding ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)).
 
+The store cleans every note it saves with TarotCore's `NoteSanitizer`, so the 500-character rule of FR-JRN-4 holds for every caller, and a note that is empty once cleaned is no note. Beside `append`, the store sets a note on an entry it holds, deletes the entries with given ids or all of them, counts them, and reads only the entries with given ids ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)). Each write is one save, and a write that fails leaves the journal as it was.
+
 - **DATA-4.** The schema is a `VersionedSchema` with a `SchemaMigrationPlan` from version 1, and every later change ships with a migration and a migration test.
 - **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper. Before #37 they were in the standard defaults ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)); on its first launch after #37 the app copies each setting and list from there into the App Group's defaults, once, and after that reads only the App Group's, unless the App Group's defaults cannot be opened, when it falls back to the standard defaults for that launch rather than lose the settings ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)).
 
@@ -392,7 +394,7 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `Settings` | The settings store: the small values kept between launches (DATA-5), such as reversals and quick reveal ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), and the lists beside them, such as recently viewed cards ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)) | Foundation |
 | `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets. It reads reversals from `Settings` on every draw | `TarotCore`, `DeckLibrary`, `Journal`, `Settings` |
 | `DesignSystem` | Tokens, glass components, the card view and its image decoder (DATA-3), motion, haptics | SwiftUI, ImageIO |
-| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)) and `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)) |
+| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)) and `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)). Draw presents the Journal's note editor, which AppShell hands in ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)) |
 | `AppShell` | Root navigation, the composition root, and `Live/` implementations | everything |
 | `TestSupport` | The doubles the test targets share, such as the seeded generator, the immediate and recording clocks, and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckLibrary`, `Journal` |
 
@@ -695,6 +697,17 @@ Also open, for the owner: details of Journal entry detail (7.3, #39). Entry deta
 - **Note.** Shown read-only under the heading "Note", and hidden in Always On and the app switcher. An entry without a note shows no note section and no empty-note line until #40 adds the editor.
 - **Failed deck lookup.** Not reported as an error: the entry is readable, so only the art falls back.
 - **VoiceOver.** The heading reads name, orientation and deck, as the row does. The line under the name is not read again.
+
+Also open, for the owner: details of notes and deletes (7.3, #40, #41). They shipped on these defaults, which the owner may revise:
+
+- **Where notes are edited.** From the Journal's entry detail and from Draw's card detail, in one editor: a text field with the characters left under it, Save, Delete Note when the entry has a note, and Cancel. Card detail's action reads Add Note or Edit Note. A card whose save failed has no entry, so its action stays disabled and VoiceOver's hint says why.
+- **Cleaning.** "Blank" lines are lines of white space only. Tabs become spaces, every line-ending form becomes one line break, and the 500 characters are counted as the wearer sees them, after cleaning. A draft longer than that says only the first 500 characters are kept; the save keeps them.
+- **Cancel and failure.** Cancel, or dismissing the editor, writes nothing. A save that fails keeps the draft, says why, and plays the failure haptic; a note for an entry deleted meanwhile says the entry no longer exists. A note saved plays the success haptic.
+- **Swipe delete.** No confirmation, and not offered while choosing entries.
+- **Selection.** Select puts the list in a choosing mode with a checkmark on each row; Delete N Entries asks "Delete N entries?" first. Delete All is offered only while choosing, and asks "Delete all N entries? This can't be undone." with the journal's whole count, not just the rows loaded.
+- **Delete from detail.** Entry detail has a Delete button, which asks "Delete 1 entry?" and then returns to the list.
+- **Failure.** A row leaves only once the store has deleted it. A delete that fails leaves every row and says the entries could not be deleted.
+- **Note in Always On.** Hidden in Always On and the app switcher, in the editor, on card detail and in entry detail, as the row's preview is.
 
 ## 16. Suggested epics
 
