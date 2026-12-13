@@ -188,9 +188,10 @@ struct JournalEntryDetailViewTests {
 
   /// The heading of The Tower drawn lying `orientation`.
   private static func heading(_ orientation: Orientation) -> some View {
-    CardDetailHeading(details: page(detail(orientation))
-      .headingDetails)
-    {
+    CardDetailHeading(
+      details: page(detail(orientation))
+        .headingDetails,
+    ) {
       Text(verbatim: "The Tower")
     }
   }
