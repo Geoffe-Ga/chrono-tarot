@@ -18,4 +18,10 @@ public enum Haptics {
   /// quick reveal (assumed default on #30: `.success`, so it feels unlike
   /// the draw).
   public static let reveal = SensoryFeedback.success
+
+  /// The Digital Crown's detent as it steps from one card to the next in a
+  /// group's list (UX-4, UX-5; assumed default on #36: `.selection`, the
+  /// system's tick for a value that moves one step). It plays as the
+  /// focused card changes, so the list moving is the change on screen.
+  public static let step = SensoryFeedback.selection
 }

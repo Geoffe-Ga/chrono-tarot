@@ -52,7 +52,9 @@ final class ReferenceUITests: XCTestCase {
   /// meaning first, and once flipped the reversed meaning comes first.
   @MainActor
   private func flip(in app: XCUIApplication) {
-    let flip = app.buttons["reference.detail.flip"]
+    // Flip sits in the toolbar, which watchOS hosts in nested wrappers that
+    // each take its identifier, all over the one control: the first is it.
+    let flip = app.buttons.matching(identifier: "reference.detail.flip").firstMatch
     XCTAssertTrue(flip.waitForExistence(timeout: Self.timeout), "card detail should offer Flip")
     let upright = app.descendants(matching: .any)["reference.detail.meaning.upright"]
     let reversed = app.descendants(matching: .any)["reference.detail.meaning.reversed"]
@@ -60,12 +62,13 @@ final class ReferenceUITests: XCTestCase {
     XCTAssertTrue(reversed.exists, "detail should show the reversed meaning")
     XCTAssertLessThan(upright.frame.minY, reversed.frame.minY, "a card should open upright, its upright meaning first")
 
-    // Flip sits below the art. `isHittable` does not report it in reach as
-    // the detail scrolls, so the tap itself scrolls it into reach. The tap
-    // returns once the app is idle, and the meanings reorder at once: only
-    // the art animates.
+    let before = flip.value as? String
+    XCTAssertNotNil(before, "Flip should carry the way the card lies as its value")
+    // The tap returns once the app is idle, and the meanings reorder at
+    // once: only the art animates.
     flip.tap()
     XCTAssertLessThan(reversed.frame.minY, upright.frame.minY, "once flipped, the reversed meaning should come first")
+    XCTAssertNotEqual(flip.value as? String, before, "Flip's value should name the new way the card lies (re: #158)")
     keepScreenshot(of: app, named: "Reference, card detail reversed")
   }
 

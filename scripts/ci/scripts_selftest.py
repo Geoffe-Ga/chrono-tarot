@@ -88,6 +88,12 @@ SERIES_12 = {
     "name": "Apple Watch Series 12 (46mm)",
     "identifier": "com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm",
 }
+# The smallest screen watchOS 26 runs on, which WATCH_SIM_SCREEN=40mm picks
+# (owner ruling on #36).
+SE_3_40 = {
+    "name": "Apple Watch SE 3 (40mm)",
+    "identifier": "com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm",
+}
 # The file build-for-testing leaves in the build products, named as Xcode 27.2 names it.
 XCTESTRUN = "ChronoTarot Watch App_watchsimulator27.2-arm64.xctestrun"
 # The test targets the watch scheme must run: the UI tests and every package
@@ -99,6 +105,9 @@ XCODE_26 = {"xcode_version": "Xcode 26.6"}
 PACKAGE_SCHEME_DESTINATION = "generic/platform=watchOS Simulator"
 # Simulators a case starts with, by id, as simctl lists them.
 PINNED_26_ID = "26026026-0000-4000-8000-000000000262"
+# The main checkout's 40 mm simulators (owner ruling on #36).
+SMALL_26_ID = "40404026-0000-4000-8000-000000000262"
+SMALL_27_ID = "40404027-0000-4000-8000-000000000272"
 STALE_26_ID = "26026026-0000-4000-8000-000000000265"
 # Simulators that other checkouts' runs made: the main checkout's on watchOS 27,
 # and two linked worktrees' (#110).
@@ -127,7 +136,7 @@ MAIN = "chrono-tarot"
 # A stand-in for a checkout's simulator name in a case: run() replaces it with
 # the real name, which depends on the case's temporary directory, before the
 # script runs, and puts it back in what the script printed and left behind.
-PLACEHOLDER = re.compile(r"<(\S+) watchOS (\d+) simulator>")
+PLACEHOLDER = re.compile(r"<(\S+) watchOS (\d+)(?: (40mm))? simulator>")
 
 
 def created_id(number: int) -> str:
@@ -135,31 +144,37 @@ def created_id(number: int) -> str:
     return f"00000000-0000-4000-8000-{number:012d}"
 
 
-def sim(checkout: str, os_version: int) -> str:
+def sim(checkout: str, os_version: int, screen: str = "") -> str:
     """The simulator name watch-sim.sh gives the checkout in this directory of a case's scratch directory.
 
-    A placeholder: run() works out the real name with simulator_name().
+    ``screen`` is "40mm" for the simulator WATCH_SIM_SCREEN=40mm makes, and
+    empty for the default 46 mm one. A placeholder: run() works out the real
+    name with simulator_name().
     """
-    return f"<{checkout} watchOS {os_version} simulator>"
+    return f"<{checkout} watchOS {os_version}{' ' + screen if screen else ''} simulator>"
 
 
-def simulator_name(top: Path, os_version: int) -> str:
+def simulator_name(top: Path, os_version: int, screen: str = "") -> str:
     """The name of a checkout's simulator, from its canonical path, worked out apart from watch-sim.sh (#114).
 
     The directory's name and the first 8 hex digits of the SHA-256 of the
     canonical path's bytes, the one the filesystem stores, so two checkouts in
-    directories of one name still differ (#140).
+    directories of one name still differ (#140). A 40 mm simulator's name
+    says so after the OS (owner ruling on #36).
     """
     path = top.resolve()
     digest = hashlib.sha256(os.fsencode(path)).hexdigest()[:8]
-    return f"ChronoTarot Watch {os_version} ({path.name} {digest})"
+    return f"ChronoTarot Watch {os_version}{' ' + screen if screen else ''} ({path.name} {digest})"
 
 
 def real_names(scratch: Path, own: str, given: str) -> dict[str, str]:
-    """Each placeholder in ``given``, and the case's own checkout's two, with the real name it stands for."""
-    found = {match[0]: (match[1], int(match[2])) for match in PLACEHOLDER.finditer(given)}
-    found |= {sim(own, version): (own, version) for version in (26, 27)}
-    return {placeholder: simulator_name(scratch / where, version) for placeholder, (where, version) in found.items()}
+    """Each placeholder in ``given``, and the case's own checkout's four, with the real name it stands for."""
+    found = {match[0]: (match[1], int(match[2]), match[3] or "") for match in PLACEHOLDER.finditer(given)}
+    found |= {sim(own, version, screen): (own, version, screen) for version in (26, 27) for screen in ("", "40mm")}
+    return {
+        placeholder: simulator_name(scratch / where, version, screen)
+        for placeholder, (where, version, screen) in found.items()
+    }
 
 
 def replaced(text: str, names: dict[str, str]) -> str:
@@ -195,7 +210,8 @@ def xctestrun(targets: list[str], *, configurations: bool = False) -> bytes:
 # wrote into that result bundle, or, from its second call on, the case's
 # "result_tree_later_raw" when the case gives one. `list -j devices` lists every device, as
 # `list -j devices available` does here. `shutdown <id>` shuts a booted device
-# down and, as simctl does, fails on one already shut down; `delete <id>`
+# down and, as simctl does, fails on one already shut down, or fails with the
+# case's "shutdown_status"; `install`, `launch` and `io` succeed; `delete <id>`
 # removes a shut-down device and, as simctl does, fails on a booted one. Both
 # record the id, in "shutdown" and "deleted". A simctl command whose
 # arguments, joined by spaces, are a key of the case's "raw_output" prints that
@@ -269,6 +285,9 @@ elif args[:1] == ["shutdown"] and len(args) == 2:
     found = next((d for devices in state["devices"].values() for d in devices if d["id"] == args[1]), None)
     if found is None:
         sys.exit(f"Invalid device: {args[1]}")
+    if state.get("shutdown_status"):
+        print("Failed to shut down", file=sys.stderr)
+        sys.exit(state["shutdown_status"])
     if found["state"] == "Shutdown":
         print("Unable to shutdown device in current state: Shutdown", file=sys.stderr)
         sys.exit(149)
@@ -287,6 +306,8 @@ elif args[:1] == ["delete"] and len(args) == 2:
     }
     state["deleted"].append(args[1])
     save()
+elif args[:1] in (["install"], ["launch"], ["io"]):
+    pass
 else:
     sys.exit(f"fake xcrun: unexpected simctl {args}")
 """
@@ -354,7 +375,9 @@ status = state.get("xcodebuild_status", 0)
 if args[:1] in (["test"], ["test-without-building"]):
     ran = scheme_targets() if args[:1] == ["test"] else xctestrun_targets()
     only = [arg.split(":", 1)[1] for arg in args if arg.startswith("-only-testing:")]
-    ran = [name for name in ran if not only or name in only]
+    ran = [name for name in ran if not only or any(scope.split("/")[0] == name for scope in only)]
+    # A suite named after the target ("Target/Suite") narrows the run to it.
+    suites_only = {scope.split("/")[0]: scope.split("/")[1] for scope in only if "/" in scope}
     state["tested_targets"].append(ran)
     failing = state.get("failing_target")
     if failing in ran:
@@ -379,6 +402,8 @@ if args[:1] in (["test"], ["test-without-building"]):
             if kind == "UI test bundle" and taps and f"-skip-testing:{name}/DoubleTapUITests" not in args:
                 taps_suite = state.get("double_tap_suite", "DoubleTapUITests")
                 suites.append({"name": taps_suite, "nodeType": "Test Suite", "children": taps})
+            if name in suites_only:
+                suites = [{**suite, "name": suites_only[name]} for suite in suites[:1]]
             return {"name": name, "nodeType": kind, "children": suites}
         plan = {"name": "Test Plan", "nodeType": "Test Plan", "children": [target(name) for name in ran]}
         Path(bundle).mkdir(parents=True)
@@ -444,7 +469,7 @@ class Case:
     command: list[str]
     check: Callable[[Result], list[str]]
     runtimes: list[dict[str, Any]] = field(default_factory=list)
-    devicetypes: list[dict[str, str]] = field(default_factory=lambda: [SERIES_11, SERIES_12])
+    devicetypes: list[dict[str, str]] = field(default_factory=lambda: [SERIES_11, SERIES_12, SE_3_40])
     extra_state: dict[str, Any] = field(default_factory=dict)
     env: dict[str, str] = field(default_factory=dict)
     # .xctestrun files already in the build products, as a build on another
@@ -452,6 +477,9 @@ class Case:
     xctestruns: list[str] = field(default_factory=list)
     xctestrun_targets: list[str] = field(default_factory=lambda: list(SCHEME_TARGETS))
     xctestrun_configurations: bool = False
+    # The watch app already built into the build products, as the build step
+    # leaves it, for the steps that install it.
+    built_app: bool = False
     # The watch scripts run from a checkout made for the case: the main
     # checkout, whose .git is a directory as CI's is, or, given a path, a linked
     # worktree in that directory of the scratch directory, whose .git is a file
@@ -587,6 +615,8 @@ def run(case: Case) -> Result:
         derived_data = Path(scratch) / "DerivedData"
         products = derived_data / "Build" / "Products"
         products.mkdir(parents=True)
+        if case.built_app:
+            (products / "Debug-watchsimulator" / "ChronoTarot Watch App.app").mkdir(parents=True)
         for name in case.xctestruns:
             (products / name).write_bytes(
                 xctestrun(case.xctestrun_targets, configurations=case.xctestrun_configurations)
@@ -792,6 +822,63 @@ def ran_targets(targets: list[str]) -> Callable[[Result], list[str]]:
     def check(result: Result) -> list[str]:
         ran = result.state["tested_targets"]
         return [] if [sorted(run) for run in ran] == [sorted(targets)] else [f"ran {ran}, expected [{targets}]"]
+
+    return check
+
+
+def shut_down_after_test(device_id: str) -> Callable[[Result], list[str]]:
+    """Check that the script shut down exactly `device_id`, after its xcodebuild test run."""
+
+    def check(result: Result) -> list[str]:
+        if result.state["shutdown"] != [device_id]:
+            return [f"shut down {result.state['shutdown']}, expected [{device_id!r}]"]
+        calls = result.state["calls"]
+        shutdown = calls.index(["simctl", "shutdown", device_id]) if ["simctl", "shutdown", device_id] in calls else -1
+        tests = [i for i, call in enumerate(calls) if call[:2] == ["xcodebuild", "test-without-building"]]
+        if not tests or shutdown < tests[-1]:
+            return [f"the shutdown of {device_id} should follow the test run: {calls}"]
+        return []
+
+    return check
+
+
+def tried_to_shut_down(device_id: str) -> Callable[[Result], list[str]]:
+    """Check that the script asked simctl to shut `device_id` down, as its last simctl call."""
+
+    def check(result: Result) -> list[str]:
+        simctl = [call for call in result.state["calls"] if call[:1] == ["simctl"]]
+        if not simctl or simctl[-1] != ["simctl", "shutdown", device_id]:
+            return [f"the last simctl call should shut {device_id} down: {simctl}"]
+        return []
+
+    return check
+
+
+def bundle_named(name: str) -> Callable[[Result], list[str]]:
+    """Every test run wrote its result bundle to a path ending in `name`."""
+
+    def check(result: Result) -> list[str]:
+        runs = [args for args in result.state["xcodebuild"] if args[:1] in (["test"], ["test-without-building"])]
+        if not runs:
+            return ["no test run to check"]
+        paths = [args[args.index("-resultBundlePath") + 1] for args in runs if "-resultBundlePath" in args]
+        wrong = [path for path in paths if not path.endswith(f"/{name}")]
+        return [f"result bundles {wrong}, expected each to be {name}"] if wrong or not paths else []
+
+    return check
+
+
+def only_tested(scope: str) -> Callable[[Result], list[str]]:
+    """Every test run passed -only-testing for exactly `scope`."""
+
+    def check(result: Result) -> list[str]:
+        runs = [args for args in result.state["xcodebuild"] if args[:1] in (["test"], ["test-without-building"])]
+        if not runs:
+            return ["no test run to check"]
+        wrong = [
+            args for args in runs if [a for a in args if a.startswith("-only-testing:")] != [f"-only-testing:{scope}"]
+        ]
+        return [f"each test run should test only {scope}, but this one did not: {wrong[0]}"] if wrong else []
 
     return check
 
@@ -1240,6 +1327,162 @@ CASES = [
         ),
         runtimes=[WATCH_26, WATCH_27_2],
     ),
+    # S1 must hold on the smallest screen watchOS 26 runs on (owner ruling on
+    # #36), so CI runs the UI test on a 40 mm simulator too, its own device.
+    Case(
+        "WATCH_SIM_SCREEN=40mm runs the S1 UI test alone on its own SE 3 (40mm) simulator",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(
+            expect(status="zero", tests=1),
+            created_on(sim(MAIN, 26, "40mm"), SE_3_40["identifier"], WATCH_26),
+            booted_before_test(created_id(1)),
+            only_tested("ChronoTarotUITests/ReferenceS1UITests"),
+            lacks("Double Tap UI tests ran"),
+            # Its own bundle, so CI keeps both screens' results.
+            bundle_named("watchos26-40mm-test-without-building.xcresult"),
+            # Never left booted after its one step.
+            shut_down_after_test(created_id(1)),
+        ),
+        runtimes=[WATCH_26],
+        # No Double Tap test runs on the 40 mm screen, and the run passes:
+        # that check belongs to the 46 mm run.
+        extra_state={
+            "devices": {WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID)]},
+            "double_tap_tests": 0,
+        },
+        xctestruns=[XCTESTRUN],
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    Case(
+        "a failed 40 mm S1 run still shuts its simulator down, and fails",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(expect(status="nonzero", tests=1), shut_down_after_test(created_id(1))),
+        runtimes=[WATCH_26],
+        extra_state={"xcodebuild_status": 65},
+        xctestruns=[XCTESTRUN],
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    Case(
+        "a 40 mm simulator that fails to boot is still shut down, and the run fails",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(
+            expect(status="nonzero", contains=("did not finish booting",), tests=0),
+            tried_to_shut_down(created_id(1)),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"bootstatus_status": 1},
+        xctestruns=[XCTESTRUN],
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    Case(
+        "a shutdown that fails after a passing 40 mm run is reported, and the run still passes",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(
+            expect(status="zero", contains=("could not shut down simulator",), tests=1),
+            tried_to_shut_down(created_id(1)),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"shutdown_status": 1, "double_tap_tests": 0},
+        xctestruns=[XCTESTRUN],
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    Case(
+        "a 40 mm launch shuts its simulator down as the script exits",
+        ["scripts/watch-sim.sh", "--os", "26", "launch"],
+        all_of(expect(status="zero", tests=0), tried_to_shut_down(created_id(1))),
+        runtimes=[WATCH_26],
+        built_app=True,
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    Case(
+        "WATCH_SIM_DEVICE_NAME with WATCH_SIM_SCREEN=40mm stops before any simctl call",
+        ["scripts/watch-sim.sh", "--os", "26", "test-without-building"],
+        all_of(
+            expect(status="nonzero", contains=("WATCH_SIM_DEVICE_NAME and WATCH_SIM_SCREEN=40mm",), tests=0),
+            one_error,
+            ran_no_simctl,
+        ),
+        runtimes=[WATCH_26],
+        xctestruns=[XCTESTRUN],
+        env={"WATCH_SIM_SCREEN": "40mm", "WATCH_SIM_DEVICE_NAME": "ChronoTarot Watch custom"},
+    ),
+    Case(
+        "the 46 mm screen still runs every UI test",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(
+            expect(status="zero", tests=1),
+            only_tested("ChronoTarotUITests"),
+            bundle_named("watchos26-test-without-building.xcresult"),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"devices": {WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID)]}},
+        xctestruns=[XCTESTRUN],
+    ),
+    *(
+        Case(
+            f"WATCH_SIM_SCREEN=40mm refuses {step}, which runs on the 46 mm screen",
+            ["scripts/watch-sim.sh", "--os", "26", step],
+            all_of(
+                expect(status="nonzero", contains=(f"; {step} runs on the 46 mm screen",), tests=0),
+                one_error,
+                ran_no_simctl,
+            ),
+            runtimes=[WATCH_26],
+            env={"WATCH_SIM_SCREEN": "40mm"},
+        )
+        for step in ("test", "package-tests")
+    ),
+    Case(
+        "WATCH_SIM_SCREEN=40mm on watchOS 27 is an SE 3 (40mm) too",
+        ["scripts/watch-sim.sh", "--os", "27", "device"],
+        all_of(
+            expect(status="zero", contains=(sim(MAIN, 27, "40mm"),)),
+            created_only(sim(MAIN, 27, "40mm"), SE_3_40["identifier"], WATCH_27_2),
+        ),
+        runtimes=[WATCH_27_2],
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    *(
+        Case(
+            f"WATCH_SIM_SCREEN={value!r} stops the script before any simctl call",
+            ["scripts/watch-sim.sh", "--os", "26", "test"],
+            all_of(
+                expect(status="nonzero", contains=(f"WATCH_SIM_SCREEN is '{value}'",), tests=0),
+                one_error,
+                ran_no_simctl,
+            ),
+            runtimes=[WATCH_26],
+            env={"WATCH_SIM_SCREEN": value},
+        )
+        for value in ("41mm", "", "40MM")
+    ),
+    Case(
+        "clean deletes this checkout's 40mm simulators with its 46mm ones",
+        ["scripts/watch-sim.sh", "clean"],
+        all_of(
+            expect(
+                status="zero",
+                contains=(
+                    f"Deleted simulator {sim(MAIN, 26)}",
+                    f"Deleted simulator {sim(MAIN, 26, '40mm')}",
+                    f"Deleted simulator {sim(MAIN, 27, '40mm')}",
+                ),
+                tests=0,
+            ),
+            deleted([PINNED_26_ID, SMALL_26_ID, SMALL_27_ID], shut_down=[SMALL_26_ID]),
+        ),
+        runtimes=[WATCH_26, WATCH_27_2],
+        extra_state={
+            "devices": {
+                WATCH_26["identifier"]: [
+                    simulator(sim(MAIN, 26), PINNED_26_ID),
+                    simulator(sim(MAIN, 26, "40mm"), SMALL_26_ID, "Booted"),
+                    simulator(sim("lane-a", 26, "40mm"), LANE_A_26_ID),
+                ],
+                WATCH_27_2["identifier"]: [simulator(sim(MAIN, 27, "40mm"), SMALL_27_ID)],
+            }
+        },
+    ),
     Case(
         "the watchOS 26 simulator has finished booting before xcodebuild test starts",
         ["scripts/test-watch.sh", "26"],
@@ -1450,7 +1693,14 @@ CASES = [
         ["scripts/watch-sim.sh", "clean"],
         all_of(
             expect(
-                status="zero", contains=(f"No simulator named {sim('lane-c', 26)} or {sim('lane-c', 27)}",), tests=0
+                status="zero",
+                contains=(
+                    (
+                        f"No simulator named {sim('lane-c', 26)}, {sim('lane-c', 26, '40mm')}, "
+                        f"{sim('lane-c', 27)} or {sim('lane-c', 27, '40mm')}"
+                    ),
+                ),
+                tests=0,
             ),
             deleted([], shut_down=[]),
             legacy_listed(LEGACY_26_ID, LEGACY_27_ID, LEGACY_LANE_C_26_ID),
@@ -2361,7 +2611,34 @@ def check_watch_jobs(blocks: dict[str, str]) -> list[str]:
         # The package tests' result bundle is kept as the UI test's is.
         if not re.search(r"(?m)^ +\.build/PackageDerivedData/Logs/Test/\*\.xcresult$", blocks[job]):
             problems.append(f"ci.yml: {job} must also keep .build/PackageDerivedData/Logs/Test/*.xcresult")
+    # S1 must hold on the smallest screen watchOS 26 runs on (owner ruling on
+    # #36): the UI test runs again on the 40 mm simulator.
+    small = r"(?m)^ +env:\n +WATCH_SIM_SCREEN: 40mm\n +run: scripts/test-watch\.sh 26 --without-building$"
+    if not re.search(small, blocks["test-watchos-26"]):
+        problems.append(
+            "ci.yml: test-watchos-26 must run scripts/test-watch.sh 26 --without-building with WATCH_SIM_SCREEN: 40mm"
+        )
     return problems
+
+
+def check_gate_small_screen() -> list[str]:
+    """Check that check-all.sh runs S1 on the 40 mm screen in its watchOS 26 leg, as CI does (owner ruling on #36)."""
+    text = CHECK_ALL.read_text(encoding="utf-8")
+    build = '"${ROOT}/scripts/watch-sim.sh" --os 26 build-for-testing'
+    call = 'WATCH_SIM_SCREEN=40mm "${ROOT}/scripts/test-watch.sh" 26 --without-building'
+    lines = [line.strip() for line in text.splitlines() if not line.lstrip().startswith("#")]
+    branch = 'if [[ ${leg} == "26" ]]; then'
+    if branch not in lines:
+        return [f"check-all.sh must have a watchOS 26 branch, {branch!r}, in its loop over the legs"]
+    start = lines.index(branch)
+    end = next((i for i in range(start + 1, len(lines)) if lines[i] == "fi"), len(lines))
+    inside = lines[start + 1 : end]
+    if call not in inside:
+        return [f"check-all.sh must run {call!r} inside its watchOS 26 branch"]
+    # xcodebuild test leaves no .xctestrun file for --without-building to run.
+    if build not in inside[: inside.index(call)]:
+        return [f"check-all.sh must run {build!r} before {call!r}, inside its watchOS 26 branch"]
+    return []
 
 
 CHECK_ALL = ROOT / "scripts" / "check-all.sh"
@@ -2423,6 +2700,7 @@ def main() -> int:
         problems += [f"{case.name}: {problem}\n    output: {result.output.strip()!r}" for problem in case.check(result)]
     problems += check_workflow()
     problems += check_gate_ending()
+    problems += check_gate_small_screen()
     if problems:
         print(f"CI script self-test failed ({len(problems)}):", file=sys.stderr)
         for problem in problems:

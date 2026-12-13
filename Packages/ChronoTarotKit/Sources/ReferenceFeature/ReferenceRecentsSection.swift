@@ -6,6 +6,11 @@ import TarotCore
 /// page (FR-REF-6), under a heading VoiceOver reads as one. Each row is a
 /// card's row as a group lists it, and opens the same detail. With no card
 /// viewed there is no section, not an empty one.
+///
+/// The heading carries the identifier `reference.recents`, so a UI test can
+/// tell whether the section is there. The section itself cannot: on watchOS
+/// a `Section` is no element of its own, and hands its identifier down to
+/// every child instead, so each row would lose its own (#36).
 struct ReferenceRecentsSection: View {
   /// The cards, most recent first.
   let rows: [ReferenceCardRow]
@@ -23,8 +28,8 @@ struct ReferenceRecentsSection: View {
           .font(Typography.caption)
           .foregroundStyle(Palette.secondaryText)
           .accessibilityAddTraits(.isHeader)
+          .accessibilityIdentifier("reference.recents")
       }
-      .accessibilityIdentifier("reference.recents")
     }
   }
 

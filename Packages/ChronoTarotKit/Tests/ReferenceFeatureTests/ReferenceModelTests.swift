@@ -1,6 +1,7 @@
 import Foundation
 import TarotCore
 import Testing
+import TestSupport
 @testable import ReferenceFeature
 
 /// Reference over the fixture deck: its groups, each group's cards in the
@@ -79,9 +80,9 @@ struct ReferenceModelTests {
       "Fixture upright meaning for cups.02.",
       "Fixture reversed meaning for cups.02.",
     ])
-    #expect(detail.meanings.map(\.keywordLine) == [
-      "union · mutual regard · a fair exchange",
-      "imbalance · a broken promise · distance",
+    #expect(detail.meanings.map(\.keywords) == [
+      ["union", "mutual regard", "a fair exchange"],
+      ["imbalance", "a broken promise", "distance"],
     ])
     #expect(detail.meanings.map(\.heading) == [.upright, .reversed])
     #expect(detail.meanings.map(\.identifier) == [
@@ -127,12 +128,18 @@ struct ReferenceModelTests {
   }
 
   @Test
-  func `a meaning shows its keyword line only when it has keywords`() {
-    let bare = ReferenceMeaning(orientation: .upright, text: "A meaning.", keywords: [])
-    let keyed = ReferenceMeaning(orientation: .reversed, text: "A meaning.", keywords: ["one"])
-    #expect(!bare.hasKeywords)
-    #expect(keyed.hasKeywords)
-    _ = ReferenceMeaningSection(meaning: bare).body
+  func `a meaning shows its keywords below its text only when it has keywords`() throws {
+    func height(_ keywords: [String]) throws -> Double {
+      let section = ReferenceMeaningSection(meaning: ReferenceMeaning(
+        orientation: .upright,
+        text: "A meaning.",
+        keywords: keywords,
+      ))
+      return try #require(Rendered.size(of: section, width: 200)).height
+    }
+    let bare = try height([])
+    #expect(bare > 0, "a meaning with no keywords still shows its heading and text")
+    #expect(try height(["one"]) > bare, "keywords add their chips below the text")
   }
 
   // MARK: Private

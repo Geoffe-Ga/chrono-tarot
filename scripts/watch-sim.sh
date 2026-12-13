@@ -19,6 +19,17 @@
 # runner image names it, and an "Apple Watch Series 11 (46mm)" on watchOS 26.
 # A missing runtime or device type is an error, never a skip.
 #
+# WATCH_SIM_SCREEN=40mm makes it an "Apple Watch SE 3 (40mm)" on either OS
+# instead. The 40 mm watches have the smallest screen watchOS 26 runs on, and
+# S1 must hold on them too (owner ruling on #36, 2026-12-12). The simulator is
+# then named "ChronoTarot Watch <os> 40mm (<dir> <hash>)", so it never shares a
+# device with the 46 mm one, and clean deletes both. WATCH_SIM_SCREEN takes
+# 46mm (the default) or 40mm; anything else, empty included, is an error. On
+# 40mm, test-without-building runs the S1 UI test (ReferenceS1UITests) and
+# nothing else, and test and package-tests refuse to run: the other UI tests
+# and the Double Tap check belong to the 46 mm run. Draw cannot draw on the
+# 40 mm screen yet, its orb under the page indicator (#175).
+#
 # build-for-testing and test-without-building split one test run across two
 # machines. CI builds with Xcode 27 on the xcode-27 image and runs the tests on
 # the macos-26 image's preinstalled watchOS 26 simulators
@@ -34,8 +45,9 @@
 # (docs/adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md).
 #
 # test, test-without-building and package-tests each write the run's result
-# bundle to <derived data>/Logs/Test/watchos<os>-<step>.xcresult, and fail
-# after a passing run if any test target the run covers ran no test (#102).
+# bundle to <derived data>/Logs/Test/watchos<os>-<step>.xcresult, or
+# watchos<os>-40mm-<step>.xcresult on the 40 mm screen, and fail after a
+# passing run if any test target the run covers ran no test (#102).
 #
 # package-tests builds the package's own ChronoTarotKit scheme, from
 # Packages/ChronoTarotKit, for any watchOS simulator, into
@@ -109,6 +121,8 @@ readonly UI_TESTS="ChronoTarotUITests"
 # fails unless they ran. Double Tap on watchOS 27 is a device check until a
 # runtime delivers the gesture (#139).
 readonly DOUBLE_TAP_TESTS="DoubleTapUITests"
+# The S1 UI test, the one the 40 mm screen runs (owner ruling on #36).
+readonly S1_TESTS="ReferenceS1UITests"
 
 # The pinned watchOS 26 runtime: WATCHOS_26_RUNTIME_VERSION and _BUILD.
 # shellcheck source=scripts/tools/versions.env
@@ -237,13 +251,30 @@ readonly NAME_PREFIX="ChronoTarot Watch "
 readonly LEGACY_NAME='^ChronoTarot Watch (26|27)( \(.*\))?$'
 readonly HASHED_NAME='^.* \(.* [0-9a-f]{8}\)$'
 
-# This checkout's simulator for watchOS <os>: WATCH_SIM_DEVICE_NAME if set,
-# otherwise "ChronoTarot Watch <os> (<CHECKOUT_TAG>)" (#110, #114).
+# The screen WATCH_SIM_SCREEN asks for, 46mm unless it is set. main() checks
+# it is 46mm or 40mm before any simctl call.
+readonly SCREEN="${WATCH_SIM_SCREEN-46mm}"
+
+# What a simulator's name says of its screen <screen>: nothing for 46 mm, the
+# size for 40 mm.
+screen_suffix() {
+  case "$1" in
+    40mm) echo " 40mm" ;;
+    *) echo "" ;;
+  esac
+}
+
+# This checkout's simulator for watchOS <os>, with the screen <screen>
+# (default SCREEN): WATCH_SIM_DEVICE_NAME if set, whatever the screen,
+# otherwise "ChronoTarot Watch <os> (<CHECKOUT_TAG>)", or "ChronoTarot Watch
+# <os> 40mm (<CHECKOUT_TAG>)" (#110, #114).
 device_name() {
   if [[ -n ${WATCH_SIM_DEVICE_NAME:-} ]]; then
     echo "${WATCH_SIM_DEVICE_NAME}"
   else
-    echo "${NAME_PREFIX}$1 (${CHECKOUT_TAG})"
+    local suffix
+    suffix="$(screen_suffix "${2-${SCREEN}}")"
+    echo "${NAME_PREFIX}$1${suffix} (${CHECKOUT_TAG})"
   fi
 }
 
@@ -254,9 +285,10 @@ DEVICE_TYPE_NAME="Apple Watch Series 11 (46mm)"
 SCREENSHOT="${ROOT}/.build/screenshots/launch-watchos26.png"
 
 select_os() {
-  case "$1" in
-    26) DEVICE_TYPE_NAME="Apple Watch Series 11 (46mm)" ;;
-    27) DEVICE_TYPE_NAME="Apple Watch Series 12 (46mm)" ;;
+  case "$1:${SCREEN}" in
+    26:46mm) DEVICE_TYPE_NAME="Apple Watch Series 11 (46mm)" ;;
+    27:46mm) DEVICE_TYPE_NAME="Apple Watch Series 12 (46mm)" ;;
+    26:40mm | 27:40mm) DEVICE_TYPE_NAME="Apple Watch SE 3 (40mm)" ;;
     *)
       usage >&2
       exit 2
@@ -402,8 +434,23 @@ print("none" if not devices else f"id {ids[0]}" if len(ids) == 1 else f"fields {
 # booting, first-boot data migration included. simctl bootstatus waits for
 # the simulator's own boot-finished signal, not for a set time, so this waits
 # on a state, never on a sleep. It gives up after BOOT_TIMEOUT_S seconds.
+# Shuts the 40 mm simulator down as the script exits. A shutdown that fails
+# is reported and never changes the run's verdict: an EXIT trap that does not
+# call exit leaves the script's exit status as it was.
+shut_down_small_screen() {
+  if xcrun simctl shutdown "${DEVICE_ID}" 2>/dev/null; then
+    echo "Shut down simulator ${DEVICE_NAME}"
+  else
+    echo "watch-sim.sh: warning: could not shut down simulator ${DEVICE_NAME} (${DEVICE_ID}); scripts/watch-sim.sh clean deletes it" >&2
+  fi
+}
+
 boot_device() {
   local started="${SECONDS}" status=0
+  # The 40 mm simulator is booted for one run, so from its boot on it is shut
+  # down as the script exits, whatever ends it: a boot that fails or times
+  # out, a launch, a test that passes or fails (headless, shut down after).
+  [[ ${SCREEN} != "40mm" ]] || trap shut_down_small_screen EXIT
   python3 -c '
 import subprocess, sys
 try:
@@ -559,7 +606,7 @@ double_tap_scope() {
 # tests ran: no other leg runs them, so a run without them would leave Double
 # Tap untested without a word.
 check_double_tap_ran() {
-  [[ ${WATCH_OS} == "26" ]] || return 0
+  [[ ${WATCH_OS} == "26" && ${SCREEN} == "46mm" ]] || return 0
   local count tree
   tree="$(xcrun xcresulttool get test-results tests --path "$1")"
   count="$(python3 -c "${LOAD_PY}"'
@@ -579,7 +626,9 @@ print(sum(ran(plan, False) for plan in load(sys.stdin.buffer.read(), what, TEST_
 # where CI uploads it from. xcodebuild refuses a -resultBundlePath that
 # exists, so a bundle an earlier run left there is removed first.
 result_bundle() {
-  local bundle="$1/Logs/Test/watchos${WATCH_OS}-$2.xcresult"
+  local screen=""
+  [[ ${SCREEN} == "46mm" ]] || screen="-${SCREEN}"
+  local bundle="$1/Logs/Test/watchos${WATCH_OS}${screen}-$2.xcresult"
   rm -rf "${bundle}"
   mkdir -p "$(dirname "${bundle}")"
   echo "${bundle}"
@@ -609,10 +658,12 @@ step_test_without_building() {
   boot_device
   results="$(result_bundle "${DERIVED_DATA}" test-without-building)"
   scope="$(double_tap_scope)"
-  echo "Testing ${UI_TESTS} in ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
+  local only="${UI_TESTS}"
+  [[ ${SCREEN} == "46mm" ]] || only="${UI_TESTS}/${S1_TESTS}"
+  echo "Testing ${only} in ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
   xcodebuild test-without-building \
     -xctestrun "${xctestrun}" \
-    -only-testing:"${UI_TESTS}" \
+    -only-testing:"${only}" \
     -destination "${DESTINATION}" \
     -derivedDataPath "${DERIVED_DATA}" \
     -resultBundlePath "${results}" \
@@ -675,11 +726,13 @@ step_package_tests() {
 # checkout still running an older copy of this script may be using one, so
 # they are listed with the command that deletes each, and never deleted.
 delete_simulators() {
-  local listed kind id state name first second deleted_any=0 names=()
-  first="$(device_name 26)"
-  second="$(device_name 27)"
-  names=("${first}")
-  [[ ${second} == "${first}" ]] || names+=("${second}")
+  local listed kind id state name candidate os screen deleted_any=0 names=()
+  for os in 26 27; do
+    for screen in 46mm 40mm; do
+      candidate="$(device_name "${os}" "${screen}")"
+      [[ " ${names[*]-} " == *" ${candidate} "* ]] || names+=("${candidate}")
+    done
+  done
   # One line per watchOS device of this checkout's ("own") or named as before
   # #114 ("legacy"): "<kind> <id> <state> <name>", or "<kind> unclear <n>
   # <name>" when n fields other than one hold a UUID. The fields are separated
@@ -720,8 +773,14 @@ for runtime, devices in watch:
     echo "Deleted simulator ${name} (${id})"
   done <<<"${listed}"
   if ((deleted_any == 0)); then
-    local joined="${names[0]}"
-    ((${#names[@]} == 1)) || joined+=" or ${names[1]}"
+    local joined="${names[0]}" index
+    for ((index = 1; index < ${#names[@]}; index++)); do
+      if ((index == ${#names[@]} - 1)); then
+        joined+=" or ${names[index]}"
+      else
+        joined+=", ${names[index]}"
+      fi
+    done
     echo "No simulator named ${joined} to delete"
   fi
   while IFS=$'\x1f' read -r kind id state name; do
@@ -741,14 +800,29 @@ step_clean() {
 }
 
 main() {
+  # Before select_os and any simctl call, so a mistyped screen never quietly
+  # tests on the 46 mm one.
+  [[ ${SCREEN} == "46mm" || ${SCREEN} == "40mm" ]] ||
+    die "WATCH_SIM_SCREEN is '${SCREEN}'; it takes 46mm (the default) or 40mm"
+  # WATCH_SIM_DEVICE_NAME names one simulator, whatever its screen, so with
+  # it a 40 mm run could test on a 46 mm watch without a word.
+  [[ ${SCREEN} == "46mm" || -z ${WATCH_SIM_DEVICE_NAME:-} ]] ||
+    die "WATCH_SIM_DEVICE_NAME and WATCH_SIM_SCREEN=40mm cannot be combined: the name picks one simulator whatever its screen. Unset WATCH_SIM_DEVICE_NAME for the 40 mm run"
   if [[ ${1:-} == "--os" ]]; then
     select_os "${2:-}"
     shift 2
+  else
+    select_os 26
   fi
   [[ $# -gt 0 ]] || {
     usage >&2
     exit 2
   }
+  local requested
+  for requested in "$@"; do
+    [[ ${SCREEN} == "46mm" || (${requested} != "test" && ${requested} != "package-tests") ]] ||
+      die "WATCH_SIM_SCREEN=40mm runs only the S1 UI test, through test-without-building; ${requested} runs on the 46 mm screen"
+  done
   [[ ${BOOT_TIMEOUT_S} =~ ^[1-9][0-9]*$ ]] ||
     die "WATCH_SIM_BOOT_TIMEOUT_S is '${BOOT_TIMEOUT_S}'; it takes a whole number of seconds (default 600)"
   # Before any simctl call: clean deletes simulators of this name, so a name

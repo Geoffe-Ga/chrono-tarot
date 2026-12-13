@@ -75,6 +75,9 @@ final class SmokeUITests: XCTestCase {
 
   private static let timeout: TimeInterval = 10
 
+  /// The height, in points, of a meaning's first line of text.
+  private static let firstLine: CGFloat = 40
+
   /// Fails the test because a tap on Draw revealed no card, and records what
   /// a second tap shows about the cause (#87).
   ///
@@ -116,6 +119,14 @@ final class SmokeUITests: XCTestCase {
     XCTAssertTrue(cardLabel.hasPrefix(cardName), "the card's label should start with its name: \(cardLabel)")
     XCTAssertFalse(app.buttons["draw.detail.note"].isEnabled, "notes arrive with #40")
     keepScreenshot(of: app, named: "Card detail")
+    // Draw shares Reference's detail page, so its meaning is on screen as
+    // detail opens too, on every watch (S1, owner ruling on #36).
+    let meaning = app.descendants(matching: .any)["draw.detail.meaning"]
+    XCTAssertTrue(meaning.waitForExistence(timeout: Self.timeout), "card detail should show the card's meaning")
+    XCTAssertTrue(
+      meaning.frame.minY >= app.frame.minY && meaning.frame.minY + Self.firstLine <= app.frame.maxY,
+      "the meaning should be on screen as detail opens: meaning at \(meaning.frame), screen \(app.frame)",
+    )
 
     // Done returns to the revealed card.
     app.buttons["draw.detail.done"].tap()

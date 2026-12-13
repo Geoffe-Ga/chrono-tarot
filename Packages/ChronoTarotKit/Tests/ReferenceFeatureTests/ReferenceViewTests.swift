@@ -1,5 +1,6 @@
 import DeckLibrary
 import Settings
+import SwiftUI
 import TarotCore
 import Testing
 import TestSupport
@@ -52,7 +53,11 @@ struct ReferenceViewTests {
     let row = try #require(model.rows(in: .wands).first)
     let cardRow = ReferenceCardRowView(row: row) { model.open($0) }
     _ = cardRow.body
-    _ = ReferenceCardList(rows: model.rows(in: .wands)) { model.open($0) }.body
+    _ = ReferenceCardList(
+      rows: model.rows(in: .wands),
+      focus: .constant(nil),
+      stepFeedback: 0,
+    ) { model.open($0) }.body
     cardRow.activate()
     #expect(model.path == [.group(.wands), .card(row.position)])
   }
@@ -67,6 +72,19 @@ struct ReferenceViewTests {
         _ = ReferenceMeaningSection(meaning: meaning).body
       }
     }
+  }
+
+  /// Reference renders the detail page it shares with Draw, so the two
+  /// never fork again (owner ruling 4 on #27), and its meanings are the
+  /// shared meaning with chips.
+  @Test
+  func `detail renders the page Reference shares with Draw`() throws {
+    let sources = Repository.root.appending(path: "Packages/ChronoTarotKit/Sources/ReferenceFeature")
+    let detail = try String(contentsOf: sources.appending(path: "ReferenceCardDetailView.swift"), encoding: .utf8)
+    let meaning = try String(contentsOf: sources.appending(path: "ReferenceMeaningSection.swift"), encoding: .utf8)
+    #expect(detail.contains("CardDetailPage(art: art)"))
+    #expect(!detail.contains("ScrollView"), "the shared page does the scrolling")
+    #expect(meaning.contains("CardMeaning("))
   }
 
   @Test

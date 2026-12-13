@@ -89,7 +89,7 @@ Each item is something found in the Wrist Arcana source. Each is now prevented b
 
 | ID | Criterion | How it is measured |
 | --- | --- | --- |
-| S1 | Any card's meaning is on screen within three interactions of opening Reference | UI test that counts interactions for the worst-case card |
+| S1 | Any card's meaning is on screen within three interactions of opening Reference, on every watch watchOS 26 runs on, at the default text size. One turn of the Crown, of any length, counts as one interaction. The meaning is on screen when its first line shows as detail opens, with no scroll (owner ruling on #36, 2026-12-12) | UI test that counts interactions for the worst-case card, the last card of the largest group (`major.21` in the development pack), on the 46 mm and the 40 mm simulators |
 | S2 | From launch, one tap or one Double Tap produces a revealed card | UI test |
 | S3 | Every feature except buying and restoring works in Airplane Mode | manual test on a device in Airplane Mode, recorded per release |
 | S4 | The repository contains no lint suppressions, and `scripts/check-all.sh` passes | CI |
@@ -166,7 +166,7 @@ Liquid Glass belongs to the control layer, which floats over content. Card art i
 | Card frames | Corners concentric with the display | `GeometryProxy.concentricCornerRadii` on watchOS 27; a DesignSystem corner token on watchOS 26 |
 | Changing decks | The whole interface retints | DesignSystem tokens driven by the deck manifest |
 
-A zoom transition from a list thumbnail to the full card (`matchedTransitionSource` with `navigationTransition`) is wanted if the zoom style is available on watchOS (*verify* in Epic 4).
+A zoom transition from a list thumbnail to the full card (`matchedTransitionSource` with `navigationTransition`) was wanted if the zoom style is available on watchOS. Verified in #36: the watchOS 26.2 SDK declares `NavigationTransition.zoom(sourceID:in:)` from watchOS 11, and it compiles, but on the watchOS 26.2 simulator a card opened from a group's row with it still slides in as the plain push, the list blurring behind it; it never grows out of the row. Reference therefore uses the plain push. Try again on a device or a later runtime before adding it.
 
 ### 6.4 Motion, haptics, and input
 
@@ -647,6 +647,32 @@ Also open, for the owner: how many cards Reference's recents keep, and which vie
 - **When empty.** With no card viewed there is no recents section, and no empty-state line.
 - **Orientation.** Each card opened from the recents, as from anywhere, starts upright.
 
+S1 is settled (owner ruling on #36, 2026-12-12; its row in section 3 says how it is read). The S1 UI test turns the Crown by 4 rotations, about 11.5 s on the watchOS 26.2 simulator, so S1 reads tap on the group, turn, tap on the card. It must hold on every watch watchOS 26 runs on: Series 6 or later, SE (2nd generation) or later, and every Ultra ([Apple Newsroom, June 2025](https://www.apple.com/newsroom/2025/06/watchos-26-delivers-more-personalized-ways-to-stay-active-and-connected/)). Their screens, in points, from the simulator device types' `profile.plist`:
+
+| Case | Watches | Points |
+| --- | --- | --- |
+| 40 mm | Series 6, SE (2nd generation), SE 3 | 162 × 197 |
+| 41 mm | Series 7, 8 and 9 | 176 × 215 |
+| 42 mm | Series 10 and 11 | 187 × 223 |
+| 44 mm | Series 6, SE (2nd generation), SE 3 | 184 × 224 |
+| 45 mm | Series 7, 8 and 9 | 198 × 242 |
+| 46 mm | Series 10 and 11 (Series 12 ships with watchOS 27) | 208 × 248 |
+| 49 mm | Ultra and Ultra 2; Ultra 3 (Ultra 4 ships with watchOS 27) | 205 × 251; 211 × 257 |
+
+CI runs the S1 UI test on the 46 mm and the 40 mm simulators, the smallest screen. A unit test draws the art beside the development pack's longest title and its longest detail line, for every screen above, and checks the row leaves the meaning's heading and first line above the screen's edge, below the navigation bar the S1 UI test measured there. It runs on the Mac and on the watch simulator, and only the watch draws the watch's fonts.
+
+Crown stepping and card detail shipped on these defaults, which the owner may revise:
+
+- **Haptic.** Each move from one card to another plays the selection haptic. None plays as a list first settles, for the same card, or while the screen is dimmed in Always On.
+- **Snapping.** The list settles card by card, with a card aligned.
+- **Art.** Draw and Reference share one detail page. The art sits beside the card's heading, at 0.36 of the row's width where the page is tall enough. The page measures its safe height and leaves the row of art and heading what remains above the first meaning's heading and first line. The row is as tall as the taller of the two, so the art narrows until its own height fits, then further while the heading, which gains the width, is still too tall. It never narrows below 44 pt, so it stays a card rather than a swatch. On the 40 mm and 46 mm simulators the safe height holds it to about 49.5 and 52 pt wide; 0.36 of the row would be 55 and 72.
+- **Heading.** The card's name is set in the headline style, bold, rather than Draw's larger card title, and its details (orientation, numeral, group) share one line separated by middle dots, so the heading fits beside the narrowed art.
+- **Draw's Done.** In Draw's detail sheet, Done sits at the foot of the page, below the note action, not above the art, where on the 40 mm watch it pushed the meaning below the screen (y 188.5 of 197). The sheet's own close button stays at its top. With Done at the foot, Draw's meaning starts at y 143.5 on the 40 mm simulator.
+- **Text size.** S1 is measured at the default text size. At the largest accessibility sizes (AX5) the meaning cannot be on screen without a scroll on any watch, and the page scrolls to it; the art keeps its minimum width.
+- **Chips.** Keyword chips merge when closer than 6 pt. Under Reduce Transparency or Increase Contrast they are filled with the card-back colour and edged like the orb.
+- **Flip.** Reference's Flip sits in the toolbar's top trailing slot.
+- **VoiceOver.** The keywords read as one list, with no heading.
+
 Also open, for the owner: how the Journal groups and pages (7.3, #38). The list shipped on these defaults, which the owner may revise:
 
 - **Which day.** An entry is grouped under its date in the zone it was drawn in (8.6), not the watch's zone now. An entry whose recorded zone this version does not know is grouped in the watch's zone. A date includes its era and whether its month is a leap month, so calendars that reuse a year number or a month number (Japanese, Chinese) never merge two days.
@@ -721,7 +747,7 @@ Checked on 2026-12-02.
 | The Thoth deck's paintings are by Frieda Harris, who died in 1962, so they stay in copyright in the UK and EU until the end of 2032. Ordo Templi Orientis and AGM-Urania are credited as the rights holders | [Wikipedia](https://en.wikipedia.org/wiki/Thoth_Tarot); [Collection of Cards](https://www.collectionofcards.com/2019/03/13/tarot-copyright-essentials/); [In Search of Frieda Harris](https://research-information.bris.ac.uk/ws/portalfiles/portal/223752956/In_Search_of_Frieda_Harris_Final_Submission.pdf) |
 | Scans of a Conver-model Tarot de Marseille held by the Bibliothèque nationale de France are on Wikimedia Commons, marked public domain. The library dates its copy 1809 to 1833; 1760 is the date of the engraved model | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Jeu_de_tarot_%C3%A0_enseignes_italiennes_de_Marseille,_dit_%22tarot_Conver%22_-_jeu_de_cartes,_estampe_-_btv1b10520316w_%28038_of_132%29.jpg) |
 
-Not confirmed, and assigned above: which watch models run watchOS 27; whether the zoom navigation transition, controls, and the accessibility audit are available on watchOS; StoreKit's entitlement behaviour offline; whether the iOS container is still required under Xcode 27, which the owner confirms by a signed export before the first upload (REL-9, [#82](https://github.com/Geoffe-Ga/chrono-tarot/issues/82)); and the terms on which Gallica's scans may be reused commercially. The three rights positions above rest on secondary sources and are not legal advice: a lawyer should confirm them before launch.
+Not confirmed, and assigned above: which watch models run watchOS 27; whether the zoom navigation transition draws as a zoom on a watchOS device or runtime later than 26.2 (it compiles from watchOS 11 but draws as a push on the 26.2 simulator, 6.3); whether controls and the accessibility audit are available on watchOS; StoreKit's entitlement behaviour offline; whether the iOS container is still required under Xcode 27, which the owner confirms by a signed export before the first upload (REL-9, [#82](https://github.com/Geoffe-Ga/chrono-tarot/issues/82)); and the terms on which Gallica's scans may be reused commercially. The three rights positions above rest on secondary sources and are not legal advice: a lawyer should confirm them before launch.
 
 ## Appendix C: Glossary
 
