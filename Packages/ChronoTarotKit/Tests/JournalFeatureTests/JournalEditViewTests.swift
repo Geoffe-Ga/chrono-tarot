@@ -83,13 +83,18 @@ struct JournalEditViewTests {
     await model.completeWrite()
     #expect(model.deleteFailure == .unavailable)
     _ = view.body
-    let size = try #require(Rendered.size(of: view, width: Self.width, height: 400))
-    #expect(size == CGSize(width: Self.width, height: 400))
+    // The controls, not the whole page: `ImageRenderer` cannot draw the
+    // page's NavigationStack on watchOS 27, where building its navigation
+    // controller off screen traps (CI run 49096224160).
+    let size = try #require(Rendered.size(of: VStack { view.selectionControls }, width: Self.width))
+    #expect(size.width <= Self.width, "the controls keep within the screen's width")
   }
 
-  /// A11Y-2 and UX-6: while choosing, the controls and the checkmarked
-  /// rows reflow at the largest text size, and lay out dimmed in Always On.
-  /// Real at `.accessibility5` on the watch legs only (`Rendered`).
+  /// A11Y-2 and UX-6: while choosing, the controls and a checkmarked row
+  /// wrap rather than truncate at the largest text size, and lay out dimmed
+  /// in Always On. Real at `.accessibility5` on the watch legs only
+  /// (`Rendered`). The parts are drawn, not the whole page, whose
+  /// NavigationStack `ImageRenderer` cannot draw on watchOS 27.
   @Test
   func `the journal while choosing reflows at the largest text size and lays out in Always On`() async throws {
     let entries = JournalModels.entries(3)
@@ -97,18 +102,26 @@ struct JournalEditViewTests {
     await model.load()
     model.beginSelecting()
     model.toggle(entries[1].id)
-    let large = try #require(Rendered.size(
-      of: JournalView(model: model).dynamicTypeSize(.accessibility5),
-      width: Self.width,
-      height: 400,
-    ))
-    #expect(large == CGSize(width: Self.width, height: 400), "the list scrolls rather than truncates")
+    let view = JournalView(model: model)
+    let chosen = JournalRow(
+      entry: entries[1],
+      thumbnail: nil,
+      time: "",
+      selection: JournalRow.Selection(isSelecting: true, isSelected: true),
+    )
+    let choosing = VStack {
+      view.selectionControls
+      chosen
+    }
+    let large = try #require(Rendered.size(of: choosing.dynamicTypeSize(.accessibility5), width: Self.width))
+    #expect(large.width <= Self.width, "the controls and the row keep within the screen's width")
+    let regular = try #require(Rendered.size(of: choosing, width: Self.width))
+    #expect(large.height >= regular.height, "a larger text size wraps onto more lines, never fewer")
     let dimmed = try #require(Rendered.size(
-      of: JournalView(model: model).environment(\.isLuminanceReduced, true),
+      of: choosing.environment(\.isLuminanceReduced, true),
       width: Self.width,
-      height: 400,
     ))
-    #expect(dimmed == CGSize(width: Self.width, height: 400))
+    #expect(dimmed.width <= Self.width)
     #expect(model.confirmation == nil, "nothing is asked, or confirmed, by laying out")
   }
 
