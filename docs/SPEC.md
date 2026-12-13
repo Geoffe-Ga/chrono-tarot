@@ -649,11 +649,12 @@ Also open, for the owner: how many cards Reference's recents keep, and which vie
 
 Also open, for the owner: how the Journal groups and pages (7.3, #38). The list shipped on these defaults, which the owner may revise:
 
-- **Which day.** An entry is grouped under its date in the zone it was drawn in (8.6), not the watch's zone now. An entry whose recorded zone this version does not know is grouped in the watch's zone.
+- **Which day.** An entry is grouped under its date in the zone it was drawn in (8.6), not the watch's zone now. An entry whose recorded zone this version does not know is grouped in the watch's zone. A date includes its era and whether its month is a leap month, so calendars that reuse a year number or a month number (Japanese, Chinese) never merge two days.
 - **One section per day.** Entries from the same date share one section even when travel interleaves them with another date's entries by instant. Sections run newest date first, and the entries within one newest first.
 - **Headers.** A day's header is its date in the locale's abbreviated style, year included, with no "Today" or "Yesterday".
 - **Row time.** A row's time is the draw's time in the zone it was drawn in, in the locale's short time style.
-- **Pages.** 50 entries per page. The next page loads when one of the last 10 loaded rows appears. A reload keeps as many entries as were already loaded.
+- **Pages.** 50 entries per page. The next page loads when one of the last 10 loaded rows appears. A page asked for while a reload runs loads once the reload ends. A page that cannot be read is reported at the end of the list, and is asked for again when one of the last rows next appears. A reload keeps as many entries as were already loaded.
+- **Cost of a reload.** Keeping its place means a reload, after a save or on returning to the Journal, reads every loaded row again, up to all 5,000.
 - **Thumbnail.** A row shows its card's thumbnail lying as it was drawn, beside the name. A row whose deck cannot be found shows a plain placeholder of the thumbnail's size; entry detail's placeholder in the deck's colours is FR-JRN-10's (#39).
 - **Note preview.** The start of a note shows on one line under the row, and is hidden in Always On and the app switcher.
 - **VoiceOver.** A row is still read as name, orientation and deck. The time is read after it as the row's value, and day headers are headings.
