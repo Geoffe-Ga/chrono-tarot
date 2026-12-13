@@ -1,4 +1,3 @@
-import Foundation
 import Journal
 import Testing
 import TestSupport
@@ -30,7 +29,7 @@ struct NoteEditorModelTests {
     await editor.model.completeRequest()
     let stored = try #require(await store.entries().first)
     #expect(stored.note == "hi\n\nthere")
-    #expect(editor.saved.saved == [stored])
+    #expect(editor.record.saved == [stored])
     #expect(editor.model.failure == nil)
     #expect(!editor.model.isSaving)
   }
@@ -44,7 +43,7 @@ struct NoteEditorModelTests {
     editor.model.requestSave()
     await editor.model.completeRequest()
     #expect(await store.entries().first?.note == nil)
-    #expect(editor.saved.saved.map(\.note) == [nil])
+    #expect(editor.record.saved.map(\.note) == [nil])
   }
 
   @Test
@@ -56,7 +55,7 @@ struct NoteEditorModelTests {
     editor.model.requestDelete()
     await editor.model.completeRequest()
     #expect(await store.entries().first?.note == nil)
-    #expect(editor.saved.saved.map(\.note) == [nil])
+    #expect(editor.record.saved.map(\.note) == [nil])
   }
 
   @Test
@@ -89,7 +88,7 @@ struct NoteEditorModelTests {
     #expect(editor.model.request == .save, "a request while one waits changes nothing")
     await editor.model.completeRequest()
     await editor.model.completeRequest()
-    #expect(editor.saved.saved.count == 1, "one save, however often it is completed")
+    #expect(editor.record.saved.count == 1, "one save, however often it is completed")
   }
 
   @Test
@@ -117,8 +116,8 @@ struct NoteEditorModelTests {
     #expect(editor.model.failure == .unavailable)
     #expect(editor.model.draft == "Kept for another try.")
     #expect(editor.model.failureFeedback == 1)
-    #expect(editor.announced.posted == [.saveFailed])
-    #expect(editor.saved.saved.isEmpty)
+    #expect(editor.record.posted == [.saveFailed])
+    #expect(editor.record.saved.isEmpty)
     #expect(editor.model.canSave, "the wearer can try again")
   }
 
@@ -128,8 +127,8 @@ struct NoteEditorModelTests {
     editor.model.requestDelete()
     await editor.model.completeRequest()
     #expect(editor.model.failure == .unavailable)
-    #expect(editor.announced.posted == [.saveFailed])
-    #expect(editor.saved.saved.isEmpty)
+    #expect(editor.record.posted == [.saveFailed])
+    #expect(editor.record.saved.isEmpty)
   }
 
   @Test
@@ -145,7 +144,7 @@ struct NoteEditorModelTests {
     editor.model.requestSave()
     await editor.model.completeRequest()
     #expect(editor.model.failure == nil)
-    #expect(editor.saved.saved.map(\.note) == ["Second time lucky."])
+    #expect(editor.record.saved.map(\.note) == ["Second time lucky."])
   }
 
   /// An entry deleted while its note was open says so in a line of its own.
@@ -157,7 +156,7 @@ struct NoteEditorModelTests {
     editor.model.requestSave()
     await editor.model.completeRequest()
     #expect(editor.model.failure == .missing)
-    #expect(editor.announced.posted == [.entryGone])
+    #expect(editor.record.posted == [.entryGone])
     #expect(NoteEditorModel.failureCopy(.missing) == .entryGone)
     #expect(NoteEditorModel.failureCopy(.unavailable) == .saveFailed)
     #expect(NoteEditorModel.failureCopy(.unreadable) == .saveFailed)
@@ -169,52 +168,29 @@ struct NoteEditorModelTests {
     let store = try await JournalModels.store(holding: [Self.noted])
     let editor = Self.editor(store, entry: Self.noted)
     await editor.model.completeRequest()
-    #expect(editor.saved.saved.isEmpty)
+    #expect(editor.record.saved.isEmpty)
     #expect(await store.entries() == [Self.noted])
   }
 
   // MARK: Private
 
-  /// Records what an editor reports saved.
-  @MainActor
-  private final class SavedLog {
-    private(set) var saved: [JournalEntry] = []
-
-    func record(_ entry: JournalEntry) {
-      saved.append(entry)
-    }
-  }
-
-  /// Records what an editor announces.
-  @MainActor
-  private final class Announced {
-    private(set) var posted: [NoteAnnouncement] = []
-
-    func record(_ announcement: NoteAnnouncement) {
-      posted.append(announcement)
-    }
-  }
-
-  /// An editor and the logs of what it reported.
-  private struct Editor {
-    let model: NoteEditorModel
-    let saved: SavedLog
-    let announced: Announced
-  }
-
   private static let plain = JournalEntry.fixture(id: SequentialIDs.id(1))
   private static let noted = JournalEntry.fixture(id: SequentialIDs.id(2), note: "Asked about the move.")
 
-  private static func editor(_ store: any JournalStore, entry: JournalEntry) -> Editor {
-    let saved = SavedLog()
-    let announced = Announced()
+  /// An editor of `entry`'s note on `store`, and the record of what it
+  /// reported.
+  private static func editor(
+    _ store: any JournalStore,
+    entry: JournalEntry,
+  ) -> (model: NoteEditorModel, record: NoteEditorRecord) {
+    let record = NoteEditorRecord()
     let model = NoteEditorModel(
       store: store,
       entryID: entry.id,
       note: entry.note,
-      announce: announced.record,
-      onSaved: saved.record,
+      announce: record.record,
+      onSaved: record.record,
     )
-    return Editor(model: model, saved: saved, announced: announced)
+    return (model, record)
   }
 }
