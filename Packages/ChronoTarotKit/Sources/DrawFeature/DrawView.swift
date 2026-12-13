@@ -1,6 +1,8 @@
 import DesignSystem
 public import SwiftUI
 
+// MARK: - DrawView
+
 /// The Draw area: the glass orb with the deck's name over the deck's slow
 /// gradient, and the gear that opens Settings; pressed, the orb morphs into
 /// the drawn card's outline, and the card turns over at full height with its
@@ -11,16 +13,23 @@ public import SwiftUI
 /// `DeckGradient`, which own the glass and the wearer's accessibility
 /// settings; this view lays out what `DrawScreen` decides (ARCH-12).
 /// Every word comes from DrawFeature's String Catalog through `DrawCopy`
-/// (NFR-7, docs/adr/0019). The Settings screen belongs to another feature,
-/// so AppShell hands it in as `settings` (ARCH-1).
-public struct DrawView<SettingsContent: View>: View {
+/// (NFR-7, docs/adr/0019). The Settings screen and the note editor belong to
+/// other features, so AppShell hands them in as `settings` and `noteEditor`
+/// (ARCH-1, docs/adr/0026).
+public struct DrawView<SettingsContent: View, NoteContent: View>: View {
   // MARK: Lifecycle
 
   /// Creates the view over its model, presenting `settings` when the gear
-  /// is tapped.
-  public init(model: DrawModel, @ViewBuilder settings: @escaping () -> SettingsContent) {
+  /// is tapped, and `noteEditor` over card detail for the note it names,
+  /// which calls back with the note it saved.
+  public init(
+    model: DrawModel,
+    @ViewBuilder settings: @escaping () -> SettingsContent,
+    @ViewBuilder noteEditor: @escaping (NoteTarget, @escaping @MainActor (String?) -> Void) -> NoteContent,
+  ) {
     self.model = model
     self.settings = settings
+    self.noteEditor = noteEditor
   }
 
   // MARK: Public
@@ -66,6 +75,7 @@ public struct DrawView<SettingsContent: View>: View {
     // rise: once as a draw begins, once as its card lands face up (UX-5).
     .sensoryFeedback(Haptics.draw, trigger: model.drawFeedback)
     .sensoryFeedback(Haptics.reveal, trigger: model.revealFeedback)
+    .sensoryFeedback(Haptics.saved, trigger: model.savedNotes)
     // Always On is read here and decided in the model, which completes a
     // reveal under way and stills the gradient (UX-6, ARCH-12).
     .onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }
@@ -78,7 +88,10 @@ public struct DrawView<SettingsContent: View>: View {
   func detailSheet(for destination: DrawDestination) -> some View {
     switch destination {
     case let .cardDetail(detail):
-      CardDetailView(detail: detail, done: model.dismissDetail)
+      CardDetailView(detail: detail, note: model.revealedNote, editNote: editNoteAction, done: model.dismissDetail)
+        // Over detail, so closing the editor returns to it (FR-DRAW-6).
+        .sheet(item: $model.noteEditor, content: noteSheet)
+
     case .settings:
       settings()
     }
@@ -96,6 +109,19 @@ public struct DrawView<SettingsContent: View>: View {
 
   /// The Settings screen, from DecksFeature through AppShell.
   private let settings: () -> SettingsContent
+
+  /// The note editor, from JournalFeature through AppShell.
+  private let noteEditor: (NoteTarget, @escaping @MainActor (String?) -> Void) -> NoteContent
+
+  /// Card detail's note action: opens the editor, or `nil` for a card that
+  /// was not saved, which cannot take a note.
+  private var editNoteAction: (() -> Void)? {
+    guard model.canEditNote else {
+      return nil
+    }
+
+    return model.editNote
+  }
 
   /// The gear that opens Settings (SPEC 6.1): an icon with a hit target of
   /// the full minimum size. It sits in a row of the stack rather than in a
@@ -231,8 +257,23 @@ public struct DrawView<SettingsContent: View>: View {
     .id(reveal.card)
   }
 
+  /// The note editor for `target`, which tells the model what it saved.
+  private func noteSheet(for target: NoteTarget) -> NoteContent {
+    noteEditor(target) { note in
+      model.noteSaved(note, forEntry: target.entryID)
+    }
+  }
+
   /// Hands a finished swipe on the card to the model.
   private func swiped(_ value: DragGesture.Value) {
     model.swipeCard(width: value.translation.width, height: value.translation.height)
+  }
+}
+
+public extension DrawView where NoteContent == EmptyView {
+  /// Creates the view with no note editor, so detail's note action opens
+  /// nothing: for previews and tests of what Draw shows.
+  init(model: DrawModel, @ViewBuilder settings: @escaping () -> SettingsContent) {
+    self.init(model: model, settings: settings) { _, _ in EmptyView() }
   }
 }

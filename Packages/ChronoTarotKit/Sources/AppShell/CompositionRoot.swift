@@ -60,6 +60,7 @@ public final class CompositionRoot {
     self.reference = ReferenceModel(library: library, recents: settings)
     self.journal = JournalModel(store: store, decks: library, calendar: calendar)
     self.settings = SettingsModel(store: settings)
+    self.journalStore = store
   }
 
   // MARK: Public
@@ -79,10 +80,11 @@ public final class CompositionRoot {
   /// The Settings screen's model, which Draw presents from its gear.
   public let settings: SettingsModel
 
-  /// What the Journal reloads on: the page on screen and the draws saved.
-  /// The root view keys the Journal's load task on it (ARCH-8).
+  /// What the Journal reloads on: the page on screen, the draws saved and
+  /// the notes saved from Draw. The root view keys the Journal's load task
+  /// on it (ARCH-8).
   public var journalReloadKey: JournalReload {
-    JournalReload(area: navigation.selectedArea, saves: draw.savedDraws)
+    JournalReload(area: navigation.selectedArea, saves: draw.savedDraws, notes: draw.savedNotes)
   }
 
   /// What the page reactions run on: the page on screen and Reference's
@@ -90,6 +92,19 @@ public final class CompositionRoot {
   /// ``pageChanged()`` (ARCH-8).
   public var pageKey: PageChange {
     PageChange(area: navigation.selectedArea, referenceAttempt: reference.loadAttempt)
+  }
+
+  /// The note editor Draw presents over card detail for `target`: the
+  /// Journal area's editor, writing to the one journal store, which hands
+  /// the note it saved to `saved` (FR-DRAW-6, FR-JRN-4). Draw cannot import
+  /// the journal, so its editor is built here (ARCH-1, docs/adr/0026).
+  public func noteEditor(
+    for target: NoteTarget,
+    saved: @escaping @MainActor (String?) -> Void,
+  ) -> NoteEditorModel {
+    NoteEditorModel(store: journalStore, entryID: target.entryID, note: target.note) { entry in
+      saved(entry.note)
+    }
   }
 
   /// Reloads the Journal, which the root view does at launch, on every
@@ -119,4 +134,10 @@ public final class CompositionRoot {
 
     await reference.load()
   }
+
+  // MARK: Private
+
+  /// The one journal store: the draw service saves to it, the Journal lists
+  /// it, and the note editor Draw presents writes to it.
+  private let journalStore: any JournalStore
 }

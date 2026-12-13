@@ -11,7 +11,10 @@ import Journal
 /// contract holds across both (``JournalStore``): `entries()` lists them
 /// together in the journal's order, and `append` refuses a fixed entry's id
 /// as ``JournalError/duplicate``, as it refuses one the wrapped store holds
-/// (docs/adr/0024).
+/// (docs/adr/0024). A note set on a fixed entry, and a delete of one, change
+/// it here, so a UI test can edit and delete the entry it opened on; a
+/// delete reaches the wrapped store first, and a fixed entry leaves only
+/// once it has succeeded.
 ///
 /// Only the Debug-only UI-test hook uses it (`DebugLaunchHooks`), so the
 /// whole file is compiled out of Release.

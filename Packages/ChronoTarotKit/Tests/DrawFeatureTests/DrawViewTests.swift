@@ -42,10 +42,15 @@ struct DrawViewTests {
     let bodyStart = try #require(source.range(of: "  public var body: some View {"))
     let bodyEnd = try #require(source.range(of: "\n  }\n", range: bodyStart.upperBound ..< source.endIndex))
     let body = String(source[bodyStart.lowerBound ..< bodyEnd.upperBound])
+    // The note editor's sheet hangs on card detail, inside Draw's own sheet,
+    // so closing it returns to detail; it is no screen of the switch.
+    let detailStart = try #require(source.range(of: "  func detailSheet("))
+    let detailEnd = try #require(source.range(of: "\n  }\n", range: detailStart.upperBound ..< source.endIndex))
+    let outsideDetail = source.replacingCharacters(in: detailStart.lowerBound ..< detailEnd.upperBound, with: "")
     #expect(body.contains("ZStack { content(screen) }"))
     for modifier in [".task(", ".sheet(", ".sensoryFeedback(", ".onChange("] {
       let inBody = body.components(separatedBy: modifier).count - 1
-      let inFile = source.components(separatedBy: modifier).count - 1
+      let inFile = outsideDetail.components(separatedBy: modifier).count - 1
       #expect(inBody > 0, "\(modifier) should be in body")
       #expect(inBody == inFile, "every \(modifier) must hang on the stack in body, never on a screen")
     }
@@ -114,7 +119,7 @@ struct DrawViewTests {
       _ = view.detailSheet(for: destination)
       switch destination {
       case let .cardDetail(card):
-        _ = CardDetailView(detail: card, done: model.dismissDetail).body
+        _ = CardDetailView(detail: card, note: nil, editNote: nil, done: model.dismissDetail).body
       case .settings:
         #expect(destination == .settings)
       }

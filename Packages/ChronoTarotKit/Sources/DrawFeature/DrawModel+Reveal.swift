@@ -146,6 +146,8 @@ extension DrawModel {
   func beginReveal(of draw: CardDraw, quickly: Bool) {
     let fromRevealedCard = phase == .revealed
     revealedCard = CardDetail(draw: draw)
+    revealedEntryID = draw.entryID
+    revealedNote = nil
     destination = nil
     if quickly || isAlwaysOn {
       land()
