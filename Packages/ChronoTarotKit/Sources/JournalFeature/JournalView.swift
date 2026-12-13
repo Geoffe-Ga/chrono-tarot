@@ -66,13 +66,7 @@ public struct JournalView: View {
   /// The list of draws, under a header for each day.
   var list: some View {
     List {
-      if let failure = model.writeFailureCopy {
-        failure
-          .text
-          .font(Typography.caption)
-          .foregroundStyle(Palette.warning)
-          .accessibilityIdentifier("journal.deleteFailed")
-      }
+      writeFailureLine
       if model.loadFailed {
         JournalCopy.loadFailed
           .text
@@ -105,6 +99,19 @@ public struct JournalView: View {
     .accessibilityIdentifier("journal.page")
   }
 
+  /// What the last delete, or count before a delete, failed to do, at the
+  /// top of the list; nothing while the last write worked.
+  @ViewBuilder
+  var writeFailureLine: some View {
+    if let failure = model.writeFailureCopy {
+      failure
+        .text
+        .font(Typography.caption)
+        .foregroundStyle(Palette.warning)
+        .accessibilityIdentifier("journal.deleteFailed")
+    }
+  }
+
   /// The selection controls, as a footer under the last day rather than
   /// rows, so the entries stay the list's only cells and the controls never
   /// push the newest down.
@@ -121,20 +128,35 @@ public struct JournalView: View {
   @ViewBuilder
   var selectionControls: some View {
     if model.isSelecting {
-      Button(role: .destructive, action: model.requestDeleteSelected) {
-        Text(verbatim: JournalCopy.deleteSelected.counting(model.selection.count))
-      }
-      .disabled(!model.canDeleteSelected)
-      .accessibilityIdentifier("journal.deleteSelected")
-      Button(role: .destructive, action: model.requestDeleteAll) { JournalCopy.deleteAll.text }
-        .disabled(!model.canDeleteAll)
-        .accessibilityIdentifier("journal.deleteAll")
-      Button(action: model.endSelecting) { JournalCopy.selectDone.text }
-        .accessibilityIdentifier("journal.selectDone")
+      deleteSelectedControl
+      deleteAllControl
+      selectDoneControl
     } else {
       Button(action: model.beginSelecting) { JournalCopy.select.text }
         .accessibilityIdentifier("journal.select")
     }
+  }
+
+  /// Delete N Entries, offered once an entry is chosen.
+  var deleteSelectedControl: some View {
+    Button(role: .destructive, action: model.requestDeleteSelected) {
+      Text(verbatim: JournalCopy.deleteSelected.counting(model.selection.count))
+    }
+    .disabled(!model.canDeleteSelected)
+    .accessibilityIdentifier("journal.deleteSelected")
+  }
+
+  /// Delete All, offered while the journal holds an entry.
+  var deleteAllControl: some View {
+    Button(role: .destructive, action: model.requestDeleteAll) { JournalCopy.deleteAll.text }
+      .disabled(!model.canDeleteAll)
+      .accessibilityIdentifier("journal.deleteAll")
+  }
+
+  /// Done, which stops choosing.
+  var selectDoneControl: some View {
+    Button(action: model.endSelecting) { JournalCopy.selectDone.text }
+      .accessibilityIdentifier("journal.selectDone")
   }
 
   /// `day`'s section: its header, then its entries, newest first.

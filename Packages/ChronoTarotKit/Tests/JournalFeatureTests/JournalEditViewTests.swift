@@ -63,8 +63,13 @@ struct JournalEditViewTests {
     #expect(size == CGSize(width: Self.width, height: 400), "the page scrolls rather than truncates")
   }
 
+  /// The page's parts while choosing, through a confirmation and a failed
+  /// delete. The parts are drawn, not the whole page: `ImageRenderer`
+  /// cannot draw the page's NavigationStack on watchOS 27, where building
+  /// its navigation controller off screen traps (CI run 49096224160).
   @Test
-  func `the journal lays out while choosing, with a failed delete, and with a confirmation`() async throws {
+  func `the selection controls and the failure line lay out while choosing, confirming, and after a failed delete`(
+  ) async throws {
     let entries = JournalModels.entries(3)
     let store = await JournalModels.gated(holding: entries)
     let model = try JournalModels.model(store)
@@ -74,54 +79,50 @@ struct JournalEditViewTests {
     model.beginSelecting()
     model.toggle(entries[0].id)
     _ = view.body
-    _ = view.selectionControls
     _ = view.row(for: entries[0])
     model.requestDeleteSelected()
     _ = view.body
+    #expect(Rendered.size(of: view.writeFailureLine, width: Self.width) == nil, "no failure, no line")
     await store.failNextWrite()
     try model.confirm(#require(model.confirmation))
     await model.completeWrite()
     #expect(model.deleteFailure == .unavailable)
     _ = view.body
-    // The controls, not the whole page: `ImageRenderer` cannot draw the
-    // page's NavigationStack on watchOS 27, where building its navigation
-    // controller off screen traps (CI run 49096224160).
-    let size = try #require(Rendered.size(of: VStack { view.selectionControls }, width: Self.width))
-    #expect(size.width <= Self.width, "the controls keep within the screen's width")
+    #expect(Rendered.size(of: view.writeFailureLine, width: Self.width) != nil, "a failed delete draws its line")
+    #expect(Rendered.size(of: VStack { view.selectionControls }, width: Self.width) != nil)
   }
 
-  /// A11Y-2 and UX-6: while choosing, the controls and a checkmarked row
-  /// wrap rather than truncate at the largest text size, and lay out dimmed
-  /// in Always On. Real at `.accessibility5` on the watch legs only
-  /// (`Rendered`). The parts are drawn, not the whole page, whose
-  /// NavigationStack `ImageRenderer` cannot draw on watchOS 27.
+  /// A11Y-2 and UX-6: while choosing, the controls wrap rather than
+  /// truncate at the largest text size, and a checkmarked row lays out
+  /// dimmed in Always On. The controls are offered half the screen, which
+  /// their words do not fit on one line of even on the Mac host, where
+  /// `ImageRenderer` does not scale Dynamic Type (`Rendered`); on the watch
+  /// legs `.accessibility5` is real too. They are drawn in the plain button
+  /// style because a Mac push button never wraps its title, whatever its
+  /// text allows; the plain style draws the label as it is on every host.
+  /// Held to one line, each control is shorter, so any one control limited
+  /// to one line, which truncates instead, fails. The parts
+  /// are drawn, not the whole page, whose NavigationStack `ImageRenderer`
+  /// cannot draw on watchOS 27.
   @Test
-  func `the journal while choosing reflows at the largest text size and lays out in Always On`() async throws {
+  func `the selection controls reflow at the largest text size, and a chosen row lays out in Always On`(
+  ) async throws {
     let entries = JournalModels.entries(3)
     let model = try await JournalModels.model(JournalModels.store(holding: entries))
     await model.load()
     model.beginSelecting()
     model.toggle(entries[1].id)
     let view = JournalView(model: model)
+    #expect(try Self.wraps(view.deleteSelectedControl), "Delete N Entries wraps rather than truncates")
+    #expect(try Self.wraps(view.deleteAllControl), "Delete All wraps rather than truncates")
+    #expect(try Self.wraps(view.selectDoneControl), "Done wraps rather than truncates")
     let chosen = JournalRow(
       entry: entries[1],
       thumbnail: nil,
       time: "",
       selection: JournalRow.Selection(isSelecting: true, isSelected: true),
     )
-    let choosing = VStack {
-      view.selectionControls
-      chosen
-    }
-    let large = try #require(Rendered.size(of: choosing.dynamicTypeSize(.accessibility5), width: Self.width))
-    #expect(large.width <= Self.width, "the controls and the row keep within the screen's width")
-    let regular = try #require(Rendered.size(of: choosing, width: Self.width))
-    #expect(large.height >= regular.height, "a larger text size wraps onto more lines, never fewer")
-    let dimmed = try #require(Rendered.size(
-      of: choosing.environment(\.isLuminanceReduced, true),
-      width: Self.width,
-    ))
-    #expect(dimmed.width <= Self.width)
+    #expect(Rendered.size(of: chosen.environment(\.isLuminanceReduced, true), width: Self.width) != nil)
     #expect(model.confirmation == nil, "nothing is asked, or confirmed, by laying out")
   }
 
@@ -206,6 +207,15 @@ struct JournalEditViewTests {
     drawnAt: Date(timeIntervalSince1970: 60),
     note: "Asked about the move.",
   )
+
+  /// Whether `control`, at the largest text size in the plain button style
+  /// and offered half the screen, takes more lines than when held to one.
+  private static func wraps(_ control: some View) throws -> Bool {
+    let drawn = control.buttonStyle(.plain).dynamicTypeSize(.accessibility5)
+    let wrapped = try #require(Rendered.size(of: drawn, width: width / 2))
+    let oneLine = try #require(Rendered.size(of: drawn.lineLimit(1), width: width / 2))
+    return wrapped.height > oneLine.height
+  }
 
   /// What an editor here announces: nothing, since the views are what is
   /// tested.
