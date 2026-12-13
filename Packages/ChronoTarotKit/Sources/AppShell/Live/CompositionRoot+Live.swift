@@ -33,7 +33,7 @@ public extension CompositionRoot {
   /// each list empty with `-<key> ()`, which the App Group's defaults read
   /// first, as the standard defaults do (QE-8, docs/adr/0022).
   static func live() -> CompositionRoot {
-    CompositionRoot(
+    let root = CompositionRoot(
       generator: SystemRandomNumberGenerator(),
       deckSource: liveDeckSource(),
       journal: liveJournal(),
@@ -45,6 +45,12 @@ public extension CompositionRoot {
       now: { Date.now },
       calendar: .autoupdatingCurrent,
     )
+    // A Debug build launched by a UI test may turn Reduce Motion on below
+    // the root (QE-8); Release has no such hook.
+    #if DEBUG
+    root.reducesMotion = DebugLaunchHooks.reducesMotion(arguments: ProcessInfo.processInfo.arguments)
+    #endif
+    return root
   }
 
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "AppShell")

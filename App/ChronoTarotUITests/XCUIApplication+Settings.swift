@@ -18,4 +18,14 @@ extension XCUIApplication {
   static let settingsOff = [
     "-reversals", "NO", "-quickReveal", "NO", "-swipeHintRetired", "NO", "-recentCards", "()",
   ]
+
+  /// The launch argument that turns Reduce Motion on below the app's root
+  /// for one launch, whatever the simulator's setting, so a UI test runs the
+  /// cross-fades that stand in for the morph and the turns (QE-8, UX-2).
+  /// Reduce Motion is the system's setting, not the app's, so no `-<key>`
+  /// pin can reach it; Debug builds alone read this argument, and the
+  /// archive guard fails a Release that holds its text. It is
+  /// `DebugLaunchHooks.reduceMotion` in ChronoTarotKit, which this target
+  /// cannot import.
+  static let reduceMotion = ["-ChronoTarotUITestReduceMotion"]
 }

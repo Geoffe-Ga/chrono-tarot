@@ -22,7 +22,7 @@
 # archive: a copy with the watch app taken out of ChronoTarot.app/Watch/, a
 # copy with the container taken out, a copy with the development pack added
 # to the watch app, a copy with it copied into Decks/, a copy holding each of
-# the four UI-test hooks' launch arguments, and, with the
+# the five UI-test hooks' launch arguments, and, with the
 # real-deck check armed, a copy without Decks/, must each fail with their own
 # message (docs/adr/0016).
 #
@@ -163,6 +163,9 @@ expect_deck_failure() {
     "with the reversed journal entry hook added")
       printf '%s' "-ChronoTarotUITestReversedJournalEntry" >"${watch}/UITestHook"
       ;;
+    "with the reduce-motion hook added")
+      printf '%s' "-ChronoTarotUITestReduceMotion" >"${watch}/UITestHook"
+      ;;
     "armed, with Decks/ taken out")
       rm -rf "${watch:?}/Decks"
       ;;
@@ -193,6 +196,8 @@ expect_deck_failure "with the in-memory journal hook added" \
   "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestInMemoryJournal in ['UITestHook']; Release must compile it out (QE-8)"
 expect_deck_failure "with the reversed journal entry hook added" \
   "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestReversedJournalEntry in ['UITestHook']; Release must compile it out (QE-8)"
+expect_deck_failure "with the reduce-motion hook added" \
+  "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestReduceMotion in ['UITestHook']; Release must compile it out (QE-8)"
 # The real-deck check is armed by #25 (REAL_DECK_REQUIRED); armed by hand
 # here, it must already fail an archive without real decks.
 expect_deck_failure "armed, with Decks/ taken out" \

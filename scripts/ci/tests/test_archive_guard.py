@@ -48,6 +48,7 @@ UI_TEST_HOOK = "-ChronoTarotUITestFailFirstDeckLoad"
 HOLD_REVEAL_HOOK = "-ChronoTarotUITestHoldReveal"
 IN_MEMORY_JOURNAL_HOOK = "-ChronoTarotUITestInMemoryJournal"
 REVERSED_JOURNAL_HOOK = "-ChronoTarotUITestReversedJournalEntry"
+REDUCE_MOTION_HOOK = "-ChronoTarotUITestReduceMotion"
 # 60 MB in decimal megabytes, written out here so the test does not take the
 # budget from the code it checks.
 SIXTY_MB = 60_000_000
@@ -728,6 +729,7 @@ def test_archive_mode_proves_the_guard_on_the_real_archive(tmp_path: Path) -> No
     expect(f"Debug-only UI-test hook {HOLD_REVEAL_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
     expect(f"Debug-only UI-test hook {IN_MEMORY_JOURNAL_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
     expect(f"Debug-only UI-test hook {REVERSED_JOURNAL_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
+    expect(f"Debug-only UI-test hook {REDUCE_MOTION_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
 
 
 def test_archive_mode_fails_when_xcodebuild_fails(tmp_path: Path) -> None:
@@ -824,17 +826,29 @@ def test_a_watch_binary_holding_the_reversed_journal_hook_fails(tmp_path: Path) 
     expect(REVERSED_JOURNAL_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
 
 
+def test_a_watch_binary_holding_the_reduce_motion_hook_fails(tmp_path: Path) -> None:
+    """A Release that still held the reduce-motion hook would let a launch argument override the wearer's setting."""
+    archive = make_archive(tmp_path)
+    binary = watch_of(archive) / "ChronoTarot Watch App"
+    with binary.open("ab") as stream:
+        stream.write(b"\0" + REDUCE_MOTION_HOOK.encode() + b"\0")
+    problems = failures(archive)
+    expect(len(problems) == 1, f"got {problems}")
+    expect(REDUCE_MOTION_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
+
+
 def test_each_hook_in_the_watch_app_is_reported(tmp_path: Path) -> None:
     """Every hook leaking gives one failure each, so none hides behind another."""
     archive = make_archive(tmp_path)
     binary = watch_of(archive) / "ChronoTarot Watch App"
     with binary.open("ab") as stream:
-        for hook in (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK, REVERSED_JOURNAL_HOOK):
+        for hook in (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK, REVERSED_JOURNAL_HOOK, REDUCE_MOTION_HOOK):
             stream.write(b"\0" + hook.encode() + b"\0")
     problems = failures(archive)
     expect(len(problems) == len(archive_guard.UI_TEST_HOOKS), f"got {problems}")
     expect(UI_TEST_HOOK in problems[0] and HOLD_REVEAL_HOOK in problems[1], f"got {problems}")
     expect(IN_MEMORY_JOURNAL_HOOK in problems[2] and REVERSED_JOURNAL_HOOK in problems[3], f"got {problems}")
+    expect(REDUCE_MOTION_HOOK in problems[4], f"got {problems}")
 
 
 def test_the_hook_is_found_in_any_file_of_the_watch_app(tmp_path: Path) -> None:
@@ -863,7 +877,8 @@ def test_a_watch_app_without_the_hook_passes_the_hook_check(tmp_path: Path) -> N
 def test_the_guard_searches_for_the_argument_the_app_defines() -> None:
     """The guard's text and the Swift hook's argument are the same, and the hook is compiled only in Debug."""
     expect(
-        archive_guard.UI_TEST_HOOKS == (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK, REVERSED_JOURNAL_HOOK),
+        archive_guard.UI_TEST_HOOKS
+        == (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK, REVERSED_JOURNAL_HOOK, REDUCE_MOTION_HOOK),
         "the guard searches for other arguments",
     )
     source = archive_guard.HOOK_SOURCE.read_text(encoding="utf-8")
@@ -875,7 +890,13 @@ def test_the_guard_searches_for_the_argument_the_app_defines() -> None:
 
 def test_the_hooks_debug_only_helpers_are_compiled_only_in_debug() -> None:
     """The types only the hooks use are compiled out of Release with them, so none of their code ships."""
-    for name in ("PrefilledJournalStore.swift", "FailFirstReadDeckSource.swift", "HeldClock.swift"):
+    for name in (
+        "PrefilledJournalStore.swift",
+        "FailFirstReadDeckSource.swift",
+        "HeldClock.swift",
+        "ReduceMotionLaunch.swift",
+        "ReduceMotionProbe.swift",
+    ):
         path = archive_guard.HOOK_SOURCE.parent / name
         code = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
         expect(code[0] == "#if DEBUG" and code[-1] == "#endif", f"{path.name}'s whole file must be inside #if DEBUG")
