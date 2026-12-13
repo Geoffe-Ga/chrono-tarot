@@ -1,5 +1,4 @@
 #if DEBUG
-import DesignSystem
 import SwiftUI
 
 /// Turns Reduce Motion on for every view below the app's root when a UI test

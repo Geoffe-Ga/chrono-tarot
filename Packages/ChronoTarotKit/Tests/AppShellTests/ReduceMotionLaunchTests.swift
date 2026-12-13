@@ -1,5 +1,4 @@
 #if DEBUG
-import CoreGraphics
 import DesignSystem
 import Foundation
 import Journal
@@ -15,8 +14,6 @@ import TestSupport
 /// compiles it out, and the archive guard proves it.
 @MainActor
 struct ReduceMotionLaunchTests {
-  // MARK: Internal
-
   @Test
   func `without the argument the root leaves Reduce Motion to the wearer`() {
     #expect(!DebugLaunchHooks.reducesMotion(arguments: ["ChronoTarot"]))
@@ -97,25 +94,6 @@ struct ReduceMotionLaunchTests {
     #expect(ReduceMotionProbe.value(for: .crossFade) == "cross-fade")
     #expect(ReduceMotionProbe.value(for: .turnOver) == "turn over")
     #expect(ReduceMotionProbe.identifier == "debug.revealStyle")
-  }
-
-  // MARK: Private
-
-  /// A view as wide as the reveal style it reads from the environment says.
-  private struct MotionSizedView: View {
-    // MARK: Internal
-
-    static let turnOverWidth: CGFloat = 10
-    static let crossFadeWidth: CGFloat = 20
-
-    var body: some View {
-      let style = RevealStyle(reduceMotion: reduceMotion)
-      Rectangle().frame(width: style == .crossFade ? Self.crossFadeWidth : Self.turnOverWidth, height: 10)
-    }
-
-    // MARK: Private
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
   }
 }
 
