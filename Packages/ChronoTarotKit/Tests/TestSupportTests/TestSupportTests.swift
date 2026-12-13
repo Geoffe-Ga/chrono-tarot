@@ -114,4 +114,60 @@ struct TestSupportTests {
     #expect(try await store.page(newestFirstFrom: 0, limit: 1) == [newer])
     #expect(try await store.page(newestFirstFrom: 1, limit: 50) == [older])
   }
+
+  @Test
+  func `the failing journal fails every note, delete, count and holding read`() async {
+    let store: any JournalStore = FailingJournalStore()
+    await #expect(throws: JournalError.unavailable) {
+      try await store.setNote("A note.", forEntry: SequentialIDs.id(1))
+    }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.delete([SequentialIDs.id(1)])
+    }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.deleteAll()
+    }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.count()
+    }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.holding([SequentialIDs.id(1)])
+    }
+  }
+
+  /// Notes, deletes, counts and holding reads share the one failure count
+  /// with every other call, then behave as the journal's stores do.
+  @Test
+  func `the recovering journal counts notes and deletes toward its failures, then keeps them`() async throws {
+    let store: any JournalStore = RecoveringJournalStore(failures: 5)
+    let first = JournalEntry.fixture(id: SequentialIDs.id(1), drawnAt: Date(timeIntervalSince1970: 0))
+    let second = JournalEntry.fixture(id: SequentialIDs.id(2), drawnAt: Date(timeIntervalSince1970: 60))
+    await #expect(throws: JournalError.unavailable) {
+      try await store.setNote("A note.", forEntry: first.id)
+    }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.delete([first.id])
+    }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.deleteAll()
+    }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.count()
+    }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.holding([first.id])
+    }
+    try await store.append(first)
+    try await store.append(second)
+    #expect(try await store.setNote("  Kept.  ", forEntry: first.id) == first.withNote("Kept."))
+    await #expect(throws: JournalError.missing) {
+      try await store.setNote("Lost.", forEntry: SequentialIDs.id(9))
+    }
+    #expect(try await store.holding([first.id, SequentialIDs.id(9)]) == [first.withNote("Kept.")])
+    #expect(try await store.count() == 2)
+    try await store.delete([first.id])
+    #expect(try await store.entries() == [second])
+    try await store.deleteAll()
+    #expect(try await store.count() == 0)
+  }
 }

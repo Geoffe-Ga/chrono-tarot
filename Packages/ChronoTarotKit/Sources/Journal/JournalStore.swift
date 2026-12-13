@@ -1,3 +1,6 @@
+public import Foundation
+import TarotCore
+
 // MARK: - JournalStore
 
 /// Where saved draws live. Features save and list through this protocol, never
@@ -8,9 +11,42 @@ public protocol JournalStore: Sendable {
   /// It only ever adds. An entry whose `id` the journal already holds is
   /// refused with ``JournalError/duplicate``, and the entry already held is
   /// left as it was: a journal never loses an entry by having another
-  /// written over it. Changing an entry, such as its note (#40), is an
-  /// operation of its own, never `append` (#40, #54).
+  /// written over it. Changing an entry's note is an operation of its own,
+  /// ``setNote(_:forEntry:)``, never `append`.
   func append(_ entry: JournalEntry) async throws(JournalError)
+
+  /// Replaces the note of the entry with `id` by `note`, cleaned
+  /// (``JournalEntry/withNote(_:)``), and returns the entry as it is now
+  /// saved. A `nil` note, or one that cleans to nothing, deletes the note
+  /// (FR-JRN-4). The store cleans it, so a note of at most 500 characters
+  /// holds for every caller (docs/SPEC.md 8.6).
+  ///
+  /// Nothing else about the entry changes, nor its place in the journal.
+  /// An `id` the journal does not hold is refused with
+  /// ``JournalError/missing``, and nothing is written.
+  func setNote(_ note: String?, forEntry id: UUID) async throws(JournalError) -> JournalEntry
+
+  /// Deletes the entries whose ids are in `ids`, all or none (FR-JRN-5,
+  /// FR-JRN-6). An id the journal does not hold is ignored, so deleting an
+  /// entry already gone, or no entries, does nothing and does not throw.
+  /// Only the wearer deletes: the journal never removes an entry by itself
+  /// (NFR-9).
+  func delete(_ ids: Set<UUID>) async throws(JournalError)
+
+  /// Deletes every entry the journal holds when it runs, all or none
+  /// (FR-JRN-7). The journal goes on taking new entries afterwards.
+  func deleteAll() async throws(JournalError)
+
+  /// How many entries the journal holds: all of them, not a page, so a
+  /// confirmation to delete all can state the count (FR-JRN-7).
+  func count() async throws(JournalError) -> Int
+
+  /// The entries among `ids` that the journal holds, as they are saved now,
+  /// oldest first, as ``entries()`` orders them. IDs it does not hold are
+  /// left out. Only those entries are read, never the whole journal, so the
+  /// Journal can check that an open detail's entry still exists, and read
+  /// its note as now saved, at the cost of that entry alone (re: #182).
+  func holding(_ ids: Set<UUID>) async throws(JournalError) -> [JournalEntry]
 
   /// Every saved entry, oldest first: in order of `drawnAt`, and entries
   /// drawn at the same instant in order of `id`, so the order never depends
@@ -36,6 +72,26 @@ public extension JournalEntry {
   /// first, and at the same instant, by `id` (``JournalStore/entries()``).
   func precedes(_ other: JournalEntry) -> Bool {
     (drawnAt, id) < (other.drawnAt, other.id)
+  }
+
+  /// This entry with its note replaced by `note` cleaned by
+  /// `NoteSanitizer`, or with no note when `note` is `nil` or cleans to
+  /// nothing (FR-JRN-4). Every other field is kept. Every store keeps a
+  /// note through it, so each keeps the same note for the same text.
+  func withNote(_ note: String?) -> JournalEntry {
+    JournalEntry(
+      id: id,
+      position: position,
+      orientation: orientation,
+      drawnAt: drawnAt,
+      timeZoneID: timeZoneID,
+      deckID: deckID,
+      deckName: deckName,
+      cardTitle: cardTitle,
+      meaning: meaning,
+      kind: kind,
+      note: note.flatMap(NoteSanitizer.note(from:)),
+    )
   }
 }
 

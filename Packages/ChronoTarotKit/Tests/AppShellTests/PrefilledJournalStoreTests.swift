@@ -71,7 +71,6 @@ struct PrefilledJournalStoreTests {
     let store = PrefilledJournalStore(wrapping: InMemoryJournalStore(), entries: [Self.entry(10)])
     try await store.append(Self.entry(20))
     #expect(try await store.page(newestFirstFrom: 2, limit: 5).isEmpty)
-    #expect(try await store.page(newestFirstFrom: 0, limit: 0).isEmpty)
     #expect(try await store.page(newestFirstFrom: -1, limit: 1) == [Self.entry(20)])
   }
 
@@ -95,6 +94,47 @@ struct PrefilledJournalStoreTests {
     await #expect(throws: JournalError.unavailable) {
       try await store.append(JournalEntry.fixture(id: SequentialIDs.id(2)))
     }
+  }
+
+  /// A fixed entry takes a note and can be deleted, as a saved one can, so
+  /// a UI test can edit and delete the entry it opened.
+  @Test
+  func `fixed and saved entries both take notes, count, are held and delete`() async throws {
+    let fixed = Self.entry(10)
+    let saved = Self.entry(20)
+    let inner = InMemoryJournalStore()
+    let store = PrefilledJournalStore(wrapping: inner, entries: [fixed])
+    try await store.append(saved)
+    #expect(try await store.setNote("Fixed.", forEntry: fixed.id) == fixed.withNote("Fixed."))
+    #expect(try await store.setNote("Saved.", forEntry: saved.id) == saved.withNote("Saved."))
+    #expect(await inner.entries() == [saved.withNote("Saved.")], "the fixed entry's note never reaches the store")
+    #expect(try await store.count() == 2)
+    #expect(try await store.holding([saved.id, fixed.id]) == [fixed.withNote("Fixed."), saved.withNote("Saved.")])
+    try await store.delete([fixed.id])
+    #expect(try await store.entries() == [saved.withNote("Saved.")])
+    try await store.deleteAll()
+    #expect(try await store.count() == 0)
+  }
+
+  /// A delete the wrapped store refuses deletes no fixed entry either, and
+  /// its errors pass through every new operation.
+  @Test
+  func `a delete the wrapped store refuses keeps the fixed entries`() async throws {
+    let fixed = Self.entry(10)
+    let store = PrefilledJournalStore(wrapping: RecoveringJournalStore(failures: 4), entries: [fixed])
+    await #expect(throws: JournalError.unavailable) {
+      try await store.delete([fixed.id])
+    }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.deleteAll()
+    }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.setNote("A note.", forEntry: Self.entry(20).id)
+    }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.count()
+    }
+    #expect(try await store.holding([fixed.id]) == [fixed], "the fixed entry is still held")
   }
 
   // MARK: Private

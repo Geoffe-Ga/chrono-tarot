@@ -12,4 +12,8 @@ public enum JournalError: Error, Equatable {
   /// an orientation or a kind that this version does not know. The entry is
   /// left as it is (NFR-9).
   case unreadable
+
+  /// The journal does not hold the entry named, so nothing was written: it
+  /// was deleted, perhaps while its note was being edited (FR-JRN-4).
+  case missing
 }
