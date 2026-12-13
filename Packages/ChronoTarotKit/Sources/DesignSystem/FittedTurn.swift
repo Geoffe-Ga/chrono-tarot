@@ -38,6 +38,12 @@ struct FittedTurn: ViewModifier, @MainActor Animatable {
   /// magnification, and the card is made that much smaller. No perspective,
   /// the default, draws the turn flat, as card detail's flip, which turns
   /// only in the card's plane, needs (re: #192).
+  ///
+  /// `perspective` is meant to lie in 0 ..< 2. The near edge comes at most
+  /// half the longer side nearer, so below 2 the eye is always beyond it and
+  /// every card fits at some scale. From 2, a square or wider card turned
+  /// edge on has the eye at or within its near edge, which SwiftUI cannot
+  /// draw within any frame, so there the scale is 0, never negative.
   nonisolated static func scale(
     degrees: Double,
     aspectRatio: Double,
@@ -53,10 +59,12 @@ struct FittedTurn: ViewModifier, @MainActor Animatable {
     let turnedWidth = shownWidth * cosine + sine
     let turnedHeight = shownWidth * sine + cosine
     // The near edge is drawn 1/(1 − nearer/eye) as far out, so the card is made
-    // (1 − nearer/eye) as large; both in units of the card's height.
+    // (1 − nearer/eye) as large; both in units of the card's height. An eye at
+    // or within the near edge leaves nothing that fits.
     let turnSine = (1 - foreshortening * foreshortening).squareRoot()
     let eye = max(aspectRatio, 1)
-    let unmagnified = 1 - perspective * aspectRatio / 2 * turnSine / eye
-    return min(1, unmagnified * aspectRatio / turnedWidth, unmagnified / turnedHeight)
+    let unmagnified = max(0, 1 - perspective * aspectRatio / 2 * turnSine / eye)
+    // One of the two is infinite edge on, never both, as sine + cosine ≥ 1.
+    return min(1, unmagnified * min(aspectRatio / turnedWidth, 1 / turnedHeight))
   }
 }

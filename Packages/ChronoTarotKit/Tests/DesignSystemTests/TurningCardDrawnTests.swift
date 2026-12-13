@@ -44,15 +44,16 @@ struct TurningCardDrawnTests {
   /// The pixels drawn per point.
   private static let scale = 2.0
 
-  /// The least alpha of a pixel the card covers at least half of.
-  private static let halfCovered: UInt8 = 128
+  /// The least alpha of a pixel counted as the card's: an eighth covered.
+  /// The streaks are at most 12, so this clears them with room to spare.
+  private static let covered: UInt8 = 32
 
   /// The box, in points within the card's upright frame, of the pixels a
   /// card `width` by `height` draws, centred on a clear canvas three times
   /// as large each way, so whatever it draws past its frame is drawn too.
-  /// A pixel counts when the card covers at least half of it, which is where
-  /// its edge is: a 3D turn turned again in its plane leaves faint streaks,
-  /// all but transparent, off its corners, which are not the card.
+  /// A pixel counts when the card covers an eighth of it or more: a 3D turn
+  /// turned again in its plane leaves faint streaks, all but transparent,
+  /// off its corners, which are not the card.
   private static func drawnBox(of card: some View, width: Double, height: Double) -> CGRect? {
     let renderer = ImageRenderer(content: card.frame(width: width * 3, height: height * 3))
     renderer.scale = scale
@@ -68,7 +69,7 @@ struct TurningCardDrawnTests {
     var top = rows
     var bottom = -1
     for row in 0 ..< rows {
-      for column in 0 ..< columns where alphas[row * columns + column] >= halfCovered {
+      for column in 0 ..< columns where alphas[row * columns + column] >= covered {
         (left, right) = (min(left, column), max(right, column))
         (top, bottom) = (min(top, row), max(bottom, row))
       }

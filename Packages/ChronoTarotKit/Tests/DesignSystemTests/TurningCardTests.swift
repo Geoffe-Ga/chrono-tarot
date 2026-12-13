@@ -154,6 +154,20 @@ struct TurningCardTests {
     }
   }
 
+  /// A perspective of 2 or more puts the eye at or within the near edge of a
+  /// square or wider card turned edge on, which no scale keeps within its
+  /// frame, so the card is made nothing, never turned inside out by a
+  /// negative scale. Below 2 every card fits at some scale above nothing.
+  @Test(arguments: [2.0, 3, 10])
+  func `a perspective past the near edge makes the card nothing, never negative`(perspective: Double) {
+    for aspectRatio in [1.0, 1.5] {
+      let fit = FittedTurn.scale(degrees: 0, aspectRatio: aspectRatio, foreshortening: 0, perspective: perspective)
+      #expect(fit == 0, "perspective \(perspective) at \(aspectRatio): \(fit)")
+    }
+    let below = FittedTurn.scale(degrees: 0, aspectRatio: 1, foreshortening: 0, perspective: 1.9)
+    #expect(abs(below - 0.05) < 1e-12)
+  }
+
   @Test @MainActor
   func `the turn animates its angle`() {
     var card = TurningCard(
