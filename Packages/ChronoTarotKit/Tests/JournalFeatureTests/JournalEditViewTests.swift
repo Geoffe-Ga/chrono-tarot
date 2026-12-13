@@ -87,6 +87,31 @@ struct JournalEditViewTests {
     #expect(size == CGSize(width: Self.width, height: 400))
   }
 
+  /// A11Y-2 and UX-6: while choosing, the controls and the checkmarked
+  /// rows reflow at the largest text size, and lay out dimmed in Always On.
+  /// Real at `.accessibility5` on the watch legs only (`Rendered`).
+  @Test
+  func `the journal while choosing reflows at the largest text size and lays out in Always On`() async throws {
+    let entries = JournalModels.entries(3)
+    let model = try await JournalModels.model(JournalModels.store(holding: entries))
+    await model.load()
+    model.beginSelecting()
+    model.toggle(entries[1].id)
+    let large = try #require(Rendered.size(
+      of: JournalView(model: model).dynamicTypeSize(.accessibility5),
+      width: Self.width,
+      height: 400,
+    ))
+    #expect(large == CGSize(width: Self.width, height: 400), "the list scrolls rather than truncates")
+    let dimmed = try #require(Rendered.size(
+      of: JournalView(model: model).environment(\.isLuminanceReduced, true),
+      width: Self.width,
+      height: 400,
+    ))
+    #expect(dimmed == CGSize(width: Self.width, height: 400))
+    #expect(model.confirmation == nil, "nothing is asked, or confirmed, by laying out")
+  }
+
   /// Tapping a row chooses it while choosing, else opens its detail.
   @Test
   func `a row's tap chooses while choosing and opens detail otherwise`() async throws {

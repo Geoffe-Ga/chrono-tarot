@@ -23,6 +23,7 @@ struct DrawNoteTests {
     model.editNote()
     #expect(model.noteEditor == NoteTarget(entryID: entryID, note: nil))
     #expect(model.noteEditor?.id == entryID)
+    #expect(DrawScreen(model: model).doubleTap == nil, "Double Tap does nothing while the editor is up (UX-3)")
   }
 
   @Test
