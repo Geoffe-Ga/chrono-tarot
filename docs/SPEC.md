@@ -709,11 +709,12 @@ Also open, for the owner: details of notes and deletes (7.3, #40, #41). They shi
 
 - **Where notes are edited.** From the Journal's entry detail and from Draw's card detail, in one editor: a text field with the characters left under it, Save, Delete Note when the entry has a note, and Cancel. Card detail's action reads Add Note or Edit Note. A card whose save failed has no entry, so its action stays disabled and VoiceOver's hint says why.
 - **Cleaning.** "Blank" lines are lines of white space only. Tabs become spaces, every line-ending form becomes one line break, and the 500 characters are counted as the wearer sees them, after cleaning. A draft longer than that says only the first 500 characters are kept; the save keeps them.
+- **Two editors.** Draw's card detail and the Journal's entry detail edit the same note. The editor starts from the note as the journal holds it when it opens, and Draw shows a note edited in the Journal when its page comes back ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)).
 - **Cancel and failure.** Cancel, or dismissing the editor, writes nothing. A save that fails keeps the draft, says why, and plays the failure haptic; a note for an entry deleted meanwhile says the entry no longer exists. A note saved plays the success haptic.
 - **Swipe delete.** No confirmation, and not offered while choosing entries.
 - **Selection.** Select, under the last day of the list, puts it in a choosing mode with a checkmark on each row; Delete N Entries asks "Delete N entries?" first. Delete All is offered only while choosing, and asks "Delete all N entries? This can't be undone." with the journal's whole count, not just the rows loaded.
 - **Delete from detail.** Entry detail has a Delete Entry button, which asks "Delete 1 entry?" and then returns to the list.
-- **Failure.** A row leaves only once the store has deleted it. A delete that fails leaves every row and says the entries could not be deleted.
+- **Failure.** A row leaves only once the store has deleted it. A delete that fails leaves every row and says the entries could not be deleted, at the top of the list and, for a delete asked from an entry's detail, in that detail, which stays shown. A count that fails before Delete All says the entries could not be counted, so nothing was deleted. Fuller failure handling, such as a journal that cannot be opened, is #42's.
 - **Note in Always On.** Hidden in Always On and the app switcher, in the editor, on card detail and in entry detail, as the row's preview is.
 
 ## 16. Suggested epics

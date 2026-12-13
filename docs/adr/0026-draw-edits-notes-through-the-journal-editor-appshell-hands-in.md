@@ -34,4 +34,5 @@ Issue #40 makes the note on a journal entry addable, editable and deletable (FR-
 - `DrawView` has two generic parameters. Tests and previews that show no editor use the initializer without `noteEditor`.
 - Every new `JournalStore` conformer must implement the five operations, and the contract test catches one that drifts.
 - A note saved from Draw for a card no longer on show changes nothing on screen, but still reloads the Journal.
+- One note has two editors, Draw's card detail and the Journal's entry detail, each opened on its own copy. So that neither puts back text the other replaced, the editor reads the stored note through `holding(_:)` as it opens, keeping a draft the wearer has already changed, and Draw reads its card's note again whenever its page comes back on screen. Two editors open at once on two pages is still last-write-wins.
 - The later ADRs planned for #50 and #54 take the next numbers after this one.
