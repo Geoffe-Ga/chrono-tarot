@@ -12,6 +12,8 @@ import TestSupport
 
 @MainActor
 struct CompositionRootTests {
+  // MARK: Internal
+
   @Test
   func `a draw from the deck source shows up in the journal through the shared store`() async throws {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -26,6 +28,7 @@ struct CompositionRootTests {
       makeID: SequentialIDs().next,
       timeZone: { .gmt },
       now: { now },
+      calendar: Self.calendar,
     )
     await root.journal.load()
     #expect(root.journal.entries.isEmpty)
@@ -52,6 +55,7 @@ struct CompositionRootTests {
       makeID: SequentialIDs().next,
       timeZone: { .gmt },
       now: { Date(timeIntervalSince1970: 0) },
+      calendar: Self.calendar,
     )
     // The swipe to the Journal was reported before the draw was saved.
     root.navigation.selectedArea = .journal
@@ -73,6 +77,7 @@ struct CompositionRootTests {
       makeID: SequentialIDs().next,
       timeZone: { .gmt },
       now: { Date(timeIntervalSince1970: 0) },
+      calendar: Self.calendar,
     )
     let onDraw = root.journalReloadKey
     root.navigation.selectedArea = .journal
@@ -95,6 +100,7 @@ struct CompositionRootTests {
       makeID: SequentialIDs().next,
       timeZone: { .gmt },
       now: { Date(timeIntervalSince1970: 0) },
+      calendar: Self.calendar,
     )
     await root.draw.draw()
     await root.draw.finishReveal()
@@ -115,6 +121,7 @@ struct CompositionRootTests {
       makeID: SequentialIDs().next,
       timeZone: { .gmt },
       now: { Date(timeIntervalSince1970: 0) },
+      calendar: Self.calendar,
     )
     #expect(root.navigation.selectedArea == .draw)
     #expect(root.draw.revealed == nil)
@@ -135,6 +142,7 @@ struct CompositionRootTests {
       makeID: SequentialIDs().next,
       timeZone: { .gmt },
       now: { Date(timeIntervalSince1970: 0) },
+      calendar: Self.calendar,
     )
     for area in [Area.journal, .draw, .reference, .draw] {
       root.navigation.selectedArea = area
@@ -155,6 +163,7 @@ struct CompositionRootTests {
       makeID: SequentialIDs().next,
       timeZone: { .gmt },
       now: { Date(timeIntervalSince1970: 0) },
+      calendar: Self.calendar,
     )
     await root.draw.loadDeck()
     #expect(root.draw.deckStatus == .failed)
@@ -173,6 +182,7 @@ struct CompositionRootTests {
       makeID: SequentialIDs().next,
       timeZone: { .gmt },
       now: { Date(timeIntervalSince1970: 0) },
+      calendar: Self.calendar,
     )
     await root.settings.load()
     root.settings.change(.quickReveal, to: true)
@@ -182,4 +192,41 @@ struct CompositionRootTests {
     await root.draw.draw()
     #expect(root.draw.phase == .revealed, "Draw reads the quick reveal the Settings screen wrote")
   }
+
+  /// ARCH-6: the Journal reads dates through the calendar the root is
+  /// given, never the system's, and finds each row's thumbnail in the one
+  /// deck library the draw service draws from.
+  @Test
+  func `the Journal dates entries through the injected calendar and finds thumbnails in the shared library`(
+  ) async throws {
+    var tokyo = Calendar(identifier: .gregorian)
+    tokyo.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+    let root = try CompositionRoot(
+      generator: SeededGenerator(seed: 7),
+      deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      journal: InMemoryJournalStore(),
+      settings: InMemorySettingsStore(),
+      clock: ImmediateClock(),
+      turnClock: ImmediateClock(),
+      makeID: SequentialIDs().next,
+      timeZone: { .gmt },
+      now: { Date(timeIntervalSince1970: 0) },
+      calendar: tokyo,
+    )
+    #expect(root.journal.calendar == tokyo)
+    await root.draw.draw()
+    await root.journal.load()
+    #expect(root.journal.days.count == 1)
+    let entry = try #require(root.journal.entries.first)
+    #expect(root.journal.thumbnail(for: entry) != nil, "the drawn card's deck is found in the shared library")
+  }
+
+  // MARK: Private
+
+  /// A fixed gregorian calendar in GMT (ARCH-6, QE-7).
+  private static let calendar: Calendar = {
+    var gregorian = Calendar(identifier: .gregorian)
+    gregorian.timeZone = .gmt
+    return gregorian
+  }()
 }

@@ -19,10 +19,43 @@ enum Entries {
     UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, number))
   }
 
+  /// The id whose first byte is `high` and last byte is `low`, zero between,
+  /// so ids can differ where a byte-order mistake would show.
+  static func id(high: UInt8, low: UInt8) -> UUID {
+    UUID(uuid: (high, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, low))
+  }
+
+  /// `count` entries, as many as 65,536, five drawn at each instant, a
+  /// minute apart. Their ids count up in the first two bytes, so entries at
+  /// one instant differ high in the id, and their order there is the ids'.
+  static func many(_ count: Int) -> [JournalEntry] {
+    let positions = CardPosition.allCases
+    return (0 ..< count).map { (index: Int) -> JournalEntry in
+      let high = UInt8(truncatingIfNeeded: index >> 8)
+      let low = UInt8(truncatingIfNeeded: index)
+      let minutes = Double((count - index) / 5)
+      return JournalEntry(
+        id: UUID(uuid: (high, low, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)),
+        position: positions[index % positions.count],
+        orientation: index.isMultiple(of: 2) ? .upright : .reversed,
+        drawnAt: Date(timeIntervalSince1970: 1_000_000 + minutes * 60),
+        timeZoneID: "Pacific/Auckland",
+        deckID: "fixture-deck",
+        deckName: "Fixture Deck",
+        cardTitle: "Card \(index)",
+        meaning: "Meaning \(index).",
+        kind: .ordinary,
+        note: nil,
+      )
+    }
+  }
+
   /// An entry with every field of docs/SPEC.md 8.6 filled in, each from
-  /// its argument or a fixed value.
+  /// its argument or a fixed value: its id is `id`, or the one numbered
+  /// `number`.
   static func entry(
     _ number: UInt8,
+    id entryID: UUID? = nil,
     position: CardPosition = CardPosition.allCases[17],
     orientation: Orientation = .upright,
     drawnAt: Date = Date(timeIntervalSince1970: 1_000_000),
@@ -30,7 +63,7 @@ enum Entries {
     note: String? = nil,
   ) -> JournalEntry {
     JournalEntry(
-      id: id(number),
+      id: entryID ?? id(number),
       position: position,
       orientation: orientation,
       drawnAt: drawnAt,

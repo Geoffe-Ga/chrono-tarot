@@ -22,6 +22,10 @@ actor GatedJournalStore: JournalStore {
     saved
   }
 
+  func page(newestFirstFrom offset: Int, limit: Int) -> [JournalEntry] {
+    saved.newestFirstPage(from: offset, limit: limit)
+  }
+
   /// Lets the first save finish.
   func release() {
     released = true

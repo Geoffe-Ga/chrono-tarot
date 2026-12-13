@@ -37,6 +37,18 @@ actor PrefilledJournalStore: JournalStore {
     try await (fixed + inner.entries()).sorted { $0.precedes($1) }
   }
 
+  /// A page of the fixed entries and the saved ones together, newest first,
+  /// in the journal's order (``JournalStore/page(newestFirstFrom:limit:)``).
+  ///
+  /// However the two interleave, the merged list's first `offset + limit`
+  /// entries are among the first `offset + limit` of each, so only that many
+  /// are read from the wrapped store.
+  func page(newestFirstFrom offset: Int, limit: Int) async throws(JournalError) -> [JournalEntry] {
+    let start = max(offset, 0)
+    let saved = try await inner.page(newestFirstFrom: 0, limit: start + max(limit, 0))
+    return (fixed + saved).sorted { $0.precedes($1) }.newestFirstPage(from: start, limit: limit)
+  }
+
   // MARK: Private
 
   private let inner: any JournalStore

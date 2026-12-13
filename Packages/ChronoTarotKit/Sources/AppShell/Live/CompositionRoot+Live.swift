@@ -22,7 +22,8 @@ public extension CompositionRoot {
   /// The composition root the app runs on: the operating system's secure
   /// generator (RNG-1), the deck packs in the app bundle, the journal and
   /// the settings in the App Group, a new random id for each journal entry
-  /// (docs/SPEC.md 8.6), the system's time zone, and the real clocks.
+  /// (docs/SPEC.md 8.6), the system's time zone, the real clocks, and the
+  /// wearer's calendar, which follows their settings as they change.
   ///
   /// The defaults are chosen here and nowhere else (#126): the settings
   /// store is handed the App Group's defaults (DATA-5), after the one-time
@@ -42,6 +43,7 @@ public extension CompositionRoot {
       makeID: { UUID() },
       timeZone: { TimeZone.current },
       now: { Date.now },
+      calendar: .autoupdatingCurrent,
     )
   }
 

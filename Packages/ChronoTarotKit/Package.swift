@@ -28,11 +28,13 @@ let features = ["DrawFeature", "ReferenceFeature", "JournalFeature", "DecksFeatu
 /// (docs/adr/0020). Reference browses the active deck through DeckLibrary's
 /// read-only `DeckBrowsing`, which has no draw and no journal (docs/adr/0021),
 /// and keeps the cards last viewed through Settings' `ListSettingsStore`
-/// alone, never its switches (docs/adr/0022).
+/// alone, never its switches (docs/adr/0022). Journal shows each entry's
+/// thumbnail through DeckLibrary's read-only `DeckLookup`, which finds a deck
+/// by id and has no draw and no active deck (docs/adr/0025).
 let services: [String: [String]] = [
   "DrawFeature": ["DrawService", "Settings"],
   "ReferenceFeature": ["DeckLibrary", "Settings"],
-  "JournalFeature": ["Journal"],
+  "JournalFeature": ["Journal", "DeckLibrary"],
   "DecksFeature": ["Settings"],
 ]
 

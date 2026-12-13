@@ -26,6 +26,13 @@ public actor RecoveringJournalStore: JournalStore {
     return saved
   }
 
+  /// A page of what it was given, taken as oldest first, newest first. A
+  /// page read counts toward the failures as any other call does.
+  public func page(newestFirstFrom offset: Int, limit: Int) throws(JournalError) -> [JournalEntry] {
+    try failIfDue()
+    return saved.newestFirstPage(from: offset, limit: limit)
+  }
+
   // MARK: Private
 
   private let failures: Int
