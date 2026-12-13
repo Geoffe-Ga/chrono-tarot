@@ -1,6 +1,8 @@
 public import Foundation
 public import SwiftUI
 
+// MARK: - FlippableCardFace
+
 /// A card's art that the wearer can flip between upright and reversed, as
 /// Reference's card detail does (FR-REF-4).
 ///
@@ -18,9 +20,17 @@ public struct FlippableCardFace: View {
   /// The art in `imageURL`, framed at `aspectRatio` (width over height),
   /// lying a half turn round when `isReversed`.
   public init(imageURL: URL, aspectRatio: Double, isReversed: Bool) {
-    self.imageURL = imageURL
-    self.aspectRatio = aspectRatio
-    self.isReversed = isReversed
+    self.init(art: CardDetailArt(imageURL: imageURL, aspectRatio: aspectRatio, isReversed: isReversed))
+  }
+
+  /// The face of `art`: its image, or its placeholder when it has none,
+  /// which VoiceOver reads as the art's unavailable label if it has one.
+  init(art: CardDetailArt) {
+    self.imageURL = art.imageURL
+    self.aspectRatio = art.aspectRatio
+    self.isReversed = art.isReversed
+    self.tint = art.tint
+    self.unavailableLabel = art.unavailableLabel
   }
 
   // MARK: Public
@@ -32,16 +42,17 @@ public struct FlippableCardFace: View {
     let style = RevealStyle(reduceMotion: reduceMotion)
     let layers = Self.layers(isReversed: isReversed, style: style)
     ZStack {
-      CardArt(imageURL: imageURL, loader: art)
+      CardArt(imageURL: imageURL, loader: art, tint: tint, isUnavailable: unavailableLabel != nil)
         .cardFrame(aspectRatio: aspectRatio)
         .rotationEffect(.degrees(layers.turn))
         .opacity(layers.turning)
-      CardArt(imageURL: imageURL, loader: art, decodes: false)
+      CardArt(imageURL: imageURL, loader: art, decodes: false, tint: tint, isUnavailable: unavailableLabel != nil)
         .cardFrame(aspectRatio: aspectRatio)
         .rotationEffect(.degrees(TurningCard<EmptyView, EmptyView>.halfTurn))
         .opacity(layers.reversed)
     }
     .animation(Motion.animation(forFlip: style, isLuminanceReduced: isLuminanceReduced), value: isReversed)
+    .modifier(UnavailableArtLabel(label: unavailableLabel))
   }
 
   // MARK: Internal
@@ -59,6 +70,16 @@ public struct FlippableCardFace: View {
     /// The reversed layer's opacity.
     let reversed: Double
   }
+
+  /// The file of the art, or `nil` for a placeholder.
+  let imageURL: URL?
+
+  /// The deck's colours, which fill the placeholder.
+  let tint: [DeckTint]
+
+  /// What VoiceOver reads for art that is gone, or `nil` when the art is
+  /// hidden from it.
+  let unavailableLabel: String?
 
   /// How the layers lie for a card that is reversed or not, in `style`:
   /// with motion the turning layer alone shows, turned a half turn when
@@ -80,6 +101,5 @@ public struct FlippableCardFace: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
-  private let imageURL: URL
   private let aspectRatio: Double
 }

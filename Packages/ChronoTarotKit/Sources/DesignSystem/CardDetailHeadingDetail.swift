@@ -12,11 +12,13 @@ public struct CardDetailHeadingDetail {
     self.isSpoken = isSpoken
   }
 
+  // MARK: Public
+
+  /// Whether VoiceOver reads it.
+  public let isSpoken: Bool
+
   // MARK: Internal
 
   /// The detail's words.
   let text: Text
-
-  /// Whether VoiceOver reads it.
-  let isSpoken: Bool
 }
