@@ -78,14 +78,16 @@ DEVELOPMENT_ID = "development"
 DEVELOPMENT_MANIFEST = ROOT / DEVELOPMENT_DECKS / DEVELOPMENT_ID / MANIFEST
 # The Debug-only launch arguments a UI test uses (QE-8): one makes the app's
 # deck source fail its first read, so a UI test can drive the deck-failure
-# screen; one holds the reveal until it is skipped; and one keeps the journal
-# in memory, so a UI test counts only its own draws. Their text must never be
-# in a Release watch app. HOOK_SOURCE defines them; a test keeps the two in
-# step.
+# screen; one holds the reveal until it is skipped; one keeps the journal in
+# memory, so a UI test counts only its own draws; and one opens that journal
+# already holding a reversed entry, so a UI test sees one without a seed.
+# Their text must never be in a Release watch app. HOOK_SOURCE defines them; a
+# test keeps the two in step.
 UI_TEST_HOOK = "-ChronoTarotUITestFailFirstDeckLoad"
 HOLD_REVEAL_HOOK = "-ChronoTarotUITestHoldReveal"
 IN_MEMORY_JOURNAL_HOOK = "-ChronoTarotUITestInMemoryJournal"
-UI_TEST_HOOKS = (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK)
+REVERSED_JOURNAL_HOOK = "-ChronoTarotUITestReversedJournalEntry"
+UI_TEST_HOOKS = (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK, REVERSED_JOURNAL_HOOK)
 HOOK_SOURCE = ROOT / "Packages" / "ChronoTarotKit" / "Sources" / "AppShell" / "Live" / "DebugLaunchHooks.swift"
 # How much of a file is read at a time when searching it for the hook.
 SCAN_CHUNK = 1 << 20

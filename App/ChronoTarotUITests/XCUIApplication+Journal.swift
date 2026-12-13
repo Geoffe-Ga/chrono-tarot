@@ -9,6 +9,22 @@ extension XCUIApplication {
   /// which this target cannot import.
   static let inMemoryJournal = ["-ChronoTarotUITestInMemoryJournal"]
 
+  /// The launch argument that keeps the journal in memory, as
+  /// ``inMemoryJournal`` does, and opens it already holding The Fool from
+  /// the Development Deck, drawn upright and then, a minute later, reversed,
+  /// so a UI test sees a reversed entry without seeding the draw (QE-8).
+  /// Debug builds alone read it, and the archive guard fails a Release that
+  /// holds its text. It is `DebugLaunchHooks.reversedJournalEntry` in
+  /// ChronoTarotKit, and the entries are its `reversedJournalFixtures`.
+  static let reversedJournalEntry = ["-ChronoTarotUITestReversedJournalEntry"]
+
+  /// ``settingsOff`` with `key` turned on instead: every other setting stays
+  /// pinned off and every list empty, so only `key` differs from a pinned
+  /// launch (QE-8).
+  static func settingsOff(turningOn key: String) -> [String] {
+    settingsOff(except: key) + ["-\(key)", "YES"]
+  }
+
   /// ``settingsOff`` with one pin taken out: `key` and the value after it.
   /// The setting then reads what the App Group's defaults hold.
   static func settingsOff(except key: String) -> [String] {
