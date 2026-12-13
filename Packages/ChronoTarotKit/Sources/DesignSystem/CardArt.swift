@@ -1,10 +1,13 @@
 import SwiftUI
 
-/// The art `loader` decodes, filling the frame it is given.
+/// The art `loader` decodes, filling the frame it is given, or a placeholder
+/// in `tint` while it decodes, if it cannot be decoded, or when there is no
+/// art to decode.
 struct CardArt: View {
   // MARK: Internal
 
-  let imageURL: URL
+  /// The file of the art, or `nil` when there is none to show.
+  let imageURL: URL?
 
   /// Decodes and keeps the art. It belongs to a view above this one, so the
   /// art outlives this view's identity.
@@ -15,16 +18,28 @@ struct CardArt: View {
   /// what the first one decoded, so the art is never decoded twice at once.
   var decodes = true
 
+  /// The deck's colours, which fill the placeholder; empty for the neutral
+  /// placeholder colour.
+  var tint: [DeckTint] = []
+
+  /// Whether the art is gone, so that with no file the placeholder carries
+  /// the emblem of art that cannot be shown. Without it, no file means art
+  /// still on its way.
+  var isUnavailable = false
+
   var body: some View {
     GeometryReader { proxy in
+      let size = Self.pixelSize(of: proxy.size, scale: displayScale)
       art
         .frame(width: proxy.size.width, height: proxy.size.height)
-        .task(id: Self.pixelSize(of: proxy.size, scale: displayScale)) {
-          guard decodes else {
+        // Keyed on the file too, so art that arrives after its placeholder
+        // is decoded.
+        .task(id: Request(url: imageURL, maxPixelSize: size)) {
+          guard decodes, let imageURL else {
             return
           }
 
-          await loader.load(imageURL, maxPixelSize: Self.pixelSize(of: proxy.size, scale: displayScale))
+          await loader.load(imageURL, maxPixelSize: size)
         }
     }
     .accessibilityHidden(true)
@@ -32,26 +47,30 @@ struct CardArt: View {
 
   // MARK: Private
 
+  /// One decode the view asks for.
+  private struct Request: Equatable {
+    let url: URL?
+    let maxPixelSize: Int
+  }
+
   @Environment(\.displayScale) private var displayScale
 
   @ViewBuilder
   private var art: some View {
-    switch loader.art {
-    case .loading:
-      Palette.cardPlaceholder
+    if imageURL == nil {
+      CardPlaceholder(tint: tint, showsEmblem: isUnavailable)
+    } else {
+      switch loader.art {
+      case .loading:
+        CardPlaceholder(tint: tint, showsEmblem: false)
 
-    case let .decoded(image):
-      Image(decorative: image.cgImage, scale: displayScale)
-        .resizable()
-        .scaledToFill()
+      case let .decoded(image):
+        Image(decorative: image.cgImage, scale: displayScale)
+          .resizable()
+          .scaledToFill()
 
-    case .failed:
-      ZStack {
-        Palette.cardPlaceholder
-        Image(systemName: "photo")
-          .font(Typography.cardTitle)
-          .foregroundStyle(Palette.cardBackEdge)
-          .accessibilityHidden(true)
+      case .failed:
+        CardPlaceholder(tint: tint, showsEmblem: true)
       }
     }
   }

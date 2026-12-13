@@ -44,11 +44,7 @@ struct JournalRow: View {
   /// The start of the note, shown on one line under the row, or `nil` if
   /// the entry has no note or only blank space.
   var notePreview: String? {
-    guard let note = entry.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty else {
-      return nil
-    }
-
-    return note
+    entry.trimmedNote
   }
 
   var body: some View {
@@ -87,16 +83,13 @@ struct JournalRow: View {
 
   /// The line that names `orientation`.
   static func copy(for orientation: Orientation) -> JournalCopy {
-    switch orientation {
-    case .upright: .upright
-    case .reversed: .reversed
-    }
+    JournalCopy.orientation(orientation)
   }
 
   /// The entry's label laid out by `format`, whose three placeholders take
   /// the card's name, its orientation and the deck's name, in that order.
   func accessibilityLabel(format: String) -> String {
-    String(format: format, entry.cardTitle, orientationCopy.string, entry.deckName)
+    entry.accessibilityLabel(format: format)
   }
 
   // MARK: Private

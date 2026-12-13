@@ -685,6 +685,17 @@ Also open, for the owner: how the Journal groups and pages (7.3, #38). The list 
 - **Note preview.** The start of a note shows on one line under the row, and is hidden in Always On and the app switcher.
 - **VoiceOver.** A row is still read as name, orientation and deck. The time is read after it as the row's value, and day headers are headings.
 
+Also open, for the owner: details of Journal entry detail (7.3, #39). Entry detail shipped on these defaults, which the owner may revise:
+
+- **Page.** Entry detail uses the card detail page Draw and Reference share: the art beside the card's name, with "Reversed" (when reversed) and the deck's name on one line under it, then the date and time, the meaning under the heading "Meaning when drawn", and the note. Tapping a row opens it; the system's Back closes it. Opening it reads no page of the journal. A reload keeps it open unless its entry is gone from the journal: an entry that a reload's window no longer reaches, such as the oldest loaded entry after a save, keeps its detail, and if the journal cannot be read to check, the detail stays.
+- **Date shown.** The date and time of the draw in the zone it was drawn in, as day grouping uses, in the locale's abbreviated date and short time, with no zone name. An entry whose recorded zone this version does not know is shown in the watch's zone.
+- **Placeholder colours.** If the deck is found but its art cannot be decoded, the placeholder is the deck's gradient, top to bottom, with the art-unavailable emblem, and VoiceOver reads it as "Card art unavailable", as for a deck that cannot be found; art that decodes stays decorative. If the deck itself cannot be found, the placeholder is the neutral card-placeholder colour with the emblem, and VoiceOver reads it as "Card art unavailable": the entry does not save the deck's colours, so no schema change was made. While the art is being looked up, the placeholder is plain.
+- **Locked and refunded decks.** No entitlements exist yet (#45, #47), so entry detail shows a bundled deck's art whenever it decodes. Withholding a locked deck's art beyond its preview cards (IAP-8) and the relock after a refund (IAP-4) arrive with entitlements; the entry stays readable either way.
+- **What detail omits.** No keywords (the entry does not save them), no moon-phase stamp yet (card of the day is Epic 7), and no link to the card in Reference.
+- **Note.** Shown read-only under the heading "Note", and hidden in Always On and the app switcher. An entry without a note shows no note section and no empty-note line until #40 adds the editor.
+- **Failed deck lookup.** Not reported as an error: the entry is readable, so only the art falls back.
+- **VoiceOver.** The heading reads name, orientation and deck, as the row does. The line under the name is not read again.
+
 Also open, for the owner: how Draw's reveal keeps the turning card within its frame (UX-1, #192). The reveal shipped on these defaults, which the owner may revise:
 
 - **Perspective.** The card turns over with SwiftUI's default `perspective: 1`, which puts the eye the card's longer side away, so mid-turn its near edge is drawn taller than the frame.

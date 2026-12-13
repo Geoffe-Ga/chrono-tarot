@@ -246,7 +246,7 @@ struct CardDetailPageTests {
     firstLine: Double = CardDetailMetrics.firstMeaningLine,
   ) -> some View {
     CardDetailColumn(
-      face: FlippableCardFace(imageURL: art().imageURL, aspectRatio: aspectRatio, isReversed: false),
+      face: FlippableCardFace(art: art()),
       aspectRatio: aspectRatio,
       visibleHeight: visibleHeight,
       firstLine: firstLine,
@@ -258,7 +258,7 @@ struct CardDetailPageTests {
   /// What a page scrolls beside `heading`, at a measured height of 142.
   private static func column(@ViewBuilder heading: () -> some View) -> some View {
     CardDetailColumn(
-      face: FlippableCardFace(imageURL: art().imageURL, aspectRatio: aspectRatio, isReversed: false),
+      face: FlippableCardFace(art: art()),
       aspectRatio: aspectRatio,
       visibleHeight: 142,
       firstLine: CardDetailMetrics.firstMeaningLine,
@@ -270,7 +270,7 @@ struct CardDetailPageTests {
   /// The art beside `heading` in a row with `budget`.
   private static func row(budget: Double, heading: some View) -> some View {
     CardDetailRow(budget: budget, aspectRatio: aspectRatio) {
-      FlippableCardFace(imageURL: art().imageURL, aspectRatio: aspectRatio, isReversed: false)
+      FlippableCardFace(art: art())
       heading
     }
   }
