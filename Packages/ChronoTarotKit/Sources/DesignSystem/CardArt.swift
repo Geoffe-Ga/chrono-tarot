@@ -35,14 +35,22 @@ struct CardArt: View {
         // Keyed on the file too, so art that arrives after its placeholder
         // is decoded.
         .task(id: Request(url: imageURL, maxPixelSize: size)) {
-          guard decodes, let imageURL else {
-            return
-          }
-
-          await loader.load(imageURL, maxPixelSize: size)
+          await Self.load(imageURL, into: loader, decodes: decodes, maxPixelSize: size)
         }
     }
     .accessibilityHidden(true)
+  }
+
+  /// Asks `loader` to decode the art at `imageURL` no larger than
+  /// `maxPixelSize` pixels, if this is the view that `decodes` and there is a
+  /// file to decode. The step the view's task takes, apart from the view, so
+  /// it can be tested without rendering.
+  static func load(_ imageURL: URL?, into loader: CardArtLoader, decodes: Bool, maxPixelSize: Int) async {
+    guard decodes, let imageURL else {
+      return
+    }
+
+    await loader.load(imageURL, maxPixelSize: maxPixelSize)
   }
 
   // MARK: Private
