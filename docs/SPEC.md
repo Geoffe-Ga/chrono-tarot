@@ -708,7 +708,7 @@ Also open, for the owner: how Draw's reveal keeps the turning card within its fr
 Also open, for the owner: how far UI tests run with reduced motion (QE-8, #188). The launch argument shipped on these defaults, which the owner may revise:
 
 - **What it proves.** One UI test launches with `-ChronoTarotUITestReduceMotion`, reads that the features chose the cross-fade, and draws a card whose cross-fade reveal ends by itself. The suite is not run a second time with reduced motion: that would double the watch legs' UI-test time, and the package's tests already check each cross-fade (UX-2).
-- **How it is read.** A UI test cannot see an animation's look through accessibility, and timing one would be flaky. So in a Debug build launched with the argument, a one-point accessibility element over the root, `debug.revealStyle`, gives the reveal style the features choose, "cross-fade" or "turn over".
+- **How it is read.** A UI test cannot see an animation's look through accessibility, and timing one would be flaky. So in a Debug build launched with the argument, the draw stage lays a one-point accessibility element, `debug.revealStyle`, which gives the reveal style the stage chose from the Reduce Motion it read itself, "cross-fade" or "turn over". The probe sits in the reveal rather than at the root, so the test proves the reveal saw the override (#195).
 - **How it is set.** The root writes `\._accessibilityReduceMotion`, SwiftUI's settable form of the setting the features read through `\.accessibilityReduceMotion`, so no feature has a flag of its own. The argument only turns Reduce Motion on, never off.
 
 Also open, for the owner: details of notes and deletes (7.3, #40, #41). They shipped on these defaults, which the owner may revise:

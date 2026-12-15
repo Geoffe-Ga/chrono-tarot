@@ -14,8 +14,6 @@ import TestSupport
 /// compiles it out, and the archive guard proves it.
 @MainActor
 struct ReduceMotionLaunchTests {
-  // MARK: Internal
-
   @Test
   func `without the argument the root leaves Reduce Motion to the wearer`() {
     #expect(!DebugLaunchHooks.reducesMotion(arguments: ["ChronoTarot"]))
@@ -70,31 +68,27 @@ struct ReduceMotionLaunchTests {
     #expect(size.width == MotionSizedView.crossFadeWidth)
   }
 
-  /// The probe a UI test reads is laid over the root only when the launch
-  /// turned the override on, so a Debug build launched without the argument
-  /// adds no element to the accessibility tree. The probe draws nothing, so
-  /// this reads the modifier's source: its one probe sits under `if isOn`.
-  @Test
-  func `the probe is laid over the root only when the override is on`() throws {
-    let lines = try String(contentsOf: Self.modifierSource, encoding: .utf8).split(separator: "\n")
-    let code = lines.filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
-    #expect(code.matches(of: /ReduceMotionProbe\(\)/).count == 1, "the modifier lays one probe")
-    #expect(code.contains(/if isOn \{\s*ReduceMotionProbe\(\)\s*\}/), "the probe sits under `if isOn`")
+  /// The probe a UI test reads is laid by the draw stage, which reads
+  /// Reduce Motion itself (DesignSystem's `ReduceMotionProbing`), so the
+  /// test proves the reveal saw the override (re: #195). The modifier only
+  /// asks for it, through the environment, and only when the launch turned
+  /// the override on, so a Debug build launched without the argument adds
+  /// no element to the accessibility tree.
+  @Test(arguments: [false, true])
+  func `the modifier asks for the stage's probe only when the override is on`(isOn: Bool) throws {
+    let size = try #require(Rendered.size(of: ProbeSizedView().modifier(ReduceMotionLaunch(isOn: isOn))))
+    #expect(size.width == (isOn ? ProbeSizedView.shownWidth : ProbeSizedView.hiddenWidth))
   }
 
-  /// The probe a UI test reads names the reveal style the features would
-  /// choose, so the UI test checks the decision rather than the argument.
+  /// The root lays no probe of its own: the stage is the one place it is
+  /// laid, so a UI test that finds it has read the reveal's own setting.
   @Test
-  func `the probe names the reveal style the features choose`() {
-    #expect(ReduceMotionProbe.value(for: .crossFade) == "cross-fade")
-    #expect(ReduceMotionProbe.value(for: .turnOver) == "turn over")
-    #expect(ReduceMotionProbe.identifier == "debug.revealStyle")
+  func `the root lays no probe of its own`() throws {
+    let sources = "Packages/ChronoTarotKit/Sources/AppShell"
+    for file in ["Live/ReduceMotionLaunch.swift", "RootView.swift"] {
+      let code = try Repository.sourceLines("\(sources)/\(file)").filter { !$0.hasPrefix("//") }
+      #expect(!code.contains { $0.contains("ReduceMotionProbe(") }, "\(file) lays a probe")
+    }
   }
-
-  // MARK: Private
-
-  /// The modifier's source, as written in the repository.
-  private static let modifierSource = Repository.root
-    .appending(path: "Packages/ChronoTarotKit/Sources/AppShell/Live/ReduceMotionLaunch.swift")
 }
 #endif
