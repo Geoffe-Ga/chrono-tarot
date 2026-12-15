@@ -1,7 +1,10 @@
 #if DEBUG
 import DeckLibrary
+import DecksFeature
+import Foundation
 import Journal
 import JournalFeature
+import Settings
 import Testing
 import TestSupport
 @testable import AppShell
@@ -16,8 +19,19 @@ import TestSupport
 /// `UnavailableJournalStore` no hook builds, so a launch that lost its
 /// arguments fails at once rather than opening, or waiting on, the App
 /// Group container of the machine running the tests.
+///
+/// Every root is handed a settings suite of its own, named for this test
+/// and removed when it ends, so no launch here writes the App Group's
+/// settings defaults of the machine running the tests, and no test reads
+/// what another left behind (#206).
 @MainActor
-struct LiveLaunchTests {
+final class LiveLaunchTests {
+  // MARK: Lifecycle
+
+  deinit {
+    UserDefaults(suiteName: settingsSuite)?.removePersistentDomain(forName: settingsSuite)
+  }
+
   // MARK: Internal
 
   @Test
@@ -69,13 +83,48 @@ struct LiveLaunchTests {
   /// the root's own, and the journal is the one the Journal area lists.
   @Test
   func `the root the app runs on is built from the arguments it is launched with`() async {
-    #expect(Self.root(Self.inMemory + [DebugLaunchHooks.reduceMotion]).reducesMotion)
-    #expect(!Self.root(Self.inMemory).reducesMotion)
+    #expect(root(Self.inMemory + [DebugLaunchHooks.reduceMotion]).reducesMotion)
+    #expect(!root(Self.inMemory).reducesMotion)
 
-    let reversed = Self.root([Self.app, DebugLaunchHooks.reversedJournalEntry])
+    let reversed = root([Self.app, DebugLaunchHooks.reversedJournalEntry])
     await reversed.journal.load()
     // The Journal lists newest first, so the reversed entry leads.
     #expect(reversed.journal.entries == DebugLaunchHooks.reversedJournalFixtures.reversed())
+  }
+
+  /// The root keeps its settings in the suite it is handed, and the App
+  /// Group's settings defaults are as they were before it launched: a
+  /// launch that opened them instead writes the wearer's setting there, and
+  /// fails here. Whatever such a launch wrote is put back, so even a
+  /// failing run leaves the machine's App Group defaults as it found them.
+  @Test
+  func `the root keeps its settings in the suite it is handed, never the App Group's`() async throws {
+    let appGroup = try #require(UserDefaults(suiteName: CompositionRoot.appGroup))
+    let before = appGroup.persistentDomain(forName: CompositionRoot.appGroup) ?? [:]
+    defer { Self.restore(appGroup, to: before) }
+
+    let settings = root(Self.inMemory).settings
+    await settings.load()
+    let flipped = !settings.isOn(.reversals)
+    settings.change(.reversals, to: flipped)
+    await settings.save()
+
+    let own = try #require(UserDefaults(suiteName: settingsSuite))
+    #expect(own.object(forKey: Setting.reversals.rawValue) as? Bool == flipped, "the setting went elsewhere")
+    let after = appGroup.persistentDomain(forName: CompositionRoot.appGroup) ?? [:]
+    #expect(Self.described(after) == Self.described(before), "the launch wrote the App Group's settings defaults")
+  }
+
+  /// The app itself, which hands in no suite, keeps its settings in the App
+  /// Group's defaults (DATA-5). No host test may open them, so the default
+  /// is pinned from the source; AppGroupUITests checks the suite on the
+  /// watch simulator.
+  @Test
+  func `the app keeps its settings in the App Group's defaults`() throws {
+    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/AppShell/Live/CompositionRoot+Live.swift")
+    #expect(lines.contains("settingsSuite: String = appGroup,"))
+    #expect(lines.contains("settings: liveSettings(suite: settingsSuite),"))
+    #expect(CompositionRoot.appGroup == "group.com.creekmasons.ChronoTarot")
   }
 
   // MARK: Private
@@ -85,6 +134,9 @@ struct LiveLaunchTests {
 
   /// A launch with its journal in memory and no other hook.
   private static let inMemory = [app, DebugLaunchHooks.inMemoryJournal]
+
+  /// This test's own settings suite, which `deinit` removes.
+  private let settingsSuite = "ChronoTarotTests.LiveLaunch.\(UUID().uuidString)"
 
   /// The journal on disk the tests hand in: one no hook builds.
   private static func onDisk() -> any JournalStore {
@@ -96,9 +148,30 @@ struct LiveLaunchTests {
     LiveLaunch(arguments: arguments, journalOnDisk: onDisk)
   }
 
-  /// The root the app launched with `arguments` runs on.
-  private static func root(_ arguments: [String]) -> CompositionRoot {
-    CompositionRoot.live(arguments: arguments, journalOnDisk: onDisk)
+  /// A defaults domain as text, key by key, so two can be compared.
+  private static func described(_ domain: [String: Any]) -> [String: String] {
+    domain.mapValues { String(describing: $0) }
+  }
+
+  /// Puts `defaults`' persistent domain back as `domain` held it, if it
+  /// changed, and writes nothing if it did not.
+  private static func restore(_ defaults: UserDefaults, to domain: [String: Any]) {
+    let now = defaults.persistentDomain(forName: CompositionRoot.appGroup) ?? [:]
+    guard described(now) != described(domain) else {
+      return
+    }
+
+    if domain.isEmpty {
+      defaults.removePersistentDomain(forName: CompositionRoot.appGroup)
+    } else {
+      defaults.setPersistentDomain(domain, forName: CompositionRoot.appGroup)
+    }
+  }
+
+  /// The root the app launched with `arguments` runs on, its settings in
+  /// this test's own suite.
+  private func root(_ arguments: [String]) -> CompositionRoot {
+    CompositionRoot.live(arguments: arguments, journalOnDisk: Self.onDisk, settingsSuite: settingsSuite)
   }
 }
 #endif
