@@ -60,6 +60,7 @@ public final class CompositionRoot {
     self.reference = ReferenceModel(library: library, recents: settings)
     self.journal = JournalModel(store: store, decks: library, calendar: calendar)
     self.settings = SettingsModel(store: settings)
+    self.journalStore = store
   }
 
   // MARK: Public
@@ -79,10 +80,11 @@ public final class CompositionRoot {
   /// The Settings screen's model, which Draw presents from its gear.
   public let settings: SettingsModel
 
-  /// What the Journal reloads on: the page on screen and the draws saved.
-  /// The root view keys the Journal's load task on it (ARCH-8).
+  /// What the Journal reloads on: the page on screen, the draws saved and
+  /// the notes saved from Draw. The root view keys the Journal's load task
+  /// on it (ARCH-8).
   public var journalReloadKey: JournalReload {
-    JournalReload(area: navigation.selectedArea, saves: draw.savedDraws)
+    JournalReload(area: navigation.selectedArea, saves: draw.savedDraws, notes: draw.savedNotes)
   }
 
   /// What the page reactions run on: the page on screen and Reference's
@@ -90,6 +92,19 @@ public final class CompositionRoot {
   /// ``pageChanged()`` (ARCH-8).
   public var pageKey: PageChange {
     PageChange(area: navigation.selectedArea, referenceAttempt: reference.loadAttempt)
+  }
+
+  /// The note editor Draw presents over card detail for `target`: the
+  /// Journal area's editor, writing to the one journal store, which hands
+  /// the note it saved to `saved` (FR-DRAW-6, FR-JRN-4). Draw cannot import
+  /// the journal, so its editor is built here (ARCH-1, docs/adr/0026).
+  public func noteEditor(
+    for target: NoteTarget,
+    saved: @escaping @MainActor (String?) -> Void,
+  ) -> NoteEditorModel {
+    NoteEditorModel(store: journalStore, entryID: target.entryID, note: target.note) { entry in
+      saved(entry.note)
+    }
   }
 
   /// Reloads the Journal, which the root view does at launch, on every
@@ -107,12 +122,18 @@ public final class CompositionRoot {
   ///
   /// - Draw is told whether its page is on screen, so its gradient freezes
   ///   while another page shows (re: #134).
+  /// - Coming back on screen, Draw reads the note of the card it shows as
+  ///   the journal holds it, so a note edited in the Journal meanwhile shows
+  ///   there, and Draw's editor opens on it (re: PR #198 review).
   /// - Reference loads its deck if, and only if, its page is on screen. A
   ///   page the wearer has not opened never reads the deck, so a failure
   ///   meant for Draw's first read, such as the UI tests' failing deck
   ///   source (QE-8), is never used up by Reference.
   public func pageChanged() async {
     draw.noteOnScreen(navigation.selectedArea == .draw)
+    if navigation.selectedArea == .draw {
+      await readDrawnNote()
+    }
     guard navigation.selectedArea == .reference else {
       return
     }
@@ -130,4 +151,27 @@ public final class CompositionRoot {
   /// Motion to the wearer. Release has no such property.
   var reducesMotion = false
   #endif
+
+  // MARK: Private
+
+  /// The one journal store: the draw service saves to it, the Journal lists
+  /// it, and the note editor Draw presents writes to it.
+  private let journalStore: any JournalStore
+
+  /// Reads the note of the card Draw shows, if it was saved, and hands it
+  /// to Draw. A read that fails leaves Draw showing what it last knew; the
+  /// editor reads the note again as it opens, and its save reports any
+  /// failure (FR-JRN-9).
+  private func readDrawnNote() async {
+    guard let id = draw.revealedEntryID else {
+      return
+    }
+
+    do {
+      let held = try await journalStore.holding([id])
+      draw.noteRead(held.first?.note, forEntry: id)
+    } catch {
+      // A read, not a write: Draw keeps the note it last showed.
+    }
+  }
 }

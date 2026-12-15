@@ -89,18 +89,18 @@ struct JournalDetailReloadTests {
     model.open(Self.tower)
     await store.remove(Self.tower.id)
     // The first reload's check answers from before the newer entry.
-    await store.holdNextEntries(answering: [Self.fool])
+    await store.holdNextHolding(answering: [Self.fool])
     let newer = JournalEntry.fixture(id: SequentialIDs.id(50), drawnAt: Date(timeIntervalSince1970: 1_900_000_000))
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await !store.isEntriesHeld {
+      while await !store.isHoldingHeld {
         await Task.yield()
       }
       await store.append(newer)
       await model.load()
       #expect(model.path.isEmpty, "the newer reload pops the gone entry's detail")
       model.open(newer)
-      await store.releaseEntries()
+      await store.releaseHolding()
     }
     #expect(model.path == [.entry(newer.id)], "the overtaken reload must not pop the newer entry's detail")
   }
@@ -115,7 +115,7 @@ struct JournalDetailReloadTests {
     await model.load()
     model.open(Self.tower)
     await store.remove(Self.tower.id)
-    await store.failNextEntries()
+    await store.failNextHolding()
     await model.load()
     #expect(model.path == [.entry(Self.tower.id)])
   }

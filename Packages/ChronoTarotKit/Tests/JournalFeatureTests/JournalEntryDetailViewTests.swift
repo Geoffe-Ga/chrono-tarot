@@ -32,7 +32,7 @@ struct JournalEntryDetailViewTests {
   ])
   func `the detail page lays out every state of its art, with or without a note`(art: JournalEntryArt) throws {
     for note in [nil, "A quiet morning."] {
-      let view = JournalEntryDetailView(detail: Self.detail(.reversed, note: note, art: art))
+      let view = Self.page(Self.detail(.reversed, note: note, art: art))
       _ = view.body
       // The page scrolls, so it fills the screen it is given, whatever it
       // holds.
@@ -43,15 +43,15 @@ struct JournalEntryDetailViewTests {
 
   @Test
   func `art still being found is a plain placeholder, decorative, in a tall card's proportions`() {
-    let art = JournalEntryDetailView(detail: Self.detail(.reversed, art: .finding)).art
+    let art = Self.page(Self.detail(.reversed, art: .finding)).art
     #expect(art == .placeholder(aspectRatio: 11.0 / 19.0, isReversed: true, tint: [], unavailableLabel: nil))
-    let upright = JournalEntryDetailView(detail: Self.detail(.upright, art: .finding)).art
+    let upright = Self.page(Self.detail(.upright, art: .finding)).art
     #expect(!upright.isReversed, "an upright entry's placeholder lies upright")
   }
 
   @Test
   func `a found deck's art is the card's image, lying as drawn, in the deck's colours`() {
-    let art = JournalEntryDetailView(detail: Self.detail(
+    let art = Self.page(Self.detail(
       .upright,
       art: .found(CardDetailArt(imageURL: Self.url, aspectRatio: 0.6, isReversed: false, tint: Self.tint)),
     ))
@@ -68,9 +68,9 @@ struct JournalEntryDetailViewTests {
 
   @Test
   func `a gone deck's art is a plain placeholder read as unavailable`() {
-    let upright = JournalEntryDetailView(detail: Self.detail(.upright, art: .missing)).art
+    let upright = Self.page(Self.detail(.upright, art: .missing)).art
     #expect(!upright.isReversed, "an upright entry's placeholder lies upright")
-    let art = JournalEntryDetailView(detail: Self.detail(.reversed, art: .missing)).art
+    let art = Self.page(Self.detail(.reversed, art: .missing)).art
     #expect(art == .placeholder(
       aspectRatio: 11.0 / 19.0,
       isReversed: true,
@@ -85,8 +85,8 @@ struct JournalEntryDetailViewTests {
   /// hidden from VoiceOver.
   @Test
   func `the line under the name shows Reversed only when reversed, and is never read`() {
-    let reversed = JournalEntryDetailView(detail: Self.detail(.reversed)).headingDetails
-    let upright = JournalEntryDetailView(detail: Self.detail(.upright)).headingDetails
+    let reversed = Self.page(Self.detail(.reversed)).headingDetails
+    let upright = Self.page(Self.detail(.upright)).headingDetails
     #expect(reversed.count == 2)
     #expect(upright.count == 1)
     #expect(reversed.allSatisfy { !$0.isSpoken })
@@ -162,6 +162,17 @@ struct JournalEntryDetailViewTests {
   /// Words enough to need several lines at the page's width.
   private static let longWords = "Asked about the move, and the card came up reversed, which felt like a warning"
 
+  /// The detail page of `detail`, whose actions do nothing: what they do is
+  /// tested on the model.
+  private static func page(_ detail: JournalEntryDetail) -> JournalEntryDetailView {
+    JournalEntryDetailView(
+      detail: detail,
+      failure: nil,
+      editNote: JournalEntryDetailView.previewAction,
+      delete: JournalEntryDetailView.previewAction,
+    )
+  }
+
   /// The detail of The Tower, drawn lying `orientation`, with `note`.
   private static func detail(
     _ orientation: Orientation,
@@ -177,7 +188,10 @@ struct JournalEntryDetailViewTests {
 
   /// The heading of The Tower drawn lying `orientation`.
   private static func heading(_ orientation: Orientation) -> some View {
-    CardDetailHeading(details: JournalEntryDetailView(detail: detail(orientation)).headingDetails) {
+    CardDetailHeading(
+      details: page(detail(orientation))
+        .headingDetails,
+    ) {
       Text(verbatim: "The Tower")
     }
   }

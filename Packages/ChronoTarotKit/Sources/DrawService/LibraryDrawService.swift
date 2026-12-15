@@ -53,6 +53,9 @@ public actor LibraryDrawService: CardDrawing {
   /// the caller, so the interface and, later, intents draw the same way
   /// (docs/SPEC.md 2.3), and a change applies from the next draw.
   ///
+  /// The draw carries the saved entry's id, so card detail can add a note
+  /// to it, or `nil` when it was not saved.
+  ///
   /// The entry saved is an ordinary draw with no note, and keeps the deck's
   /// name, the card's name and its meaning the way up it was drawn, as they
   /// are now (FR-JRN-10).
@@ -66,10 +69,11 @@ public actor LibraryDrawService: CardDrawing {
       try await library.imageURL(.card, at: card.position, inDeck: deck.manifest.id)
     }
     let drawnAt = now()
+    let entryID = makeID()
     var saveError: JournalError?
     do {
       try await journal.append(JournalEntry(
-        id: makeID(),
+        id: entryID,
         position: card.position,
         orientation: drawn.orientation,
         drawnAt: drawnAt,
@@ -92,6 +96,7 @@ public actor LibraryDrawService: CardDrawing {
       imageURL: imageURL,
       aspectRatio: deck.manifest.aspectRatio,
       drawnAt: drawnAt,
+      entryID: entryID,
       saveError: saveError,
     )
   }

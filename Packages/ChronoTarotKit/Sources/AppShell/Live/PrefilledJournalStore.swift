@@ -1,4 +1,5 @@
 #if DEBUG
+import Foundation
 import Journal
 
 /// A journal that already holds fixed entries, listed with whatever the store
@@ -10,7 +11,10 @@ import Journal
 /// contract holds across both (``JournalStore``): `entries()` lists them
 /// together in the journal's order, and `append` refuses a fixed entry's id
 /// as ``JournalError/duplicate``, as it refuses one the wrapped store holds
-/// (docs/adr/0024).
+/// (docs/adr/0024). A note set on a fixed entry, and a delete of one, change
+/// it here, so a UI test can edit and delete the entry it opened on; a
+/// delete reaches the wrapped store first, and a fixed entry leaves only
+/// once it has succeeded.
 ///
 /// Only the Debug-only UI-test hook uses it (`DebugLaunchHooks`), so the
 /// whole file is compiled out of Release.
@@ -49,9 +53,40 @@ actor PrefilledJournalStore: JournalStore {
     return (fixed + saved).sorted { $0.precedes($1) }.newestFirstPage(from: start, limit: limit)
   }
 
+  /// A fixed entry's note changes here, so a UI test can edit the entry it
+  /// opened; any other goes to the wrapped store.
+  func setNote(_ note: String?, forEntry id: UUID) async throws(JournalError) -> JournalEntry {
+    guard let index = fixed.firstIndex(where: { $0.id == id }) else {
+      return try await inner.setNote(note, forEntry: id)
+    }
+
+    fixed[index] = fixed[index].withNote(note)
+    return fixed[index]
+  }
+
+  /// Deletes from the wrapped store first, so the fixed entries go only
+  /// once it has, and a failed delete deletes none.
+  func delete(_ ids: Set<UUID>) async throws(JournalError) {
+    try await inner.delete(ids)
+    fixed.removeAll { ids.contains($0.id) }
+  }
+
+  func deleteAll() async throws(JournalError) {
+    try await inner.deleteAll()
+    fixed.removeAll()
+  }
+
+  func count() async throws(JournalError) -> Int {
+    try await fixed.count + inner.count()
+  }
+
+  func holding(_ ids: Set<UUID>) async throws(JournalError) -> [JournalEntry] {
+    try await (fixed.filter { ids.contains($0.id) } + inner.holding(ids)).sorted { $0.precedes($1) }
+  }
+
   // MARK: Private
 
   private let inner: any JournalStore
-  private let fixed: [JournalEntry]
+  private var fixed: [JournalEntry]
 }
 #endif

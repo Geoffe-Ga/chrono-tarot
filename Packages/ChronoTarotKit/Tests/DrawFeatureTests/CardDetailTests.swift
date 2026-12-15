@@ -92,11 +92,15 @@ struct CardDetailTests {
 
   // MARK: Private
 
-  /// Card detail for `detail`, whose Done does nothing.
-  private static func view(of detail: CardDetail) -> CardDetailView {
-    CardDetailView(detail: detail) {
-      // A test of what detail shows closes nothing.
-    }
+  /// Card detail for `detail` with `note`, whose actions do nothing.
+  private static func view(of detail: CardDetail, note: String? = nil) -> CardDetailView {
+    CardDetailView(detail: detail, note: note, editNote: noAction, done: noAction)
+  }
+
+  /// What the actions of a detail under test do: nothing, since what they
+  /// call is tested on the model.
+  private static func noAction() {
+    // A test of what detail shows opens and closes nothing.
   }
 
   /// The first card seed 7 draws from the fixture pack, lying `orientation`.
@@ -118,6 +122,7 @@ struct CardDetailTests {
       imageURL: drawn.imageURL,
       aspectRatio: drawn.aspectRatio,
       drawnAt: drawn.drawnAt,
+      entryID: drawn.entryID,
       saveError: drawn.saveError,
     )
   }
