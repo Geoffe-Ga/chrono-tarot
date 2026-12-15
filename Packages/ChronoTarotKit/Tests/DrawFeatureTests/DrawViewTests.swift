@@ -63,6 +63,7 @@ struct DrawViewTests {
     let source = try String(contentsOf: Self.viewSource, encoding: .utf8)
     #expect(source.contains(".sensoryFeedback(Haptics.draw, trigger: model.drawFeedback)"))
     #expect(source.contains(".sensoryFeedback(Haptics.reveal, trigger: model.revealFeedback)"))
+    #expect(source.contains(".sensoryFeedback(Haptics.failed, trigger: model.unsavedDraws)"))
     let feature = Self.viewSource.deletingLastPathComponent()
     for file in try FileManager.default.contentsOfDirectory(at: feature, includingPropertiesForKeys: nil)
       where file.pathExtension == "swift"

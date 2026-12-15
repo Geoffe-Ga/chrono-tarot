@@ -132,6 +132,17 @@ struct JournalWriteFailureTests {
     #expect(await store.entries() == Self.noted, "the note is as it was")
   }
 
+  /// The view plays the failure token on the model's count of failed
+  /// writes, and the editor on its own. `ImageRenderer` plays no haptic,
+  /// so the wiring is read from the source, whole lines only.
+  @Test
+  func `the Journal and the note editor play the failure token on their counts of failed writes`() throws {
+    let journal = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/JournalFeature/JournalView.swift")
+    #expect(journal.contains(".sensoryFeedback(Haptics.failed, trigger: model.writeFailures)"))
+    let editor = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/JournalFeature/NoteEditorScreen.swift")
+    #expect(editor.contains(".sensoryFeedback(Haptics.failed, trigger: model.failureFeedback)"))
+  }
+
   // MARK: Private
 
   /// Two entries, oldest first.
