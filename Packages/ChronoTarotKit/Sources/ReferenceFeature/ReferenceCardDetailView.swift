@@ -97,6 +97,7 @@ struct ReferenceCardDetailView: View {
           detail: ReferenceCardDetail(
             position: CardPosition.allCases[0],
             name: "The Fool",
+            spokenName: "The Fool",
             numeral: "0",
             groupName: "Major Arcana",
             orientation: orientation,
