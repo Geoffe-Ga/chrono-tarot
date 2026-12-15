@@ -137,26 +137,33 @@ struct SwiftDataJournalStoreTests {
   /// NFR-9: a store that cannot be opened is reported, and its file is left
   /// exactly as it was, never deleted or reset.
   @Test
-  func `a store that cannot be opened is reported as unavailable and its file is left untouched`() async throws {
+  func `a store that cannot be opened is reported as unopenable and its file is left untouched`() async throws {
     try await Entries.inDirectory { directory in
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       let file = directory.appending(path: SwiftDataJournalStore.fileName)
       let garbage = Data("This is not a journal, and it is the wearer's file.".utf8)
       try garbage.write(to: file)
-      #expect(throws: JournalError.unavailable) {
-        try SwiftDataJournalStore.onDisk(in: directory)
+      let before = try Entries.fingerprint(of: directory)
+      // Every launch tries the file again, and none of them changes it.
+      for _ in 1 ... 2 {
+        #expect(throws: JournalError.unopenable) {
+          try SwiftDataJournalStore.onDisk(in: directory)
+        }
       }
       #expect(try Data(contentsOf: file) == garbage)
+      // The same files, each with the same size and SHA-256: none was
+      // rewritten, and nothing, such as a fresh store, was made beside them.
+      #expect(try Entries.fingerprint(of: directory) == before)
     }
   }
 
   @Test
-  func `a directory that cannot be made is reported as unavailable`() async throws {
+  func `a directory that cannot be made is reported as unopenable`() async throws {
     try await Entries.inDirectory { directory in
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       let blocker = directory.appending(path: "file")
       try Data("a file, not a directory".utf8).write(to: blocker)
-      #expect(throws: JournalError.unavailable) {
+      #expect(throws: JournalError.unopenable) {
         try SwiftDataJournalStore.onDisk(in: blocker.appending(path: "journal", directoryHint: .isDirectory))
       }
     }

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import SwiftData
 import TarotCore
@@ -6,10 +7,12 @@ import Testing
 
 /// The migration plan and its harness (DATA-4).
 ///
-/// Every released schema gets a test here that writes a store with that
-/// schema alone, as that release did, then opens it with the store, through
-/// the plan, and reads every entry back. When `JournalSchemaV2` arrives, its
-/// stage gets the same test from V1, with the fields V2 adds checked.
+/// Every released schema gets two tests here: one opens the store file that
+/// release wrote, kept in `Fixtures/`, with the current schema; the other
+/// writes a store with that schema alone, as that release did, then opens it
+/// through the plan. Both read every entry back. docs/journal-migrations.md
+/// is the template for `JournalSchemaV2`: its stage, its fixture and its
+/// tests.
 struct JournalMigrationTests {
   // MARK: Internal
 
@@ -51,17 +54,50 @@ struct JournalMigrationTests {
     }
   }
 
+  /// The store file version 1 wrote, kept in the repository, opens with the
+  /// current schema through the plan, every entry intact, and takes new
+  /// entries afterwards. When `JournalSchemaV2` arrives this test stays as
+  /// it is, and `JournalV2Fixture` gets one of its own
+  /// (docs/journal-migrations.md).
+  @Test
+  func `the store file version 1 wrote opens with the current schema, every entry intact`() async throws {
+    try await Entries.inDirectory { directory in
+      try JournalV1Fixture.copy(to: directory)
+      let store = try SwiftDataJournalStore.onDisk(in: directory)
+      let read = try await store.entries()
+      #expect(read == JournalV1Fixture.entries)
+      #expect(read.map(\.position.rawValue) == ["major.17", "cups.14"])
+      let later = Entries.entry(3, drawnAt: Date(timeIntervalSince1970: 1_900_000_000))
+      try await store.append(later)
+      #expect(try await store.entries() == JournalV1Fixture.entries + [later])
+    }
+  }
+
+  /// The fixture is the file version 1 wrote, and it is never written
+  /// again: tests open a copy, and its hash is pinned, so a regenerated or
+  /// opened-in-place fixture fails here.
+  @Test
+  func `the version 1 fixture is the file version 1 wrote, unchanged`() throws {
+    let file = try JournalV1Fixture.directory.appending(path: SwiftDataJournalStore.fileName)
+    let names = try FileManager.default
+      .contentsOfDirectory(atPath: JournalV1Fixture.directory.path(percentEncoded: false))
+    #expect(names == [SwiftDataJournalStore.fileName], "the fixture is the store file alone, its log written in")
+    let data = try Data(contentsOf: file)
+    #expect(data.count == 73728)
+    #expect(Array(SHA256.hash(data: data)) == Self.fixtureV1Digest)
+  }
+
   /// A store written by a schema the plan does not list cannot be carried
-  /// to the newest. It is reported as unavailable, and every file of it is
+  /// to the newest. It is reported as unopenable, and every file of it is
   /// left byte for byte as it was, never reset (NFR-9).
   @Test
-  func `a store written by an unplanned schema opens as unavailable and is left byte for byte`() async throws {
+  func `a store written by an unplanned schema opens as unopenable and is left byte for byte`() async throws {
     try await Entries.inDirectory { directory in
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       try UnplannedSchema.writeStore(at: directory.appending(path: SwiftDataJournalStore.fileName))
       let before = try Entries.fingerprint(of: directory)
       #expect(before.keys.contains(SwiftDataJournalStore.fileName))
-      #expect(throws: JournalError.unavailable) {
+      #expect(throws: JournalError.unopenable) {
         try SwiftDataJournalStore.onDisk(in: directory)
       }
       #expect(try Entries.fingerprint(of: directory) == before)
@@ -69,6 +105,12 @@ struct JournalMigrationTests {
   }
 
   // MARK: Private
+
+  /// The SHA-256 of the version 1 fixture as it was written, byte by byte.
+  private static let fixtureV1Digest: [UInt8] = [
+    150, 224, 151, 232, 244, 210, 228, 75, 200, 108, 177, 191, 163, 217, 63, 191,
+    15, 32, 234, 41, 99, 38, 255, 254, 100, 162, 58, 144, 224, 117, 78, 251,
+  ]
 
   /// The version of `schema`. A function rather than the key path
   /// `\.versionIdentifier`, which crashes the Swift 6.2 compiler when taken

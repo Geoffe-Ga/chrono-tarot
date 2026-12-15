@@ -78,7 +78,7 @@ struct PrefilledJournalStoreTests {
   @Test
   func `the wrapped store's errors pass through on a page read`() async {
     let store = PrefilledJournalStore(wrapping: UnavailableJournalStore(), entries: [Self.entry(10)])
-    await #expect(throws: JournalError.unavailable) {
+    await #expect(throws: JournalError.unopenable) {
       try await store.page(newestFirstFrom: 0, limit: 50)
     }
   }
@@ -89,10 +89,10 @@ struct PrefilledJournalStoreTests {
       wrapping: UnavailableJournalStore(),
       entries: [JournalEntry.fixture(id: SequentialIDs.id(1))],
     )
-    await #expect(throws: JournalError.unavailable) {
+    await #expect(throws: JournalError.unopenable) {
       try await store.entries()
     }
-    await #expect(throws: JournalError.unavailable) {
+    await #expect(throws: JournalError.unopenable) {
       try await store.append(JournalEntry.fixture(id: SequentialIDs.id(2)))
     }
   }

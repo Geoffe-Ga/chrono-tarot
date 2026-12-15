@@ -212,7 +212,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The journal could not be opened"
+            "value" : "The journal could not be read"
           }
         }
       }
@@ -405,6 +405,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Done"
+          }
+        }
+      }
+    },
+    "journal.unopenable" : {
+      "comment" : "Shown in the Journal when the journal's store cannot be opened at all. The app has left it exactly as it was; drawing and Reference still work.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your journal couldn't be opened. It hasn't been changed."
           }
         }
       }
