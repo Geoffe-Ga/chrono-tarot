@@ -194,17 +194,18 @@ struct TurningCardTests {
     ".scaleEffect(Self.fit(angle: angle, style: style, isReversed: isReversed, aspectRatio: aspectRatio))",
   ])
   func `the reveal applies the turn and the fit the tests decide`(application: String) throws {
-    let source = try String(contentsOf: Self.sources.appending(path: "TurningCard.swift"), encoding: .utf8)
-    let lines = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-    #expect(lines.contains(application), "TurningCard.swift must apply \(application), as a line of its own")
+    let applied = try Self.lines(of: "TurningCard.swift").contains(application)
+    #expect(applied, "TurningCard.swift must apply \(application), as a line of its own")
   }
 
   // MARK: Private
 
   private static let aspectRatios = [11.0 / 19.0, 0.6, 1.0, 1.5]
 
-  /// DesignSystem's sources, as written in the repository.
-  private static let sources = Repository.root.appending(path: "Packages/ChronoTarotKit/Sources/DesignSystem")
+  /// The trimmed lines of the DesignSystem source `file`.
+  private static func lines(of file: String) throws -> [String] {
+    try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DesignSystem/\(file)")
+  }
 
   private static func fit(angle: Double, style: RevealStyle, isReversed: Bool, aspectRatio: Double) -> Double {
     TurningCard<EmptyView, EmptyView>.fit(angle: angle, style: style, isReversed: isReversed, aspectRatio: aspectRatio)
