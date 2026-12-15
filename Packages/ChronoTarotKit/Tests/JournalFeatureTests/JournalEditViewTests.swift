@@ -121,6 +121,7 @@ struct JournalEditViewTests {
     #expect(try Self.lines(of: view.selectDoneControl) == Self.lines(of: Text(verbatim: JournalCopy.selectDone.string)))
     let chosen = JournalRow(
       entry: entries[1],
+      spokenTitle: entries[1].cardTitle,
       thumbnail: nil,
       time: "",
       selection: JournalRow.Selection(isSelecting: true, isSelected: true),
@@ -186,12 +187,13 @@ struct JournalEditViewTests {
     let entry = JournalEntry.fixture()
     let chosen = JournalRow.Selection(isSelecting: true, isSelected: true)
     let notChosen = JournalRow.Selection(isSelecting: true, isSelected: false)
-    #expect(JournalRow(entry: entry, thumbnail: nil, time: "", selection: chosen)
+    #expect(JournalRow(entry: entry, spokenTitle: entry.cardTitle, thumbnail: nil, time: "", selection: chosen)
       .selectionGlyph == "checkmark.circle.fill")
-    #expect(JournalRow(entry: entry, thumbnail: nil, time: "", selection: notChosen).selectionGlyph == "circle")
-    #expect(JournalRow(entry: entry, thumbnail: nil, time: "").selectionGlyph == nil)
+    #expect(JournalRow(entry: entry, spokenTitle: entry.cardTitle, thumbnail: nil, time: "", selection: notChosen)
+      .selectionGlyph == "circle")
+    #expect(JournalRow(entry: entry, spokenTitle: entry.cardTitle, thumbnail: nil, time: "").selectionGlyph == nil)
     #expect(JournalRow.Selection(isSelecting: false, isSelected: true) == .notChoosing)
-    _ = JournalRow(entry: entry, thumbnail: nil, time: "", selection: chosen).body
+    _ = JournalRow(entry: entry, spokenTitle: entry.cardTitle, thumbnail: nil, time: "", selection: chosen).body
   }
 
   @Test

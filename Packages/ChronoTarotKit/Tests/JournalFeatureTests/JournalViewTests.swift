@@ -35,7 +35,7 @@ struct JournalViewTests {
     let entry = try #require(listed.entries.first)
     _ = view.row(for: entry)
     let thumbnail = try #require(listed.thumbnail(for: entry))
-    _ = JournalRow(entry: entry, thumbnail: thumbnail, time: "12:30 AM").body
+    _ = JournalRow(entry: entry, spokenTitle: entry.cardTitle, thumbnail: thumbnail, time: "12:30 AM").body
     #expect(day.entries.count == 3)
   }
 
