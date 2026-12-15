@@ -123,7 +123,7 @@ struct JournalEntryDetailTests {
         == "The Fool, \(JournalCopy.reversed.string), Development Deck",
     )
     #expect(detail.accessibilityLabel == detail.accessibilityLabel(format: JournalCopy.entryLabel.string))
-    let row = JournalRow(entry: reversed, thumbnail: nil, time: "")
+    let row = JournalRow(entry: reversed, spokenTitle: reversed.cardTitle, thumbnail: nil, time: "")
     #expect(detail.accessibilityLabel == row.accessibilityLabel)
   }
 

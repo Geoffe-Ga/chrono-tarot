@@ -72,6 +72,7 @@ public final class ReferenceModel {
       ReferenceSearchResult(
         position: card.position,
         name: card.name,
+        spokenName: card.spokenName,
         groupName: browsed.deck.manifest.groups[card.position.group],
         thumbnailURL: browsed.images.url(.thumbnail, at: card.position),
         aspectRatio: browsed.aspectRatio,
@@ -239,6 +240,7 @@ public final class ReferenceModel {
     return ReferenceCardDetail(
       position: position,
       name: card.name,
+      spokenName: card.spokenName,
       numeral: card.numeral,
       groupName: browsed.deck.manifest.groups[position.group],
       orientation: orientation,
@@ -299,6 +301,7 @@ public final class ReferenceModel {
       ReferenceCardRow(
         position: card.position,
         name: card.name,
+        spokenName: card.spokenName,
         thumbnailURL: images.url(.thumbnail, at: card.position),
         aspectRatio: aspectRatio,
       )

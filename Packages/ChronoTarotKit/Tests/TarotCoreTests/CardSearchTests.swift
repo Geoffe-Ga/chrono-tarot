@@ -20,6 +20,7 @@ struct CardSearchTests {
     return ResolvedCard(
       position: position,
       title: title.map(CardTitle.titled) ?? .untitled,
+      positionName: "Position \(raw)",
       numeral: numeral,
       order: order ?? position.number,
       upright: CardMeaning(text: "Upright.", keywords: upright),
@@ -59,8 +60,12 @@ struct CardSearchTests {
 
   @Test
   func `an untitled card is found by its numeral, never by a title it does not print`() throws {
-    let search = try CardSearch(deck: Fixture.deck("fixture-deck"))
+    let deck = try Fixture.deck("fixture-deck")
+    let search = CardSearch(deck: deck)
     #expect(search.results(for: "XIII").map(\.position.rawValue) == ["major.13"])
+    // Its position's name is kept for VoiceOver (#153), but search does not
+    // match it: whether it should is open for the owner (#34, SPEC 15).
+    #expect(try deck.card(#require(CardPosition(rawValue: "major.13"))).positionName == "Title major.13")
     #expect(search.results(for: "Title major.13").isEmpty)
     #expect(search.results(for: "Title major.12").map(\.position.rawValue) == ["major.12"])
   }

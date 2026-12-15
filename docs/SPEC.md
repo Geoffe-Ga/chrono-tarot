@@ -723,6 +723,13 @@ Also open, for the owner: details of notes and deletes (7.3, #40, #41). They shi
 - **Failure.** A row leaves only once the store has deleted it. A delete that fails leaves every row and says the entries could not be deleted, at the top of the list and, for a delete asked from an entry's detail, in that detail, which stays shown. A count that fails before Delete All says the entries could not be counted, so nothing was deleted. Fuller failure handling, such as a journal that cannot be opened, is #42's.
 - **Note in Always On.** Hidden in Always On and the app switcher, in the editor, on card detail and in entry detail, as the row's preview is.
 
+Also open, for the owner: how an untitled card is named to VoiceOver (8.5, #153). It shipped on these defaults, which the owner may revise:
+
+- **Position name.** Every resolved card keeps the base text's title as its position's name, whatever the deck's override says. VoiceOver reads a card by its title, or, for a card the deck prints untitled, by its position's name; the card still shows its numeral and art, with no title.
+- **Where.** Draw's reveal and card detail's heading, Reference's group rows, recent cards, search results and card detail's heading, and the Journal's rows and entry detail's heading. The Journal's notes, deletes and their confirmations name no card.
+- **Journal entries.** An entry saves the name the card showed, which for an untitled card is its numeral, and no position name, so the journal's schema is unchanged. The Journal finds the position's name in the entry's deck, which it already looks up for the rows' art, when the entry saved the name the deck shows for that card now. Until the deck is found, or if it cannot be, VoiceOver reads the name the entry saved, which for an untitled card is the numeral. Saving the position's name with each entry would close that gap, at the cost of a second journal schema.
+- **Search.** Unchanged: an untitled card is not found by its position's name (the untitled-cards default under Reference search above, #34).
+
 ## 16. Suggested epics
 
 A starting outline for `spec-decomposition`, ordered so the skeleton lands first and the app is demoable after every issue. The skill may merge or split these.
