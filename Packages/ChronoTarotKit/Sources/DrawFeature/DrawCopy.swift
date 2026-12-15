@@ -71,10 +71,17 @@ enum DrawCopy: String, CaseIterable {
   /// VoiceOver's label for the gear on Draw that opens Settings.
   case settingsButton = "draw.settings"
 
-  /// The note action in card detail, disabled until #40.
+  /// The note action in card detail, on a card with no note (FR-DRAW-6).
   case addNote = "draw.detail.note"
 
-  /// VoiceOver's hint on the disabled note action.
+  /// The note action in card detail, on a card with a note.
+  case editNote = "draw.detail.note.edit"
+
+  /// The heading over the note in card detail.
+  case noteHeading = "draw.detail.note.heading"
+
+  /// VoiceOver's hint on the note action of a card that was not saved, and
+  /// so cannot take a note.
   case addNoteHint = "draw.detail.note.hint"
 
   // MARK: Internal

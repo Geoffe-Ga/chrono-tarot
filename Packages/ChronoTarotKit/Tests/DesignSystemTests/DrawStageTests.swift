@@ -89,13 +89,13 @@ struct DrawStageTests {
     ("Glass/DeckGradient.swift", "drift.noteFrame(at: time)"),
   ])
   func `the views apply what the tests decide`(file: String, application: String) throws {
-    let source = try String(contentsOf: Self.sources.appending(path: file), encoding: .utf8)
-    let lines = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-    #expect(lines.contains(application), "\(file) must apply \(application), as a line of its own")
+    #expect(try Self.lines(of: file).contains(application), "\(file) must apply \(application), as a line of its own")
   }
 
   // MARK: Private
 
-  /// DesignSystem's sources, as written in the repository.
-  private static let sources = Repository.root.appending(path: "Packages/ChronoTarotKit/Sources/DesignSystem")
+  /// The trimmed lines of the DesignSystem source `file`.
+  private static func lines(of file: String) throws -> [String] {
+    try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DesignSystem/\(file)")
+  }
 }

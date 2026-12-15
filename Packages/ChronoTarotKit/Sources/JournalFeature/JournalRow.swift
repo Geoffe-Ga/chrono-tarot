@@ -23,6 +23,21 @@ struct JournalRow: View {
   /// drawn in.
   let time: String
 
+  /// Whether the entry is chosen for deleting (FR-JRN-6). While the
+  /// Journal is choosing, a checkmark glyph shows the choice, so it never
+  /// rests on colour alone (A11Y-4).
+  var selection = Selection.notChoosing
+
+  /// The glyph that shows whether the entry is chosen, or `nil` when the
+  /// Journal is not choosing.
+  var selectionGlyph: String? {
+    switch selection {
+    case .notChoosing: nil
+    case .chosen: "checkmark.circle.fill"
+    case .notChosen: "circle"
+    }
+  }
+
   /// Whether the row carries the "Reversed" label: a word under the name,
   /// so the orientation never rests on colour alone (A11Y-4).
   var showsReversedLabel: Bool {
@@ -49,35 +64,18 @@ struct JournalRow: View {
 
   var body: some View {
     HStack(alignment: .top, spacing: Spacing.medium) {
+      if let selectionGlyph {
+        // VoiceOver reads the choice as the row's selected trait instead.
+        Image(systemName: selectionGlyph)
+          .font(Typography.body)
+          .foregroundStyle(Palette.primaryText)
+          .accessibilityHidden(true)
+          .accessibilityIdentifier("journal.selection")
+      }
       art
         .frame(width: Spacing.rowThumbnail)
         .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: .zero) {
-        name
-        if showsReversedLabel {
-          JournalCopy.reversed
-            .text
-            .font(Typography.caption)
-            .foregroundStyle(Palette.secondaryText)
-            // Read as part of the name's label, which already says reversed.
-            .accessibilityHidden(true)
-            .accessibilityIdentifier("journal.reversed")
-        }
-        Text(verbatim: time)
-          .font(Typography.caption)
-          .foregroundStyle(Palette.secondaryText)
-          // Read as the name's value.
-          .accessibilityHidden(true)
-        if let notePreview {
-          Text(verbatim: notePreview)
-            .font(Typography.caption)
-            .foregroundStyle(Palette.secondaryText)
-            // A preview, so the one line that may be cut short (A11Y-2).
-            .lineLimit(1)
-            .privacySensitive()
-            .accessibilityIdentifier("journal.note")
-        }
-      }
+      details
     }
   }
 
@@ -93,6 +91,37 @@ struct JournalRow: View {
   }
 
   // MARK: Private
+
+  /// The name, the orientation, the time and the start of the note, one
+  /// under another.
+  private var details: some View {
+    VStack(alignment: .leading, spacing: .zero) {
+      name
+      if showsReversedLabel {
+        JournalCopy.reversed
+          .text
+          .font(Typography.caption)
+          .foregroundStyle(Palette.secondaryText)
+          // Read as part of the name's label, which already says reversed.
+          .accessibilityHidden(true)
+          .accessibilityIdentifier("journal.reversed")
+      }
+      Text(verbatim: time)
+        .font(Typography.caption)
+        .foregroundStyle(Palette.secondaryText)
+        // Read as the name's value.
+        .accessibilityHidden(true)
+      if let notePreview {
+        Text(verbatim: notePreview)
+          .font(Typography.caption)
+          .foregroundStyle(Palette.secondaryText)
+          // A preview, so the one line that may be cut short (A11Y-2).
+          .lineLimit(1)
+          .privacySensitive()
+          .accessibilityIdentifier("journal.note")
+      }
+    }
+  }
 
   /// The card's name, which VoiceOver reads as the row: the name,
   /// orientation and deck as its label, and the time as its value.

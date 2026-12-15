@@ -12,7 +12,13 @@ public import SwiftUI
 ///
 /// Tapping a row opens its entry's detail on a navigation stack bound to the
 /// model's path (ARCH-11), and the detail's page looks up its art in a task
-/// of its own. Notes and deletes arrive with #40 and #41.
+/// of its own. Detail opens the note editor as a sheet, bound to the
+/// model's editor (FR-JRN-4).
+///
+/// A row deletes by swipe, or by VoiceOver's Delete action (FR-JRN-5).
+/// Select chooses entries to delete together, or all of them, after a
+/// confirmation bound to the model's (FR-JRN-6, FR-JRN-7). Each delete runs
+/// in a task of the view's own, keyed on the model's write number (ARCH-8).
 public struct JournalView: View {
   // MARK: Lifecycle
 
@@ -29,13 +35,38 @@ public struct JournalView: View {
         .navigationDestination(for: JournalRoute.self) { destination(for: $0) }
     }
     .task(id: model.pageRequest) { await model.loadRequestedPage() }
+    .task(id: model.writeNumber) { await model.completeWrite() }
+    .sheet(item: $model.noteEditor) { NoteEditorScreen(model: $0) }
+    .confirmationDialog(
+      model.confirmation?.question ?? "",
+      isPresented: isConfirming,
+      titleVisibility: .visible,
+      presenting: model.confirmation,
+    ) { confirmed in
+      Button(role: .destructive) { model.confirm(confirmed) } label: { JournalCopy.delete.text }
+      Button(role: .cancel, action: model.cancel) { JournalCopy.cancel.text }
+    }
+    // A note saved plays the system's success, as the editor closes on it
+    // (UX-5).
+    .sensoryFeedback(Haptics.saved, trigger: model.noteSaves)
   }
 
   // MARK: Internal
 
+  /// Whether the confirmation dialog shows: while the model waits for a
+  /// confirmation. A dismissal cancels it, deleting nothing (ARCH-11).
+  var isConfirming: Binding<Bool> {
+    Binding { model.confirmation != nil } set: { isShown in
+      if !isShown {
+        model.cancel()
+      }
+    }
+  }
+
   /// The list of draws, under a header for each day.
   var list: some View {
     List {
+      writeFailureLine
       if model.loadFailed {
         JournalCopy.loadFailed
           .text
@@ -49,6 +80,9 @@ public struct JournalView: View {
           .accessibilityIdentifier("journal.empty")
       }
       ForEach(model.days) { section(for: $0) }
+      if model.canSelect {
+        selectionFooter
+      }
       // A page that fails is reported at the end, where the wearer scrolled
       // to, rather than at the top, out of sight.
       if model.pageFailed {
@@ -65,6 +99,66 @@ public struct JournalView: View {
     .accessibilityIdentifier("journal.page")
   }
 
+  /// What the last delete, or count before a delete, failed to do, at the
+  /// top of the list; nothing while the last write worked.
+  @ViewBuilder
+  var writeFailureLine: some View {
+    if let failure = model.writeFailureCopy {
+      failure
+        .text
+        .font(Typography.caption)
+        .foregroundStyle(Palette.warning)
+        .accessibilityIdentifier("journal.deleteFailed")
+    }
+  }
+
+  /// The selection controls, as a footer under the last day rather than
+  /// rows, so the entries stay the list's only cells and the controls never
+  /// push the newest down.
+  var selectionFooter: some View {
+    Section {
+      EmptyView()
+    } footer: {
+      VStack(spacing: Spacing.small) { selectionControls }
+    }
+  }
+
+  /// Select, or while choosing, Delete N Entries, Delete All and Done, one
+  /// under another so they reflow at every text size (A11Y-2).
+  @ViewBuilder
+  var selectionControls: some View {
+    if model.isSelecting {
+      deleteSelectedControl
+      deleteAllControl
+      selectDoneControl
+    } else {
+      Button(action: model.beginSelecting) { JournalCopy.select.text }
+        .accessibilityIdentifier("journal.select")
+    }
+  }
+
+  /// Delete N Entries, offered once an entry is chosen.
+  var deleteSelectedControl: some View {
+    Button(role: .destructive, action: model.requestDeleteSelected) {
+      Text(verbatim: JournalCopy.deleteSelected.counting(model.selection.count))
+    }
+    .disabled(!model.canDeleteSelected)
+    .accessibilityIdentifier("journal.deleteSelected")
+  }
+
+  /// Delete All, offered while the journal holds an entry.
+  var deleteAllControl: some View {
+    Button(role: .destructive, action: model.requestDeleteAll) { JournalCopy.deleteAll.text }
+      .disabled(!model.canDeleteAll)
+      .accessibilityIdentifier("journal.deleteAll")
+  }
+
+  /// Done, which stops choosing.
+  var selectDoneControl: some View {
+    Button(action: model.endSelecting) { JournalCopy.selectDone.text }
+      .accessibilityIdentifier("journal.selectDone")
+  }
+
   /// `day`'s section: its header, then its entries, newest first.
   func section(for day: JournalDay) -> some View {
     Section {
@@ -74,13 +168,29 @@ public struct JournalView: View {
     }
   }
 
-  /// The row of `entry`, which opens its detail when tapped and reports
-  /// its appearing to the model.
+  /// The row of `entry`, which opens its detail when tapped, or while
+  /// choosing, chooses it, and reports its appearing to the model. A swipe,
+  /// or VoiceOver's Delete action, deletes it with no confirmation, except
+  /// while choosing.
   func row(for entry: JournalEntry) -> some View {
     Button {
-      model.open(entry)
+      tap(entry)
     } label: {
-      JournalRow(entry: entry, thumbnail: model.thumbnail(for: entry), time: model.time(of: entry, locale: locale))
+      JournalRow(
+        entry: entry,
+        thumbnail: model.thumbnail(for: entry),
+        time: model.time(of: entry, locale: locale),
+        selection: JournalRow.Selection(isSelecting: model.isSelecting, isSelected: model.isSelected(entry.id)),
+      )
+    }
+    .accessibilityAddTraits(model.isSelected(entry.id) ? .isSelected : [])
+    .swipeActions {
+      if !model.isSelecting {
+        Button(role: .destructive) { model.delete(entry) } label: {
+          Label { JournalCopy.delete.text } icon: { Image(systemName: "trash") }
+        }
+        .accessibilityIdentifier("journal.swipeDelete")
+      }
     }
     .onAppear { model.rowAppeared(entry) }
   }
@@ -96,12 +206,29 @@ public struct JournalView: View {
     }
   }
 
+  /// What tapping `entry`'s row does: chooses it while choosing, else
+  /// opens its detail.
+  func tap(_ entry: JournalEntry) {
+    if model.isSelecting {
+      model.toggle(entry.id)
+    } else {
+      model.open(entry)
+    }
+  }
+
   /// The detail `route` shows, or `nil` for an entry neither loaded nor
   /// opened, which has no page.
   func detailView(for route: JournalRoute) -> JournalEntryDetailView? {
     switch route {
     case let .entry(id):
-      model.detail(for: id, locale: locale).map { JournalEntryDetailView(detail: $0) }
+      model.detail(for: id, locale: locale).map { detail in
+        JournalEntryDetailView(
+          detail: detail,
+          failure: model.deleteFailed(for: id) ? .deleteFailed : nil,
+          editNote: { model.editNote(id) },
+          delete: { model.requestDelete(id) },
+        )
+      }
     }
   }
 

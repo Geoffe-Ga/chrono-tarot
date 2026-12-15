@@ -8,8 +8,9 @@ public struct CardDraw: Equatable, Sendable {
 
   /// A draw of `card`, lying `orientation`, from the deck named `deckName`
   /// whose colours are `theme`, at `drawnAt`, whose art is in `imageURL` at
-  /// the deck's `aspectRatio`. A `saveError` says why it was not saved;
-  /// `nil` means it was.
+  /// the deck's `aspectRatio`. `entryID` is the journal entry it was
+  /// saved as, and a `saveError` says why it was not saved; `nil` means it
+  /// was.
   public init(
     card: ResolvedCard,
     orientation: Orientation,
@@ -18,6 +19,7 @@ public struct CardDraw: Equatable, Sendable {
     imageURL: URL,
     aspectRatio: AspectRatio,
     drawnAt: Date,
+    entryID: UUID?,
     saveError: JournalError?,
   ) {
     self.card = card
@@ -27,6 +29,7 @@ public struct CardDraw: Equatable, Sendable {
     self.imageURL = imageURL
     self.aspectRatio = aspectRatio
     self.drawnAt = drawnAt
+    self.entryID = saveError == nil ? entryID : nil
     self.saveError = saveError
   }
 
@@ -54,6 +57,10 @@ public struct CardDraw: Equatable, Sendable {
 
   /// When it was drawn, from the injected clock.
   public let drawnAt: Date
+
+  /// The id of the journal entry the draw was saved as, or `nil` if it was
+  /// not saved, so card detail can add a note to it (FR-DRAW-6, FR-JRN-4).
+  public let entryID: UUID?
 
   /// Why the draw could not be saved to the journal, or `nil` if it was saved.
   public let saveError: JournalError?

@@ -98,7 +98,7 @@
       }
     },
     "draw.detail.note" : {
-      "comment" : "Card detail: the button that will add a note to the draw. Disabled until notes arrive.",
+      "comment" : "Card detail: the button that opens the editor to add a note to the draw.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -109,14 +109,38 @@
         }
       }
     },
-    "draw.detail.note.hint" : {
-      "comment" : "VoiceOver's hint on the disabled Add Note button.",
+    "draw.detail.note.edit" : {
+      "comment" : "Card detail: the button that opens the editor to change the draw's note.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notes arrive in a later version"
+            "value" : "Edit Note"
+          }
+        }
+      }
+    },
+    "draw.detail.note.heading" : {
+      "comment" : "Card detail: the heading over the note the wearer wrote about the draw.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        }
+      }
+    },
+    "draw.detail.note.hint" : {
+      "comment" : "VoiceOver's hint on the Add Note button when the draw could not be saved, so it cannot take a note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This card wasn't saved, so it can't take a note"
           }
         }
       }

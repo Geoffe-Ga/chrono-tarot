@@ -1,4 +1,5 @@
 public import DrawService
+public import Foundation
 public import Observation
 public import Settings
 public import TarotCore
@@ -101,9 +102,38 @@ public final class DrawModel {
   /// it the gradient holds still, since no one can see it move (re: #134).
   public internal(set) var isOnScreen = true
 
+  /// The note editor presented over card detail, or `nil` for none
+  /// (FR-DRAW-6). The editor is JournalFeature's, which AppShell hands to
+  /// the view (ARCH-1, docs/adr/0026). The view's sheet writes `nil` here
+  /// when the system dismisses it, which writes nothing (ARCH-11).
+  public var noteEditor: NoteTarget?
+
+  /// The journal entry the card on show was saved as, or `nil` if it was
+  /// not saved, in which case it cannot take a note (FR-DRAW-6, FR-JRN-4).
+  /// It is kept beside the card rather than in it, so a repeated card the
+  /// same way up still shows as the same card (RNG-4).
+  public internal(set) var revealedEntryID: UUID?
+
+  /// The note of the card on show as last saved, or `nil` for none.
+  public internal(set) var revealedNote: String?
+
+  /// How many notes have been saved from Draw since launch. The view plays
+  /// the success haptic each time it rises (UX-5), and AppShell reloads the
+  /// Journal, so the note shows there too (docs/SPEC.md 6.1).
+  public internal(set) var savedNotes = 0
+
   /// The sheet presented over Draw, or `nil` for none. The view's sheet
-  /// writes `nil` here when the system dismisses it (ARCH-11).
-  public var destination: DrawDestination?
+  /// writes `nil` here when the system dismisses it (ARCH-11). The note
+  /// editor lives over card detail, so it goes whenever detail does.
+  public var destination: DrawDestination? {
+    didSet {
+      if case .cardDetail = destination {
+        return
+      }
+
+      noteEditor = nil
+    }
+  }
 
   /// The name of the card on show, or `nil` before the first draw.
   public var revealedTitle: String? {
