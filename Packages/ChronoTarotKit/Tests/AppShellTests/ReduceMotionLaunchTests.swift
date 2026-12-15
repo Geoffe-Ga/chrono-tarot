@@ -1,5 +1,4 @@
 #if DEBUG
-import DesignSystem
 import Foundation
 import Journal
 import Settings
