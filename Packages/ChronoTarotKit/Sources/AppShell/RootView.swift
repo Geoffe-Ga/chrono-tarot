@@ -71,9 +71,14 @@ public struct RootView: View {
       ReferenceView(model: reference)
 
     case .draw:
-      // Draw presents Settings from its gear; the screen is DecksFeature's,
-      // so it is handed in here (ARCH-1).
-      DrawView(model: draw) { SettingsView(model: settings) }
+      // Draw presents Settings from its gear and the note editor over card
+      // detail; the screens are DecksFeature's and JournalFeature's, so they
+      // are handed in here (ARCH-1, docs/adr/0026).
+      DrawView(model: draw) {
+        SettingsView(model: settings)
+      } noteEditor: { target, saved in
+        NoteEditorScreen(model: root.noteEditor(for: target, saved: saved))
+      }
 
     case .journal:
       JournalView(model: journal)

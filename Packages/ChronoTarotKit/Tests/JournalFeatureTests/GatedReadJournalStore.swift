@@ -5,53 +5,68 @@ import Journal
 /// answers it from a list the test chose, as a store that does not order its
 /// reads could answer late with what it held earlier. It lets a test start
 /// a newer load, or cancel the held one, while the held read is outstanding.
-/// It can also fail its next page read, or its next full read, once, and
-/// lose an entry, as a delete would.
+/// It can also fail its next page read, its next check of which entries it
+/// holds, or its next write, once, and hold a check the same way.
 actor GatedReadJournalStore: JournalStore {
   // MARK: Internal
 
   /// How many pages have been asked for.
   private(set) var pageReads = 0
 
+  /// How many checks of which entries it holds have been asked for.
+  private(set) var holdingReads = 0
+
+  /// How many full reads have been asked for.
+  private(set) var fullReads = 0
+
   /// Whether a read is being held.
   var isHeld: Bool {
     gate != nil
   }
 
-  /// Whether a full read is being held.
-  var isEntriesHeld: Bool {
-    entriesGate != nil
+  /// Whether a check of which entries it holds is being held.
+  var isHoldingHeld: Bool {
+    holdingGate != nil
   }
 
   func append(_ entry: JournalEntry) {
     saved.append(entry)
   }
 
-  func entries() async throws(JournalError) -> [JournalEntry] {
-    if failsNextEntries {
-      failsNextEntries = false
+  func entries() -> [JournalEntry] {
+    fullReads += 1
+    return sorted
+  }
+
+  /// Which of `ids` it holds. A held check answers from the held list
+  /// instead, and a check set to fail fails.
+  func holding(_ ids: Set<UUID>) async throws(JournalError) -> [JournalEntry] {
+    holdingReads += 1
+    if failsNextHolding {
+      failsNextHolding = false
       throw .unavailable
     }
-    guard holdsNextEntries else {
-      return sorted
+    guard holdsNextHolding else {
+      return sorted.filter { ids.contains($0.id) }
     }
 
-    holdsNextEntries = false
-    let answer = heldEntries.sorted { $0.precedes($1) }
-    await withCheckedContinuation { entriesGate = $0 }
+    holdsNextHolding = false
+    let answer = heldHolding.sorted { $0.precedes($1) }.filter { ids.contains($0.id) }
+    await withCheckedContinuation { holdingGate = $0 }
     return answer
   }
 
-  /// Holds the next full read, which then answers `answer`.
-  func holdNextEntries(answering answer: [JournalEntry]) {
-    holdsNextEntries = true
-    heldEntries = answer
+  /// Holds the next check of which entries it holds, which then answers
+  /// from `answer`.
+  func holdNextHolding(answering answer: [JournalEntry]) {
+    holdsNextHolding = true
+    heldHolding = answer
   }
 
-  /// Lets the held full read answer.
-  func releaseEntries() {
-    entriesGate?.resume()
-    entriesGate = nil
+  /// Lets the held check answer.
+  func releaseHolding() {
+    holdingGate?.resume()
+    holdingGate = nil
   }
 
   /// A page of what it holds, newest first. A held page is cut from the
@@ -78,19 +93,54 @@ actor GatedReadJournalStore: JournalStore {
     heldAnswer = answer
   }
 
-  /// Loses the entry with `id`, as a delete would.
+  /// Sets the note as the journal's stores do, unless set to fail.
+  func setNote(_ note: String?, forEntry id: UUID) throws(JournalError) -> JournalEntry {
+    try failIfDue()
+    guard let index = saved.firstIndex(where: { $0.id == id }) else {
+      throw .missing
+    }
+
+    saved[index] = saved[index].withNote(note)
+    return saved[index]
+  }
+
+  /// Loses the entries with `ids`, unless set to fail.
+  func delete(_ ids: Set<UUID>) throws(JournalError) {
+    try failIfDue()
+    saved.removeAll { ids.contains($0.id) }
+  }
+
+  /// Loses every entry, unless set to fail.
+  func deleteAll() throws(JournalError) {
+    try failIfDue()
+    saved.removeAll()
+  }
+
+  /// How many entries it holds, unless set to fail.
+  func count() throws(JournalError) -> Int {
+    try failIfDue()
+    return saved.count
+  }
+
+  /// Loses the entry with `id` behind the model's back, as a delete from
+  /// elsewhere would.
   func remove(_ id: UUID) {
     saved.removeAll { $0.id == id }
   }
 
-  /// Makes the next full read fail as unavailable.
-  func failNextEntries() {
-    failsNextEntries = true
+  /// Makes the next check of which entries it holds fail as unavailable.
+  func failNextHolding() {
+    failsNextHolding = true
   }
 
   /// Makes the next page read fail as unavailable.
   func failNextRead() {
     failsNextRead = true
+  }
+
+  /// Makes the next note, delete or count fail as unavailable.
+  func failNextWrite() {
+    failsNextWrite = true
   }
 
   /// Lets the held read answer.
@@ -104,15 +154,23 @@ actor GatedReadJournalStore: JournalStore {
   private var saved: [JournalEntry] = []
   private var holdsNextRead = false
   private var failsNextRead = false
-  private var failsNextEntries = false
-  private var holdsNextEntries = false
-  private var heldEntries: [JournalEntry] = []
-  private var entriesGate: CheckedContinuation<Void, Never>?
+  private var failsNextHolding = false
+  private var holdsNextHolding = false
+  private var failsNextWrite = false
+  private var heldHolding: [JournalEntry] = []
+  private var holdingGate: CheckedContinuation<Void, Never>?
   private var heldAnswer: [JournalEntry] = []
   private var gate: CheckedContinuation<Void, Never>?
 
   /// What it holds, oldest first.
   private var sorted: [JournalEntry] {
     saved.sorted { $0.precedes($1) }
+  }
+
+  private func failIfDue() throws(JournalError) {
+    if failsNextWrite {
+      failsNextWrite = false
+      throw .unavailable
+    }
   }
 }

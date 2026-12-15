@@ -1,3 +1,4 @@
+public import Foundation
 public import Journal
 
 /// A journal whose every read and write fails, for testing how a feature
@@ -21,6 +22,26 @@ public struct FailingJournalStore: JournalStore {
   }
 
   public func page(newestFirstFrom _: Int, limit _: Int) throws(JournalError) -> [JournalEntry] {
+    throw .unavailable
+  }
+
+  public func setNote(_: String?, forEntry _: UUID) throws(JournalError) -> JournalEntry {
+    throw .unavailable
+  }
+
+  public func delete(_: Set<UUID>) throws(JournalError) {
+    throw .unavailable
+  }
+
+  public func deleteAll() throws(JournalError) {
+    throw .unavailable
+  }
+
+  public func count() throws(JournalError) -> Int {
+    throw .unavailable
+  }
+
+  public func holding(_: Set<UUID>) throws(JournalError) -> [JournalEntry] {
     throw .unavailable
   }
 }

@@ -88,7 +88,9 @@ struct DrawCopyTests {
     .detailDone: "Done",
     .settingsButton: "Settings",
     .addNote: "Add Note",
-    .addNoteHint: "Notes arrive in a later version",
+    .editNote: "Edit Note",
+    .noteHeading: "Note",
+    .addNoteHint: "This card wasn't saved, so it can't take a note",
   ]
 
   /// What DrawFeature's catalog holds.

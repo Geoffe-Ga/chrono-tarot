@@ -4,21 +4,38 @@ import SwiftUI
 /// Card detail (FR-DRAW-6), on the detail page Draw shares with Reference
 /// (owner ruling 4 on #27): the art beside the name and the orientation,
 /// then the meaning for that orientation with its keywords as glass chips,
-/// the note action, and Done.
+/// the note, the note action, and Done.
 ///
 /// Done sits at the foot, not above the art: there it would push the meaning
 /// below the screen on the 40 mm watch (S1, owner ruling on #36,
 /// 2026-12-12), and the sheet's own close button already sits at the top.
 ///
-/// The note action is disabled until notes arrive with #40.
+/// The note action reads Add Note, or Edit Note when there is a note, and
+/// opens the note editor. A card that was not saved has no entry to note, so
+/// its action stays disabled and VoiceOver's hint says why. The note wraps
+/// rather than truncates (A11Y-2) and is marked private, so the system
+/// hides it in Always On and the app switcher (NFR-8, UX-6).
 struct CardDetailView: View {
   // MARK: Internal
 
   /// The card shown.
   let detail: CardDetail
 
+  /// The card's note, or `nil` for none.
+  let note: String?
+
+  /// Opens the note editor, or `nil` when the card was not saved and so
+  /// cannot take a note.
+  let editNote: (() -> Void)?
+
   /// Closes detail and returns to the revealed card.
   let done: () -> Void
+
+  /// The note action's title: Edit Note on a card with a note, Add Note on
+  /// one without.
+  var noteActionCopy: DrawCopy {
+    note == nil ? .addNote : .editNote
+  }
 
   /// The card's art, lying the way the card was drawn: a reversed card's
   /// turned a half turn, as the reveal left it, and still (owner ruling 3 on
@@ -28,6 +45,12 @@ struct CardDetailView: View {
     CardDetailArt(imageURL: detail.imageURL, aspectRatio: detail.aspectRatio, isReversed: detail.isReversed)
   }
 
+  /// VoiceOver's hint on the note action: why it is disabled, or nothing
+  /// when it works, since its title says what it does.
+  var noteHint: Text {
+    editNote == nil ? DrawCopy.addNoteHint.text : Text(verbatim: "")
+  }
+
   var body: some View {
     CardDetailPage(art: art) {
       heading
@@ -35,6 +58,9 @@ struct CardDetailView: View {
       CardMeaning(heading: nil, text: detail.meaning, keywords: detail.keywords)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("draw.detail.meaning")
+      if let note {
+        noteText(note)
+      }
       noteAction
       doneAction
     }
@@ -61,15 +87,33 @@ struct CardDetailView: View {
     }
   }
 
-  /// The note action, disabled until #40 gives it something to do.
+  /// Add Note or Edit Note, which opens the note editor, disabled for a
+  /// card that was not saved, with a hint saying why.
   private var noteAction: some View {
     Button {
-      // Disabled, so this never runs. Notes arrive with #40.
+      editNote?()
     } label: {
-      Label { DrawCopy.addNote.text } icon: { Image(systemName: "square.and.pencil") }
+      Label { noteActionCopy.text } icon: { Image(systemName: "square.and.pencil") }
     }
-    .disabled(true)
-    .accessibilityHint(DrawCopy.addNoteHint.text)
+    .disabled(editNote == nil)
+    .accessibilityHint(noteHint)
     .accessibilityIdentifier("draw.detail.note")
+  }
+
+  /// The note, under its heading, read-only, wrapping and private.
+  private func noteText(_ note: String) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.small) {
+      DrawCopy.noteHeading
+        .text
+        .font(Typography.heading)
+        .foregroundStyle(Palette.primaryText)
+        .accessibilityAddTraits(.isHeader)
+      Text(verbatim: note)
+        .font(Typography.body)
+        .foregroundStyle(Palette.primaryText)
+        .fixedSize(horizontal: false, vertical: true)
+        .privacySensitive()
+        .accessibilityIdentifier("draw.detail.noteText")
+    }
   }
 }

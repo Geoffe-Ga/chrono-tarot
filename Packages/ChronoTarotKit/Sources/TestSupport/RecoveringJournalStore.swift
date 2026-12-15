@@ -1,3 +1,4 @@
+public import Foundation
 public import Journal
 
 /// A journal whose first reads or writes fail and whose later ones succeed,
@@ -31,6 +32,38 @@ public actor RecoveringJournalStore: JournalStore {
   public func page(newestFirstFrom offset: Int, limit: Int) throws(JournalError) -> [JournalEntry] {
     try failIfDue()
     return saved.newestFirstPage(from: offset, limit: limit)
+  }
+
+  /// Sets the note as the journal's stores do, once its failures are
+  /// spent: cleaned, and refused as missing for an entry it does not hold.
+  public func setNote(_ note: String?, forEntry id: UUID) throws(JournalError) -> JournalEntry {
+    try failIfDue()
+    guard let index = saved.firstIndex(where: { $0.id == id }) else {
+      throw .missing
+    }
+
+    saved[index] = saved[index].withNote(note)
+    return saved[index]
+  }
+
+  public func delete(_ ids: Set<UUID>) throws(JournalError) {
+    try failIfDue()
+    saved.removeAll { ids.contains($0.id) }
+  }
+
+  public func deleteAll() throws(JournalError) {
+    try failIfDue()
+    saved.removeAll()
+  }
+
+  public func count() throws(JournalError) -> Int {
+    try failIfDue()
+    return saved.count
+  }
+
+  public func holding(_ ids: Set<UUID>) throws(JournalError) -> [JournalEntry] {
+    try failIfDue()
+    return saved.filter { ids.contains($0.id) }.sorted { $0.precedes($1) }
   }
 
   // MARK: Private

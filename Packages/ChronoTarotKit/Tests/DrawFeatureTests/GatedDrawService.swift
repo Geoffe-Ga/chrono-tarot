@@ -43,6 +43,7 @@ actor GatedDrawService: CardDrawing {
       imageURL: URL(filePath: "/gated/cards/\(card.position.rawValue).heic"),
       aspectRatio: deck.manifest.aspectRatio,
       drawnAt: Self.drawnAt,
+      entryID: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, UInt8(truncatingIfNeeded: draws))),
       saveError: nil,
     )
   }
