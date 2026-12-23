@@ -14,6 +14,11 @@ public struct ReferenceCardDetail: Hashable, Sendable {
   /// The name the card goes by: its title, else its numeral, else its position.
   public let name: String
 
+  /// The name VoiceOver reads: the title, or, for a card the deck prints
+  /// untitled, its position's name rather than the numeral it shows
+  /// (docs/SPEC.md 8.5).
+  public let spokenName: String
+
   /// The numeral the deck prints on it, or `nil` if it prints none, as for
   /// the minor cards.
   public let numeral: String?
@@ -46,16 +51,16 @@ public struct ReferenceCardDetail: Hashable, Sendable {
     .orientation(orientation)
   }
 
-  /// What VoiceOver reads for the heading: the name and the way the card
-  /// lies, "The Tower, Reversed". Reference always shows the active deck, so
+  /// What VoiceOver reads for the heading: the spoken name and the way the
+  /// card lies, "The Tower, Reversed". Reference always shows the active deck, so
   /// it does not name it (assumed default on #33).
   var accessibilityLabel: String {
     accessibilityLabel(format: ReferenceCopy.cardLabel.string)
   }
 
   /// The heading's label laid out by `format`, whose two placeholders take
-  /// the name and then the orientation.
+  /// the spoken name and then the orientation.
   func accessibilityLabel(format: String) -> String {
-    String(format: format, name, orientationCopy.string)
+    String(format: format, spokenName, orientationCopy.string)
   }
 }

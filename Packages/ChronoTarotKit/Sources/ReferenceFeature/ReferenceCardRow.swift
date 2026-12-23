@@ -13,6 +13,11 @@ public struct ReferenceCardRow: Hashable, Sendable, Identifiable {
   /// The name the card goes by.
   public let name: String
 
+  /// The name VoiceOver reads: the title, or, for a card the deck prints
+  /// untitled, its position's name rather than the numeral it shows
+  /// (docs/SPEC.md 8.5).
+  public let spokenName: String
+
   /// The file of the card's thumbnail, `thumbs/<position>.heic`.
   public let thumbnailURL: URL
 

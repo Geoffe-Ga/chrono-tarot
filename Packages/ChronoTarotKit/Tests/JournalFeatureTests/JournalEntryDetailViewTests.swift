@@ -181,6 +181,7 @@ struct JournalEntryDetailViewTests {
   ) -> JournalEntryDetail {
     JournalEntryDetail(
       entry: JournalEntry.fixture(orientation: orientation, cardTitle: "The Tower", note: note),
+      spokenTitle: "The Tower",
       date: "Dec 13, 2026 at 12:30 AM",
       art: art,
     )

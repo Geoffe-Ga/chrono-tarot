@@ -221,29 +221,12 @@ public final class JournalModel {
     await loadMore()
   }
 
-  /// The thumbnail of `entry`'s card in its deck (NFR-3), or `nil` if the
-  /// deck could not be found or the entry is not loaded.
-  public func thumbnail(for entry: JournalEntry) -> JournalThumbnail? {
-    guard case let .found(images, aspectRatio) = art[entry.deckID] else {
-      return nil
-    }
-
-    return JournalThumbnail(url: images.url(.thumbnail, at: entry.position), aspectRatio: aspectRatio)
-  }
-
   // MARK: Internal
 
-  /// The art a deck's rows show: its images and its aspect ratio, or
-  /// nothing, when the deck cannot be found.
-  enum DeckArt: Equatable {
-    /// The deck was found.
-    case found(DeckImages, aspectRatio: Double)
-
-    /// The deck could not be found, so its rows show a placeholder.
-    case missing
-  }
-
   let store: any JournalStore
+
+  /// The art of each deck the loaded entries come from, by deck id.
+  private(set) var art: [String: DeckArt] = [:]
 
   /// How the note editors announce a failure.
   let announce: @MainActor (NoteAnnouncement) -> Void
@@ -276,9 +259,6 @@ public final class JournalModel {
   // MARK: Private
 
   private let decks: any DeckLookup
-
-  /// The art of each deck the loaded entries come from, by deck id.
-  private var art: [String: DeckArt] = [:]
 
   /// The number of the last read started, so an older read can tell it was
   /// overtaken.
