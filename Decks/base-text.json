@@ -1,0 +1,381 @@
+{
+  "schemaVersion": 1,
+  "cards": {
+    "major.00": {
+      "title": "The Fool",
+      "summary": "Beginnings taken on trust",
+      "upright": "Traditionally associated with fresh starts, open-hearted trust, and the freedom of not yet knowing. The Fool stands at the edge of a journey, travelling light and curious about the road ahead.",
+      "reversed": "Reversed, the card is linked with recklessness, a leap made without looking, or a beginning held back by hesitation. Its spontaneity tips into carelessness or stalls in doubt.",
+      "uprightKeywords": [
+        "beginnings",
+        "trust",
+        "spontaneity",
+        "freedom"
+      ],
+      "reversedKeywords": [
+        "recklessness",
+        "hesitation",
+        "poor judgement"
+      ]
+    },
+    "major.01": {
+      "title": "The Magician",
+      "summary": "Skill and intent brought to bear",
+      "upright": "Traditionally associated with skill, focus, and the resourcefulness to turn an idea into something real. The Magician has every tool on the table and the concentration to put them to use.",
+      "reversed": "Reversed, it is read as talent left idle or turned to trickery: scattered effort, manipulation, or a gap between what is promised and what is done.",
+      "uprightKeywords": [
+        "skill",
+        "focus",
+        "resourcefulness",
+        "initiative"
+      ],
+      "reversedKeywords": [
+        "trickery",
+        "scattered effort",
+        "untapped talent"
+      ]
+    },
+    "major.02": {
+      "title": "The High Priestess",
+      "summary": "Quiet knowing and hidden depths",
+      "upright": "Long linked with intuition, inner knowledge, and mysteries not yet revealed. The High Priestess sits between two pillars, keeping her own counsel and favouring stillness over action.",
+      "reversed": "Reversed, the card points to intuition ignored, secrets kept too long, or a surface reading of something deeper. Inner guidance is present but hard to hear.",
+      "uprightKeywords": [
+        "intuition",
+        "inner knowledge",
+        "mystery",
+        "stillness"
+      ],
+      "reversedKeywords": [
+        "secrets",
+        "ignored instinct",
+        "surface reading"
+      ]
+    },
+    "major.03": {
+      "title": "The Empress",
+      "summary": "Abundance, nurture, and growth",
+      "upright": "Traditionally associated with fertility in every sense: creativity, comfort, nurture, and the steady growth of what is cared for. The Empress is at home in nature and generous with what she has.",
+      "reversed": "Reversed, it is linked with creative blocks, neglect of oneself, or care that turns smothering. Growth slows when nourishment is withheld or pressed too heavily.",
+      "uprightKeywords": [
+        "abundance",
+        "nurture",
+        "creativity",
+        "fertility"
+      ],
+      "reversedKeywords": [
+        "creative block",
+        "smothering",
+        "self-neglect"
+      ]
+    },
+    "major.04": {
+      "title": "The Emperor",
+      "summary": "Structure, authority, and order",
+      "upright": "Traditionally associated with authority, stability, and the structures that keep things steady. The Emperor stands for leadership, clear rules, and protection grounded in experience.",
+      "reversed": "Reversed, the card is read as authority gone rigid or gone missing: control for its own sake, stubbornness, or a lack of the discipline a situation needs.",
+      "uprightKeywords": [
+        "authority",
+        "structure",
+        "stability",
+        "leadership"
+      ],
+      "reversedKeywords": [
+        "rigidity",
+        "domination",
+        "lack of discipline"
+      ]
+    },
+    "major.05": {
+      "title": "The Hierophant",
+      "summary": "Tradition, teaching, and belonging",
+      "upright": "Traditionally associated with established teaching, shared beliefs, and the institutions that pass knowledge on. The Hierophant represents a mentor’s guidance and the comfort of convention.",
+      "reversed": "When reversed, it is linked with questioning convention, breaking from a group, or rules followed without understanding. It can mark the search for a personal path.",
+      "uprightKeywords": [
+        "tradition",
+        "teaching",
+        "convention",
+        "mentorship"
+      ],
+      "reversedKeywords": [
+        "nonconformity",
+        "dogma",
+        "personal path"
+      ]
+    },
+    "major.06": {
+      "title": "The Lovers",
+      "summary": "Union, values, and meaningful choice",
+      "upright": "Traditionally associated with love, partnership, and harmony, as well as a choice that reflects what matters most. The Lovers speak of bonds formed freely and of values brought into alignment.",
+      "reversed": "Reversed, the card is read as disharmony, imbalance in a relationship, or a choice made against one’s own values. Its themes turn toward misalignment and indecision.",
+      "uprightKeywords": [
+        "love",
+        "union",
+        "harmony",
+        "choice",
+        "values"
+      ],
+      "reversedKeywords": [
+        "disharmony",
+        "imbalance",
+        "misaligned values",
+        "indecision"
+      ]
+    },
+    "major.07": {
+      "title": "The Chariot",
+      "summary": "Willpower steering toward victory",
+      "upright": "Traditionally associated with determination, self-discipline, and success won by holding opposing forces to one course. The Chariot moves forward because its driver keeps control.",
+      "reversed": "Reversed, it is linked with lost direction, scattered drive, or force used where steering is needed. Momentum falters when control slips or aggression takes over.",
+      "uprightKeywords": [
+        "determination",
+        "willpower",
+        "victory",
+        "self-discipline"
+      ],
+      "reversedKeywords": [
+        "lost direction",
+        "aggression",
+        "loss of control"
+      ]
+    },
+    "major.08": {
+      "title": "Strength",
+      "summary": "Courage held with gentle patience",
+      "upright": "Traditionally associated with courage, patience, and an inner strength that works through compassion rather than force. The figure calms the lion with a steady hand, not a struggle.",
+      "reversed": "Reversed, the card is read as self-doubt, frayed patience, or raw impulses left untamed. Confidence wavers, and gentleness gives way to fear or harshness.",
+      "uprightKeywords": [
+        "courage",
+        "patience",
+        "compassion",
+        "inner strength"
+      ],
+      "reversedKeywords": [
+        "self-doubt",
+        "impatience",
+        "untamed impulse"
+      ]
+    },
+    "major.09": {
+      "title": "The Hermit",
+      "summary": "Solitude in search of insight",
+      "upright": "Read in tradition as a card of introspection, solitude, and the search for wisdom. The Hermit steps away from the noise and lights the path with a single lantern, offering guidance drawn from reflection.",
+      "reversed": "Reversed, it is linked with isolation that has gone on too long, loneliness, or a refusal to look inward. Retreat becomes withdrawal rather than renewal.",
+      "uprightKeywords": [
+        "introspection",
+        "solitude",
+        "wisdom",
+        "guidance"
+      ],
+      "reversedKeywords": [
+        "isolation",
+        "loneliness",
+        "withdrawal"
+      ]
+    },
+    "major.10": {
+      "title": "Wheel of Fortune",
+      "summary": "Cycles, change, and turning points",
+      "upright": "Traditionally associated with cycles, change, and the turning of circumstance beyond anyone’s control. The Wheel marks turning points, a reminder that every season gives way to another.",
+      "reversed": "Reversed, the card is read as resistance to change, a run of bad luck, or a pattern that keeps repeating. The wheel still turns, but the turn feels like a setback.",
+      "uprightKeywords": [
+        "cycles",
+        "change",
+        "turning point",
+        "fortune"
+      ],
+      "reversedKeywords": [
+        "resistance",
+        "setback",
+        "repeating pattern"
+      ]
+    },
+    "major.11": {
+      "title": "Justice",
+      "summary": "Fairness, truth, and consequence",
+      "upright": "Traditionally associated with fairness, truth, and the law of cause and effect. Justice weighs each side with clear eyes, and is linked with honest decisions and accountability.",
+      "reversed": "Reversed, it is linked with unfairness, dishonesty, or avoiding responsibility for one’s actions. The scales tip when truth is bent or a judgement is clouded by bias.",
+      "uprightKeywords": [
+        "fairness",
+        "truth",
+        "cause and effect",
+        "accountability"
+      ],
+      "reversedKeywords": [
+        "injustice",
+        "dishonesty",
+        "bias"
+      ]
+    },
+    "major.12": {
+      "title": "The Hanged Man",
+      "summary": "Surrender and a new perspective",
+      "upright": "Traditionally associated with pause, surrender, and seeing things from a new angle. The Hanged Man hangs calmly, and the card is read as a willing suspension that brings insight through letting go.",
+      "reversed": "Reversed, the card is read as stalling, needless sacrifice, or resistance to a pause that is needed. Delay without reflection leaves things stuck.",
+      "uprightKeywords": [
+        "surrender",
+        "pause",
+        "new perspective",
+        "letting go"
+      ],
+      "reversedKeywords": [
+        "stalling",
+        "needless sacrifice",
+        "indecision"
+      ]
+    },
+    "major.13": {
+      "title": "Death",
+      "summary": "Endings that clear the way",
+      "upright": "Traditionally associated with endings, transformation, and the close of one chapter so another can begin. The card is rarely read as a literal death; it speaks of change that clears ground for renewal.",
+      "reversed": "Reversed, it is linked with resisting an ending, clinging to what has run its course, or change made slow and painful because it is refused.",
+      "uprightKeywords": [
+        "endings",
+        "transformation",
+        "transition",
+        "renewal"
+      ],
+      "reversedKeywords": [
+        "resisting change",
+        "stagnation",
+        "clinging"
+      ]
+    },
+    "major.14": {
+      "title": "Temperance",
+      "summary": "Balance, moderation, and blending",
+      "upright": "Traditionally associated with balance, moderation, and patience. An angel pours between two cups, and the card is read as the art of blending opposites into something harmonious and calm.",
+      "reversed": "Reversed, the card is read as imbalance, excess, or haste that upsets a careful mix. Extremes pull against each other where a middle path is needed.",
+      "uprightKeywords": [
+        "balance",
+        "moderation",
+        "patience",
+        "harmony"
+      ],
+      "reversedKeywords": [
+        "imbalance",
+        "excess",
+        "haste"
+      ]
+    },
+    "major.15": {
+      "title": "The Devil",
+      "summary": "Temptation, habit, and attachment",
+      "upright": "Traditionally associated with temptation, attachment, and the chains people accept without noticing. The Devil points to habits, materialism, or fears that hold on tightly, though the chains are loose.",
+      "reversed": "Reversed, it is linked with release: recognising a hold and beginning to break free. It can also show a struggle with an attachment that is only partly loosened.",
+      "uprightKeywords": [
+        "temptation",
+        "attachment",
+        "bondage",
+        "materialism"
+      ],
+      "reversedKeywords": [
+        "release",
+        "breaking free",
+        "reclaiming power"
+      ]
+    },
+    "major.16": {
+      "title": "The Tower",
+      "summary": "Sudden upheaval and revelation",
+      "upright": "Traditionally associated with sudden upheaval, the collapse of false structures, and a flash of revelation. The Tower falls because its foundations were unsound, and its fall clears the ground for truth.",
+      "reversed": "Reversed, the card is read as upheaval resisted or narrowly avoided, or a change that unfolds inwardly rather than all at once. Disruption lingers when it is held off.",
+      "uprightKeywords": [
+        "upheaval",
+        "sudden change",
+        "revelation",
+        "collapse"
+      ],
+      "reversedKeywords": [
+        "averted disaster",
+        "inner upheaval",
+        "fear of change"
+      ]
+    },
+    "major.17": {
+      "title": "The Star",
+      "summary": "Hope and quiet renewal",
+      "upright": "Traditionally associated with hope, inspiration, and serenity after a storm. The Star kneels by the water, pouring freely, and is read as faith restored, and a calm sense of renewal.",
+      "reversed": "Upside down, it is linked with discouragement, lost faith, or a hope that feels out of reach. The light is still there, though it is harder to see.",
+      "uprightKeywords": [
+        "hope",
+        "inspiration",
+        "serenity",
+        "renewal"
+      ],
+      "reversedKeywords": [
+        "discouragement",
+        "lost faith",
+        "disconnection"
+      ]
+    },
+    "major.18": {
+      "title": "The Moon",
+      "summary": "Illusion, dreams, and uncertainty",
+      "upright": "Linked in tradition with illusion, dreams, and the uncertain light of night. The Moon is associated with intuition, the subconscious, and fears that grow larger in the dark.",
+      "reversed": "Reversed, the card is read as confusion beginning to lift, or fears and deceptions coming to light. What was hidden starts to show its true shape.",
+      "uprightKeywords": [
+        "illusion",
+        "intuition",
+        "dreams",
+        "the subconscious"
+      ],
+      "reversedKeywords": [
+        "clarity",
+        "released fear",
+        "truth revealed"
+      ]
+    },
+    "major.19": {
+      "title": "The Sun",
+      "summary": "Joy, warmth, and clarity",
+      "upright": "Traditionally associated with joy, vitality, and success out in the open. The Sun shines on a child at play, and the card is read as warmth, confidence, and the simple pleasure of being alive.",
+      "reversed": "Reversed, it is linked with joy dimmed by clouds: delayed success, overconfidence, or happiness that is hard to feel. The warmth remains, only muted.",
+      "uprightKeywords": [
+        "joy",
+        "vitality",
+        "success",
+        "confidence"
+      ],
+      "reversedKeywords": [
+        "dimmed joy",
+        "overconfidence",
+        "delay"
+      ]
+    },
+    "major.20": {
+      "title": "Judgement",
+      "summary": "Awakening and a call to rise",
+      "upright": "Traditionally associated with awakening, reckoning, and renewal. Figures rise at the sound of a trumpet, and the card is read as a call to reflect on the past and step into a clearer purpose.",
+      "reversed": "Reversed, the card is read as self-doubt, harsh self-judgement, or a call that goes unanswered. Lessons stay unlearned when reflection turns into blame.",
+      "uprightKeywords": [
+        "awakening",
+        "reckoning",
+        "renewal",
+        "calling"
+      ],
+      "reversedKeywords": [
+        "self-judgement",
+        "ignored call",
+        "doubt"
+      ]
+    },
+    "major.21": {
+      "title": "The World",
+      "summary": "Completion and wholeness",
+      "upright": "Traditionally associated with completion, integration, and accomplishment. The World marks the end of a long cycle, a moment of wholeness in which every part has found its place.",
+      "reversed": "When reversed, it is linked with unfinished business, delays near the finish, or closure that has not yet come. The cycle is nearly whole but lacks a final step.",
+      "uprightKeywords": [
+        "completion",
+        "wholeness",
+        "accomplishment",
+        "integration"
+      ],
+      "reversedKeywords": [
+        "incompletion",
+        "lack of closure",
+        "delay"
+      ]
+    }
+  }
+}
