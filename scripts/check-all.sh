@@ -104,8 +104,9 @@ for leg in 26 27; do
     step "Watch app build and tests on watchOS ${leg}: the UI tests and the package's unit tests"
     "${ROOT}/scripts/test-watch.sh" "${leg}"
     if [[ ${leg} == "26" ]]; then
-      # S1 must hold on the smallest screen watchOS 26 runs on (owner ruling
-      # on #36): the UI tests again, on a 40 mm simulator, as CI runs them.
+      # S1 and S2 must hold on the smallest screen watchOS 26 runs on (owner
+      # ruling on #36): every UI test again, on a 40 mm simulator, as CI runs
+      # them (#175).
       # xcodebuild test leaves no .xctestrun file, so build the test products
       # the way CI's build-for-testing job does first.
       step "Watch app UI tests on watchOS 26 on the smallest watch (40 mm)"

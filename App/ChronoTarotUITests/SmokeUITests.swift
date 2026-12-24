@@ -27,6 +27,14 @@ final class SmokeUITests: XCTestCase {
 
     let drawButton = app.buttons["draw.button"]
     XCTAssertTrue(drawButton.waitForExistence(timeout: Self.timeout), "the app should open on Draw")
+    // The orb lies whole on the screen and above the page indicator, where a
+    // tap would turn the page instead of drawing, on every watch (S2, #175).
+    let indicator = app.otherElements.matching(NSPredicate(format: "value BEGINSWITH 'page '")).firstMatch
+    XCTAssertTrue(indicator.exists, "Draw's page should show the page indicator")
+    XCTAssertTrue(
+      drawButton.frame.minY >= app.frame.minY && drawButton.frame.maxY <= indicator.frame.minY,
+      "the orb should be on screen, above the page indicator: \(drawButton.frame), \(indicator.frame)",
+    )
 
     // `exists` stays true while Draw is on a neighbouring page, so the spent
     // tap is checked with `isHittable`: Draw must be on screen and tappable

@@ -730,6 +730,15 @@ Also open, for the owner: how an untitled card is named to VoiceOver (8.5, #153)
 - **Journal entries.** An entry saves the name the card showed, which for an untitled card is its numeral, and no position name, so the journal's schema is unchanged. The Journal finds the position's name in the entry's deck, which it already looks up for the rows' art, when the entry saved the name the deck shows for that card now. Until the deck is found, or if it cannot be, VoiceOver reads the name the entry saved, which for an untitled card is the numeral. Saving the position's name with each entry would close that gap, at the cost of a second journal schema.
 - **Search.** Unchanged: an untitled card is not found by its position's name (the untitled-cards default under Reference search above, #34).
 
+Draw's first page shipped on these defaults, which the owner may revise (#175). Before them, the orb on the 40 mm watch lay under the page indicator, so a tap on it turned no card (S2):
+
+- **Layouts.** The stage under the gear measures the height the page gives it and takes the first of four layouts that fits: the deck's name and the prompt 8 pt apart and 8 pt above the orb; the same 4 pt apart; the deck's name alone 4 pt above the orb, the prompt giving way; and, where even that leaves the orb less than 44 pt, every word and a 44 pt orb in a scroll view. Each layout's height is measured on the page, never taken from the device.
+- **Orb.** The orb takes 0.45 of the stage's width, within the height the words leave, centred in it, and never less than 44 pt, so its tap target is never below Apple's minimum. It stays the screen's primary action, which Double Tap presses, in every layout.
+- **Per screen.** At the default text size on the watchOS 26.2 simulators, the orb lies whole above the page indicator on every screen. The 40 mm screen drops the prompt, with a 57 pt orb from y 110 to 167 against the indicator at 183. The 41 mm and 42 mm screens draw the gaps closer, with orbs of 45.5 and 46.5 pt ending at y 185 and 188, against 198 and 206. The 44 mm screens and larger keep the first layout, as before.
+- **Prompt.** Where the prompt gives way, the orb's VoiceOver label, "Draw a card", still says what it does. The deck's name (FR-DRAW-1) and the not-saved line (FR-DRAW-4) never give way.
+- **Text size and the not-saved line.** At the largest accessibility sizes (AX5), or with the not-saved line on the smallest watches, the stage scrolls. It opens at the orb, at the foot of the stage and above the page indicator, so the orb is on screen and can be tapped from the start, and the words scroll into view above it.
+- **Tests.** A unit test measures Draw's words on each of the eight screens above, at the stage's width, and checks that the orb is at least 44 pt and lies inside the stage and above the page indicator, from frames measured on the simulators. CI runs every UI test, Double Tap's included, on the 46 mm and the 40 mm simulators.
+
 ## 16. Suggested epics
 
 A starting outline for `spec-decomposition`, ordered so the skeleton lands first and the app is demoable after every issue. The skill may merge or split these.

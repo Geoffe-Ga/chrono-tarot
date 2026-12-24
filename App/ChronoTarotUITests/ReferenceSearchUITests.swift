@@ -39,19 +39,17 @@ final class ReferenceSearchUITests: XCTestCase {
     let fieldShown = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: field)
     wait(for: [fieldShown], timeout: Self.timeout)
     field.tap()
-    XCTAssertTrue(
-      app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout),
-      "tapping the search field should open the keyboard",
-    )
-    // The system's keyboard opens over the app, full-screen and modal, and
+    let input = Self.textInput(of: app)
+    XCTAssertTrue(input.waitForExistence(timeout: Self.timeout), "tapping the search field should open the text input")
+    // The system's text input opens over the app, full-screen and modal, and
     // hands the query to the field only when Search commits it.
     app.typeText("XVI")
     let search = app.buttons["Search"]
-    XCTAssertTrue(search.waitForExistence(timeout: Self.timeout), "the keyboard should offer Search")
+    XCTAssertTrue(search.waitForExistence(timeout: Self.timeout), "the text input should offer Search")
     search.tap()
     XCTAssertTrue(
-      app.keyboards.firstMatch.waitForNonExistence(timeout: Self.timeout),
-      "Search was not pressed: the keyboard is still open",
+      input.waitForNonExistence(timeout: Self.timeout),
+      "Search was not pressed: the text input is still open",
     )
 
     let tower = app.buttons["reference.search.result.major.16"]
@@ -68,6 +66,16 @@ final class ReferenceSearchUITests: XCTestCase {
   // MARK: Private
 
   private static let timeout: TimeInterval = 10
+
+  /// The system's text input: the keyboard on a watch that has one, or, on
+  /// the 40 mm watch, which has no full keyboard, the system's text-input
+  /// screen that opens in its place (#175).
+  @MainActor
+  private static func textInput(of app: XCUIApplication) -> XCUIElement {
+    let keyboard = XCUIElement.ElementType.keyboard.rawValue
+    let either = NSPredicate(format: "elementType == %lu OR identifier == 'TextInputHost'", keyboard)
+    return app.descendants(matching: .any).matching(either).firstMatch
+  }
 
   /// Keeps a screenshot in the test results, pass or fail.
   @MainActor

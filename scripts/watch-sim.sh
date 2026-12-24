@@ -21,14 +21,14 @@
 #
 # WATCH_SIM_SCREEN=40mm makes it an "Apple Watch SE 3 (40mm)" on either OS
 # instead. The 40 mm watches have the smallest screen watchOS 26 runs on, and
-# S1 must hold on them too (owner ruling on #36, 2026-12-12). The simulator is
+# S1 and S2 must hold on them too (owner ruling on #36, 2026-12-12). It is
 # then named "ChronoTarot Watch <os> 40mm (<dir> <hash>)", so it never shares a
 # device with the 46 mm one, and clean deletes both. WATCH_SIM_SCREEN takes
 # 46mm (the default) or 40mm; anything else, empty included, is an error. On
-# 40mm, test-without-building runs the S1 UI test (ReferenceS1UITests) and
-# nothing else, and test and package-tests refuse to run: the other UI tests
-# and the Double Tap check belong to the 46 mm run. Draw cannot draw on the
-# 40 mm screen yet, its orb under the page indicator (#175).
+# 40mm, test-without-building runs every UI test, as on 46mm, the Double Tap
+# UI tests and their check included on watchOS 26 (#175), and test and
+# package-tests refuse to run: the package's unit tests belong to the 46 mm
+# run.
 #
 # build-for-testing and test-without-building split one test run across two
 # machines. CI builds with Xcode 27 on the xcode-27 image and runs the tests on
@@ -121,8 +121,6 @@ readonly UI_TESTS="ChronoTarotUITests"
 # fails unless they ran. Double Tap on watchOS 27 is a device check until a
 # runtime delivers the gesture (#139).
 readonly DOUBLE_TAP_TESTS="DoubleTapUITests"
-# The S1 UI test, the one the 40 mm screen runs (owner ruling on #36).
-readonly S1_TESTS="ReferenceS1UITests"
 
 # The pinned watchOS 26 runtime: WATCHOS_26_RUNTIME_VERSION and _BUILD.
 # shellcheck source=scripts/tools/versions.env
@@ -602,11 +600,11 @@ double_tap_scope() {
   fi
 }
 
-# On watchOS 26, fails unless the result bundle $1 shows the Double Tap UI
-# tests ran: no other leg runs them, so a run without them would leave Double
-# Tap untested without a word.
+# On watchOS 26, on either screen, fails unless the result bundle $1 shows
+# the Double Tap UI tests ran: no watchOS 27 run runs them, so a run without
+# them would leave Double Tap untested without a word.
 check_double_tap_ran() {
-  [[ ${WATCH_OS} == "26" && ${SCREEN} == "46mm" ]] || return 0
+  [[ ${WATCH_OS} == "26" ]] || return 0
   local count tree
   tree="$(xcrun xcresulttool get test-results tests --path "$1")"
   count="$(python3 -c "${LOAD_PY}"'
@@ -658,12 +656,10 @@ step_test_without_building() {
   boot_device
   results="$(set -e && result_bundle "${DERIVED_DATA}" test-without-building)"
   scope="$(set -e && double_tap_scope)"
-  local only="${UI_TESTS}"
-  [[ ${SCREEN} == "46mm" ]] || only="${UI_TESTS}/${S1_TESTS}"
-  echo "Testing ${only} in ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
+  echo "Testing ${UI_TESTS} in ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
   xcodebuild test-without-building \
     -xctestrun "${xctestrun}" \
-    -only-testing:"${only}" \
+    -only-testing:"${UI_TESTS}" \
     -destination "${DESTINATION}" \
     -derivedDataPath "${DERIVED_DATA}" \
     -resultBundlePath "${results}" \
@@ -821,7 +817,7 @@ main() {
   local requested
   for requested in "$@"; do
     [[ ${SCREEN} == "46mm" || (${requested} != "test" && ${requested} != "package-tests") ]] ||
-      die "WATCH_SIM_SCREEN=40mm runs only the S1 UI test, through test-without-building; ${requested} runs on the 46 mm screen"
+      die "WATCH_SIM_SCREEN=40mm runs the UI tests, through test-without-building; ${requested} runs on the 46 mm screen"
   done
   [[ ${BOOT_TIMEOUT_S} =~ ^[1-9][0-9]*$ ]] ||
     die "WATCH_SIM_BOOT_TIMEOUT_S is '${BOOT_TIMEOUT_S}'; it takes a whole number of seconds (default 600)"
