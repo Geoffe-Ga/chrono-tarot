@@ -96,8 +96,8 @@ struct JournalRowTests {
     #expect(longNote.height == shortNote.height, "the preview is one line, however long the note")
   }
 
-  /// NFR-8, UX-6: the system hides what is marked private in Always On and
-  /// the app switcher. Redacted for privacy, as it is there, a row with a
+  /// NFR-8, UX-6: the system hides what is marked private in Always On. Redacted for privacy, as it is there, a row
+  /// with a
   /// note draws differently, and a row with none draws exactly the same:
   /// the note's preview, and only it, is marked private.
   @Test

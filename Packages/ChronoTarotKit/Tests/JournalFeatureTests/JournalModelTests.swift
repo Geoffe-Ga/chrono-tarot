@@ -78,14 +78,14 @@ struct JournalModelTests {
     #expect(model.entries == [Self.fool])
   }
 
-  @Test
+  @Test(.timeLimit(.minutes(1)))
   func `a load that a newer load overtook does not overwrite the newer list`() async throws {
     let store = GatedReadJournalStore()
     let model = try JournalModels.model(store)
     await store.holdNextRead(answering: [])
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await !store.isHeld {
+      while await !store.isHeld, !Task.isCancelled {
         await Task.yield()
       }
       await store.append(Self.fool)
@@ -97,7 +97,7 @@ struct JournalModelTests {
     #expect(!model.loadFailed)
   }
 
-  @Test
+  @Test(.timeLimit(.minutes(1)))
   func `a load whose task was cancelled changes nothing`() async throws {
     let store = GatedReadJournalStore()
     await store.append(Self.fool)
@@ -106,7 +106,7 @@ struct JournalModelTests {
     await store.holdNextRead(answering: [])
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await !store.isHeld {
+      while await !store.isHeld, !Task.isCancelled {
         await Task.yield()
       }
       // As SwiftUI cancels the Journal's load task when its key changes.

@@ -1,3 +1,4 @@
+import DesignSystem
 import Journal
 import SwiftUI
 import Testing
@@ -12,31 +13,73 @@ import TestSupport
 struct JournalViewTests {
   // MARK: Internal
 
+  /// An empty journal, and one that cannot be read, each draw their own
+  /// line, and only that line. The parts are drawn, not the page: a `List`
+  /// and a `NavigationStack` are beyond `ImageRenderer`.
   @Test
-  func `the journal view lays out every state of its model`() async throws {
-    let empty = try JournalModels.model(InMemoryJournalStore())
-    _ = JournalView(model: empty).body
-    let failed = try JournalModels.model(FailingJournalStore())
-    await failed.load()
-    _ = JournalView(model: failed).body
+  func `an empty journal draws its empty line, and a failed one its failure`() async throws {
+    let empty = try JournalView(model: JournalModels.model(InMemoryJournalStore()))
+    #expect(Self.size(empty.statusLine) == Self.size(JournalCopy.empty.text.font(Typography.body)))
+    #expect(Self.size(empty.statusLine) != nil)
+    let model = try JournalModels.model(FailingJournalStore())
+    await model.load()
+    let failed = JournalView(model: model)
+    #expect(Self.size(failed.statusLine) == Self.size(JournalCopy.loadFailed.text.font(Typography.caption)))
+    #expect(Self.size(failed.statusLine) != nil)
+    for view in [empty, failed] {
+      _ = view.body
+      #expect(Self.size(view.pageFailureLine) == nil)
+      #expect(Self.size(view.writeFailureLine) == nil)
+    }
+  }
+
+  /// A page that fails draws its line at the end of the list, and the
+  /// status line at the top stays away, since the entries loaded still show.
+  @Test
+  func `a failed page draws its line, and the entries stay`() async throws {
     let store = await JournalModels.gated(holding: JournalModels.entries(60))
-    let pageFailed = try JournalModels.model(store)
-    await pageFailed.load()
+    let model = try JournalModels.model(store)
+    await model.load()
+    let view = JournalView(model: model)
+    #expect(Self.size(view.pageFailureLine) == nil)
     await store.failNextRead()
-    await pageFailed.loadMore()
-    #expect(pageFailed.pageFailed)
-    _ = JournalView(model: pageFailed).body
-    let listed = try await JournalModels.model(JournalModels.store(holding: JournalModels.entries(3)))
-    await listed.load()
-    let view = JournalView(model: listed)
+    await model.loadMore()
     _ = view.body
-    let day = try #require(listed.days.first)
-    _ = view.section(for: day)
-    let entry = try #require(listed.entries.first)
-    _ = view.row(for: entry)
-    let thumbnail = try #require(listed.thumbnail(for: entry))
-    _ = JournalRow(entry: entry, spokenTitle: entry.cardTitle, thumbnail: thumbnail, time: "12:30 AM").body
+    #expect(Self.size(view.pageFailureLine) == Self.size(JournalCopy.pageFailed.text.font(Typography.caption)))
+    #expect(Self.size(view.pageFailureLine) != nil)
+    #expect(Self.size(view.statusLine) == nil)
+    #expect(model.entries.count == 50)
+  }
+
+  /// A listed day draws a row for each entry under its header, and a row is
+  /// as tall as its thumbnail at least, so the art is never clipped.
+  @Test
+  func `a listed day draws its header and a row for each entry`() async throws {
+    let model = try await JournalModels.model(JournalModels.store(holding: JournalModels.entries(3)))
+    await model.load()
+    let view = JournalView(model: model)
+    _ = view.body
+    #expect(Self.size(view.statusLine) == nil, "neither empty nor failed")
+    let day = try #require(model.days.first)
     #expect(day.entries.count == 3)
+    let header = try #require(Self.size(JournalDayHeader(title: model.title(of: day, locale: .current))))
+    var rows = 0.0
+    for entry in day.entries {
+      let thumbnail = try #require(model.thumbnail(for: entry))
+      let row = JournalRow(
+        entry: entry,
+        spokenTitle: entry.cardTitle,
+        thumbnail: thumbnail,
+        time: model.time(of: entry, locale: .current),
+      )
+      let height = try #require(Self.size(row)).height
+      #expect(height >= Spacing.rowThumbnail / thumbnail.aspectRatio)
+      rows += height
+    }
+    let section = VStack(spacing: 0) { view.section(for: day) }.buttonStyle(.plain)
+    let drawn = try #require(Self.size(section))
+    #expect(Double(drawn.width) <= Self.width)
+    #expect(abs(drawn.height - header.height - rows) <= 2, "within a point of rounding at each end")
   }
 
   /// A11Y-2: a header too long for one line wraps onto another rather than
@@ -72,4 +115,10 @@ struct JournalViewTests {
 
   /// About the width of the Journal on a 40 mm watch.
   private static let width = 160.0
+
+  /// The size `view` draws at the page's width, or `nil` if it draws
+  /// nothing.
+  private static func size(_ view: some View) -> CGSize? {
+    Rendered.size(of: view, width: width)
+  }
 }
