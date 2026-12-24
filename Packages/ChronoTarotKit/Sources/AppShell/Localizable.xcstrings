@@ -1,14 +1,50 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "intent.drawCard.answer" : {
-      "comment" : "What the Draw a card intent says for now, before it can draw a card itself: it sends the wearer to the app.",
+    "intent.drawCard.deckFailed" : {
+      "comment" : "What the Draw a card intent answers when the deck of cards cannot be loaded, so nothing was drawn.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open ChronoTarot to draw a card."
+            "value" : "The deck could not be opened, so no card was drawn. Try again."
+          }
+        }
+      }
+    },
+    "intent.drawCard.reversed.notSaved" : {
+      "comment" : "What the Draw a card intent answers for a card drawn reversed that could not be saved to the journal. The first placeholder is the card's name and the second is its meaning, one or more whole sentences. The card lies upside down.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, reversed. Not saved to the journal. %2$@"
+          }
+        }
+      }
+    },
+    "intent.drawCard.reversed.saved" : {
+      "comment" : "What the Draw a card intent answers for a card drawn reversed and saved to the journal. The first placeholder is the card's name and the second is its meaning, one or more whole sentences. The card lies upside down.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, reversed. %2$@"
+          }
+        }
+      }
+    },
+    "intent.drawCard.reversed.unopenable" : {
+      "comment" : "What the Draw a card intent answers for a card drawn reversed while the journal cannot be opened at all. The journal is unchanged. The first placeholder is the card's name and the second is its meaning, one or more whole sentences. The card lies upside down.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, reversed. Not saved, because your journal couldn't be opened. It hasn't been changed. %2$@"
           }
         }
       }
@@ -21,6 +57,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Draw a card"
+          }
+        }
+      }
+    },
+    "intent.drawCard.upright.notSaved" : {
+      "comment" : "What the Draw a card intent answers for a card drawn upright that could not be saved to the journal. The first placeholder is the card's name and the second is its meaning, one or more whole sentences. The card lies the way it is printed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, upright. Not saved to the journal. %2$@"
+          }
+        }
+      }
+    },
+    "intent.drawCard.upright.saved" : {
+      "comment" : "What the Draw a card intent answers for a card drawn upright and saved to the journal. The first placeholder is the card's name and the second is its meaning, one or more whole sentences. The card lies the way it is printed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, upright. %2$@"
+          }
+        }
+      }
+    },
+    "intent.drawCard.upright.unopenable" : {
+      "comment" : "What the Draw a card intent answers for a card drawn upright while the journal cannot be opened at all. The journal is unchanged. The first placeholder is the card's name and the second is its meaning, one or more whole sentences. The card lies the way it is printed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, upright. Not saved, because your journal couldn't be opened. It hasn't been changed. %2$@"
           }
         }
       }

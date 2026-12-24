@@ -63,7 +63,17 @@ struct AppShellCopyTests {
   /// The English wording, as drafted in the SPEC 6.6 voice for the owner.
   private static let drafted: [AppShellCopy: String] = [
     .drawCardTitle: "Draw a card",
-    .drawCardAnswer: "Open ChronoTarot to draw a card.",
+    .uprightSaved: "%1$@, upright. %2$@",
+    .reversedSaved: "%1$@, reversed. %2$@",
+    .uprightNotSaved: "%1$@, upright. Not saved to the journal. %2$@",
+    .reversedNotSaved: "%1$@, reversed. Not saved to the journal. %2$@",
+    .uprightUnopenable: """
+    %1$@, upright. Not saved, because your journal couldn't be opened. It hasn't been changed. %2$@
+    """,
+    .reversedUnopenable: """
+    %1$@, reversed. Not saved, because your journal couldn't be opened. It hasn't been changed. %2$@
+    """,
+    .deckFailed: "The deck could not be opened, so no card was drawn. Try again.",
   ]
 
   /// What AppShell's catalog holds.

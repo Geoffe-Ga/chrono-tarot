@@ -1,3 +1,4 @@
+public import AppIntents
 public import DeckLibrary
 public import DecksFeature
 public import DeckStore
@@ -67,6 +68,7 @@ public final class CompositionRoot {
     self.settings = SettingsModel(store: settings)
     self.decks = DecksModel(library: library)
     self.entitlements = entitlements
+    self.intents = IntentDraws(service: service)
     self.journalStore = store
   }
 
@@ -90,11 +92,16 @@ public final class CompositionRoot {
   /// The Decks list's model, which the Settings screen shows.
   public let decks: DecksModel
 
-  /// What the Journal reloads on: the page on screen, the draws saved and
-  /// the notes saved from Draw. The root view keys the Journal's load task
-  /// on it (ARCH-8).
+  /// What the Journal reloads on: the page on screen, the draws saved from
+  /// Draw and by an intent, and the notes saved from Draw. The root view keys
+  /// the Journal's load task on it (ARCH-8).
   public var journalReloadKey: JournalReload {
-    JournalReload(area: navigation.selectedArea, saves: draw.savedDraws, notes: draw.savedNotes)
+    JournalReload(
+      area: navigation.selectedArea,
+      saves: draw.savedDraws,
+      intentSaves: intents.savedDraws,
+      notes: draw.savedNotes,
+    )
   }
 
   /// What the page reactions run on: the page on screen, Reference's
@@ -106,6 +113,16 @@ public final class CompositionRoot {
       referenceAttempt: reference.loadAttempt,
       activeDeckID: decks.activeDeckID,
     )
+  }
+
+  /// Registers this root's draws with `manager`, where the App Intents find
+  /// them. The app calls it once, as it starts and before any scene, because
+  /// the system may run an intent as soon as the app has launched. So an
+  /// intent draws from the root's one deck library into its one journal
+  /// store, and never opens a second (docs/adr/0029).
+  public func registerIntents(with manager: AppDependencyManager) {
+    let draws = intents
+    manager.add(dependency: draws)
   }
 
   /// The note editor Draw presents over card detail for `target`: the
@@ -177,6 +194,9 @@ public final class CompositionRoot {
   }
 
   // MARK: Internal
+
+  /// The draws the App Intents make, through the same draw service as Draw.
+  let intents: IntentDraws
 
   #if DEBUG
   /// Whether the root turns Reduce Motion on for every view below it, which

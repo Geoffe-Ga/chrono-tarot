@@ -1,3 +1,4 @@
+import AppIntents
 import DeckLibrary
 import DecksFeature
 import DeckStore
@@ -69,6 +70,26 @@ struct ActiveDeckChangeTests {
     #expect(await journal.entries().map(\.deckID).sorted() == ["development", Self.premium])
   }
 
+  /// FR-DECK-2 names the intents too. The relaunched root never opens
+  /// Settings, as when Siri starts the app, so the intent's draw follows the
+  /// stored choice alone.
+  @Test
+  func `a draw by the intent comes from the deck the wearer chose, at once and after a relaunch`() async {
+    let settings = InMemorySettingsStore()
+    let journal = InMemoryJournalStore()
+    let root = Self.root(owned: [Self.premium], journal: journal, settings: settings)
+    _ = await Self.intent(on: root).perform()
+    #expect(await journal.entries().map(\.deckID) == ["development"])
+    await Self.choose(Self.premium, in: root)
+    _ = await Self.intent(on: root).perform()
+    #expect(await journal.entries().map(\.deckID).sorted() == ["development", Self.premium])
+
+    let later = InMemoryJournalStore()
+    let relaunched = Self.root(owned: [Self.premium], journal: later, settings: settings)
+    _ = await Self.intent(on: relaunched).perform()
+    #expect(await later.entries().map(\.deckID) == [Self.premium])
+  }
+
   @Test
   func `a new active deck changes the page key, and Draw is told of it once`() async {
     let root = Self.root(owned: [Self.premium])
@@ -131,6 +152,14 @@ struct ActiveDeckChangeTests {
     root.decks.requestChoice(of: id)
     await root.decks.completeChoice()
     await root.pageChanged()
+  }
+
+  /// The draw intent, set to draw through `root`, with a dependency manager
+  /// of its own so tests running at once never share one.
+  private static func intent(on root: CompositionRoot) -> DrawCardIntent {
+    let intent = DrawCardIntent(manager: AppDependencyManager())
+    intent.draws = root.intents
+    return intent
   }
 
   /// The deck whose art Reference shows for the Fool.
