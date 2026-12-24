@@ -267,6 +267,9 @@ public final class DrawModel {
     }
 
     inFlight = true
+    // The journal holds every note saved until now, so what this request
+    // reads from it is newer.
+    notesSaved = [:]
     defer {
       inFlight = false
       isDrawing = false
@@ -305,6 +308,11 @@ public final class DrawModel {
   /// How many times the note editor has been opened, which numbers each
   /// opening, so a save closes only the editor that asked for it.
   @ObservationIgnored var editorsOpened = 0
+
+  /// The notes saved since the last request began to run, by entry id, `nil`
+  /// for one deleted. Showing today's card reads its note again, and that
+  /// read may answer with the note as it was before (re: #233).
+  @ObservationIgnored var notesSaved: [UUID: String?] = [:]
 
   /// How many Retries were asked for, and changes of deck reported. The
   /// view's load task is keyed on it, so each restarts that one task, and a Retry never runs beside the

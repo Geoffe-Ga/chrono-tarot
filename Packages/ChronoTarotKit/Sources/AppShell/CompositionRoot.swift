@@ -312,9 +312,9 @@ public final class CompositionRoot {
   /// newer than what the read answers, so the read then changes nothing
   /// (re: #199). Nor does a read whose task was cancelled, as a change of
   /// page does: the note may have been edited in the Journal since, and a
-  /// newer read shown it (re: #233). A read that fails leaves Draw showing what it last knew; the
-  /// editor reads the note again as it opens, and its save reports any
-  /// failure (FR-JRN-9).
+  /// newer read shown it (re: #233). A read that fails leaves Draw showing
+  /// what it last knew; the editor reads the note again as it opens, and its
+  /// save reports any failure (FR-JRN-9).
   private func readDrawnNote() async {
     guard let id = draw.revealedEntryID else {
       return

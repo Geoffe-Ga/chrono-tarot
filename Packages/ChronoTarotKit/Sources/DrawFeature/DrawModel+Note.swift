@@ -42,6 +42,7 @@ public extension DrawModel {
   /// the same card, stays open with its draft (re: #235).
   func noteSaved(_ note: String?, from target: NoteTarget) {
     savedNotes += 1
+    notesSaved.updateValue(note, forKey: target.entryID)
     if revealedEntryID == target.entryID {
       revealedNote = note
     }
