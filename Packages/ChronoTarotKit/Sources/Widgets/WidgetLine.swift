@@ -10,6 +10,10 @@ enum WidgetLine: Equatable {
   /// A line from the module's catalog.
   case copy(WidgetCopy)
 
+  /// The heading, then a line from the catalog, for VoiceOver to read as one
+  /// label.
+  case headed(WidgetCopy)
+
   /// The card's name.
   case name(CardOfTheDayEntry.Card)
 
@@ -24,7 +28,8 @@ enum WidgetLine: Equatable {
   /// Whether the line tells of the wearer's card.
   var isPrivate: Bool {
     switch self {
-    case .copy: false
+    case .copy,
+         .headed: false
     case .label,
          .name,
          .stamped: true
@@ -35,7 +40,8 @@ enum WidgetLine: Equatable {
   var text: Text {
     switch self {
     case let .copy(copy): copy.text
-    case .label,
+    case .headed,
+         .label,
          .name,
          .stamped: Text(verbatim: string { $0.string })
     }
@@ -48,6 +54,10 @@ enum WidgetLine: Equatable {
     switch self {
     case let .copy(copy):
       return words(copy)
+
+    case let .headed(copy):
+      // VoiceOver pauses at a line break in every language.
+      return [words(.title), words(copy)].joined(separator: "\n")
 
     case let .name(card):
       return card.name

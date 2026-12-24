@@ -36,14 +36,14 @@ struct CardOfTheDayViewTests {
     #expect(try !Self.redactionChanges(.unknown, layout))
   }
 
-  /// The phase's symbol is beside the heading, in the upper half: two cards
-  /// that differ in their phase alone look alike there once redacted.
+  /// The phase's symbol is beside the heading: two cards that differ in their
+  /// phase alone look alike there once redacted.
   @Test
   func `redacted for privacy, the symbol of the phase is hidden too`() throws {
     let gibbous = try CardOfTheDayEntry.Content.card(Contents.card(on: 21))
     let crescent = try CardOfTheDayEntry.Content.card(Contents.card(on: 14))
-    #expect(try Self.differ(Self.upperHalf(gibbous), Self.upperHalf(crescent)))
-    #expect(try !Self.differ(Self.upperHalf(gibbous, redacted: true), Self.upperHalf(crescent, redacted: true)))
+    #expect(try Self.differ(Self.headingRow(gibbous), Self.headingRow(crescent)))
+    #expect(try !Self.differ(Self.headingRow(gibbous, redacted: true), Self.headingRow(crescent, redacted: true)))
   }
 
   @Test
@@ -88,10 +88,11 @@ struct CardOfTheDayViewTests {
     try differ(pixels(content, layout), pixels(content, layout, redacted: true))
   }
 
-  /// The upper half of what the rectangular family draws.
-  private static func upperHalf(_ content: CardOfTheDayEntry.Content, redacted: Bool = false) throws -> Data {
+  /// The top third of what the rectangular family draws: its heading's row,
+  /// and not the line under it, whose placeholder is as wide as its words.
+  private static func headingRow(_ content: CardOfTheDayEntry.Content, redacted: Bool = false) throws -> Data {
     let drawn = try pixels(content, .rectangular, redacted: redacted)
-    return Data(drawn.prefix(drawn.count / 2))
+    return Data(drawn.prefix(drawn.count / 3))
   }
 
   /// Whether two drawings differ by more than ``rounding`` anywhere.

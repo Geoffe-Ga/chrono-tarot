@@ -772,7 +772,7 @@ Draw's first page shipped on these defaults, which the owner may revise (#175). 
 Also open, for the owner: the card of the day on the watch face and in the Smart Stack (7.6, #55). It shipped on these defaults, which the owner may revise ([ADR-0033](adr/0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md)):
 
 - **Words.** Before the draw: "Draw today's card", or "Draw" in the circular family. After it: the card's name, with the phase in the rectangular family, "The Moon · Waxing Gibbous", or "The Moon, Reversed · Waxing Gibbous". The smaller families do not say that a card is reversed; VoiceOver does in all four.
-- **Not known.** If the journal cannot be read, "Card of the day", and in the rectangular family "Open ChronoTarot to check".
+- **Not known.** If the journal cannot be read, "Card of the day", and in the rectangular family "Open ChronoTarot to check". VoiceOver reads both lines in all four.
 - **A tap.** It opens the card's entry in the Journal. With no card it opens Draw and draws nothing. A note being written is left open.
 - **Privacy.** The card's name and phase are marked as sensitive, so watchOS hides them when the wearer has it hide sensitive complications, while the watch is locked or in Always On. The invitation is not hidden. A note never shows.
 - **Smart Stack.** The widget is offered from 6:00 to 10:00 on days with no card yet, and at no other time.

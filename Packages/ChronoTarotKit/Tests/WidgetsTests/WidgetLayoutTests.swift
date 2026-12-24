@@ -52,7 +52,8 @@ struct WidgetLayoutTests {
     #expect(WidgetLayout.spoken(card, isHidden: true) == .copy(.title))
     for isHidden in [false, true] {
       #expect(WidgetLayout.spoken(.invitation, isHidden: isHidden) == .copy(.invitation))
-      #expect(WidgetLayout.spoken(.unknown, isHidden: isHidden) == .copy(.title))
+      let unknown = WidgetLayout.spoken(.unknown, isHidden: isHidden)
+      #expect(Self.words(unknown) == "Card of the day\nOpen ChronoTarot to check")
     }
   }
 
@@ -62,6 +63,7 @@ struct WidgetLayoutTests {
     let lines = [WidgetLine.name(card), .stamped(card), .label(card)]
     #expect(lines.map(\.isPrivate) == [true, true, true])
     #expect(!WidgetLine.copy(.invitation).isPrivate)
+    #expect(!WidgetLine.headed(.unknown).isPrivate)
   }
 
   @Test

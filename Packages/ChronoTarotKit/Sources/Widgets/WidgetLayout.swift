@@ -40,11 +40,12 @@ enum WidgetLayout: CaseIterable {
   static let symbolName = "moon.stars"
 
   /// What VoiceOver reads for `content`, whatever the layout has room to
-  /// show. While the card is hidden for privacy it reads the heading alone.
+  /// show. While the card is hidden for privacy it reads the heading alone,
+  /// and while it is not known whether there is one, what to do about it.
   static func spoken(_ content: CardOfTheDayEntry.Content, isHidden: Bool) -> WidgetLine {
     switch content {
     case .invitation: .copy(.invitation)
-    case .unknown: .copy(.title)
+    case .unknown: .headed(.unknown)
     case .card where isHidden: .copy(.title)
     case let .card(card): .label(card)
     }
