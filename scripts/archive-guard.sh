@@ -8,9 +8,11 @@
 #
 # It fails, with a message starting "archive-guard:", unless the archive holds
 # the empty iOS container ChronoTarot.app, the watch app is embedded in
-# ChronoTarot.app/Watch/ and is watch-only, and the watch app is at most 60 MB
+# ChronoTarot.app/Watch/ and is watch-only, the watch app embeds the widget
+# extension in PlugIns/ (docs/adr/0027), the watch app is at most 60 MB
 # (60,000,000 bytes, uncompressed, before thinning), and the watch app holds
-# no development pack (docs/adr/0016) and no Debug-only UI-test hook (QE-8).
+# no development pack (docs/adr/0016), no Debug-only UI-test hook (QE-8) and
+# no networking framework or class (non-negotiable 2).
 # scripts/ci/archive_guard.py
 # does the inspection and documents each check; it needs no Xcode, so its tests
 # run in the gate on any machine.
@@ -20,7 +22,8 @@
 #
 # Once the archive passes, the guard proves it is not vacuous on that same
 # archive: a copy with the watch app taken out of ChronoTarot.app/Watch/, a
-# copy with the container taken out, a copy with the development pack added
+# copy with the container taken out, a copy with the widget extension taken
+# out of the watch app, a copy whose widget extension names NSURLSession, a copy with the development pack added
 # to the watch app, a copy with it copied into Decks/, a copy holding each of
 # the five UI-test hooks' launch arguments, and, with the
 # real-deck check armed, a copy without Decks/, must each fail with their own
@@ -42,6 +45,7 @@ readonly DERIVED_DATA="${OUT}/DerivedData"
 readonly ARCHIVE="${OUT}/ChronoTarot.xcarchive"
 readonly INSPECT="${ROOT}/scripts/ci/archive_guard.py"
 readonly CONTAINER_PATH="Products/Applications/ChronoTarot.app"
+readonly WIDGETS_PATH="${CONTAINER_PATH}/Watch/ChronoTarot Watch App.app/PlugIns/ChronoTarot Widgets.appex"
 
 die() {
   echo "archive-guard: $*" >&2
@@ -135,6 +139,8 @@ expect_failure() {
 echo "==> Proving the guard on this archive"
 expect_failure "${CONTAINER_PATH}/Watch" "archive-guard: watch app not embedded in ChronoTarot.app/Watch/"
 expect_failure "${CONTAINER_PATH}" "archive-guard: container ChronoTarot.app missing from archive"
+expect_failure "${WIDGETS_PATH}" \
+  "archive-guard: the widget extension is not embedded in the watch app's PlugIns/ (docs/adr/0027)"
 
 # Changes a copy of the archive's watch app and requires the inspection, given
 # any further arguments, to fail with the given message (docs/adr/0016).
@@ -165,6 +171,10 @@ expect_deck_failure() {
       ;;
     "with the reduce-motion hook added")
       printf '%s' "-ChronoTarotUITestReduceMotion" >"${watch}/UITestHook"
+      ;;
+    "with networking in the widget extension")
+      # What a widget that called URLSession would name in its binary.
+      printf '%s' "NSURLSession" >"${watch}/PlugIns/ChronoTarot Widgets.appex/Networking"
       ;;
     "armed, with Decks/ taken out")
       rm -rf "${watch:?}/Decks"
@@ -198,9 +208,11 @@ expect_deck_failure "with the reversed journal entry hook added" \
   "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestReversedJournalEntry in ['UITestHook']; Release must compile it out (QE-8)"
 expect_deck_failure "with the reduce-motion hook added" \
   "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestReduceMotion in ['UITestHook']; Release must compile it out (QE-8)"
+expect_deck_failure "with networking in the widget extension" \
+  "archive-guard: the watch app names NSURLSession in ['PlugIns/ChronoTarot Widgets.appex/Networking']; the app makes no network requests of its own (non-negotiable 2)"
 # The real-deck check is armed by #25 (REAL_DECK_REQUIRED); armed by hand
 # here, it must already fail an archive without real decks.
 expect_deck_failure "armed, with Decks/ taken out" \
   "archive-guard: the watch app holds no real deck pack in Decks/; a Release needs at least one (docs/adr/0016)" \
   --require-real-deck
-echo "archive-guard: the archive passes, and fails without the watch app or the container, with the development pack in DevelopmentDecks/ or Decks/, with any UI-test hook, or, armed, without a real deck."
+echo "archive-guard: the archive passes, and fails without the watch app, the container or the widget extension, with networking in the widget extension, with the development pack in DevelopmentDecks/ or Decks/, with any UI-test hook, or, armed, without a real deck."
