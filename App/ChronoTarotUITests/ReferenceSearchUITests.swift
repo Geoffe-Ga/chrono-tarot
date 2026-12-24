@@ -12,6 +12,10 @@ final class ReferenceSearchUITests: XCTestCase {
 
   @MainActor
   func testSearchFindsACardByItsNumeral() {
+    XCTAssertTrue(
+      XCUIApplication.startTextInputService(timeout: Self.timeout),
+      "the system's keyboard process should start",
+    )
     let app = XCUIApplication()
     app.launchArguments = XCUIApplication.settingsOff
     app.launch()
