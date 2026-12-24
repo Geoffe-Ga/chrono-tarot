@@ -15,5 +15,3 @@ struct CardOfTheDayViewTests {
     _ = CardOfTheDayConfiguration.make(provider: StubProvider())
   }
 }
-
-// MARK: - StubProvider
