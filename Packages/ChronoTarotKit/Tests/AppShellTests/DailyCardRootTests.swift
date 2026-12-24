@@ -72,6 +72,25 @@ struct DailyCardRootTests {
     #expect(await journal.saves == 1)
   }
 
+  /// The day turned while the app was suspended and no notification came.
+  @Test
+  func `coming back to the front on a new day brings the invitation back, and draws nothing`() async throws {
+    let journal = SteeredJournalStore()
+    let now = SettableNow(Self.start)
+    let root = try Self.root(journal: journal, now: now)
+    await root.activityChanged(isActive: true)
+    root.draw.requestCardOfTheDay()
+    await root.draw.completeRequestedDraw()
+    root.draw.returnToDrawControl()
+    now.move(to: Self.start.addingTimeInterval(86400))
+    await root.activityChanged(isActive: false)
+    #expect(root.draw.dailyStatus != .invitation, "leaving the front asks nothing")
+    await root.activityChanged(isActive: true)
+    #expect(root.draw.dailyStatus == .invitation)
+    #expect(root.draw.phase == .idle)
+    #expect(await journal.saves == 1)
+  }
+
   /// FR-DAY-4: the intent's draw is an ordinary one, so today still has no
   /// card.
   @Test
@@ -89,6 +108,8 @@ struct DailyCardRootTests {
   func `the root view follows the days, and the live app follows the system's`() throws {
     let view = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/AppShell/RootView.swift")
     #expect(view.contains(".task { await root.followDays() }"))
+    let active = ".task(id: scenePhase) { await root.activityChanged(isActive: scenePhase == .active) }"
+    #expect(view.contains(active))
     let live = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/AppShell/Live/CompositionRoot+Live.swift")
     #expect(live.contains("dayChanges: { await DayChanges.follow(on: .default, $0) },"))
   }

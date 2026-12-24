@@ -186,6 +186,18 @@ public final class CompositionRoot {
     await dayChanges { [draw] in await draw.refreshCardOfTheDay() }
   }
 
+  /// Has Draw ask the journal again whether today has a card as the app
+  /// becomes active, since a day that turned while it was suspended may not
+  /// have been told to it (docs/adr/0032). It reads and never draws
+  /// (FR-DAY-3).
+  public func activityChanged(isActive: Bool) async {
+    guard isActive else {
+      return
+    }
+
+    await draw.refreshCardOfTheDay()
+  }
+
   /// Everything a change of page does, in one place the root view calls at
   /// launch, on every change of page, on each Retry of Reference, and when
   /// the active deck changes:

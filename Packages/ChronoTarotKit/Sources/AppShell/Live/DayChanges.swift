@@ -3,8 +3,10 @@ import Foundation
 /// The moments at which the wearer's local day may have become another one:
 /// midnight, a new time zone, and a clock set to another time.
 ///
-/// The system posts each when it happens, or, for a watch that was asleep or
-/// an app that was suspended, once it wakes.
+/// Apple documents that a new day is posted on wakeup if the watch was asleep,
+/// with no promise of when it is received, and says nothing of an app that was
+/// suspended. So the root view also asks when the app becomes active
+/// (`CompositionRoot.activityChanged(isActive:)`).
 enum DayChanges {
   /// The notifications the system posts at those moments.
   static let names: [Notification.Name] = [
