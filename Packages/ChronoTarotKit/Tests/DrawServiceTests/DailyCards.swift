@@ -9,7 +9,7 @@ import TestSupport
 enum DailyCards {
   // MARK: Internal
 
-  /// Where the wearer of these tests lives, and where she flies.
+  /// Where the wearer of these tests lives, and where they fly.
   static let newYork = calendar(in: "America/New_York")
   static let paris = calendar(in: "Europe/Paris")
 

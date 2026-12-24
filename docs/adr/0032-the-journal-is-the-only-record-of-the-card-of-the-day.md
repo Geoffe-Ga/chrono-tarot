@@ -12,7 +12,7 @@ Once per local day the wearer can draw a card of the day (FR-DAY-1). It must not
 
 - **What "the next local day" is** for a wearer who flew somewhere the date is already another one, or whose clock was changed.
 - **Where the app remembers that today's card was drawn.**
-- **What happens** when the card is deleted, when its save fails, when the journal cannot be read or opened ([ADR-0027](0027-a-journal-that-cannot-be-opened-runs-the-app-without-it.md)), and when its deck is no longer available.
+- **What happens** when the card is deleted, when its save fails, when the journal cannot be read or opened ([ADR-0027](0027-protect-the-journal-until-first-unlock-and-run-without-a-store-that-will-not-open.md)), and when its deck is no longer available.
 
 ## Decision
 
@@ -26,7 +26,7 @@ Once per local day the wearer can draw a card of the day (FR-DAY-1). It must not
 - **The clock set back.** A card dated after today is not today's, so a clock that ran ahead does not cost the wearer today's card. When that date comes, the card is its card.
 - **More than one qualifies**, as when the wearer drew on two dates in Paris and then flew west: the newest is today's, so the flight changes nothing.
 
-**Two calls, not one.** `DailyCardDrawing` has `cardOfTheDay(now:calendar:)`, which only reads, and `drawCardOfTheDay(now:calendar:)`, which returns today's card if there is one and otherwise draws and saves it. Everything that runs without the wearer asking has only the first to call: launch, a change of page, and a new day, zone or clock. The second runs from one place, a tap on the invitation.
+**Two calls, not one.** `DailyCardDrawing` has `cardOfTheDay(now:calendar:)`, which only reads, and `drawCardOfTheDay(now:calendar:)`, which returns today's card if there is one and otherwise draws and saves it. Everything that runs without the wearer asking has only the first to call: launch, a change of page, coming back to the front, and a new day, zone or clock. The second runs from one place, a tap on the invitation.
 
 **One card for two requests at once.** The service answers daily draws one at a time, from the read to the save, so the second finds the first one's card.
 
