@@ -52,8 +52,9 @@ targets:
     sources:
       - path: ChronoTarot Watch App
         type: syncedFolder
-      # The development pack, copied whole as a folder reference: placeholder
-      # art and text so a Debug build has a deck to draw from (docs/adr/0016).
+      # The development packs, copied whole as a folder reference: placeholder
+      # art and text so a Debug build has a deck to draw from and a
+      # premium one to test with (docs/adr/0016, docs/adr/0030).
       # Release leaves it out (EXCLUDED_SOURCE_FILE_NAMES below), and the
       # archive guard fails a Release archive that holds it. #25 adds Decks/,
       # the real packs, here for every configuration.
