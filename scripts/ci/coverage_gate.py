@@ -2,9 +2,10 @@
 """Enforce the per-module line coverage thresholds of docs/SPEC.md 12.3.
 
 scripts/test-package.sh runs this after ``swift test --enable-code-coverage``.
-It reads the llvm-cov export that SwiftPM writes, adds up executable and
-covered lines per module by source path (``Sources/<Module>/``), and fails when
-a module is below its threshold. Test files, the generated test runner, and
+It reads an llvm-cov export, adds up executable and covered lines per module
+by source path (``Sources/<Module>/``), and fails when a module is below its
+threshold. On macOS test-package.sh makes that export itself, over every test
+binary the run built (#223); on Linux it is the one SwiftPM writes. Test files, the generated test runner, and
 anything outside the package's ``Sources`` directory are not counted.
 
 It never passes for want of data. It fails when:
