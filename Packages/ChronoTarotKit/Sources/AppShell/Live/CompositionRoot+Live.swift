@@ -61,9 +61,11 @@ public extension CompositionRoot {
       calendar: .autoupdatingCurrent,
     )
     // A Debug build launched by a UI test may turn Reduce Motion on below
-    // the root (QE-8); Release has no such hook.
+    // the root, and open on a page other than Draw (QE-8); Release has no
+    // such hooks.
     #if DEBUG
     root.reducesMotion = launch.reducesMotion
+    root.navigation.selectedArea = launch.opensOn
     #endif
     return root
   }
@@ -124,7 +126,7 @@ public extension CompositionRoot {
 
 /// What the launch arguments may change in the app `live(arguments:)`
 /// builds: the deck source, the journal, the clock the card's turn waits
-/// on, and, in Debug, Reduce Motion. A Debug build launched by a UI test
+/// on, and, in Debug, Reduce Motion and the page it opens on. A Debug build launched by a UI test
 /// reads each from its hook (QE-8); Release has no hooks and builds the
 /// same parts whatever it is launched with.
 @MainActor
@@ -139,6 +141,7 @@ struct LiveLaunch {
     self.journal = DebugLaunchHooks.journal(arguments: arguments) ?? journalOnDisk()
     self.turnClock = DebugLaunchHooks.turnClock(ContinuousClock(), arguments: arguments)
     self.reducesMotion = DebugLaunchHooks.reducesMotion(arguments: arguments)
+    self.opensOn = DebugLaunchHooks.opensOn(arguments: arguments)
     #else
     self.deckSource = Self.bundledDecks()
     self.journal = journalOnDisk()
@@ -163,6 +166,9 @@ struct LiveLaunch {
   #if DEBUG
   /// Whether the root turns Reduce Motion on for every view below it.
   let reducesMotion: Bool
+
+  /// The page the app opens on.
+  let opensOn: Area
   #endif
 
   // MARK: Private

@@ -38,6 +38,21 @@ struct DebugLaunchHooksTests {
     #expect(DebugLaunchHooks.inMemoryJournal.utf8.count > 15)
     #expect(DebugLaunchHooks.reversedJournalEntry.utf8.count > 15)
     #expect(DebugLaunchHooks.reduceMotion.utf8.count > 15)
+    #expect(DebugLaunchHooks.openOn.utf8.count > 15)
+  }
+
+  @Test(arguments: [("reference", Area.reference), ("draw", .draw), ("journal", .journal)])
+  func `the open-on argument names the page the app opens on`(name: String, area: Area) {
+    #expect(DebugLaunchHooks.opensOn(arguments: ["ChronoTarot", DebugLaunchHooks.openOn, name]) == area)
+    #expect(DebugLaunchHooks.openOn == "-ChronoTarotUITestOpenOn")
+  }
+
+  /// The app opens on Draw (docs/SPEC.md 6.1) unless a launch names another
+  /// page: a name without the argument, the argument without a name, and a
+  /// name that is no page all leave it there.
+  @Test(arguments: [[], ["journal"], [DebugLaunchHooks.openOn], [DebugLaunchHooks.openOn, "Journal"]])
+  func `an absent or unknown page opens the app on Draw`(arguments: [String]) {
+    #expect(DebugLaunchHooks.opensOn(arguments: ["ChronoTarot"] + arguments) == .draw)
   }
 
   @Test

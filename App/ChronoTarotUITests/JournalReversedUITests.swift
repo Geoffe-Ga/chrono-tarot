@@ -21,19 +21,17 @@ final class JournalReversedUITests: XCTestCase {
   @MainActor
   func testAReversedEntryReadsOnceAsReversedAndShowsItsCaption() {
     let app = XCUIApplication()
-    app.launchArguments = XCUIApplication.reversedJournalEntry + XCUIApplication.settingsOff
+    app.launchArguments = XCUIApplication.openOn(.journal) + XCUIApplication.reversedJournalEntry
+      + XCUIApplication.settingsOff
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
-    let drawButton = app.buttons["draw.button"]
-    XCTAssertTrue(drawButton.waitForExistence(timeout: Self.timeout), "the app should open on Draw")
-    // The swipe must not be the simulator's first synthesized touch (#87).
-    app.spendFirstTouch()
-    XCTAssertTrue(drawButton.isHittable, "the first-touch tap should leave Draw on screen")
-    app.swipeLeft()
-
     let names = app.staticTexts.matching(identifier: "journal.entry")
     let newest = names.element(boundBy: 0)
     XCTAssertTrue(newest.waitForExistence(timeout: Self.timeout), "the Journal should list the pre-filled entries")
+    let page = app.collectionViews["journal.page"]
+    let rows = page.cells
+    let reversedRow = rows.element(boundBy: 0)
+    XCTAssertTrue(reversedRow.waitUntilHittable(timeout: Self.timeout), "the app should open on the Journal")
     XCTAssertEqual(names.count, 2, "the Journal should list the two pre-filled entries and nothing else")
 
     // Newest first: the reversed draw came a minute after the upright one.
@@ -44,10 +42,7 @@ final class JournalReversedUITests: XCTestCase {
 
     // What VoiceOver reads for each row: the orientation once, never the
     // caption's "Reversed" again after the deck.
-    let page = app.collectionViews["journal.page"]
-    let rows = page.cells
     XCTAssertEqual(rows.count, 2, "each entry should be one row of the list")
-    let reversedRow = rows.element(boundBy: 0)
     let uprightRow = rows.element(boundBy: 1)
     XCTAssertEqual(reversedRow.label, reversedLabel, "VoiceOver should read the reversed row's orientation once")
     XCTAssertEqual(uprightRow.label, uprightLabel, "VoiceOver should read the upright row as name, upright, deck")
