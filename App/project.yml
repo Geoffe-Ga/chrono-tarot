@@ -93,7 +93,7 @@ targets:
         SKIP_INSTALL: YES
 
   # The widget extension (docs/SPEC.md 5 and 7.6, docs/adr/0027). Its
-  # sources are the WidgetBundle and, under Live/, the timeline provider that
+  # sources are the @main Widget and, under Live/, the timeline provider that
   # reads the clock and the calendar; everything else is the package's
   # Widgets module, the only product it links. It shares the watch app's App
   # Group, so the widget can read the journal (docs/adr/0024).
