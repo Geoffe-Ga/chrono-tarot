@@ -94,6 +94,38 @@ struct CompositionRootNoteTests {
     #expect(root.draw.revealedNote == "Saved during the read.")
   }
 
+  /// A read begun on an earlier visit to Draw, and answered after the note
+  /// was edited in the Journal and Draw came back, must not put the old note
+  /// back (re: #233). The view's task cancels it when the page changes.
+  @Test(.timeLimit(.minutes(1)))
+  func `a note read left over from an earlier visit to Draw changes nothing`() async throws {
+    let store = ScriptedJournalStore()
+    let root = try Self.root(journal: store)
+    await root.draw.draw()
+    await root.draw.finishReveal()
+    let entryID = try #require(root.draw.revealedEntryID)
+    await store.holdNextHolding()
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await root.pageChanged() }
+      while await !store.isHoldingHeld, !Task.isCancelled {
+        await Task.yield()
+      }
+      group.cancelAll()
+      root.navigation.selectedArea = .journal
+      await root.pageChanged()
+      await root.journal.load()
+      root.journal.editNote(entryID)
+      root.journal.noteEditor?.draft = "Edited in the Journal."
+      root.journal.noteEditor?.requestSave()
+      await root.journal.noteEditor?.completeRequest()
+      root.navigation.selectedArea = .draw
+      await root.pageChanged()
+      #expect(root.draw.revealedNote == "Edited in the Journal.")
+      await store.releaseHolding()
+    }
+    #expect(root.draw.revealedNote == "Edited in the Journal.")
+  }
+
   /// A read of the note that fails leaves Draw showing the note it knew,
   /// and the next page return reads it again.
   @Test
