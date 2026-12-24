@@ -5,7 +5,7 @@ import SwiftUI
 struct CardTurn: View {
   // MARK: Lifecycle
 
-  init(imageURL: URL, aspectRatio: Double, isReversed: Bool, startsFaceUp: Bool, art: CardArtLoader) {
+  init(imageURL: URL?, aspectRatio: Double, isReversed: Bool, startsFaceUp: Bool, art: CardArtLoader) {
     self.imageURL = imageURL
     self.aspectRatio = aspectRatio
     self.isReversed = isReversed
@@ -45,7 +45,7 @@ struct CardTurn: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var isFaceUp: Bool
 
-  private let imageURL: URL
+  private let imageURL: URL?
   private let aspectRatio: Double
   private let isReversed: Bool
 

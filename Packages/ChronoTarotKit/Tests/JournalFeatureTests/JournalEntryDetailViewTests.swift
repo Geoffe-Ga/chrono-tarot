@@ -93,6 +93,20 @@ struct JournalEntryDetailViewTests {
     #expect(upright.allSatisfy { !$0.isSpoken })
   }
 
+  /// FR-DAY-4: a card of the day's detail draws its stamp under the date,
+  /// and its heading's label reads it.
+  @Test
+  func `a card of the day's detail draws its stamp and reads it`() throws {
+    let plain = Self.detail(.upright)
+    var stamped = plain
+    stamped.stamp = .firstQuarter
+    #expect(try Self.assembled(stamped).height > Self.assembled(plain).height)
+    let label = stamped.accessibilityLabel(format: "%1$@, %2$@, %3$@, card of the day, %4$@")
+    #expect(label.hasSuffix(", card of the day, \(JournalCopy.firstQuarter.string)"))
+    #expect(stamped.accessibilityLabel == stamped.accessibilityLabel(format: JournalCopy.dailyEntryLabel.string))
+    #expect(plain.accessibilityLabel == plain.accessibilityLabel(format: JournalCopy.entryLabel.string))
+  }
+
   /// The caption is drawn, not only decided: a reversed entry's heading
   /// line draws other pixels than an upright one's.
   @Test

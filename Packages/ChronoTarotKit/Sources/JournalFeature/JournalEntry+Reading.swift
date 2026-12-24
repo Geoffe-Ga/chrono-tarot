@@ -14,20 +14,23 @@ extension JournalEntry {
     return note
   }
 
-  /// The entry's label laid out by `format`, whose three placeholders take
-  /// `spokenTitle`, the card's orientation and the deck's name as it was
-  /// when drawn, in that order (A11Y-1, owner ruling 3 on #29).
-  func accessibilityLabel(format: String, spokenTitle: String) -> String {
-    String(format: format, spokenTitle, JournalCopy.orientation(orientation).string, deckName)
+  /// The format of the entry's label: a card of the day, stamped `stamp`,
+  /// says that it is one, and names its moon phase (FR-DAY-4).
+  static func labelCopy(stamp: MoonPhase?) -> JournalCopy {
+    stamp == nil ? .entryLabel : .dailyEntryLabel
   }
 
-  /// The card's name as VoiceOver reads it, given the entry's `deck`: the
-  /// deck's spoken name for the card when the entry saved the name the deck
-  /// shows for it now, so an untitled card saved as its numeral is read by
-  /// its position's name (docs/SPEC.md 8.5); otherwise the name the entry
-  /// saved, as it was when drawn (FR-JRN-10).
-  func spokenTitle(in deck: ResolvedDeck) -> String {
-    let card = deck.card(position)
-    return card.name == cardTitle ? card.spokenName : cardTitle
+  /// The entry's label laid out by `format`, whose placeholders take
+  /// `spokenTitle`, the card's orientation, the deck's name as it was when
+  /// drawn and, for a card of the day, the name of `stamp`, in that order
+  /// (A11Y-1, owner ruling 3 on #29).
+  func accessibilityLabel(format: String, spokenTitle: String, stamp: MoonPhase?) -> String {
+    String(
+      format: format,
+      spokenTitle,
+      JournalCopy.orientation(orientation).string,
+      deckName,
+      stamp.map { JournalCopy.moonPhase($0).string } ?? "",
+    )
   }
 }
