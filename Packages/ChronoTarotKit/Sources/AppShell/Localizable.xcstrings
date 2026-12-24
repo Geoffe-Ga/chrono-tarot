@@ -1,6 +1,30 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "intent.card.deckFailed" : {
+      "comment" : "What Siri or Shortcuts shows when it asks for the cards to choose from and the deck of cards cannot be loaded.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The deck could not be opened. Try again."
+          }
+        }
+      }
+    },
+    "intent.card.type" : {
+      "comment" : "What Shortcuts calls a tarot card, both as a kind of value and as the name of the one value the Look up a card intent takes. It also stands in for a card's name while the deck cannot be loaded.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card"
+          }
+        }
+      }
+    },
     "intent.drawCard.deckFailed" : {
       "comment" : "What the Draw a card intent answers when the deck of cards cannot be loaded, so nothing was drawn.",
       "extractionState" : "manual",
@@ -93,6 +117,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, upright. Not saved, because your journal couldn't be opened. It hasn't been changed. %2$@"
+          }
+        }
+      }
+    },
+    "intent.lookUpCard.deckFailed" : {
+      "comment" : "What the Look up a card intent answers when the deck of cards cannot be loaded, so the card's meaning cannot be read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The deck could not be opened, so the card could not be looked up. Try again."
+          }
+        }
+      }
+    },
+    "intent.lookUpCard.noSuchCard" : {
+      "comment" : "What the Look up a card intent answers when the card saved in a shortcut is one this version of the app does not know. ChronoTarot is the app's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That card is no longer in ChronoTarot. Choose another card."
+          }
+        }
+      }
+    },
+    "intent.lookUpCard.title" : {
+      "comment" : "The name of the App Intent that tells what a card means, as Shortcuts and Siri show it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Look up a card"
+          }
+        }
+      }
+    },
+    "intent.lookUpCard.upright" : {
+      "comment" : "What the Look up a card intent answers. The first placeholder is the card's name and the second is its upright meaning, one or more whole sentences. Upright is the way the card is printed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, upright. %2$@"
+          }
+        }
+      }
+    },
+    "intent.lookUpCard.whichCard" : {
+      "comment" : "What Siri asks when the wearer asks to look up a card and names none.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which card?"
           }
         }
       }

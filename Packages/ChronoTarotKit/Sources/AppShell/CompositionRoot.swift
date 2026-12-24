@@ -69,6 +69,7 @@ public final class CompositionRoot {
     self.decks = DecksModel(library: library)
     self.entitlements = entitlements
     self.intents = IntentDraws(service: service)
+    self.lookups = IntentLookups(decks: library)
     self.journalStore = store
   }
 
@@ -115,14 +116,43 @@ public final class CompositionRoot {
     )
   }
 
-  /// Registers this root's draws with `manager`, where the App Intents find
-  /// them. The app calls it once, as it starts and before any scene, because
-  /// the system may run an intent as soon as the app has launched. So an
-  /// intent draws from the root's one deck library into its one journal
-  /// store, and never opens a second (docs/adr/0029).
+  /// What the App Shortcuts' card names are refreshed on: whether Draw has
+  /// read its deck, and which deck is active. The app keys its call of
+  /// ``refreshShortcuts(with:)`` on it.
+  public var shortcutsKey: ShortcutsRefresh {
+    let deckRead =
+      if case .ready = draw.deckStatus {
+        true
+      } else {
+        false
+      }
+    return ShortcutsRefresh(deckRead: deckRead, activeDeckID: decks.activeDeckID)
+  }
+
+  /// Registers this root's draws and lookups with `manager`, where the App
+  /// Intents find them. The app calls it once, as it starts and before any
+  /// scene, because the system may run an intent as soon as the app has
+  /// launched. So an intent reads the root's one deck library and draws into
+  /// its one journal store, and never opens a second (docs/adr/0029).
   public func registerIntents(with manager: AppDependencyManager) {
     let draws = intents
+    let found = lookups
     manager.add(dependency: draws)
+    manager.add(dependency: found)
+  }
+
+  /// Runs `update`, which tells the system that the cards a phrase can name
+  /// may have changed, as Apple asks of an app each time they do
+  /// (docs/adr/0031). The system then reads every card's name from the deck,
+  /// so this waits until Draw has read it: a failure meant for Draw's first
+  /// read, such as the UI tests' failing deck source (QE-8), is never used up
+  /// here.
+  public func refreshShortcuts(with update: () -> Void) {
+    guard shortcutsKey.deckRead else {
+      return
+    }
+
+    update()
   }
 
   /// The note editor Draw presents over card detail for `target`: the
@@ -205,6 +235,10 @@ public final class CompositionRoot {
 
   /// The draws the App Intents make, through the same draw service as Draw.
   let intents: IntentDraws
+
+  /// The card lookups the App Intents make, in the same deck library as
+  /// Reference.
+  let lookups: IntentLookups
 
   #if DEBUG
   /// Whether the root turns Reduce Motion on for every view below it, which

@@ -34,6 +34,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0028](0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md) | The widget extension is a thin target over a Widgets module, and the intents live in AppShell | Accepted; the owner may revise it |
 | [0029](0029-the-draw-intent-runs-in-the-app-process-on-the-root-the-app-registers.md) | The draw intent runs in the app's process, on the composition root the app registers as it starts | Accepted; the owner may revise it |
 | [0030](0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md) | The deck library decides the active deck, from a stored choice and an entitlement provider | Accepted; the owner may revise it |
+| [0031](0031-a-card-entity-is-a-position-and-a-name-and-the-app-target-holds-the-app-shortcuts.md) | A card entity is a position and a name, and the app target holds the App Shortcuts | Accepted; the owner may revise it |
 
 ADRs 0001 to 0008 were decided by the owner on 2026-12-02, on a decision sheet that laid out the options, trade-offs, costs, and risks for each. Its source is [`../decisions/2026-12-02-chronotarot-scope.json`](../decisions/2026-12-02-chronotarot-scope.json); `.claude/skills/decide/scripts/build.py` turns it back into the page.
 
