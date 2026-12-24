@@ -59,6 +59,7 @@ chrono-tarot/
 │   └── Tests/
 ├── docs/SPEC.md                  # the specification
 ├── docs/adr/                     # decisions and their reasons
+├── docs/design/                  # the app icon's SVG source
 ├── docs/decisions/               # the owner's decision sheets behind the ADRs
 ├── docs/linting.md               # lint standards and their reasons
 ├── git-issues/                   # the epic and issue bodies the backlog was filed from
