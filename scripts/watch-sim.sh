@@ -151,10 +151,10 @@ usage() {
 # script with a message naming what it could not read, where, and how that
 # begins, never with a Python traceback (#111).
 # Python exits 1, so the assignment of the command substitution fails, and set
-# -e ends the script there. A function that itself runs inside a command
-# substitution, as runtime and device_type do, is outside set -e's reach (bash
-# does not pass it into the subshell), so those two add `|| exit`; without it
-# the empty answer would go on to a second, wrong error.
+# -e ends the script there. Bash does not pass set -e into a command
+# substitution, so a call to a function inside one turns it on again, as in
+# "$(set -e && runtime)"; without it runtime would go on with an empty answer
+# to a second, wrong error (docs/linting.md, "Shell").
 # It runs under Python 3.9, the oldest a Mac's /usr/bin/python3 may be.
 readonly LOAD_PY='
 import json, plistlib, re, sys
@@ -273,14 +273,14 @@ device_name() {
     echo "${WATCH_SIM_DEVICE_NAME}"
   else
     local suffix
-    suffix="$(screen_suffix "${2-${SCREEN}}")"
+    suffix="$(set -e && screen_suffix "${2-${SCREEN}}")"
     echo "${NAME_PREFIX}$1${suffix} (${CHECKOUT_TAG})"
   fi
 }
 
 # Set by --os in main().
 WATCH_OS=26
-DEVICE_NAME="$(device_name 26)"
+DEVICE_NAME="$(set -e && device_name 26)"
 DEVICE_TYPE_NAME="Apple Watch Series 11 (46mm)"
 SCREENSHOT="${ROOT}/.build/screenshots/launch-watchos26.png"
 
@@ -295,7 +295,7 @@ select_os() {
       ;;
   esac
   WATCH_OS="$1"
-  DEVICE_NAME="$(device_name "$1")"
+  DEVICE_NAME="$(set -e && device_name "$1")"
   SCREENSHOT="${ROOT}/.build/screenshots/launch-watchos$1.png"
 }
 
@@ -333,8 +333,8 @@ available_ram_mb() {
 
 require_resources() {
   local disk ram
-  disk="$(free_disk_mb)"
-  ram="$(available_ram_mb)"
+  disk="$(set -e && free_disk_mb)"
+  ram="$(set -e && available_ram_mb)"
   echo "Free disk ${disk} MB (need ${MIN_FREE_MB}); available memory ${ram} MB (need ${MIN_RAM_MB})"
   ((disk >= MIN_FREE_MB)) ||
     die "not enough free disk to build; free some space, or run 'scripts/watch-sim.sh clean', which deletes the build products and also this checkout's simulators"
@@ -363,10 +363,10 @@ runtimes = [
 ]
 runtimes.sort(key=lambda r: [int(part) for part in r["version"].split(".")])
 print(runtimes[-1]["identifier"] + " " + runtimes[-1]["version"] if runtimes else "")
-' "${WATCH_OS}" "${build}")" || exit
+' "${WATCH_OS}" "${build}")"
   if [[ -z ${found} ]]; then
     local hint
-    hint="$(install_hint)"
+    hint="$(set -e && install_hint)"
     if [[ -n ${build} ]]; then
       die "watchOS ${WATCHOS_26_RUNTIME_VERSION} (${build}), the pinned watchOS 26 runtime, is not installed; no other runtime is used instead. ${hint}"
     fi
@@ -383,7 +383,7 @@ name = sys.argv[1]
 shape = {"devicetypes": [{"identifier": str, "name": str}]}
 listed = load(sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devicetypes\x27", shape)
 print(next((t["identifier"] for t in listed["devicetypes"] if t["name"] == name), ""))
-' "${DEVICE_TYPE_NAME}")" || exit
+' "${DEVICE_TYPE_NAME}")"
   [[ -n ${found} ]] || die "this Xcode has no device type \"${DEVICE_TYPE_NAME}\" for watchOS ${WATCH_OS}. Select Xcode 27 (xcode-select -s, or DEVELOPER_DIR)."
   echo "${found}"
 }
@@ -397,7 +397,7 @@ DEVICE_ID=""
 DESTINATION=""
 ensure_device() {
   local found identifier type listed
-  found="$(runtime)"
+  found="$(set -e && runtime)"
   identifier="${found%% *}"
   # The id is the one field of a simctl device whose whole value is a UUID.
   # Prints "id <uuid>", "none" when there is no such simulator, or "fields <n>"
@@ -422,7 +422,7 @@ print("none" if not devices else f"id {ids[0]}" if len(ids) == 1 else f"fields {
       ;;
   esac
   if [[ -z ${DEVICE_ID} ]]; then
-    type="$(device_type)"
+    type="$(set -e && device_type)"
     DEVICE_ID="$(xcrun simctl create "${DEVICE_NAME}" "${type}" "${identifier}")"
     [[ -n ${DEVICE_ID} ]] || die "simctl created ${DEVICE_NAME} but printed no device id"
     echo "Created simulator ${DEVICE_NAME} (${DEVICE_TYPE_NAME}) on ${identifier}: ${DEVICE_ID}" >&2
@@ -486,7 +486,7 @@ step_launch() {
   [[ -d ${PRODUCT} ]] || die "no build at ${PRODUCT#"${ROOT}/"}; run the build step first"
   local id
   ensure_device
-  id="$(bundle_id)"
+  id="$(set -e && bundle_id)"
   boot_device
   xcrun simctl install "${DEVICE_ID}" "${PRODUCT}"
   xcrun simctl launch "${DEVICE_ID}" "${id}"
@@ -500,8 +500,8 @@ step_test() {
   ensure_device
   require_resources
   boot_device
-  results="$(result_bundle "${DERIVED_DATA}" test)"
-  scope="$(double_tap_scope)"
+  results="$(set -e && result_bundle "${DERIVED_DATA}" test)"
+  scope="$(set -e && double_tap_scope)"
   echo "Testing on ${DESTINATION}"
   xcodebuild test \
     -project "${PROJECT}" \
@@ -525,7 +525,7 @@ step_build_for_testing() {
     -derivedDataPath "${DERIVED_DATA}" \
     -quiet
   local xctestrun
-  xctestrun="$(test_run_file "${PRODUCTS}")"
+  xctestrun="$(set -e && test_run_file "${PRODUCTS}")"
   check_test_targets "${xctestrun}" all
   echo "Built the test products: ${xctestrun#"${ROOT}/"}"
 }
@@ -651,13 +651,13 @@ test_run_file() {
 # tests run through package-tests.
 step_test_without_building() {
   local xctestrun results scope
-  xctestrun="$(test_run_file "${PRODUCTS}")"
+  xctestrun="$(set -e && test_run_file "${PRODUCTS}")"
   check_test_targets "${xctestrun}" ui
   ensure_device
   require_resources
   boot_device
-  results="$(result_bundle "${DERIVED_DATA}" test-without-building)"
-  scope="$(double_tap_scope)"
+  results="$(set -e && result_bundle "${DERIVED_DATA}" test-without-building)"
+  scope="$(set -e && double_tap_scope)"
   local only="${UI_TESTS}"
   [[ ${SCREEN} == "46mm" ]] || only="${UI_TESTS}/${S1_TESTS}"
   echo "Testing ${only} in ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
@@ -699,10 +699,10 @@ step_package_tests() {
       -quiet
   )
   local xctestrun results
-  xctestrun="$(test_run_file "${PACKAGE_PRODUCTS}")"
+  xctestrun="$(set -e && test_run_file "${PACKAGE_PRODUCTS}")"
   check_test_targets "${xctestrun}" package
   boot_device
-  results="$(result_bundle "${PACKAGE_DERIVED_DATA}" package-tests)"
+  results="$(set -e && result_bundle "${PACKAGE_DERIVED_DATA}" package-tests)"
   echo "Testing ${xctestrun#"${ROOT}/"} on ${DESTINATION}"
   xcodebuild test-without-building \
     -xctestrun "${xctestrun}" \
@@ -729,7 +729,7 @@ delete_simulators() {
   local listed kind id state name candidate os screen deleted_any=0 names=()
   for os in 26 27; do
     for screen in 46mm 40mm; do
-      candidate="$(device_name "${os}" "${screen}")"
+      candidate="$(set -e && device_name "${os}" "${screen}")"
       [[ " ${names[*]-} " == *" ${candidate} "* ]] || names+=("${candidate}")
     done
   done
