@@ -67,6 +67,23 @@ struct CardDetailView: View {
     .accessibilityIdentifier("draw.detail")
   }
 
+  /// The note, under its heading, read-only, wrapping and private.
+  func noteText(_ note: String) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.small) {
+      DrawCopy.noteHeading
+        .text
+        .font(Typography.heading)
+        .foregroundStyle(Palette.primaryText)
+        .accessibilityAddTraits(.isHeader)
+      Text(verbatim: note)
+        .font(Typography.body)
+        .foregroundStyle(Palette.primaryText)
+        .fixedSize(horizontal: false, vertical: true)
+        .privacySensitive()
+        .accessibilityIdentifier("draw.detail.noteText")
+    }
+  }
+
   // MARK: Private
 
   /// Done, back to the revealed card. It is an inline button at the foot of
@@ -100,22 +117,5 @@ struct CardDetailView: View {
     .disabled(editNote == nil)
     .accessibilityHint(noteHint)
     .accessibilityIdentifier("draw.detail.note")
-  }
-
-  /// The note, under its heading, read-only, wrapping and private.
-  private func noteText(_ note: String) -> some View {
-    VStack(alignment: .leading, spacing: Spacing.small) {
-      DrawCopy.noteHeading
-        .text
-        .font(Typography.heading)
-        .foregroundStyle(Palette.primaryText)
-        .accessibilityAddTraits(.isHeader)
-      Text(verbatim: note)
-        .font(Typography.body)
-        .foregroundStyle(Palette.primaryText)
-        .fixedSize(horizontal: false, vertical: true)
-        .privacySensitive()
-        .accessibilityIdentifier("draw.detail.noteText")
-    }
   }
 }

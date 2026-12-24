@@ -18,6 +18,7 @@ public extension JournalEntry {
     deckName: String = "Fixture Deck",
     timeZoneID: String = "GMT",
     deckID: String = "fixture-deck",
+    meaning: String? = nil,
     note: String? = nil,
   ) -> JournalEntry {
     JournalEntry(
@@ -29,7 +30,7 @@ public extension JournalEntry {
       deckID: deckID,
       deckName: deckName,
       cardTitle: cardTitle,
-      meaning: "The meaning of \(cardTitle).",
+      meaning: meaning ?? "The meaning of \(cardTitle).",
       kind: .ordinary,
       note: note,
     )
