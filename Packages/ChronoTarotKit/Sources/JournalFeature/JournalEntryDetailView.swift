@@ -15,7 +15,7 @@ import TarotCore
 /// VoiceOver reads the heading as the card's name, orientation and deck, as
 /// the row does, and not the caption a second time (owner ruling 3 on #29).
 /// The page scrolls and never truncates (A11Y-2). The note is marked
-/// private, so the system hides it in Always On and the app switcher (NFR-8,
+/// private, so the system hides it in Always On (NFR-8,
 /// UX-6). Nothing here animates: the art lies as it was drawn from the
 /// start.
 ///

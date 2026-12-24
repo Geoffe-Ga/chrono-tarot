@@ -14,7 +14,7 @@ import SwiftUI
 /// opens the note editor. A card that was not saved has no entry to note, so
 /// its action stays disabled and VoiceOver's hint says why. The note wraps
 /// rather than truncates (A11Y-2) and is marked private, so the system
-/// hides it in Always On and the app switcher (NFR-8, UX-6).
+/// hides it in Always On (NFR-8, UX-6).
 struct CardDetailView: View {
   // MARK: Internal
 
