@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import plistlib
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -27,6 +28,13 @@ SCRIPT = ROOT / "scripts" / "archive-guard.sh"
 BUNDLE_ID = "com.example.ChronoTarot"
 WATCH_ID = f"{BUNDLE_ID}.watchkitapp"
 WATCH_APP = "ChronoTarot Watch App.app"
+WIDGETS_APPEX = "ChronoTarot Widgets.appex"
+WIDGETS_ID = f"{BUNDLE_ID}.watchkitapp.widgets"
+WIDGET_EXTENSION_POINT = "com.apple.widgetkit-extension"
+NO_WIDGETS = "archive-guard: the widget extension is not embedded in the watch app's PlugIns/ (docs/adr/0028)"
+# The networking names the guard looks for, written out here so the test does
+# not take them from the code it checks (non-negotiable 2).
+NETWORKING = ("Network.framework", "WatchConnectivity.framework", "NSURLSession", "NSURLConnection")
 NOT_EMBEDDED = "archive-guard: watch app not embedded in ChronoTarot.app/Watch/"
 MISSING_CONTAINER = "archive-guard: container ChronoTarot.app missing from archive"
 DEVELOPMENT_PACK = (
@@ -102,6 +110,16 @@ def make_archive(tmp_path: Path, *, watch_bytes: int = 4096, bundle_id: str = BU
         watch / "Info.plist",
         {"CFBundleIdentifier": f"{bundle_id}.watchkitapp", "WKWatchOnly": True, "WKApplication": True},
     )
+    widgets = watch / "PlugIns" / WIDGETS_APPEX
+    write_plist(
+        widgets / "Info.plist",
+        {
+            "CFBundleIdentifier": f"{bundle_id}.watchkitapp.widgets",
+            "CFBundleExecutable": "ChronoTarot Widgets",
+            "NSExtension": {"NSExtensionPointIdentifier": WIDGET_EXTENSION_POINT},
+        },
+    )
+    (widgets / "ChronoTarot Widgets").write_bytes(b"widgets")
     binary = watch / "ChronoTarot Watch App"
     binary.touch()
     rest = archive_guard.apparent_size(watch)
@@ -118,6 +136,11 @@ def container_of(archive: Path) -> Path:
 def watch_of(archive: Path) -> Path:
     """The embedded watch app inside an archive."""
     return container_of(archive) / "Watch" / WATCH_APP
+
+
+def widgets_of(archive: Path) -> Path:
+    """The widget extension the watch app embeds."""
+    return watch_of(archive) / "PlugIns" / WIDGETS_APPEX
 
 
 def edit_plist(path: Path, **changes: object) -> None:
@@ -914,3 +937,94 @@ def test_the_draw_stages_reduce_motion_probe_is_compiled_only_in_debug() -> None
         stage[probing[0] - 1] == "#if DEBUG" and stage[probing[0] + 1] == "#endif",
         "the draw stage lays the probe in Debug only",
     )
+
+
+# --- The widget extension and networking (docs/adr/0028, #50) ------------------------------------
+
+
+def test_a_well_formed_archive_embeds_the_widget_extension(tmp_path: Path) -> None:
+    """The fixture holds the widget extension, and the guard finds nothing wrong with it."""
+    archive = make_archive(tmp_path)
+    expect(archive_guard.check_widget_extension(watch_of(archive), BUNDLE_ID) == [], "a good extension failed")
+    expect(failures(archive) == [], f"got {failures(archive)}")
+
+
+def test_a_watch_app_without_the_widget_extension_fails(tmp_path: Path) -> None:
+    """Taking the extension out of PlugIns/ fails the guard with its own message."""
+    archive = make_archive(tmp_path)
+    shutil.rmtree(widgets_of(archive))
+    expect(failures(archive) == [NO_WIDGETS], f"got {failures(archive)}")
+
+
+def test_a_watch_app_without_plugins_fails(tmp_path: Path) -> None:
+    """A watch app with no PlugIns/ directory at all fails the same way."""
+    archive = make_archive(tmp_path)
+    plugins = watch_of(archive) / "PlugIns"
+    plugins.rename(tmp_path / "PlugIns")
+    expect(failures(archive) == [NO_WIDGETS], f"got {failures(archive)}")
+
+
+def test_a_second_extension_fails(tmp_path: Path) -> None:
+    """The watch app embeds the widget extension and nothing else."""
+    archive = make_archive(tmp_path)
+    write_plist(watch_of(archive) / "PlugIns" / "Extra.appex" / "Info.plist", {"CFBundleIdentifier": "x"})
+    expected = (
+        f"archive-guard: the watch app's PlugIns/ holds 2 extensions, expected one: ['{WIDGETS_APPEX}', 'Extra.appex']"
+    )
+    expect(failures(archive) == [expected], f"got {failures(archive)}")
+
+
+def test_an_extension_with_another_bundle_id_fails(tmp_path: Path) -> None:
+    """The extension's identifier is the watch app's with .widgets after it."""
+    archive = make_archive(tmp_path)
+    edit_plist(widgets_of(archive) / "Info.plist", CFBundleIdentifier="com.example.other")
+    expected = (
+        f"archive-guard: the widget extension has CFBundleIdentifier 'com.example.other', expected '{WIDGETS_ID}'"
+    )
+    expect(failures(archive) == [expected], f"got {failures(archive)}")
+
+
+def test_an_extension_that_is_not_a_widget_fails(tmp_path: Path) -> None:
+    """An extension whose Info.plist names another extension point is not the widget."""
+    archive = make_archive(tmp_path)
+    edit_plist(widgets_of(archive) / "Info.plist", NSExtension={"NSExtensionPointIdentifier": "com.apple.watchkit"})
+    expected = (
+        "archive-guard: the widget extension's NSExtensionPointIdentifier is 'com.apple.watchkit', "
+        f"expected '{WIDGET_EXTENSION_POINT}'"
+    )
+    expect(failures(archive) == [expected], f"got {failures(archive)}")
+
+
+def test_an_extension_without_an_extension_point_fails(tmp_path: Path) -> None:
+    """An Info.plist with no NSExtension names no extension point."""
+    archive = make_archive(tmp_path)
+    edit_plist(widgets_of(archive) / "Info.plist", NSExtension=None)
+    expected = (
+        f"archive-guard: the widget extension's NSExtensionPointIdentifier is None, expected '{WIDGET_EXTENSION_POINT}'"
+    )
+    expect(failures(archive) == [expected], f"got {failures(archive)}")
+
+
+def test_the_guard_looks_for_each_networking_name() -> None:
+    """The guard's list of networking names is the one written out here."""
+    expect(archive_guard.NETWORKING_MARKERS == NETWORKING, f"got {archive_guard.NETWORKING_MARKERS}")
+
+
+def test_a_widget_binary_that_names_networking_fails(tmp_path: Path) -> None:
+    """Each networking name in the widget extension's binary is its own failure."""
+    for marker in NETWORKING:
+        archive = make_archive(tmp_path / marker)
+        (widgets_of(archive) / "ChronoTarot Widgets").write_bytes(b"\0_OBJC_CLASS_$_" + marker.encode() + b"\0")
+        expected = (
+            f"archive-guard: the watch app names {marker} in ['PlugIns/{WIDGETS_APPEX}/ChronoTarot Widgets']; "
+            "the app makes no network requests of its own (non-negotiable 2)"
+        )
+        expect(failures(archive) == [expected], f"{marker}: got {failures(archive)}")
+
+
+def test_a_watch_binary_that_names_networking_fails(tmp_path: Path) -> None:
+    """The watch app's own binary is checked as the extension's is."""
+    archive = make_archive(tmp_path)
+    (watch_of(archive) / "Frameworks.bin").write_bytes(b"/System/Library/Frameworks/Network.framework/Network")
+    got = failures(archive)
+    expect(len(got) == 1 and "names Network.framework in ['Frameworks.bin']" in got[0], f"got {got}")

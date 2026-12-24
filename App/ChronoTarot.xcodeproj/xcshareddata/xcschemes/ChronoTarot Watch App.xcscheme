@@ -194,6 +194,17 @@
                ReferencedContainer = "container:../Packages/ChronoTarotKit">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "WidgetsTests"
+               BuildableName = "WidgetsTests"
+               BlueprintName = "WidgetsTests"
+               ReferencedContainer = "container:../Packages/ChronoTarotKit">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>
