@@ -41,12 +41,14 @@ public final class CompositionRoot {
   /// which day it is for the card of the day (ARCH-6), and `dayChanges`,
   /// which calls back each time that day may have become another one, for as
   /// long as it runs. By default nothing says so, and only a change of page
-  /// asks the journal again.
+  /// asks the journal again. `reloadWidgets` has the card-of-the-day widget
+  /// read the journal again; by default there is no widget
+  /// (docs/adr/0033).
   public init(
     generator: any RandomNumberGenerator & Sendable,
     deckSource: any DeckSource,
     entitlements: any EntitlementProvider,
-    journal store: any JournalStore,
+    journal saved: any JournalStore,
     settings: any SettingsStore & ListSettingsStore & ChoiceSettingsStore,
     clock: any Clock<Duration>,
     turnClock: any Clock<Duration>,
@@ -57,7 +59,11 @@ public final class CompositionRoot {
     dayChanges: @escaping FollowDays = { _ in
       // Nothing to follow.
     },
+    reloadWidgets: @escaping @Sendable () -> Void = {
+      // No widget to reload.
+    },
   ) {
+    let store = WidgetReloadingJournalStore(wrapping: saved, reload: reloadWidgets)
     let library = DeckLibrary(source: deckSource, choices: settings, entitlements: entitlements)
     let service = LibraryDrawService(
       library: library,
@@ -86,6 +92,7 @@ public final class CompositionRoot {
     self.lookups = IntentLookups(decks: library)
     self.journalStore = store
     self.dayChanges = dayChanges
+    self.reloadWidgets = reloadWidgets
   }
 
   // MARK: Public
@@ -219,20 +226,28 @@ public final class CompositionRoot {
   /// Has Draw ask the journal again whether today has a card each time the
   /// day may have become another one, for as long as the root view's task
   /// runs (ARCH-8), so a day that turns while Draw shows brings back the
-  /// invitation. It reads and never draws (FR-DAY-3).
+  /// invitation. It reads and never draws (FR-DAY-3). The widget is reloaded
+  /// too: a new zone or clock may move the end of today's card, which its
+  /// timeline worked out for the old one (docs/adr/0033).
   public func followDays() async {
-    await dayChanges { [draw] in await draw.refreshCardOfTheDay() }
+    await dayChanges { [draw, reloadWidgets] in
+      reloadWidgets()
+      await draw.refreshCardOfTheDay()
+    }
   }
 
   /// Has Draw ask the journal again whether today has a card as the app
   /// becomes active, since a day that turned while it was suspended may not
   /// have been told to it (docs/adr/0032). It reads and never draws
-  /// (FR-DAY-3).
+  /// (FR-DAY-3). The widget is reloaded for the same reason, and because the
+  /// app, once open, may have made or migrated a journal the widget could not
+  /// read.
   public func activityChanged(isActive: Bool) async {
     guard isActive else {
       return
     }
 
+    reloadWidgets()
     await draw.refreshCardOfTheDay()
   }
 
@@ -283,6 +298,11 @@ public final class CompositionRoot {
   /// Reference.
   let lookups: IntentLookups
 
+  /// The one journal store: the draw service saves to it, the Journal lists
+  /// it, the note editor Draw presents writes to it, and a widget's link
+  /// finds its card in it.
+  let journalStore: any JournalStore
+
   #if DEBUG
   /// Whether the root turns Reduce Motion on for every view below it, which
   /// a Debug build does when a UI test launched it with
@@ -297,9 +317,8 @@ public final class CompositionRoot {
   /// Says when the wearer's local day may have become another one.
   private let dayChanges: FollowDays
 
-  /// The one journal store: the draw service saves to it, the Journal lists
-  /// it, and the note editor Draw presents writes to it.
-  private let journalStore: any JournalStore
+  /// Has the card-of-the-day widget read the journal again.
+  private let reloadWidgets: @Sendable () -> Void
 
   /// Which decks the wearer has bought.
   private let entitlements: any EntitlementProvider
