@@ -7,8 +7,8 @@ import XCTest
 /// running order: the Major Arcana's last card, `major.21` in the
 /// development pack the Debug build bundles (docs/adr/0016). It is reached
 /// by a tap on the group, one turn of the Digital Crown, and a tap on the
-/// card, each made and counted through ``InteractionCounter``. Swiping from
-/// Draw to Reference opens Reference, and is not counted.
+/// card, each made and counted through ``InteractionCounter``. The app opens
+/// on Reference, where the count starts.
 ///
 /// Every element is found by an identifier keyed on a position or a group,
 /// never by a card's words, so the test holds whichever deck is bundled.
@@ -88,25 +88,20 @@ final class ReferenceS1UITests: XCTestCase {
   /// The height, in points, of a meaning's heading and first line of text.
   private static let firstLine: CGFloat = 40
 
-  /// Launches the app with every setting pinned off, and swipes from Draw to
-  /// Reference.
+  /// Launches the app on Reference, with every setting pinned off.
   @MainActor
   private func openReference() -> XCUIApplication {
     let app = XCUIApplication()
-    app.launchArguments = XCUIApplication.settingsOff
+    app.launchArguments = XCUIApplication.openOn(.reference) + XCUIApplication.settingsOff
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
-    let drawButton = app.buttons["draw.button"]
-    XCTAssertTrue(drawButton.waitForExistence(timeout: Self.timeout), "the app should open on Draw")
-    app.spendFirstTouch()
-    XCTAssertTrue(drawButton.isHittable, "the first-touch tap should leave Draw on screen and hittable")
-
-    app.swipeRight()
     // `exists` can be true for a neighbouring page, so reaching Reference is
     // checked with `isHittable` (#89).
     let majors = app.buttons["reference.group.major"]
     XCTAssertTrue(majors.waitForExistence(timeout: Self.timeout), "Reference should list the deck's groups")
-    XCTAssertTrue(waitUntilHittable(majors), "Reference should be on screen")
+    XCTAssertTrue(waitUntilHittable(majors), "the app should open on Reference")
+    app.spendFirstTouch(atHeight: XCUIApplication.statusBarHeight)
+    XCTAssertTrue(majors.isHittable, "the first-touch tap should leave Reference's groups on screen")
     return app
   }
 

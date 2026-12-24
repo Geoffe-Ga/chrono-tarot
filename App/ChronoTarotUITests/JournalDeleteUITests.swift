@@ -16,17 +16,18 @@ final class JournalDeleteUITests: XCTestCase {
   @MainActor
   func testEntriesDeleteBySwipeAndFromDetailUntilTheJournalIsEmpty() {
     let app = XCUIApplication()
-    app.launchArguments = XCUIApplication.reversedJournalEntry + XCUIApplication.settingsOff
+    app.launchArguments = XCUIApplication.openOn(.journal) + XCUIApplication.reversedJournalEntry
+      + XCUIApplication.settingsOff
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
-    let drawButton = app.buttons["draw.button"]
-    XCTAssertTrue(drawButton.waitForExistence(timeout: Self.timeout), "the app should open on Draw")
-    // No gesture the test depends on may be the simulator's first (#87).
-    app.spendFirstTouch()
-    XCTAssertTrue(drawButton.isHittable, "the first-touch tap should leave Draw on screen")
-    app.swipeLeft()
-
     let rows = app.collectionViews["journal.page"].cells
+    let first = rows.element(boundBy: 0)
+    XCTAssertTrue(first.waitForExistence(timeout: Self.timeout), "the Journal should list the pre-filled entries")
+    XCTAssertTrue(first.waitUntilHittable(timeout: Self.timeout), "the app should open on the Journal")
+    // No gesture the test depends on may be the simulator's first (#87).
+    app.spendFirstTouch(atHeight: XCUIApplication.statusBarHeight)
+    XCTAssertTrue(first.isHittable, "the first-touch tap should leave the Journal's list on screen")
+
     swipeDeleteNewest(rows, in: app)
     let remaining = rows.element(boundBy: 0)
     XCTAssertTrue(remaining.waitForExistence(timeout: Self.timeout), "the upright entry should remain")
