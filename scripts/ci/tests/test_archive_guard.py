@@ -895,8 +895,22 @@ def test_the_hooks_debug_only_helpers_are_compiled_only_in_debug() -> None:
         "FailFirstReadDeckSource.swift",
         "HeldClock.swift",
         "ReduceMotionLaunch.swift",
-        "ReduceMotionProbe.swift",
     ):
         path = archive_guard.HOOK_SOURCE.parent / name
         code = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
         expect(code[0] == "#if DEBUG" and code[-1] == "#endif", f"{path.name}'s whole file must be inside #if DEBUG")
+
+
+def test_the_draw_stages_reduce_motion_probe_is_compiled_only_in_debug() -> None:
+    """The probe a UI test reads sits beside the draw stage (#195), and none of its code ships in Release."""
+    sources = ROOT / "Packages" / "ChronoTarotKit" / "Sources" / "DesignSystem" / "Glass"
+    for name in ("ReduceMotionProbe.swift", "ReduceMotionProbing.swift"):
+        code = [line for line in (sources / name).read_text(encoding="utf-8").splitlines() if line.strip()]
+        expect(code[0] == "#if DEBUG" and code[-1] == "#endif", f"{name}'s whole file must be inside #if DEBUG")
+    stage = [line.strip() for line in (sources / "DrawStage.swift").read_text(encoding="utf-8").splitlines()]
+    probing = [index for index, line in enumerate(stage) if "ReduceMotionProbing(" in line]
+    expect(len(probing) == 1, f"the draw stage lays the probe {len(probing)} times")
+    expect(
+        stage[probing[0] - 1] == "#if DEBUG" and stage[probing[0] + 1] == "#endif",
+        "the draw stage lays the probe in Debug only",
+    )
