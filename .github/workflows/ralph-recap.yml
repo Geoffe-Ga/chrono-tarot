@@ -1,0 +1,70 @@
+name: Ralph Recap
+
+# Posts a recap to Discord every time a pull request is merged: what the merge
+# did, and how fast the project is moving. Adapted from the workflow in
+# .claude/skills/discord-ralph-recap/assets/; references/metrics.md in that
+# skill defines every number.
+#
+# Repository settings it reads (Settings > Secrets and variables > Actions):
+#   DISCORD_BOT_TOKEN   secret, required: a bot that may post in the channel
+#   RALPH_CHANNEL_ID    variable or secret, required: the channel's ID, all digits
+#   ANTHROPIC_API_KEY   secret, optional: Claude writes the headline, billed to
+#                       that key. Without it the headline is the pull request's
+#                       title, cut to ten words.
+#
+# Without the two required values the run fails and says which one is missing.
+# It runs after the merge, so it cannot hold a pull request up.
+on:
+  pull_request:
+    types: [closed]
+
+# Nothing by default; the job grants exactly what it needs.
+permissions: {}
+
+jobs:
+  recap:
+    name: Post merge recap
+    # Merged, not just closed. GitHub withholds secrets from a fork's pull
+    # request, so its run could only fail.
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Per pull request, so two merges close together each get their recap.
+    concurrency:
+      group: ralph-recap-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read # check out the script and read the repository's line counts
+      pull-requests: read # read the merged pull requests
+      issues: read # read the review verdicts and count the open issues
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      # Only the Claude-written headline uses it; the script runs without it.
+      - name: Install the Anthropic SDK
+        run: python -m pip install anthropic==0.125.0
+
+      # The script takes the repository from GITHUB_REPOSITORY, which Actions sets.
+      - name: Post the recap to Discord
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          RALPH_CHANNEL_ID: ${{ secrets.RALPH_CHANNEL_ID || vars.RALPH_CHANNEL_ID }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Open issues with these labels are left out of the backlog and its
+          # ETA. The script's own list, plus needs-owner: those wait on the
+          # owner, not on the loop.
+          RALPH_EXCLUDE_LABELS: >-
+            epic wontfix duplicate invalid question blocked needs-spec
+            future-work do-not-auto-merge in-progress needs-owner
+        run: python .claude/skills/discord-ralph-recap/scripts/recap.py
