@@ -29,11 +29,7 @@ public actor SwiftDataJournalStore: JournalStore {
   init(opening configuration: ModelConfiguration) throws(JournalError) {
     let container: ModelContainer
     do {
-      container = try ModelContainer(
-        for: Self.schema,
-        migrationPlan: JournalMigrationPlan.self,
-        configurations: [configuration],
-      )
+      container = try JournalContainer.open(Self.schema, through: JournalMigrationPlan.self, configuration)
     } catch {
       Self.logger.error("The journal could not be opened: \(error)")
       throw .unopenable
