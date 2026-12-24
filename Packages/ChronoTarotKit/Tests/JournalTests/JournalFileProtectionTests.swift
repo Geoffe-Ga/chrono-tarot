@@ -121,14 +121,11 @@ struct JournalFileProtectionTests {
   /// with no protection given, and closes it.
   private static func write(_ entry: JournalEntry, in directory: URL) throws {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    let container = try ModelContainer(
-      for: SwiftDataJournalStore.schema,
-      configurations: [ModelConfiguration(
-        schema: SwiftDataJournalStore.schema,
-        url: directory.appending(path: SwiftDataJournalStore.fileName),
-        cloudKitDatabase: .none,
-      )],
-    )
+    let container = try JournalContainer.open(SwiftDataJournalStore.schema, through: nil, ModelConfiguration(
+      schema: SwiftDataJournalStore.schema,
+      url: directory.appending(path: SwiftDataJournalStore.fileName),
+      cloudKitDatabase: .none,
+    ))
     let context = ModelContext(container)
     context.insert(JournalRecord.row(for: entry))
     try context.save()

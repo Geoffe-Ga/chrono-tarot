@@ -131,6 +131,9 @@ class Case:
 
 
 CONTAINER_TARGET_LINE = '/* Build configuration list for PBXNativeTarget "ChronoTarot" */;'
+WIDGETS_INFO = Path(check.CONFIG_DIR) / "ChronoTarot Widgets-Info.plist"
+WIDGETS_ENTITLEMENTS = Path(check.CONFIG_DIR) / "ChronoTarot Widgets.entitlements"
+WATCH_ENTITLEMENTS = Path(check.CONFIG_DIR) / "ChronoTarot Watch App.entitlements"
 COMPILER = Path(check.COMPILER_CONFIG)
 PROJECT_CONFIG = Path(check.PROJECT_CONFIG)
 EXTRA_ID = "0123456789ABCDEF0123ABCD"
@@ -156,6 +159,27 @@ def add_container_phase(phase: str) -> Callable[[Path], None]:
     return edit
 
 
+def link_framework_in_widgets(app_dir: Path) -> None:
+    """Add an SDK framework to the widget extension's Frameworks phase, beside the Widgets product."""
+    add_objects = replace(
+        PBXPROJ,
+        "\tobjects = {\n",
+        "\tobjects = {\n"
+        f"\t\t{EXTRA_ID} /* Network.framework in Frameworks */ = "
+        "{isa = PBXBuildFile; fileRef = 0123456789ABCDEF0123ABCE /* Network.framework */; };\n"
+        "\t\t0123456789ABCDEF0123ABCE /* Network.framework */ = {isa = PBXFileReference; "
+        "lastKnownFileType = wrapper.framework; name = Network.framework; "
+        "path = System/Library/Frameworks/Network.framework; sourceTree = SDKROOT; };\n",
+    )
+    add_to_widgets = substitute(
+        PBXPROJ,
+        r"(?m)^(\t+[0-9A-F]{24} /\* Widgets in Frameworks \*/,\n)",
+        rf"\g<1>\t\t\t\t{EXTRA_ID} /* Network.framework in Frameworks */,\n",
+    )
+    add_objects(app_dir)
+    add_to_widgets(app_dir)
+
+
 def turn_off(setting: str) -> Case:
     """A case where Compiler.xcconfig turns one strict setting off."""
     value = check.STRICT_SETTINGS[setting]
@@ -177,6 +201,66 @@ CASES = [
         "the UI tests are unit tests",
         replace(PBXPROJ, f'"{check.UI_TEST_TYPE}"', '"com.apple.product-type.bundle.unit-test"'),
         f"expected one target of type {check.UI_TEST_TYPE}, found 0",
+    ),
+    # The widget extension (docs/adr/0028, #50).
+    Case(
+        "the widget extension is not an app extension",
+        replace(PBXPROJ, f'"{check.WIDGETS_TYPE}"', '"com.apple.product-type.bundle"'),
+        f"expected one target of type {check.WIDGETS_TYPE}, found 0",
+    ),
+    Case(
+        "the widget extension's bundle ID is set in the project",
+        replace(PBXPROJ, '"$(CHRONOTAROT_BUNDLE_ID).watchkitapp.widgets";', "com.example.widgets;"),
+        "PRODUCT_BUNDLE_IDENTIFIER is 'com.example.widgets', expected '$(CHRONOTAROT_BUNDLE_ID).watchkitapp.widgets'",
+    ),
+    Case(
+        "the widget extension links AppShell instead of Widgets",
+        replace(PBXPROJ, f"productName = {check.WIDGETS_PRODUCT};", "productName = AppShell;"),
+        "the widget extension links the package products ['AppShell']",
+    ),
+    Case(
+        "the widget extension links an SDK framework",
+        link_framework_in_widgets,
+        "the widget extension links ['System/Library/Frameworks/Network.framework']",
+    ),
+    Case(
+        "the watch app does not embed the widget extension",
+        replace(PBXPROJ, f"dstSubfolderSpec = {check.PLUGINS_SPEC};", "dstSubfolderSpec = 7;"),
+        "the watch app does not embed the widget extension in PlugIns",
+    ),
+    Case(
+        "the widget extension names another extension point",
+        replace(WIDGETS_INFO, check.WIDGET_EXTENSION_POINT, "com.apple.watchkit"),
+        f"NSExtensionPointIdentifier is 'com.apple.watchkit', expected '{check.WIDGET_EXTENSION_POINT}'",
+    ),
+    Case(
+        "the widget extension's Info.plist is missing",
+        delete(WIDGETS_INFO),
+        "the widget extension's Info.plist: cannot read",
+    ),
+    Case(
+        "the widget extension's entitlements name another App Group",
+        replace(WIDGETS_ENTITLEMENTS, check.APP_GROUP_REFERENCE, "group.com.example.other"),
+        "target 'ChronoTarot Widgets''s entitlements name the App Groups ['group.com.example.other']",
+    ),
+    Case(
+        "the watch app's entitlements name a second App Group",
+        replace(
+            WATCH_ENTITLEMENTS,
+            f"<string>{check.APP_GROUP_REFERENCE}</string>",
+            f"<string>{check.APP_GROUP_REFERENCE}</string>\n\t\t<string>group.com.example.other</string>",
+        ),
+        "target 'ChronoTarot Watch App''s entitlements name the App Groups",
+    ),
+    Case(
+        "the widget extension's entitlements are missing",
+        delete(WIDGETS_ENTITLEMENTS),
+        "target 'ChronoTarot Widgets''s entitlements: cannot read",
+    ),
+    Case(
+        "the widget extension has no entitlements file",
+        substitute(PBXPROJ, r'\t*CODE_SIGN_ENTITLEMENTS = "Config/ChronoTarot Widgets\.entitlements";\n', ""),
+        "target 'ChronoTarot Widgets' must set CODE_SIGN_ENTITLEMENTS to one file in every configuration",
     ),
     Case(
         "the container has sources",

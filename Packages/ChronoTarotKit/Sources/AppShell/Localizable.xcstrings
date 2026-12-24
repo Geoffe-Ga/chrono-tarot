@@ -1,0 +1,30 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "intent.drawCard.answer" : {
+      "comment" : "What the Draw a card intent says for now, before it can draw a card itself: it sends the wearer to the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open ChronoTarot to draw a card."
+          }
+        }
+      }
+    },
+    "intent.drawCard.title" : {
+      "comment" : "The name of the App Intent that draws a card, as Shortcuts and Siri show it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw a card"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

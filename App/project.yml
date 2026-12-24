@@ -6,8 +6,10 @@
 # generated project by hand: scripts/check-all.sh regenerates it and fails on
 # any difference.
 #
-# Three targets (docs/SPEC.md 9.1 and 13.5):
+# Four targets (docs/SPEC.md 5, 9.1 and 13.5):
 #   ChronoTarot Watch App   the watch-only app; logic lives in ChronoTarotKit
+#   ChronoTarot Widgets     the widget extension, embedded in the watch app;
+#                           logic lives in ChronoTarotKit's Widgets (docs/adr/0028)
 #   ChronoTarot             the empty iOS container the App Store requires (REL-9)
 #   ChronoTarotUITests      XCUITest smoke tests on the watch simulator
 #
@@ -61,12 +63,16 @@ targets:
     dependencies:
       - package: ChronoTarotKit
         product: AppShell
+      # Embedded in the watch app's PlugIns/ (docs/adr/0028); the archive
+      # guard fails a Release whose watch app does not hold it.
+      - target: ChronoTarot Widgets
     # The App Group the journal and the settings live in, so the widget
     # extension and intents can read them (docs/SPEC.md 5, DATA-5,
     # docs/adr/0024). XcodeGen writes the file from these properties and
     # sets CODE_SIGN_ENTITLEMENTS; never edit the file by hand. The group's
-    # identifier is set once, in Config/Identity.xcconfig. Only the watch
-    # app has it: the iOS container holds no code (REL-9) and reads nothing.
+    # identifier is set once, in Config/Identity.xcconfig. The watch app and
+    # the widget extension have it: the iOS container holds no code (REL-9)
+    # and reads nothing.
     entitlements:
       path: Config/ChronoTarot Watch App.entitlements
       properties:
@@ -84,6 +90,43 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
+        SKIP_INSTALL: YES
+
+  # The widget extension (docs/SPEC.md 5 and 7.6, docs/adr/0028). Its
+  # sources are the @main Widget and, under Live/, the timeline provider that
+  # reads the clock and the calendar; everything else is the package's
+  # Widgets module, the only product it links. It shares the watch app's App
+  # Group, so the widget can read the journal (docs/adr/0024).
+  ChronoTarot Widgets:
+    type: app-extension
+    platform: watchOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: ChronoTarot Widgets
+        type: syncedFolder
+    dependencies:
+      - package: ChronoTarotKit
+        product: Widgets
+    # XcodeGen writes the file from these properties; never edit it by hand.
+    # The extension point is what makes the system load it as a widget, and
+    # the versions follow the watch app's, as App Store Connect requires.
+    info:
+      path: Config/ChronoTarot Widgets-Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Config/ChronoTarot Widgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - $(CHRONOTAROT_APP_GROUP)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(CHRONOTAROT_BUNDLE_ID).watchkitapp.widgets
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: ChronoTarot
         SKIP_INSTALL: YES
 
   # Packaging only: no sources, no interface, never built day to day (REL-11).
@@ -154,6 +197,7 @@ schemes:
         - package: ChronoTarotKit/SettingsTests
         - package: ChronoTarotKit/TarotCoreTests
         - package: ChronoTarotKit/TestSupportTests
+        - package: ChronoTarotKit/WidgetsTests
     profile:
       config: Release
     analyze:

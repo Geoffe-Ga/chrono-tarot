@@ -1,0 +1,54 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "widget.cardOfTheDay.invitation" : {
+      "comment" : "Under the heading, before today's card is drawn: tapping the widget opens the app to draw it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to draw"
+          }
+        }
+      }
+    },
+    "widget.cardOfTheDay.name" : {
+      "comment" : "The card of the day widget's name in the list of widgets the wearer can add.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card of the Day"
+          }
+        }
+      }
+    },
+    "widget.cardOfTheDay.summary" : {
+      "comment" : "The card of the day widget's description in the list of widgets the wearer can add.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invites you to draw today's card."
+          }
+        }
+      }
+    },
+    "widget.cardOfTheDay.title" : {
+      "comment" : "The heading of the card of the day widget on the watch face and in the Smart Stack.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card of the day"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
