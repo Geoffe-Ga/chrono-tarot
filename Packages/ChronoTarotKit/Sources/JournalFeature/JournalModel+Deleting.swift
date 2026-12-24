@@ -12,6 +12,11 @@ public import Journal
 /// review). Each delete is followed by a reload, which every read already
 /// started cannot overtake, so the pages behind it close up with no entry
 /// skipped (re: #182).
+///
+/// One write runs at a time. A delete asked for while another runs, which a
+/// quick second swipe or a detail can do, waits its turn and is never dropped
+/// (re: #199): a swipe's button shows only once the row is swiped, so
+/// disabling it would tell the wearer nothing.
 public extension JournalModel {
   /// Whether "Delete N Entries" is offered: some entries are chosen and no
   /// delete runs.
@@ -138,43 +143,74 @@ public extension JournalModel {
     confirmation = nil
   }
 
-  /// Runs the write asked for, if one was asked for and none is running.
+  /// Runs the write asked for, if one was asked for and none is running,
+  /// then each one asked for meanwhile, in turn. The Journal is read again
+  /// once no write waits. A failure stays reported whatever the writes after
+  /// it do, until a later write or load works.
   func completeWrite() async {
-    guard let write, !writing else {
+    guard !writing else {
       return
     }
 
     writing = true
     defer {
       writing = false
-      self.write = nil
+      keepsFailure = false
     }
-    do {
-      try await run(write)
-    } catch {
-      deleteFailure = error
-      failedWrite = write
-      writeFailures += 1
-      return
+    var isStale = false
+    while let next = write {
+      do {
+        try await run(next)
+        isStale = isStale || next != .countAll
+        clearWriteFailure()
+      } catch {
+        report(error, of: next)
+      }
+      if isStale, waiting.isEmpty {
+        isStale = false
+        await load(findingArt: false)
+      }
+      write = waiting.isEmpty ? nil : waiting.removeFirst()
     }
-    deleteFailure = nil
-    failedWrite = nil
-    guard write != .countAll else {
+  }
+
+  /// Forgets the last failed write, unless it failed among the writes
+  /// running now, whose failure the wearer has yet to see.
+  internal func clearWriteFailure() {
+    guard !keepsFailure else {
       return
     }
 
-    await load(findingArt: false)
+    deleteFailure = nil
+    failedWrite = nil
   }
 
   // MARK: Private
 
+  /// Asks for `next`: now if no write runs, else after those that wait. The
+  /// same write asked for twice runs once. A write that waits raises no
+  /// write number, since the view's task keyed on it would be cancelled with
+  /// the write it runs.
   private func ask(_ next: JournalWrite) {
-    guard write == nil else {
+    guard write != nil else {
+      write = next
+      writeNumber += 1
       return
     }
 
-    write = next
-    writeNumber += 1
+    if write != next, !waiting.contains(next) {
+      waiting.append(next)
+    }
+  }
+
+  /// Reports that `failed` failed with `error`, beside any other delete
+  /// that failed among the writes running now.
+  private func report(_ error: JournalError, of failed: JournalWrite) {
+    let earlier = keepsFailure ? failedWrite : nil
+    deleteFailure = error
+    failedWrite = failed.joined(with: earlier)
+    writeFailures += 1
+    keepsFailure = true
   }
 
   /// Runs `write` against the store and, once the store has done it,

@@ -19,6 +19,9 @@ actor GatedReadJournalStore: JournalStore {
   /// How many full reads have been asked for.
   private(set) var fullReads = 0
 
+  /// The ids of each delete that worked, in the order they ran.
+  private(set) var deletes: [Set<UUID>] = []
+
   /// Whether a read is being held.
   var isHeld: Bool {
     gate != nil
@@ -107,6 +110,7 @@ actor GatedReadJournalStore: JournalStore {
   /// Loses the entries with `ids`, unless set to fail.
   func delete(_ ids: Set<UUID>) throws(JournalError) {
     try failIfDue()
+    deletes.append(ids)
     saved.removeAll { ids.contains($0.id) }
   }
 
@@ -138,9 +142,9 @@ actor GatedReadJournalStore: JournalStore {
     failsNextRead = true
   }
 
-  /// Makes the next note, delete or count fail as unavailable.
-  func failNextWrite() {
-    failsNextWrite = true
+  /// Makes the next `count` notes, deletes or counts fail as unavailable.
+  func failNextWrite(_ count: Int = 1) {
+    writesToFail = count
   }
 
   /// Lets the held read answer.
@@ -156,7 +160,7 @@ actor GatedReadJournalStore: JournalStore {
   private var failsNextRead = false
   private var failsNextHolding = false
   private var holdsNextHolding = false
-  private var failsNextWrite = false
+  private var writesToFail = 0
   private var heldHolding: [JournalEntry] = []
   private var holdingGate: CheckedContinuation<Void, Never>?
   private var heldAnswer: [JournalEntry] = []
@@ -168,8 +172,8 @@ actor GatedReadJournalStore: JournalStore {
   }
 
   private func failIfDue() throws(JournalError) {
-    if failsNextWrite {
-      failsNextWrite = false
+    if writesToFail > 0 {
+      writesToFail -= 1
       throw .unavailable
     }
   }

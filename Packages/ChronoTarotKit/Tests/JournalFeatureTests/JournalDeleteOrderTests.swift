@@ -5,12 +5,12 @@ import Testing
 /// Deletes and the Journal's other state: a load already started cannot
 /// bring deleted rows back, a detail is popped with its entry at once (re:
 /// #41, PR #189 review), stopping choosing drops its confirmation, and one
-/// delete runs at a time.
+/// delete runs at a time, with the next waiting its turn.
 @MainActor
 struct JournalDeleteOrderTests {
   /// A load that began before a delete and answers after it must not bring
   /// the deleted rows back.
-  @Test
+  @Test(.timeLimit(.minutes(1)))
   func `a load started before a delete cannot bring the deleted rows back`() async throws {
     let entries = JournalModels.entries(3)
     let store = await JournalModels.gated(holding: entries)
@@ -19,7 +19,7 @@ struct JournalDeleteOrderTests {
     await store.holdNextRead(answering: entries)
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await !store.isHeld {
+      while await !store.isHeld, !Task.isCancelled {
         await Task.yield()
       }
       model.delete(entries[2])
@@ -65,20 +65,92 @@ struct JournalDeleteOrderTests {
     #expect(model.confirmation == .entry(entries[0].id), "a detail's confirmation is not choosing's")
   }
 
-  /// One write at a time: a second asked for while one waits is dropped, and
-  /// completing twice runs it once.
+  /// One write at a time: a delete asked for while another waits, by swipe
+  /// or from detail, runs after it and is never dropped (re: #199). It
+  /// starts no task of its own, which would cancel the one running, and the
+  /// same delete asked for twice runs once.
   @Test
-  func `one delete runs at a time`() async throws {
-    let entries = JournalModels.entries(3)
-    let store = try await JournalModels.store(holding: entries)
+  func `a delete asked for while one waits runs after it`() async throws {
+    let entries = JournalModels.entries(4)
+    let store = await JournalModels.gated(holding: entries)
     let model = try JournalModels.model(store)
     await model.load()
+    model.open(entries[2])
+    model.delete(entries[0])
+    model.delete(entries[1])
+    model.requestDelete(entries[2].id)
+    try model.confirm(#require(model.confirmation))
     model.delete(entries[0])
     model.delete(entries[1])
     #expect(model.write == .delete([entries[0].id]))
     #expect(model.writeNumber == 1)
     await model.completeWrite()
+    #expect(await store.entries() == [entries[3]])
+    #expect(await store.deletes == [[entries[0].id], [entries[1].id], [entries[2].id]])
+    #expect(model.entries == [entries[3]])
+    #expect(model.path.isEmpty)
+    #expect(model.write == nil)
     await model.completeWrite()
-    #expect(await store.entries() == [entries[1], entries[2]])
+    #expect(await store.deletes.count == 3, "completing again runs nothing")
+  }
+
+  /// A delete asked for while the reload after another still runs is not
+  /// lost either (re: #199).
+  @Test(.timeLimit(.minutes(1)))
+  func `a delete asked for during another's reload runs after it`() async throws {
+    let entries = JournalModels.entries(3)
+    let store = await JournalModels.gated(holding: entries)
+    let model = try JournalModels.model(store)
+    await model.load()
+    await store.holdNextRead(answering: [entries[1], entries[2]])
+    model.delete(entries[0])
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await model.completeWrite() }
+      while await !store.isHeld, !Task.isCancelled {
+        await Task.yield()
+      }
+      model.delete(entries[1])
+      await store.release()
+    }
+    #expect(await store.entries() == [entries[2]])
+    #expect(model.entries == [entries[2]])
+    #expect(model.write == nil)
+  }
+
+  /// A delete that works after one that failed does not hide the failure:
+  /// the line stays, and names every entry that was not deleted.
+  @Test
+  func `a delete that works does not hide the failure of one before it`() async throws {
+    let entries = JournalModels.entries(3)
+    let store = await JournalModels.gated(holding: entries)
+    let model = try JournalModels.model(store)
+    await model.load()
+    await store.failNextWrite()
+    model.delete(entries[0])
+    model.delete(entries[1])
+    await model.completeWrite()
+    #expect(await store.entries() == [entries[0], entries[2]])
+    #expect(model.entries == [entries[2], entries[0]])
+    #expect(model.writeFailureCopy == .deleteFailed)
+    #expect(model.deleteFailed(for: entries[0].id))
+    #expect(!model.deleteFailed(for: entries[1].id))
+    #expect(model.writeFailures == 1)
+    await model.load()
+    #expect(model.writeFailureCopy == nil, "a later load that works clears it, as before")
+  }
+
+  @Test
+  func `two deletes that fail are both reported`() async throws {
+    let entries = JournalModels.entries(2)
+    let store = await JournalModels.gated(holding: entries)
+    let model = try JournalModels.model(store)
+    await model.load()
+    await store.failNextWrite(2)
+    model.delete(entries[0])
+    model.delete(entries[1])
+    await model.completeWrite()
+    #expect(model.deleteFailed(for: entries[0].id))
+    #expect(model.deleteFailed(for: entries[1].id))
+    #expect(model.writeFailures == 2)
   }
 }
