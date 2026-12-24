@@ -62,8 +62,11 @@ struct DrawLayoutTests {
       // A layout test retries nothing.
     }
     let roomy = try #require(Rendered.size(of: view, width: 150, height: 1000))
-    let short = try #require(Rendered.size(of: view, width: 150, height: roomy.height / 2))
-    #expect(short.height <= roomy.height / 2, "short \(short.height), offered \(roomy.height / 2)")
+    // A whole number of points: `Rendered` measures whole pixels, so a view
+    // that keeps to a height between two of them reads as the larger.
+    let offered = (roomy.height / 2).rounded(.down)
+    let short = try #require(Rendered.size(of: view, width: 150, height: offered))
+    #expect(short.height <= offered, "short \(short.height), offered \(offered)")
     #expect(roomy.height < 1000, "with room to spare it takes only what it needs")
   }
 
