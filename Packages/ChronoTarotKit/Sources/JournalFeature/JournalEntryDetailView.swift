@@ -15,7 +15,7 @@ import TarotCore
 /// VoiceOver reads the heading as the card's name, orientation and deck, as
 /// the row does, and not the caption a second time (owner ruling 3 on #29).
 /// The page scrolls and never truncates (A11Y-2). The note is marked
-/// private, so the system hides it in Always On and the app switcher (NFR-8,
+/// private, so the system hides it in Always On (NFR-8,
 /// UX-6). Nothing here animates: the art lies as it was drawn from the
 /// start.
 ///
@@ -24,8 +24,6 @@ import TarotCore
 /// does (ARCH-12). A delete that fails leaves the page shown, and a line
 /// under Delete Entry says so (FR-JRN-9).
 struct JournalEntryDetailView: View {
-  // MARK: Internal
-
   /// The entry shown.
   let detail: JournalEntryDetail
 
@@ -58,56 +56,57 @@ struct JournalEntryDetailView: View {
   }
 
   var body: some View {
-    CardDetailPage(art: art) {
-      heading
-    } content: {
-      Text(verbatim: detail.date)
-        .font(Typography.caption)
-        .foregroundStyle(Palette.secondaryText)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityIdentifier("journal.detail.date")
-      CardMeaning(heading: JournalCopy.meaningHeading.text, text: detail.entry.meaning, keywords: [])
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("journal.detail.meaning")
-      if let note = detail.note {
-        JournalDetailNote(note: note)
-      }
-      Button(action: editNote) {
-        Label { noteActionCopy.text } icon: { Image(systemName: "square.and.pencil") }
-      }
-      .accessibilityIdentifier("journal.detail.noteAction")
-      Button(role: .destructive, action: delete) {
-        Label { JournalCopy.deleteEntry.text } icon: { Image(systemName: "trash") }
-      }
-      .accessibilityIdentifier("journal.detail.delete")
-      if let failure {
-        failure
-          .text
-          .font(Typography.caption)
-          .foregroundStyle(Palette.warning)
-          .fixedSize(horizontal: false, vertical: true)
-          .accessibilityIdentifier("journal.detail.deleteFailed")
-      }
-    }
-    .accessibilityIdentifier("journal.detail")
+    CardDetailPage(art: art) { heading } content: { content }
+      .accessibilityIdentifier("journal.detail")
   }
-
-  /// What a preview's actions do: nothing, since a preview has no model.
-  static func previewAction() {
-    // A preview has no model to tell.
-  }
-
-  // MARK: Private
 
   /// The card's name, which VoiceOver reads as its name, orientation and
   /// deck, over the line that shows the orientation and deck.
-  private var heading: some View {
+  var heading: some View {
     CardDetailHeading(details: headingDetails) {
       Text(verbatim: detail.entry.cardTitle)
         .accessibilityLabel(Text(verbatim: detail.accessibilityLabel))
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("journal.detail.title")
     }
+  }
+
+  /// What the page shows under the heading: the date, the meaning, the note
+  /// and the actions.
+  @ViewBuilder
+  var content: some View {
+    Text(verbatim: detail.date)
+      .font(Typography.caption)
+      .foregroundStyle(Palette.secondaryText)
+      .fixedSize(horizontal: false, vertical: true)
+      .accessibilityIdentifier("journal.detail.date")
+    CardMeaning(heading: JournalCopy.meaningHeading.text, text: detail.entry.meaning, keywords: [])
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("journal.detail.meaning")
+    if let note = detail.note {
+      JournalDetailNote(note: note)
+    }
+    Button(action: editNote) {
+      Label { noteActionCopy.text } icon: { Image(systemName: "square.and.pencil") }
+    }
+    .accessibilityIdentifier("journal.detail.noteAction")
+    Button(role: .destructive, action: delete) {
+      Label { JournalCopy.deleteEntry.text } icon: { Image(systemName: "trash") }
+    }
+    .accessibilityIdentifier("journal.detail.delete")
+    if let failure {
+      failure
+        .text
+        .font(Typography.caption)
+        .foregroundStyle(Palette.warning)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("journal.detail.deleteFailed")
+    }
+  }
+
+  /// What a preview's actions do: nothing, since a preview has no model.
+  static func previewAction() {
+    // A preview has no model to tell.
   }
 }
 

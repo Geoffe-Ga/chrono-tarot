@@ -22,6 +22,11 @@ struct JournalEntryDetail: Equatable {
   /// The card's art, or what stands in its place.
   let art: JournalEntryArt
 
+  /// The proportions of the placeholder, width over height: the deck's own
+  /// when the Journal knows the deck, so the art arrives in the shape the
+  /// placeholder had (re: #190), else a tall card's, as a row's are.
+  var placeholderAspectRatio = JournalThumbnail.placeholderAspectRatio
+
   /// Whether the card was drawn reversed, so its art lies turned a half
   /// turn and the "Reversed" caption shows under its name (owner ruling 3 on
   /// #29).
@@ -58,12 +63,12 @@ struct JournalEntryDetail: Equatable {
   /// that VoiceOver reads as `unavailableLabel`; and a found deck's art is
   /// as found, read as `unavailableLabel` too if its image cannot be
   /// decoded.
-  /// The placeholders take a tall card's proportions, as a row's do.
+  /// The placeholders take ``placeholderAspectRatio``.
   func cardDetailArt(unavailableLabel: String) -> CardDetailArt {
     switch art {
     case .finding:
       .placeholder(
-        aspectRatio: JournalThumbnail.placeholderAspectRatio,
+        aspectRatio: placeholderAspectRatio,
         isReversed: isReversed,
         tint: [],
         unavailableLabel: nil,
@@ -74,7 +79,7 @@ struct JournalEntryDetail: Equatable {
 
     case .missing:
       .placeholder(
-        aspectRatio: JournalThumbnail.placeholderAspectRatio,
+        aspectRatio: placeholderAspectRatio,
         isReversed: isReversed,
         tint: [],
         unavailableLabel: unavailableLabel,

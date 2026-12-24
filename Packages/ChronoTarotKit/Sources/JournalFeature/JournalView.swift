@@ -70,36 +70,49 @@ public struct JournalView: View {
   var list: some View {
     List {
       writeFailureLine
-      if let failure = model.loadFailureCopy {
-        failure
-          .text
-          .font(Typography.caption)
-          .foregroundStyle(Palette.warning)
-      } else if model.entries.isEmpty {
-        JournalCopy.empty
-          .text
-          .font(Typography.body)
-          .foregroundStyle(Palette.secondaryText)
-          .accessibilityIdentifier("journal.empty")
-      }
+      statusLine
       ForEach(model.days) { section(for: $0) }
       if model.canSelect {
         selectionFooter
       }
-      // A page that fails is reported at the end, where the wearer scrolled
-      // to, rather than at the top, out of sight.
-      if model.pageFailed {
-        JournalCopy.pageFailed
-          .text
-          .font(Typography.caption)
-          .foregroundStyle(Palette.warning)
-          .accessibilityIdentifier("journal.pageFailed")
-      }
+      pageFailureLine
     }
     // One identifier for the page in every state, so a UI test can tell it
     // has reached the Journal whatever the journal holds.
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("journal.page")
+  }
+
+  /// Why the journal could not be read, or that it is empty; nothing while
+  /// it lists entries.
+  @ViewBuilder
+  var statusLine: some View {
+    if let failure = model.loadFailureCopy {
+      failure
+        .text
+        .font(Typography.caption)
+        .foregroundStyle(Palette.warning)
+    } else if model.entries.isEmpty {
+      JournalCopy.empty
+        .text
+        .font(Typography.body)
+        .foregroundStyle(Palette.secondaryText)
+        .accessibilityIdentifier("journal.empty")
+    }
+  }
+
+  /// That a page of older entries could not be read, at the end of the
+  /// list, where the wearer scrolled to, rather than at the top, out of
+  /// sight; nothing otherwise.
+  @ViewBuilder
+  var pageFailureLine: some View {
+    if model.pageFailed {
+      JournalCopy.pageFailed
+        .text
+        .font(Typography.caption)
+        .foregroundStyle(Palette.warning)
+        .accessibilityIdentifier("journal.pageFailed")
+    }
   }
 
   /// What the last delete, or count before a delete, failed to do, at the

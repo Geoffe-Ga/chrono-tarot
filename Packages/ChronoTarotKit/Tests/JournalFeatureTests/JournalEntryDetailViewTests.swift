@@ -1,10 +1,10 @@
-import DesignSystem
 import Foundation
 import Journal
 import SwiftUI
 import TarotCore
 import Testing
 import TestSupport
+@testable import DesignSystem
 @testable import JournalFeature
 
 /// Entry detail's views: the page lays out every state of its art, the
@@ -117,8 +117,36 @@ struct JournalEntryDetailViewTests {
     #expect(long.height > short.height)
   }
 
-  /// NFR-8, UX-6: the system hides what is marked private in Always On and
-  /// the app switcher. Redacted for privacy, the note draws differently.
+  /// A11Y-2 (re: #190): the whole detail, its art and heading over its
+  /// date, meaning, note, actions and failure line, at the largest text
+  /// size on the 40 mm watch. It never spreads past the screen's width, and
+  /// longer words in any part make it taller, so none is cut short. The
+  /// column the page scrolls is drawn, since `ImageRenderer` draws a scroll
+  /// view at the height it is offered. Real at `.accessibility5` on the
+  /// watch legs only (`Rendered`).
+  @Test
+  func `the whole detail reflows at the largest text size on the smallest watch`() throws {
+    let plain = try Self.assembled(Self.detail(.reversed, note: "Yes."))
+    #expect(Double(plain.width) == Self.width)
+    let longNote = try Self.assembled(Self.detail(.reversed, note: Self.longWords))
+    let longMeaning = try Self.assembled(Self.detail(.reversed, note: "Yes.", meaning: Self.longWords))
+    let longDate = try Self.assembled(Self.detail(.reversed, note: "Yes.", date: Self.longWords))
+    let longTitle = try Self.assembled(Self.detail(.reversed, note: "Yes.", cardTitle: Self.longWords))
+    for long in [longNote, longMeaning, longDate, longTitle] {
+      #expect(Double(long.width) == Self.width)
+      #expect(long.height > plain.height)
+    }
+    let failed = try Self.assembled(Self.detail(.reversed, note: "Yes."), failure: .deleteFailed)
+    #expect(Double(failed.width) == Self.width)
+    #expect(failed.height > plain.height, "the failure line is drawn under the actions")
+    let noNote = try Self.assembled(Self.detail(.reversed))
+    #expect(noNote.height < plain.height, "an entry with no note draws no note section")
+  }
+
+  /// NFR-8, UX-6: what is marked private is hidden when the system redacts
+  /// for privacy, as Apple documents for Always On. Redacted, the note draws
+  /// differently. Whether the app switcher redacts is not something a test
+  /// here can show (docs/SPEC.md 15, re: #199).
   @Test
   func `the note is hidden when redacted for privacy`() throws {
     let note = JournalDetailNote(note: "A private thought.")
@@ -160,13 +188,32 @@ struct JournalEntryDetailViewTests {
 
   /// The detail page of `detail`, whose actions do nothing: what they do is
   /// tested on the model.
-  private static func page(_ detail: JournalEntryDetail) -> JournalEntryDetailView {
+  private static func page(_ detail: JournalEntryDetail, failure: JournalCopy? = nil) -> JournalEntryDetailView {
     JournalEntryDetailView(
       detail: detail,
-      failure: nil,
+      failure: failure,
       editNote: JournalEntryDetailView.previewAction,
       delete: JournalEntryDetailView.previewAction,
     )
+  }
+
+  /// The size of all `detail`'s page scrolls, at `.accessibility5` and the
+  /// smallest watch's width, in the plain button style, since a Mac push
+  /// button never wraps its title.
+  private static func assembled(_ detail: JournalEntryDetail, failure: JournalCopy? = nil) throws -> CGSize {
+    let page = page(detail, failure: failure)
+    let column = CardDetailColumn(
+      face: FlippableCardFace(art: page.art),
+      aspectRatio: page.art.aspectRatio,
+      visibleHeight: 142,
+      firstLine: CardDetailMetrics.firstMeaningLine,
+      heading: page.heading,
+      content: page.content,
+    )
+    return try #require(Rendered.size(
+      of: column.buttonStyle(.plain).dynamicTypeSize(.accessibility5),
+      width: width,
+    ))
   }
 
   /// The detail of The Tower, drawn lying `orientation`, with `note`.
@@ -174,11 +221,14 @@ struct JournalEntryDetailViewTests {
     _ orientation: Orientation,
     note: String? = nil,
     art: JournalEntryArt = .finding,
+    cardTitle: String = "The Tower",
+    meaning: String = "Sudden change.",
+    date: String = "Dec 13, 2026 at 12:30 AM",
   ) -> JournalEntryDetail {
     JournalEntryDetail(
-      entry: JournalEntry.fixture(orientation: orientation, cardTitle: "The Tower", note: note),
-      spokenTitle: "The Tower",
-      date: "Dec 13, 2026 at 12:30 AM",
+      entry: JournalEntry.fixture(orientation: orientation, cardTitle: cardTitle, meaning: meaning, note: note),
+      spokenTitle: cardTitle,
+      date: date,
       art: art,
     )
   }

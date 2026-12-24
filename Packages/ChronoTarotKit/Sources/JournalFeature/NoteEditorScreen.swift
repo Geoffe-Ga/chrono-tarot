@@ -11,7 +11,7 @@ public import SwiftUI
 /// when there is a note, and Cancel, one under another, so they reflow at
 /// every text size (A11Y-2). Cancel, like a swipe down, closes the editor
 /// and writes nothing. The note is marked private, so the system hides it
-/// in Always On and the app switcher (NFR-8, UX-6). Nothing here animates
+/// in Always On (NFR-8, UX-6). Nothing here animates
 /// beyond the system's own sheet and text input (UX-2).
 ///
 /// The screen keeps its model for as long as it shows, so the draft

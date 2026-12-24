@@ -4,6 +4,7 @@ import DrawService
 import Foundation
 import Journal
 import Settings
+import SwiftUI
 import TarotCore
 import Testing
 import TestSupport
@@ -120,7 +121,22 @@ struct CardDetailTests {
     #expect(drawn.height > 0, "the detail page draws for a reversed card")
   }
 
+  /// NFR-8: redacted for privacy, as Always On redacts, the note draws
+  /// differently, so it is marked private (re: #199).
+  @Test
+  func `the note is hidden when redacted for privacy`() async throws {
+    let note = try await Self.view(of: CardDetail(draw: Self.draw())).noteText("A private thought.")
+    #expect(try Self.pixels(note.redacted(reason: .privacy)) != Self.pixels(note))
+  }
+
   // MARK: Private
+
+  /// The pixels `view` draws at the 40 mm watch's width.
+  private static func pixels(_ view: some View) throws -> Data {
+    let renderer = ImageRenderer(content: view.frame(width: 162))
+    let image = try #require(renderer.cgImage)
+    return try #require(image.dataProvider?.data as Data?)
+  }
 
   /// Card detail for `detail` with `note`, whose actions do nothing.
   private static func view(of detail: CardDetail, note: String? = nil) -> CardDetailView {
