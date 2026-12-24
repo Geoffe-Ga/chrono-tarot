@@ -67,6 +67,52 @@ struct CompositionRootNoteTests {
     #expect(editor.draft == "Edited in the Journal.")
   }
 
+  /// A read of the note that began before a save from Draw's own editor and
+  /// answers after it must not put the old note back (re: #199).
+  @Test(.timeLimit(.minutes(1)))
+  func `a note read that lands after a save from Draw leaves the saved note on show`() async throws {
+    let store = ScriptedJournalStore()
+    let root = try Self.root(journal: store)
+    await root.draw.draw()
+    await root.draw.finishReveal()
+    let entryID = try #require(root.draw.revealedEntryID)
+    await store.holdNextHolding()
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await root.pageChanged() }
+      while await !store.isHoldingHeld, !Task.isCancelled {
+        await Task.yield()
+      }
+      let editor = root.noteEditor(for: NoteTarget(entryID: entryID, note: nil)) { note in
+        root.draw.noteSaved(note, forEntry: entryID)
+      }
+      editor.draft = "Saved during the read."
+      editor.requestSave()
+      await editor.completeRequest()
+      await store.releaseHolding()
+    }
+    #expect(root.draw.revealedNote == "Saved during the read.")
+  }
+
+  /// A read of the note that fails leaves Draw showing the note it knew,
+  /// and the next page return reads it again.
+  @Test
+  func `a note that cannot be read leaves Draw showing what it last knew`() async throws {
+    let store = ScriptedJournalStore()
+    let root = try Self.root(journal: store)
+    await root.draw.draw()
+    await root.draw.finishReveal()
+    let entryID = try #require(root.draw.revealedEntryID)
+    _ = try await store.setNote("First.", forEntry: entryID)
+    await root.pageChanged()
+    #expect(root.draw.revealedNote == "First.")
+    _ = try await store.setNote("Second.", forEntry: entryID)
+    await store.failNextHolding()
+    await root.pageChanged()
+    #expect(root.draw.revealedNote == "First.", "the read failed, so nothing on show changed")
+    await root.pageChanged()
+    #expect(root.draw.revealedNote == "Second.")
+  }
+
   /// The editor Draw presents writes through the root's one store, so a
   /// note that store refuses is reported there as the Journal's editor
   /// reports it (FR-JRN-9): the line, the announcement and the failure

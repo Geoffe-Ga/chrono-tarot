@@ -28,6 +28,7 @@ extension JournalModel {
       spokenTitle: spokenTitle(of: entry),
       date: date(of: entry, locale: locale),
       art: detailArt[id] ?? .finding,
+      placeholderAspectRatio: placeholderAspectRatio(for: entry),
     )
   }
 

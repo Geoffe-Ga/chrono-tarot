@@ -78,8 +78,9 @@ struct JournalDetailReloadTests {
 
   /// A reload whose check of the store a newer reload overtook pops
   /// nothing: its answer predates an entry the newer reload showed and the
-  /// wearer opened.
-  @Test
+  /// wearer opened. A reload that never makes the check would leave the test
+  /// waiting for it, so the time limit cancels the wait and fails the test.
+  @Test(.timeLimit(.minutes(1)))
   func `a reload overtaken while it checks the store leaves the path alone`() async throws {
     let store = GatedReadJournalStore()
     await store.append(Self.fool)
@@ -93,7 +94,7 @@ struct JournalDetailReloadTests {
     let newer = JournalEntry.fixture(id: SequentialIDs.id(50), drawnAt: Date(timeIntervalSince1970: 1_900_000_000))
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await !store.isHoldingHeld {
+      while await !store.isHoldingHeld, !Task.isCancelled {
         await Task.yield()
       }
       await store.append(newer)

@@ -249,6 +249,17 @@ public final class JournalModel {
   /// start another.
   @ObservationIgnored var writing = false
 
+  /// Whether the last write has finished and the reload after it runs.
+  @ObservationIgnored var isReloading = false
+
+  /// The writes asked for while another ran, in the order asked, each run
+  /// in its turn.
+  @ObservationIgnored var waiting: [JournalWrite] = []
+
+  /// Whether a write among those running now has failed, so neither a later
+  /// one that works nor a load hides it.
+  @ObservationIgnored var keepsFailure = false
+
   /// The loaded entry with `id`, or the one whose detail was opened with
   /// it, or `nil`.
   func entry(_ id: UUID) -> JournalEntry? {
@@ -383,8 +394,7 @@ public final class JournalModel {
     hasMore = full
     loadFailure = nil
     pageFailed = false
-    deleteFailure = nil
-    failedWrite = nil
+    clearWriteFailure()
   }
 
   /// A page of the journal, or why it could not be read.

@@ -1,6 +1,6 @@
 import XCTest
 
-/// Reference's search (FR-REF-5): swipe to Reference, type a numeral into the
+/// Reference's search (FR-REF-5): from Reference, type a numeral into the
 /// search field, and open the card it finds.
 ///
 /// The query is a numeral, "XVI", and the result is found by its position's
@@ -12,21 +12,22 @@ final class ReferenceSearchUITests: XCTestCase {
 
   @MainActor
   func testSearchFindsACardByItsNumeral() {
+    XCTAssertTrue(
+      XCUIApplication.startTextInputService(timeout: Self.timeout),
+      "the system's keyboard process should start",
+    )
     let app = XCUIApplication()
-    app.launchArguments = XCUIApplication.settingsOff
+    app.launchArguments = XCUIApplication.openOn(.reference) + XCUIApplication.settingsOff
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
-    let drawButton = app.buttons["draw.button"]
-    XCTAssertTrue(drawButton.waitForExistence(timeout: Self.timeout), "the app should open on Draw")
-    app.spendFirstTouch()
-
-    app.swipeRight()
     // `exists` can be true for a neighbouring page, so reaching Reference is
     // checked with `isHittable` (#89).
     let majors = app.buttons["reference.group.major"]
     XCTAssertTrue(majors.waitForExistence(timeout: Self.timeout), "Reference should list the deck's groups")
     let onReference = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: majors)
     wait(for: [onReference], timeout: Self.timeout)
+    app.spendFirstTouch(atHeight: XCUIApplication.statusBarHeight)
+    XCTAssertTrue(majors.isHittable, "the first-touch tap should leave Reference's groups on screen")
 
     // watchOS tucks the search field above the list until the list is pulled
     // down. It shows as a text field, not a search field.
