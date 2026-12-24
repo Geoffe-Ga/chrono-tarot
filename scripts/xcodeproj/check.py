@@ -7,10 +7,21 @@ the Python standard library, so it runs in the Linux gate as well as on a Mac.
 
 What it checks (docs/SPEC.md sections 5, 9.1 and 13.5):
 
-* Exactly three targets: the watch app, the iOS container, and the UI tests.
+* Exactly four targets: the watch app, the widget extension, the iOS
+  container, and the UI tests.
 * The watch app is a single-target watchOS application, watch-only, with
   deployment target watchOS 26.0 (ADR-0001), and links ``AppShell`` from the
   local ChronoTarotKit package.
+* The widget extension (docs/adr/0027) is a watchOS app extension with
+  deployment target watchOS 26.0 and the bundle identifier
+  ``<id>.watchkitapp.widgets``. It links the package product ``Widgets`` and
+  nothing else: no AppShell, so no feature, and no framework, so nothing that
+  could reach the network (non-negotiable 2). Its Info.plist names the
+  WidgetKit extension point, and the watch app embeds it in ``PlugIns``
+  (``dstSubfolderSpec`` 13), where the system finds a watch app's widgets.
+* The watch app and the widget extension each name exactly one App Group in
+  their entitlements, ``$(CHRONOTAROT_APP_GROUP)``, so the widget reads the
+  journal the app writes (docs/adr/0024).
 * The container is a ``watchapp2-container`` with no sources and no build
   phase but the one that embeds the watch app in
   ``$(CONTENTS_FOLDER_PATH)/Watch`` (REL-9): no resources, scripts, frameworks
@@ -51,6 +62,7 @@ Usage: scripts/xcodeproj/check.py [--app-dir DIR]
 from __future__ import annotations
 
 import argparse
+import plistlib
 import re
 import sys
 from dataclasses import dataclass
@@ -78,7 +90,15 @@ WATCH_BUNDLE_ID = f"$({BUNDLE_ID_SETTING}).watchkitapp"
 WATCH_APP_TYPE = "com.apple.product-type.application"
 CONTAINER_TYPE = "com.apple.product-type.application.watchapp2-container"
 UI_TEST_TYPE = "com.apple.product-type.bundle.ui-testing"
-EXPECTED_TARGET_COUNT = 3
+WIDGETS_TYPE = "com.apple.product-type.app-extension"
+EXPECTED_TARGET_COUNT = 4
+WIDGETS_BUNDLE_ID = f"$({BUNDLE_ID_SETTING}).watchkitapp.widgets"
+WIDGETS_PRODUCT = "Widgets"
+WIDGET_EXTENSION_POINT = "com.apple.widgetkit-extension"
+# The copy-files destination Xcode calls "PlugIns and Foundation Extensions".
+PLUGINS_SPEC = "13"
+APP_GROUPS_ENTITLEMENT = "com.apple.security.application-groups"
+APP_GROUP_REFERENCE = f"$({APP_GROUP_SETTING})"
 
 WATCH_DEPLOYMENT_TARGET = "26.0"
 WATCH_CONTENT_PATH = "$(CONTENTS_FOLDER_PATH)/Watch"
@@ -350,15 +370,16 @@ def read_xcconfig(path: Path, seen: frozenset[Path] = frozenset()) -> list[Xccon
 
 @dataclass(frozen=True)
 class Targets:
-    """The three targets, found by product type."""
+    """The four targets, found by product type."""
 
     watch: tuple[str, PlistDict]
     container: tuple[str, PlistDict]
     ui_tests: tuple[str, PlistDict]
+    widgets: tuple[str, PlistDict]
 
 
 def find_targets(project: Project) -> tuple[Targets | None, list[str]]:
-    """Find the three targets by product type, or explain why they are not there."""
+    """Find the four targets by product type, or explain why they are not there."""
     targets = project.of_isa("PBXNativeTarget")
     failures: list[str] = []
     if len(targets) != EXPECTED_TARGET_COUNT:
@@ -368,7 +389,7 @@ def find_targets(project: Project) -> tuple[Targets | None, list[str]]:
     for key, target in targets.items():
         by_type.setdefault(_as_str(target.get("productType")), []).append((key, target))
     found: dict[str, tuple[str, PlistDict]] = {}
-    for product_type in (WATCH_APP_TYPE, CONTAINER_TYPE, UI_TEST_TYPE):
+    for product_type in (WATCH_APP_TYPE, CONTAINER_TYPE, UI_TEST_TYPE, WIDGETS_TYPE):
         matches = by_type.get(product_type, [])
         if len(matches) != 1:
             failures.append(f"expected one target of type {product_type}, found {len(matches)}")
@@ -376,7 +397,109 @@ def find_targets(project: Project) -> tuple[Targets | None, list[str]]:
             found[product_type] = matches[0]
     if failures:
         return None, failures
-    return Targets(found[WATCH_APP_TYPE], found[CONTAINER_TYPE], found[UI_TEST_TYPE]), []
+    return Targets(found[WATCH_APP_TYPE], found[CONTAINER_TYPE], found[UI_TEST_TYPE], found[WIDGETS_TYPE]), []
+
+
+def _read_plist(path: Path) -> tuple[dict[str, object] | None, str | None]:
+    """A property list as a dictionary; or why it cannot be read."""
+    try:
+        with path.open("rb") as stream:
+            values = plistlib.load(stream)
+    except (OSError, plistlib.InvalidFileException, ValueError) as error:
+        return None, f"cannot read {path.name}: {error}"
+    if not isinstance(values, dict):
+        return None, f"{path.name} is not a dictionary"
+    return values, None
+
+
+def _setting_files(project: Project, target: PlistDict, key: str) -> tuple[str | None, list[str]]:
+    """The one file every configuration of a target names in ``key``; or why there is not one."""
+    name = _as_str(target.get("name"))
+    values = {_as_str(_settings(config).get(key)) for config in project.configurations(target)}
+    if len(values) != 1 or "" in values:
+        return None, [f"target {name!r} must set {key} to one file in every configuration, found {sorted(values)}"]
+    return values.pop(), []
+
+
+def check_widgets(project: Project, targets: Targets, app_dir: Path) -> list[str]:
+    """The widget extension: watchOS 26.0, its bundle ID, only Widgets linked, its extension point, embedded."""
+    _, widgets = targets.widgets
+    failures: list[str] = []
+    failures += _setting_everywhere(project, widgets, "SDKROOT", "watchos")
+    failures += _setting_everywhere(project, widgets, "WATCHOS_DEPLOYMENT_TARGET", WATCH_DEPLOYMENT_TARGET)
+    failures += _setting_everywhere(project, widgets, "PRODUCT_BUNDLE_IDENTIFIER", WIDGETS_BUNDLE_ID)
+
+    products = sorted(
+        _as_str(project.obj(item).get("productName")) for item in _as_list(widgets.get("packageProductDependencies"))
+    )
+    if products != [WIDGETS_PRODUCT]:
+        failures.append(
+            f"the widget extension links the package products {products}; it may link only {WIDGETS_PRODUCT!r}, "
+            "never AppShell (docs/adr/0027)",
+        )
+    linked = [
+        project.obj(item)
+        for phase in project.phases(widgets, "PBXFrameworksBuildPhase")
+        for item in _as_list(phase.get("files"))
+    ]
+    frameworks = sorted(
+        _as_str(project.obj(item.get("fileRef")).get("path")) or _as_str(item.get("fileRef"))
+        for item in linked
+        if item.get("productRef") is None
+    )
+    if frameworks:
+        failures.append(
+            f"the widget extension links {frameworks}; it may link only the package product {WIDGETS_PRODUCT!r}, "
+            "so nothing that could reach the network (non-negotiable 2)",
+        )
+
+    info, info_failures = _setting_files(project, widgets, "INFOPLIST_FILE")
+    failures += info_failures
+    if info is not None:
+        values, problem = _read_plist(app_dir / info)
+        if values is None:
+            failures.append(f"the widget extension's Info.plist: {problem}")
+        else:
+            extension = values.get("NSExtension")
+            point = extension.get("NSExtensionPointIdentifier") if isinstance(extension, dict) else None
+            if point != WIDGET_EXTENSION_POINT:
+                failures.append(
+                    f"the widget extension's NSExtensionPointIdentifier is {point!r}, expected "
+                    f"{WIDGET_EXTENSION_POINT!r}",
+                )
+
+    widgets_product = _as_str(widgets.get("productReference"))
+    embedded = [
+        _as_str(project.obj(item).get("fileRef"))
+        for phase in project.phases(targets.watch[1], "PBXCopyFilesBuildPhase")
+        if phase.get("dstSubfolderSpec") == PLUGINS_SPEC
+        for item in _as_list(phase.get("files"))
+    ]
+    if widgets_product not in embedded:
+        failures.append("the watch app does not embed the widget extension in PlugIns (docs/adr/0027)")
+    return failures
+
+
+def check_app_group_entitlements(project: Project, targets: Targets, app_dir: Path) -> list[str]:
+    """The watch app and the widget extension each name the one App Group, from Identity.xcconfig."""
+    failures: list[str] = []
+    for _, target in (targets.watch, targets.widgets):
+        name = _as_str(target.get("name"))
+        path, path_failures = _setting_files(project, target, "CODE_SIGN_ENTITLEMENTS")
+        failures += path_failures
+        if path is None:
+            continue
+        values, problem = _read_plist(app_dir / path)
+        if values is None:
+            failures.append(f"target {name!r}'s entitlements: {problem}")
+            continue
+        groups = values.get(APP_GROUPS_ENTITLEMENT)
+        if groups != [APP_GROUP_REFERENCE]:
+            failures.append(
+                f"target {name!r}'s entitlements name the App Groups {groups!r}, expected [{APP_GROUP_REFERENCE!r}]; "
+                "the watch app and the widget share one group (docs/adr/0024)",
+            )
+    return failures
 
 
 def check_watch_app(project: Project, targets: Targets) -> list[str]:
@@ -804,6 +927,8 @@ def check(app_dir: Path, package_tests: Path = PACKAGE_TESTS) -> list[str]:
     if targets is not None:
         failures += check_watch_app(project, targets)
         failures += check_container(project, targets)
+        failures += check_widgets(project, targets, app_dir)
+        failures += check_app_group_entitlements(project, targets, app_dir)
         scheme = project_dir / "xcshareddata" / "xcschemes" / f"{SCHEME_NAME}.xcscheme"
         failures += check_scheme(scheme, targets)
         failures += check_scheme_tests(scheme, package_tests)
@@ -824,10 +949,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {failure}", file=sys.stderr)
         return 1
     print(
-        "Xcode project check passed: three targets, an empty container, a watch scheme that never builds it "
+        "Xcode project check passed: four targets, an empty container, a widget extension the watch app "
+        "embeds that links only Widgets, a watch scheme that never builds the container "
         "and tests the UI tests and every package test target, "
         "a container scheme that only archives it, "
-        "one App Group in the entitlement and the code, "
+        "one App Group in both entitlements and the code, "
         "and the strict compiler settings set in the xcconfig files only.",
     )
     return 0

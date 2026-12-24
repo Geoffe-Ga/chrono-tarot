@@ -14,8 +14,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT
 readonly APP_DIR="${ROOT}/App"
 readonly PROJECT="${APP_DIR}/ChronoTarot.xcodeproj"
-# XcodeGen writes the entitlements files from App/project.yml too, so the
-# check covers them as it covers the project (docs/adr/0024).
+# XcodeGen writes the entitlements files and the widget extension's
+# Info.plist from App/project.yml too, so the check covers them as it covers
+# the project (docs/adr/0024, docs/adr/0027).
 readonly ENTITLEMENTS_DIR="${APP_DIR}/Config"
 
 usage() {
@@ -71,17 +72,17 @@ else
   mkdir "${snapshot}/before"
 fi
 mkdir "${snapshot}/entitlements-before" "${snapshot}/entitlements-after"
-find "${ENTITLEMENTS_DIR}" -maxdepth 1 -name '*.entitlements' -exec cp {} "${snapshot}/entitlements-before/" \;
+find "${ENTITLEMENTS_DIR}" -maxdepth 1 \( -name '*.entitlements' -o -name '*-Info.plist' \) -exec cp {} "${snapshot}/entitlements-before/" \;
 
 generate
 
-find "${ENTITLEMENTS_DIR}" -maxdepth 1 -name '*.entitlements' -exec cp {} "${snapshot}/entitlements-after/" \;
+find "${ENTITLEMENTS_DIR}" -maxdepth 1 \( -name '*.entitlements' -o -name '*-Info.plist' \) -exec cp {} "${snapshot}/entitlements-after/" \;
 if ! diff -r -x xcuserdata "${snapshot}/before" "${PROJECT}" ||
   ! diff -r "${snapshot}/entitlements-before" "${snapshot}/entitlements-after"; then
   echo >&2
-  echo "generate-project.sh: App/ChronoTarot.xcodeproj or an entitlements file did not match App/project.yml." >&2
+  echo "generate-project.sh: App/ChronoTarot.xcodeproj, an entitlements file or an Info.plist did not match App/project.yml." >&2
   echo "They have been regenerated in place; review the diff above and commit it." >&2
-  echo "Change the project through App/project.yml, never by editing the project or entitlements files." >&2
+  echo "Change the project through App/project.yml, never by editing the project, entitlements or Info.plist files." >&2
   exit 1
 fi
-echo "App/ChronoTarot.xcodeproj and its entitlements match App/project.yml."
+echo "App/ChronoTarot.xcodeproj, its entitlements and its Info.plist files match App/project.yml."
