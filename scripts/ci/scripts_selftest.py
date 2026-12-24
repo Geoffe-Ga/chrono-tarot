@@ -877,6 +877,12 @@ def tried_to_shut_down(device_id: str) -> Callable[[Result], list[str]]:
     return check
 
 
+def never_shut_down(result: Result) -> list[str]:
+    """Check that the script never asked simctl to shut any simulator down, whether or not simctl would have."""
+    calls = [call for call in result.state["calls"] if call[:2] == ["simctl", "shutdown"]]
+    return [f"ran {calls}, expected no simctl shutdown"] if calls else []
+
+
 def bundle_named(name: str) -> Callable[[Result], list[str]]:
     """Every test run wrote its result bundle to a path ending in `name`."""
 
@@ -1434,6 +1440,14 @@ CASES = [
         runtimes=[WATCH_26],
         built_app=True,
         env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    # Only the 40 mm simulator is shut down as the script exits (#185).
+    Case(
+        "a 46 mm run leaves its simulator booted",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(expect(status="zero", tests=1), booted_before_test(created_id(1)), never_shut_down),
+        runtimes=[WATCH_26],
+        xctestruns=[XCTESTRUN],
     ),
     Case(
         "WATCH_SIM_DEVICE_NAME with WATCH_SIM_SCREEN=40mm stops before any simctl call",
