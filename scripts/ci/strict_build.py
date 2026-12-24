@@ -44,7 +44,10 @@ import re
 import shlex
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 # The flags every Swift module must be compiled with, as consecutive arguments.
 REQUIRED_FLAGS: tuple[tuple[str, ...], ...] = (
@@ -141,13 +144,12 @@ def _contains(arguments: list[str], flag: tuple[str, ...]) -> bool:
     return any(tuple(arguments[index : index + width]) == flag for index in range(len(arguments) - width + 1))
 
 
-def compiler_invocations(log: str) -> dict[str, list[list[str]]]:
-    """The swiftc driver invocations in an xcodebuild log, as argument lists, by module name.
+def driver_lines(log: str) -> Iterator[tuple[str, str, list[str]]]:
+    """Each swiftc driver invocation in an xcodebuild log: its module, its whole line, and its arguments.
 
     Raises:
         InputError: an invocation cannot be split into arguments.
     """
-    found: dict[str, list[list[str]]] = {}
     for line in log.splitlines():
         if _DRIVER not in line or " -module-name " not in line:
             continue
@@ -156,7 +158,17 @@ def compiler_invocations(log: str) -> dict[str, list[list[str]]]:
         except ValueError as error:
             message = f"cannot split a compiler invocation: {error}: {line[:200]}"
             raise InputError(message) from error
-        module = arguments[arguments.index("-module-name") + 1]
+        yield arguments[arguments.index("-module-name") + 1], line, arguments
+
+
+def compiler_invocations(log: str) -> dict[str, list[list[str]]]:
+    """The swiftc driver invocations in an xcodebuild log, as argument lists, by module name.
+
+    Raises:
+        InputError: an invocation cannot be split into arguments.
+    """
+    found: dict[str, list[list[str]]] = {}
+    for module, _, arguments in driver_lines(log):
         found.setdefault(module, []).append(arguments)
     return found
 
@@ -265,11 +277,16 @@ def run(options: argparse.Namespace) -> list[str]:
         return [problem for path in options.results for problem in build_result_problems(path.name, _load_json(path))]
     if options.check == "flags":
         modules = package_targets(_load_json(options.package)) | set(options.module)
-        return manifest_problems(_read(options.manifest)) + flag_problems(_read(options.log), modules)
-    return analyzed_problems(_read(options.output), options.files, _read(options.log))
+        return manifest_problems(read_text(options.manifest)) + flag_problems(read_text(options.log), modules)
+    return analyzed_problems(read_text(options.output), options.files, read_text(options.log))
 
 
-def _read(path: Path) -> str:
+def read_text(path: Path) -> str:
+    """The text of ``path``.
+
+    Raises:
+        InputError: it cannot be read.
+    """
     try:
         return path.read_text(encoding="utf-8", errors="replace")
     except OSError as error:
