@@ -29,6 +29,7 @@ struct RevealScreen: Equatable {
     self.showsSwipeHint = settled && !model.isSwipeHintRetired
     self.isReversed = drawn.orientation == .reversed
     self.showsReversedLabel = settled && drawn.orientation == .reversed
+    self.stamp = settled ? drawn.stamp : nil
     self.cardHint = settled ? .cardHintDetail : .cardHintSkip
   }
 
@@ -66,6 +67,10 @@ struct RevealScreen: Equatable {
   /// is face up, so reversed is said in words and never by turning alone
   /// (A11Y-4).
   let showsReversedLabel: Bool
+
+  /// The moon phase stamped over a card of the day once it is face up, or
+  /// `nil` for none, as on every ordinary draw (FR-DAY-4).
+  let stamp: MoonPhase?
 
   /// What a tap on the card does, for VoiceOver: while the card turns over a
   /// tap shows it at once; once revealed it opens card detail.

@@ -1,9 +1,11 @@
 import DesignSystem
 import SwiftUI
+import TarotCore
 
 /// Card detail (FR-DRAW-6), on the detail page Draw shares with Reference
 /// (owner ruling 4 on #27): the art beside the name and the orientation,
-/// then the meaning for that orientation with its keywords as glass chips,
+/// then a card of the day's moon-phase stamp (FR-DAY-4), the meaning for
+/// that orientation with its keywords as glass chips,
 /// the note, the note action, and Done.
 ///
 /// Done sits at the foot, not above the art: there it would push the meaning
@@ -31,6 +33,12 @@ struct CardDetailView: View {
   /// Closes detail and returns to the revealed card.
   let done: () -> Void
 
+  /// A card of the day's moon-phase stamp, or `nil` for an ordinary draw
+  /// (FR-DAY-4).
+  var stamp: MoonPhaseStamp? {
+    detail.stamp.map { MoonPhaseStamp(name: DrawCopy.moonPhase($0).text, symbolName: $0.symbolName) }
+  }
+
   /// The note action's title: Edit Note on a card with a note, Add Note on
   /// one without.
   var noteActionCopy: DrawCopy {
@@ -41,8 +49,20 @@ struct CardDetailView: View {
   /// turned a half turn, as the reveal left it, and still (owner ruling 3 on
   /// #29). The art is hidden from VoiceOver; the heading beside it reads the
   /// name and the orientation.
+  ///
+  /// A card of the day whose deck is gone has a placeholder instead, which
+  /// VoiceOver reads as unavailable, as the Journal's entry detail does.
   var art: CardDetailArt {
-    CardDetailArt(imageURL: detail.imageURL, aspectRatio: detail.aspectRatio, isReversed: detail.isReversed)
+    guard let imageURL = detail.imageURL else {
+      return .placeholder(
+        aspectRatio: detail.aspectRatio,
+        isReversed: detail.isReversed,
+        tint: [],
+        unavailableLabel: DrawCopy.artUnavailable.string,
+      )
+    }
+
+    return CardDetailArt(imageURL: imageURL, aspectRatio: detail.aspectRatio, isReversed: detail.isReversed)
   }
 
   /// VoiceOver's hint on the note action: why it is disabled, or nothing
@@ -55,6 +75,12 @@ struct CardDetailView: View {
     CardDetailPage(art: art) {
       heading
     } content: {
+      if let stamp {
+        stamp
+          .font(Typography.caption)
+          .foregroundStyle(Palette.secondaryText)
+          .accessibilityIdentifier("draw.detail.stamp")
+      }
       CardMeaning(heading: nil, text: detail.meaning, keywords: detail.keywords)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("draw.detail.meaning")

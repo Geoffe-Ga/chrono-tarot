@@ -1,4 +1,3 @@
-import Settings
 import Testing
 import TestSupport
 @testable import DrawFeature
@@ -86,11 +85,6 @@ struct DrawDeckChangeTests {
   // MARK: Private
 
   private static func model(over service: SwitchingDrawService) -> DrawModel {
-    DrawModel(
-      service: service,
-      settings: InMemorySettingsStore(),
-      clock: ImmediateClock(),
-      announce: AnnouncementLog().record,
-    )
+    DrawModels.serving(service)
   }
 }

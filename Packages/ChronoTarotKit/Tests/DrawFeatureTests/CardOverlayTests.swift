@@ -67,6 +67,27 @@ struct CardOverlayTests {
     #expect(squeezed.height >= ideal.height, "a notice truncated: \(squeezed) against \(ideal)")
   }
 
+  /// A card of the day wears its moon-phase stamp over its art, and an
+  /// ordinary card draws none (FR-DAY-4). Stacked, at the largest text
+  /// sizes, the stamp is its symbol alone, no taller than its name in full.
+  @Test
+  func `a card of the day draws its stamp over the card, and an ordinary card draws none`() async throws {
+    let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.quickReveal, .swipeHintRetired]))
+    await model.refreshCardOfTheDay()
+    model.requestCardOfTheDay()
+    await model.completeRequestedDraw()
+    let daily = try #require(RevealScreen(model: model))
+    #expect(daily.stamp != nil)
+    let ordinary = try await Self.revealed(reversed: false)
+    #expect(ordinary.stamp == nil)
+    let footOnly = try #require(Self.size(of: ordinary, foot: .beside))
+    let stamped = try #require(Self.size(of: daily, foot: .beside))
+    #expect(stamped.height > footOnly.height, "the stamp takes room of its own")
+    let stacked = try #require(Self.size(of: daily, foot: .stacked))
+    #expect(stacked.height > footOnly.height)
+    #expect(stacked.height <= stamped.height)
+  }
+
   /// Every notice over the card goes through `cardNotice`, which passes taps
   /// and swipes through to the card and lets the notice wrap. ACs 7 and 9 of
   /// #121 rest on that one helper, so a notice written beside it would
@@ -78,7 +99,7 @@ struct CardOverlayTests {
     let notices = code.filter { line in
       (line.contains("DrawCopy.") || line.contains("NotSavedLine(")) && !line.contains("DrawCopy.infoButton")
     }
-    #expect(notices.count == 3, "the not-saved line, the swipe hint and the Reversed label")
+    #expect(notices.count == 4, "the not-saved line, the swipe hint, the stamp and the Reversed label")
     for line in notices {
       #expect(line.contains("cardNotice("), "a notice outside cardNotice: \(line)")
     }

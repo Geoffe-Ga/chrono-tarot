@@ -5,13 +5,18 @@ import SwiftUI
 /// and the not-saved line, laid out as the stage's `fit` says (FR-DRAW-1,
 /// FR-DRAW-4). Where the page is too short for the prompt and an orb of a
 /// tap target, as on the 40 mm watches, the prompt gives way; the deck's
-/// name and the not-saved line never do (docs/SPEC.md 15, #175).
+/// name, the not-saved line and the line saying the card of the day could not
+/// be looked for never do (docs/SPEC.md 15, #175).
 struct DrawWords: View {
   /// The deck's name, once it has loaded.
   let deckName: String?
 
   /// Whether the not-saved line shows.
   let showsNotSaved: Bool
+
+  /// Whether to say that the journal could not be read for the card of the
+  /// day.
+  var showsDailyUnreadable = false
 
   /// The layout the stage is trying.
   let fit: OrbStageFit
@@ -32,6 +37,13 @@ struct DrawWords: View {
       }
       if showsNotSaved {
         NotSavedLine()
+      }
+      if showsDailyUnreadable {
+        DrawCopy.dailyUnreadable
+          .text
+          .font(Typography.caption)
+          .foregroundStyle(Palette.warning)
+          .accessibilityIdentifier("draw.daily.unreadable")
       }
     }
     .multilineTextAlignment(.center)

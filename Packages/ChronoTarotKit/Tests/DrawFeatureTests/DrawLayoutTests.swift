@@ -1,5 +1,6 @@
 import DesignSystem
 import SwiftUI
+import TarotCore
 import Testing
 import TestSupport
 @testable import DrawFeature
@@ -34,6 +35,26 @@ struct DrawLayoutTests {
     #expect(bottom <= page.indicatorTop, "\(page.name): orb bottom \(bottom), page indicator \(page.indicatorTop)")
   }
 
+  /// The card of the day's control shares the gear's row, in the width the
+  /// gear leaves, and is exactly as tall as the gear on every watch, at
+  /// every text size and in every state, so it takes nothing from the stage
+  /// the test above measures. Text scales on the watch legs only
+  /// (`Rendered`).
+  @Test(arguments: DrawPage.watchOS26)
+  func `the card of the day's control fits the gear's row, so the orb keeps its place`(page: DrawPage) throws {
+    let width = page.stageWidth - Spacing.tapTarget - Spacing.small
+    for status in [DailyStatus.unknown, .invitation, .drawn(.waningCrescent)] {
+      let button = DailyCardButton(control: DailyControl(status: status, isOffered: true)) {
+        // A layout test draws nothing.
+      }
+      for size in DynamicTypeSize.allCases {
+        let drawn = try #require(Rendered.size(of: button.dynamicTypeSize(size), width: width))
+        #expect(Double(drawn.height) == Spacing.tapTarget, "\(page.name), \(status), \(size): \(drawn.height)")
+        #expect(Double(drawn.width) <= width, "\(page.name), \(status), \(size): \(drawn.width)")
+      }
+    }
+  }
+
   /// The prompt gives way only in the compact layout, and the small gaps
   /// make the tight layout shorter than the fitted one. The deck's name and
   /// the not-saved line stay in every layout (FR-DRAW-1, FR-DRAW-4).
@@ -49,6 +70,8 @@ struct DrawLayoutTests {
     let notSaved = try Self.wordHeights(width: 150, showsNotSaved: true)
     let compactNotSaved = try #require(notSaved[.compact])
     #expect(compactNotSaved > compact, "the not-saved line stays when the prompt gives way")
+    let unreadable = try Self.wordHeights(width: 150, showsNotSaved: false, showsDailyUnreadable: true)
+    #expect(try #require(unreadable[.compact]) > compact, "so does the card of the day's line")
   }
 
   /// Offered less height than its words and Retry need together, as on the
@@ -73,12 +96,21 @@ struct DrawLayoutTests {
   // MARK: Private
 
   /// The words' height in each layout, at `width`.
-  private static func wordHeights(width: Double, showsNotSaved: Bool) throws -> [OrbStageFit: Double] {
+  private static func wordHeights(
+    width: Double,
+    showsNotSaved: Bool,
+    showsDailyUnreadable: Bool = false,
+  ) throws -> [OrbStageFit: Double] {
     var heights: [OrbStageFit: Double] = [:]
     for fit in OrbStageFit.allCases {
       // At the default text size, where S2 is measured, whatever the host's.
-      let words = DrawWords(deckName: "Development Deck", showsNotSaved: showsNotSaved, fit: fit)
-        .dynamicTypeSize(.large)
+      let words = DrawWords(
+        deckName: "Development Deck",
+        showsNotSaved: showsNotSaved,
+        showsDailyUnreadable: showsDailyUnreadable,
+        fit: fit,
+      )
+      .dynamicTypeSize(.large)
       heights[fit] = try #require(Rendered.size(of: words, width: width)).height
     }
     return heights

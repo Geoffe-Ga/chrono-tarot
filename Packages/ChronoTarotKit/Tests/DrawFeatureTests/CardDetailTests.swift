@@ -56,6 +56,26 @@ struct CardDetailTests {
     #expect(detail.orientationCopy == .upright)
   }
 
+  /// FR-DAY-4: a card of the day shows its stamp and says it, and an
+  /// ordinary draw carries none.
+  @Test
+  func `a card of the day carries its moon phase, shown in detail and read in its label`() async throws {
+    let draw = try await Self.draw()
+    let ordinary = CardDetail(draw: draw)
+    let daily = CardDetail(daily: DailyCard(draw: draw, moonPhase: .waxingGibbous))
+    #expect(ordinary.stamp == nil)
+    #expect(daily.stamp == .waxingGibbous)
+    let label = daily.accessibilityLabel(format: "%1$@, %2$@, %3$@, card of the day, %4$@")
+    #expect(label == "\(daily.name), \(DrawCopy.upright.string), Fixture Deck, card of the day, "
+      + DrawCopy.waxingGibbous.string)
+    #expect(daily.accessibilityLabel == daily.accessibilityLabel(format: DrawCopy.dailyCardLabel.string))
+    #expect(daily.keywords == ordinary.keywords)
+    #expect(daily.imageURL == ordinary.imageURL)
+    #expect(daily.aspectRatio == ordinary.aspectRatio)
+    #expect(Self.view(of: daily).stamp != nil)
+    #expect(Self.view(of: ordinary).stamp == nil)
+  }
+
   /// SPEC 8.5: an untitled card shows its numeral, and VoiceOver reads its
   /// position's name, in the reveal's label and in detail's heading (#153).
   @Test
