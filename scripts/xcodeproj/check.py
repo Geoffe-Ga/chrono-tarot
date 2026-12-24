@@ -49,8 +49,8 @@ What it checks (docs/SPEC.md sections 5, 9.1 and 13.5):
   as ``DevelopmentDecks/`` out of a shipped archive (docs/adr/0016, #100).
 * The App Group the watch app's entitlement names, ``CHRONOTAROT_APP_GROUP``
   in App/Config/Identity.xcconfig with its settings expanded, is the very
-  string the app's code opens, ``appGroup`` in AppShell's
-  Live/CompositionRoot+Live.swift (docs/adr/0024). The two are written in two
+  string the app's and the widget's code opens, ``appGroup`` in Journal's
+  JournalLocation.swift (docs/adr/0024, docs/adr/0033). The two are written in two
   languages and nothing at build time joins them, so a rename of one alone
   would build, sign and ship an app that cannot reach its own journal.
 * The watch app's icon set names its one watchOS image, and that file is an
@@ -88,7 +88,7 @@ BUNDLE_ID_SETTING = "CHRONOTAROT_BUNDLE_ID"
 APP_GROUP_SETTING = "CHRONOTAROT_APP_GROUP"
 # The Swift file that names the App Group, relative to the directory above the
 # App directory: the repository root, or a self-test's scratch copy of it.
-LIVE_SOURCE = Path("Packages/ChronoTarotKit/Sources/AppShell/Live/CompositionRoot+Live.swift")
+GROUP_SOURCE = Path("Packages/ChronoTarotKit/Sources/Journal/JournalLocation.swift")
 # The watch app's icon set, relative to the App directory.
 ICON_SET = Path("ChronoTarot Watch App/Assets.xcassets/AppIcon.appiconset")
 ICON_PIXELS = 1024
@@ -718,26 +718,26 @@ def entitlement_app_group(identity: Path) -> tuple[str | None, list[str]]:
     return group, []
 
 
-def code_app_group(live_source: Path) -> tuple[str | None, list[str]]:
+def code_app_group(group_source: Path) -> tuple[str | None, list[str]]:
     """The App Group the app's code opens; or the reasons it cannot be read."""
-    if not live_source.is_file():
-        return None, [f"{live_source} not found"]
-    named = [match["value"] for match in _SWIFT_APP_GROUP.finditer(live_source.read_text(encoding="utf-8"))]
+    if not group_source.is_file():
+        return None, [f"{group_source} not found"]
+    named = [match["value"] for match in _SWIFT_APP_GROUP.finditer(group_source.read_text(encoding="utf-8"))]
     if len(named) != 1:
-        return None, [f"{live_source.name} must name appGroup exactly once, found {len(named)}"]
+        return None, [f"{group_source.name} must name appGroup exactly once, found {len(named)}"]
     return named[0], []
 
 
-def check_app_group(identity: Path, live_source: Path) -> list[str]:
+def check_app_group(identity: Path, group_source: Path) -> list[str]:
     """The App Group the entitlement names is the one the app's code opens."""
     entitled, entitlement_failures = entitlement_app_group(identity)
-    opened, code_failures = code_app_group(live_source)
+    opened, code_failures = code_app_group(group_source)
     if entitled is None or opened is None:
         return entitlement_failures + code_failures
     if opened != entitled:
         return [
             (
-                f"the App Group drifted: {live_source.name} opens {opened!r}, "
+                f"the App Group drifted: {group_source.name} opens {opened!r}, "
                 f"but the entitlement's {APP_GROUP_SETTING} is {entitled!r}"
             ),
         ]
@@ -966,7 +966,7 @@ def check(app_dir: Path, package_tests: Path = PACKAGE_TESTS) -> list[str]:
 
     ``package_tests`` is the package's Tests directory, whose subdirectories are
     the test targets the watch scheme must run. The Swift file that names the
-    App Group is read at ``LIVE_SOURCE`` beside ``app_dir``.
+    App Group is read at ``GROUP_SOURCE`` beside ``app_dir``.
     """
     project_dir = app_dir / PROJECT_NAME
     pbxproj = project_dir / "project.pbxproj"
@@ -979,7 +979,7 @@ def check(app_dir: Path, package_tests: Path = PACKAGE_TESTS) -> list[str]:
     except ProjectError as error:
         return [f"{pbxproj} is not a readable project file: {error}"]
 
-    failures = check_identity(identity) + check_app_group(identity, app_dir.parent / LIVE_SOURCE)
+    failures = check_identity(identity) + check_app_group(identity, app_dir.parent / GROUP_SOURCE)
     failures += check_project_level(project, base) + check_sizes(project_dir)
     failures += check_app_icon(app_dir / ICON_SET)
     failures += check_xcconfig_settings(base) + check_project_file_settings(project, base)

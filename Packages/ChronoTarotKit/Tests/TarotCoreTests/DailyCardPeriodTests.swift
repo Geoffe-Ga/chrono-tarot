@@ -124,6 +124,14 @@ struct DailyCardPeriodTests {
     }
   }
 
+  @Test
+  func `the journal is read for draws within reach of now, on either side`() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let dates = DailyCardPeriod.draws(near: now)
+    #expect(now.timeIntervalSince(dates.lowerBound) == DailyCardPeriod.reach)
+    #expect(dates.upperBound.timeIntervalSince(now) == DailyCardPeriod.reach)
+  }
+
   // MARK: Private
 
   private static func expect(_ reading: Reading, ofCardDrawn drawn: String, in zone: String) throws {

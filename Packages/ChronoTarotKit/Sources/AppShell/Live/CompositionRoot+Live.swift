@@ -7,14 +7,11 @@ import Settings
 
 /// The real world, read here and nowhere else (ARCH-6).
 public extension CompositionRoot {
-  /// The App Group the watch app, and later its widget extension and
-  /// intents, share (docs/SPEC.md 5, owner ruling on #37, 2026-12-12). It
-  /// must match the watch app's entitlement, which App/project.yml sets as
-  /// `group.$(CHRONOTAROT_BUNDLE_ID)` (docs/adr/0024);
-  /// scripts/xcodeproj/check.py fails the gate when they differ. Its
-  /// defaults hold the settings unless a host test hands in a suite of its
-  /// own, which then checks they are left alone (#206).
-  internal static let appGroup = "group.com.creekmasons.ChronoTarot"
+  /// The App Group the watch app, its widget extension and its intents
+  /// share, named once in ``JournalLocation``. Its defaults hold the settings
+  /// unless a host test hands in a suite of its own, which then checks they
+  /// are left alone (#206).
+  internal static let appGroup = JournalLocation.appGroup
 
   /// The composition root the app runs on: the operating system's secure
   /// generator (RNG-1), the deck packs in the app bundle, the journal and
@@ -99,9 +96,8 @@ public extension CompositionRoot {
       return UnavailableJournalStore()
     }
 
-    let directory = container.appending(path: "Library/Application Support", directoryHint: .isDirectory)
     do {
-      return try SwiftDataJournalStore.onDisk(in: directory)
+      return try SwiftDataJournalStore.onDisk(in: JournalLocation.directory(inContainer: container))
     } catch {
       // The store logged why; every use of the journal reports it.
       return UnavailableJournalStore()

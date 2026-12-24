@@ -108,8 +108,10 @@ struct DegradedJournalTests {
         let lines = try Repository.sourceLines(path)
         read += 1
         for (number, line) in lines.enumerated() where !line.hasPrefix("//") {
+          // An optional entry's type ends in the letters of the last call.
+          let code = line.replacing("JournalEntry?", with: "JournalEntry")
           for call in forbidden {
-            #expect(!line.contains(call), "\(path):\(number + 1) calls \(call)")
+            #expect(!code.contains(call), "\(path):\(number + 1) calls \(call)")
           }
         }
       }
