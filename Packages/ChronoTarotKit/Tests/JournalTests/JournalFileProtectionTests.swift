@@ -8,10 +8,14 @@ import Testing
 /// class, whatever class they carried before; and a store that cannot be
 /// opened keeps the class it had, as it keeps every byte (NFR-9).
 ///
-/// The Mac records the class a file is given, but reads a file given none,
-/// or `.none`, as `.completeUntilFirstUserAuthentication`, the store's own
-/// class. So each test first gives the files `.complete`, a class the store
-/// never uses, and a store that left them alone would fail.
+/// Only the Mac's file system records a class given to a file, so the tests
+/// that read a class back are built for macOS alone: the watchOS simulator
+/// reads back no class it was given, so there they could observe nothing.
+/// The Mac reads a file given none, or `.none`, as
+/// `.completeUntilFirstUserAuthentication`, the store's own class, so each
+/// of them first gives the files `.complete`, a class the store never uses,
+/// and a store that left them alone would fail. On every platform, a pin of
+/// the store's source checks that it protects the directory and each file.
 struct JournalFileProtectionTests {
   // MARK: Internal
 
@@ -19,6 +23,29 @@ struct JournalFileProtectionTests {
   func `the protection is the one that lets the App Group read the journal once the watch is unlocked`() {
     #expect(SwiftDataJournalStore.fileProtection == .completeUntilFirstUserAuthentication)
   }
+
+  /// What no simulator can observe is pinned in the source, whole lines
+  /// only: the directory is protected before the store opens, each file of
+  /// the store after, and protecting gives the store's class.
+  @Test
+  func `the store protects its directory and each of its files with its class`() throws {
+    let lines = try Self.storeSourceLines()
+    let required = [
+      "try protect(directory)",
+      "for file in storeFiles(in: directory)",
+      "try protect(file)",
+      "[.protectionKey: fileProtection],",
+    ]
+    let missing = required.filter { !lines.contains($0) }
+    #expect(missing.isEmpty, "SwiftDataJournalStore.swift has no line \(missing)")
+    let directory = lines.firstIndex(of: "try protect(directory)") ?? -1
+    let opening = lines.firstIndex { $0.hasPrefix("let store = try SwiftDataJournalStore(opening:") } ?? -1
+    let files = lines.firstIndex(of: "try protect(file)") ?? -1
+    let ordered = directory >= 0 && directory < opening && opening < files
+    #expect(ordered, "the directory before the store opens, its files after")
+  }
+
+  #if os(macOS)
 
   @Test
   func `a new store protects its directory and every file it makes`() async throws {
@@ -70,8 +97,11 @@ struct JournalFileProtectionTests {
     }
   }
 
+  #endif
+
   // MARK: Private
 
+  #if os(macOS)
   /// A class the store never gives, which the Mac records as given.
   private static let other = FileProtectionType.complete
 
@@ -107,5 +137,20 @@ struct JournalFileProtectionTests {
     let context = ModelContext(container)
     context.insert(JournalRecord.row(for: entry))
     try context.save()
+  }
+  #endif
+
+  /// The lines of the store's source, each trimmed of the spaces around it,
+  /// found from this file's path, as `Repository.sourceLines` finds them
+  /// for the targets that link TestSupport, which this one does not.
+  private static func storeSourceLines() throws -> [String] {
+    let source = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent() // JournalTests
+      .deletingLastPathComponent() // Tests
+      .deletingLastPathComponent() // ChronoTarotKit
+      .appending(path: "Sources/Journal/SwiftDataJournalStore.swift")
+    return try String(contentsOf: source, encoding: .utf8)
+      .split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
   }
 }
