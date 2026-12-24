@@ -23,13 +23,22 @@ public extension JournalModel {
   }
 
   /// Shows `entry`, as the store saved it, wherever the Journal shows it,
-  /// closes the editor, and counts the save for its haptic.
+  /// closes the editor, and counts the save for its haptic. A read under way
+  /// goes on, since it may bring in a new draw, and keeps this note.
   func noteSaved(_ entry: JournalEntry) {
+    notesSaved[entry.id] = entry
     list(entries.map { $0.id == entry.id ? entry : $0 })
     if opened[entry.id] != nil {
       opened[entry.id] = entry
     }
     noteEditor = nil
     noteSaves += 1
+  }
+
+  /// `read`, what the last read begun answered, with each entry whose note
+  /// was saved since that read began as it was saved: the read may have
+  /// reached the store before the save did (re: #233).
+  internal func keepingSavedNotes(_ read: [JournalEntry]) -> [JournalEntry] {
+    read.map { notesSaved[$0.id] ?? $0 }
   }
 }

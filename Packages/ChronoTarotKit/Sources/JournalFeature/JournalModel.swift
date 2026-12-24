@@ -264,6 +264,11 @@ public final class JournalModel {
   /// reaches its entry.
   var opened: [UUID: JournalEntry] = [:]
 
+  /// Each entry whose note was saved since the last read began, as saved, by
+  /// id. That read may answer with the note as it was before
+  /// (``keepingSavedNotes(_:)``).
+  @ObservationIgnored var notesSaved: [UUID: JournalEntry] = [:]
+
   /// Whether a delete is in the store now, so a second completion cannot
   /// start another.
   @ObservationIgnored var writing = false
@@ -418,7 +423,7 @@ private extension JournalModel {
       return
     }
 
-    let kept = Dictionary(uniqueKeysWithValues: held.map { ($0.id, $0) })
+    let kept = Dictionary(uniqueKeysWithValues: keepingSavedNotes(held).map { ($0.id, $0) })
     let gone = Set(unseen).subtracting(kept.keys)
     path = JournalRoute.keeping(path) { !gone.contains($0) }
     // A detail past the window shows its entry as now saved, so a note
@@ -428,10 +433,13 @@ private extension JournalModel {
     list(entries.filter { !gone.contains($0.id) }.map { kept[$0.id] ?? $0 })
   }
 
-  /// Starts a read, and returns its number.
+  /// Starts a read, and returns its number. The store holds every note
+  /// saved until now, so this read answers with them, and only this read may
+  /// change what is shown: those notes need no more keeping.
   func begin() -> Int {
     latestLoad += 1
     running += 1
+    notesSaved = [:]
     return latestLoad
   }
 
@@ -444,7 +452,7 @@ private extension JournalModel {
   /// Shows `loaded`, newest first, with the art of their decks. `full` is
   /// whether the last page read was full, so more may remain.
   func show(_ loaded: [JournalEntry], art found: [String: DeckArt], full: Bool) {
-    list(loaded)
+    list(keepingSavedNotes(loaded))
     art = found
     hasMore = full
     loadFailure = nil
