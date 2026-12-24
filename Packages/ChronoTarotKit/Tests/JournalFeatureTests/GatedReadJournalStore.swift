@@ -64,6 +64,10 @@ actor GatedReadJournalStore: JournalStore {
     return answer
   }
 
+  func dailyCards(drawnIn dates: Range<Date>) -> [JournalEntry] {
+    sorted.dailyCards(drawnIn: dates)
+  }
+
   /// Holds the next check of which entries it holds, which then answers
   /// from `answer`.
   func holdNextHolding(answering answer: [JournalEntry]) {

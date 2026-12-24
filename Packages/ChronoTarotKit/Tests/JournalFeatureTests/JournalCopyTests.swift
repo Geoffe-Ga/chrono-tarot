@@ -1,4 +1,5 @@
 import Foundation
+import TarotCore
 import Testing
 import TestSupport
 @testable import JournalFeature
@@ -67,6 +68,12 @@ struct JournalCopyTests {
     #expect(JournalCopy.confirmDeleteAll.counting(120, format: all) == "Delete all 120 entries? This can't be undone.")
   }
 
+  /// Each phase's key is made from its raw value, which is not translated.
+  @Test(arguments: MoonPhase.allCases)
+  func `each moon phase has its own line, keyed by its raw value`(phase: MoonPhase) {
+    #expect(JournalCopy.moonPhase(phase).rawValue == "journal.moonPhase.\(phase.rawValue)")
+  }
+
   // MARK: Private
 
   /// A catalog's source language, and each key's comment and English.
@@ -84,6 +91,15 @@ struct JournalCopyTests {
   /// The English wording. The orientations match Draw's, so a card reads
   /// the same way in both areas (owner ruling 3 on #29).
   private static let drafted: [JournalCopy: String] = [
+    .dailyEntryLabel: "%1$@, %2$@, %3$@, card of the day, %4$@",
+    .newMoon: "New Moon",
+    .waxingCrescent: "Waxing Crescent",
+    .firstQuarter: "First Quarter",
+    .waxingGibbous: "Waxing Gibbous",
+    .fullMoon: "Full Moon",
+    .waningGibbous: "Waning Gibbous",
+    .lastQuarter: "Last Quarter",
+    .waningCrescent: "Waning Crescent",
     .artUnavailable: "Card art unavailable",
     .meaningHeading: "Meaning when drawn",
     .noteHeading: "Note",

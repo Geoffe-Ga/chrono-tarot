@@ -34,6 +34,29 @@ enum AppShellCopy: String, CaseIterable {
   /// (FR-DRAW-8).
   case deckFailed = "intent.drawCard.deckFailed"
 
+  /// The "Look up a card" intent's name, as Shortcuts and Siri show it
+  /// (FR-SYS-2).
+  case lookUpCardTitle = "intent.lookUpCard.title"
+
+  /// What Siri asks when the wearer names no card to look up.
+  case whichCard = "intent.lookUpCard.whichCard"
+
+  /// The answer for a card looked up: its name and its upright meaning.
+  case lookedUp = "intent.lookUpCard.upright"
+
+  /// The answer when the deck cannot be opened, so no card was looked up.
+  case lookUpDeckFailed = "intent.lookUpCard.deckFailed"
+
+  /// The answer when a saved card is not one this version knows.
+  case noSuchCard = "intent.lookUpCard.noSuchCard"
+
+  /// What Shortcuts calls a card, as a kind of value and as the name of the
+  /// lookup's one parameter.
+  case cardType = "intent.card.type"
+
+  /// Why no cards can be listed or searched when the deck cannot be opened.
+  case cardsDeckFailed = "intent.card.deckFailed"
+
   // MARK: Internal
 
   /// The bundle that holds AppShell's String Catalog.

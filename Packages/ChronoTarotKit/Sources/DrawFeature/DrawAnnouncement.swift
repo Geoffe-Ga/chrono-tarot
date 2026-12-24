@@ -6,6 +6,9 @@ public enum DrawAnnouncement: Hashable, Sendable {
   /// A card was drawn, but it did not reach the journal (FR-DRAW-4).
   case notSaved
 
+  /// The journal could not be read for the card of the day (FR-JRN-9).
+  case dailyUnreadable
+
   /// A Retry of a deck that failed to load failed again (FR-DRAW-8).
   case retryFailed
 
@@ -23,6 +26,7 @@ public enum DrawAnnouncement: Hashable, Sendable {
   var copy: DrawCopy {
     switch self {
     case .notSaved: .notSavedAnnouncement
+    case .dailyUnreadable: .dailyUnreadable
     case .retryFailed: .retryFailedAnnouncement
     }
   }

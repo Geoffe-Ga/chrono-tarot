@@ -133,6 +133,22 @@ struct TestSupportTests {
     await #expect(throws: JournalError.unavailable) {
       try await store.holding([SequentialIDs.id(1)])
     }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.dailyCards(drawnIn: .distantPast ..< .distantFuture)
+    }
+  }
+
+  @Test
+  func `the recovering journal answers the cards of the day oldest first, once its failures are spent`() async throws {
+    let store: any JournalStore = RecoveringJournalStore(failures: 1)
+    await #expect(throws: JournalError.unavailable) {
+      try await store.dailyCards(drawnIn: .distantPast ..< .distantFuture)
+    }
+    let daily = JournalEntry.fixture(id: SequentialIDs.id(4), drawnAt: Date(timeIntervalSince1970: 90), kind: .daily)
+    let earlier = JournalEntry.fixture(id: SequentialIDs.id(5), drawnAt: Date(timeIntervalSince1970: 60), kind: .daily)
+    try await store.append(daily)
+    try await store.append(earlier)
+    #expect(try await store.dailyCards(drawnIn: .distantPast ..< .distantFuture) == [earlier, daily], "oldest first")
   }
 
   /// Notes, deletes, counts and holding reads share the one failure count

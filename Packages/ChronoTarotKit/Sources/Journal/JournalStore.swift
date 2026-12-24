@@ -48,6 +48,13 @@ public protocol JournalStore: Sendable {
   /// its note as now saved, at the cost of that entry alone (re: #182).
   func holding(_ ids: Set<UUID>) async throws(JournalError) -> [JournalEntry]
 
+  /// The cards of the day drawn from the start of `dates` up to but not
+  /// including its end, oldest first, as ``entries()`` orders them
+  /// (FR-DAY-1). Ordinary draws are never among them. Only those entries are
+  /// read, in one read, however long the journal is, so asking whether
+  /// today's card exists costs that card alone (docs/adr/0032).
+  func dailyCards(drawnIn dates: Range<Date>) async throws(JournalError) -> [JournalEntry]
+
   /// Every saved entry, oldest first: in order of `drawnAt`, and entries
   /// drawn at the same instant in order of `id`, so the order never depends
   /// on how the store happens to hold them.
@@ -96,6 +103,13 @@ public extension JournalEntry {
 }
 
 public extension [JournalEntry] {
+  /// The cards of the day among these entries that
+  /// ``JournalStore/dailyCards(drawnIn:)`` describes, in their own order.
+  /// Stores that hold every entry in memory answer with it.
+  func dailyCards(drawnIn dates: Range<Date>) -> [JournalEntry] {
+    filter { $0.kind == .daily && dates.contains($0.drawnAt) }
+  }
+
   /// The page of these entries, which are oldest first, that
   /// ``JournalStore/page(newestFirstFrom:limit:)`` describes: at most
   /// `limit` of them, newest first, after skipping the `offset` newest.

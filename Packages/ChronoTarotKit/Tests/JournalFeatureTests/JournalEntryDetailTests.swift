@@ -45,6 +45,28 @@ struct JournalEntryDetailTests {
     #expect(detail.note == "A quiet morning.")
   }
 
+  /// The model stamps the daily entries, and only them, in their rows and
+  /// their detail (FR-DAY-4).
+  @Test
+  func `only a card of the day carries a stamp`() async throws {
+    // USNO: full moon 2026-12-24 01:28 UT, so the 24th in London.
+    let noon = try Date("2026-12-24T12:00:00Z", strategy: .iso8601)
+    let daily = JournalEntry.fixture(
+      id: SequentialIDs.id(8),
+      drawnAt: noon,
+      timeZoneID: "Europe/London",
+      kind: .daily,
+    )
+    let ordinary = JournalEntry.fixture(id: SequentialIDs.id(9), drawnAt: noon, timeZoneID: "Europe/London")
+    let model = try await Self.model(holding: [daily, ordinary])
+    #expect(model.stamp(of: daily) == .fullMoon)
+    #expect(model.stamp(of: ordinary) == nil)
+    #expect(model.detail(for: daily.id, locale: Self.posix)?.stamp == .fullMoon)
+    #expect(model.detail(for: ordinary.id, locale: Self.posix)?.stamp == nil)
+    let view = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/JournalFeature/JournalView.swift")
+    #expect(view.contains("stamp: model.stamp(of: entry),"), "the rows show the model's stamp")
+  }
+
   @Test(arguments: [nil, "", " \n "])
   func `an entry with no note, or only blank space, shows no note`(note: String?) async throws {
     let entry = JournalEntry.fixture(note: note)

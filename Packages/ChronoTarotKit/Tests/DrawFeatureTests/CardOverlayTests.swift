@@ -67,6 +67,33 @@ struct CardOverlayTests {
     #expect(squeezed.height >= ideal.height, "a notice truncated: \(squeezed) against \(ideal)")
   }
 
+  /// A card of the day wears its moon-phase stamp over its art, and an
+  /// ordinary card draws none (FR-DAY-4). On a card too narrow for the
+  /// phase's name the symbol stands alone, so the stamp is never more than a
+  /// line tall and never a broken word.
+  @Test
+  func `a card of the day draws its stamp over the card, and an ordinary card draws none`() async throws {
+    let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.quickReveal, .swipeHintRetired]))
+    await model.refreshCardOfTheDay()
+    model.requestCardOfTheDay()
+    await model.completeRequestedDraw()
+    let daily = try #require(RevealScreen(model: model))
+    #expect(daily.stamp != nil)
+    let ordinary = try await Self.revealed(reversed: false)
+    #expect(ordinary.stamp == nil)
+    let footOnly = try #require(Self.size(of: ordinary, foot: .beside))
+    let stamped = try #require(Self.size(of: daily, foot: .beside))
+    #expect(stamped.height > footOnly.height, "the stamp takes room of its own")
+    let overlay = CardOverlay(reveal: daily, showsNotSaved: false, foot: .beside) {
+      // A layout test opens nothing.
+    }
+    let stamp = overlay.stampNotice(Text(verbatim: "Waning Gibbous"), symbolName: "moonphase.waning.gibbous")
+      .dynamicTypeSize(.large)
+    let named = try #require(Rendered.size(of: stamp.fixedSize(), width: 400)).height
+    let narrow = try #require(Rendered.size(of: stamp, width: 40)).height
+    #expect(narrow <= named, "the name gave way rather than wrap: \(narrow), \(named)")
+  }
+
   /// Every notice over the card goes through `cardNotice`, which passes taps
   /// and swipes through to the card and lets the notice wrap. ACs 7 and 9 of
   /// #121 rest on that one helper, so a notice written beside it would
@@ -78,7 +105,7 @@ struct CardOverlayTests {
     let notices = code.filter { line in
       (line.contains("DrawCopy.") || line.contains("NotSavedLine(")) && !line.contains("DrawCopy.infoButton")
     }
-    #expect(notices.count == 3, "the not-saved line, the swipe hint and the Reversed label")
+    #expect(notices.count == 4, "the not-saved line, the swipe hint, the stamp and the Reversed label")
     for line in notices {
       #expect(line.contains("cardNotice("), "a notice outside cardNotice: \(line)")
     }

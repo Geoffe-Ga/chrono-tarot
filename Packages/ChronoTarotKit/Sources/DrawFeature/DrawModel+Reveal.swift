@@ -1,5 +1,3 @@
-import DrawService
-
 /// The reveal and card detail (UX-1, FR-DRAW-4, FR-DRAW-5, FR-DRAW-6).
 ///
 /// A draw that the service has saved, or failed to save, starts the reveal:
@@ -125,7 +123,7 @@ public extension DrawModel {
 }
 
 extension DrawModel {
-  /// Starts morphing the orb into the card `draw` turned up, which then
+  /// Starts morphing the orb into the drawn card now on show, which then
   /// turns over, or, `quickly`, shows it face up at once with no morph and
   /// no turn to wait out (UX-1). It is called only after the service
   /// returned, so the card was saved, or failed to save, before its reveal
@@ -143,12 +141,8 @@ extension DrawModel {
   /// the one sign the draw happened and was saved, and a change made only to
   /// be seen would move something where quick reveal and Always On promise
   /// that nothing moves (assumed default on #137, UX-5).
-  func beginReveal(of draw: CardDraw, quickly: Bool) {
+  func beginReveal(quickly: Bool) {
     let fromRevealedCard = phase == .revealed
-    revealedCard = CardDetail(draw: draw)
-    revealedEntryID = draw.entryID
-    revealedNote = nil
-    destination = nil
     if quickly || isAlwaysOn {
       land()
     } else {

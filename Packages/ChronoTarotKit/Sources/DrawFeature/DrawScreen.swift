@@ -26,6 +26,8 @@ struct DrawScreen: Equatable {
       }
     self.content = screen
     self.settingsGear = Self.settingsGear(on: screen, model: model)
+    self.dailyControl = Self.dailyControl(on: screen, model: model)
+    self.showsDailyUnreadable = model.showsDailyUnreadable
     let stagePhase = Self.stage(of: screen)
     self.stage = stagePhase
     // The deck's colours once it has loaded (DS-6); until then the orb
@@ -83,6 +85,15 @@ struct DrawScreen: Equatable {
   /// and absent over the card, which is shown at full height.
   let settingsGear: SettingsGear
 
+  /// The card of the day's control beside the gear: at the draw control
+  /// alone. There is none over the card, nor on the deck-failure screen,
+  /// where no card can be drawn.
+  let dailyControl: DailyControl?
+
+  /// Whether the words above the orb say that the journal could not be read
+  /// for the card of the day.
+  let showsDailyUnreadable: Bool
+
   /// What the draw stage shows: the orb at the draw control, the card's
   /// outline while the orb morphs into it, then the card; `nil` on the
   /// deck-failure screen, which replaces the stage.
@@ -136,6 +147,17 @@ struct DrawScreen: Equatable {
     case let .reveal(reveal, _):
       return reveal.isSettled && !model.isDrawing ? .draw : nil
     }
+  }
+
+  /// The card of the day's control on `content`, kept in its place but not
+  /// offered while a draw runs.
+  @MainActor
+  private static func dailyControl(on content: Content, model: DrawModel) -> DailyControl? {
+    guard case .draw = content else {
+      return nil
+    }
+
+    return DailyControl(status: model.dailyStatus, isOffered: !model.isDrawing)
   }
 
   /// The gear on `content`: none over the card at full height, and

@@ -52,6 +52,10 @@ actor GatedJournalStore: JournalStore {
     saved.filter { ids.contains($0.id) }.sorted { $0.precedes($1) }
   }
 
+  func dailyCards(drawnIn dates: Range<Date>) -> [JournalEntry] {
+    saved.dailyCards(drawnIn: dates)
+  }
+
   /// Lets the first save finish.
   func release() {
     released = true

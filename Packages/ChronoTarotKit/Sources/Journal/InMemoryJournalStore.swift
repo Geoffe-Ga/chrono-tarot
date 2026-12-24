@@ -57,6 +57,10 @@ public actor InMemoryJournalStore: JournalStore {
     entries().filter { ids.contains($0.id) }
   }
 
+  public func dailyCards(drawnIn dates: Range<Date>) -> [JournalEntry] {
+    entries().dailyCards(drawnIn: dates)
+  }
+
   // MARK: Private
 
   private var saved: [JournalEntry] = []

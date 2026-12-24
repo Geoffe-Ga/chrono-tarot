@@ -44,4 +44,8 @@ public struct FailingJournalStore: JournalStore {
   public func holding(_: Set<UUID>) throws(JournalError) -> [JournalEntry] {
     throw .unavailable
   }
+
+  public func dailyCards(drawnIn _: Range<Date>) throws(JournalError) -> [JournalEntry] {
+    throw .unavailable
+  }
 }

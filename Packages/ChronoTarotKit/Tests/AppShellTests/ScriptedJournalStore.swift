@@ -65,6 +65,10 @@ actor ScriptedJournalStore: JournalStore {
     return answer
   }
 
+  func dailyCards(drawnIn dates: Range<Date>) async -> [JournalEntry] {
+    await inner.dailyCards(drawnIn: dates)
+  }
+
   /// Makes the next check of which entries it holds fail as unavailable.
   func failNextHolding() {
     failsNextHolding = true

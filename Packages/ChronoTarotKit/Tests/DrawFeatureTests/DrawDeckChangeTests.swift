@@ -1,6 +1,4 @@
-import Settings
 import Testing
-import TestSupport
 @testable import DrawFeature
 
 /// What Draw does when the active deck changes (FR-DECK-2, docs/adr/0030):
@@ -86,11 +84,6 @@ struct DrawDeckChangeTests {
   // MARK: Private
 
   private static func model(over service: SwitchingDrawService) -> DrawModel {
-    DrawModel(
-      service: service,
-      settings: InMemorySettingsStore(),
-      clock: ImmediateClock(),
-      announce: AnnouncementLog().record,
-    )
+    DrawModels.serving(service)
   }
 }

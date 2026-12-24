@@ -50,6 +50,11 @@ public struct RootView: View {
     // For as long as the app runs, a purchase, a restore or a refund updates
     // the decks (docs/adr/0030).
     .task { await root.followEntitlements() }
+    // And a new day, zone or clock brings back the invitation to draw the
+    // card of the day (docs/adr/0032).
+    .task { await root.followDays() }
+    // So does coming back to the front, for a day that turned meanwhile.
+    .task(id: scenePhase) { await root.activityChanged(isActive: scenePhase == .active) }
     // A Debug build launched by a UI test with
     // `-ChronoTarotUITestReduceMotion` turns Reduce Motion on for every page,
     // through the environment the features read (QE-8, UX-2). The
@@ -60,6 +65,8 @@ public struct RootView: View {
   }
 
   // MARK: Private
+
+  @Environment(\.scenePhase) private var scenePhase
 
   @Bindable private var navigation: RootModel
 

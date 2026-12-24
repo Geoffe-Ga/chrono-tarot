@@ -18,8 +18,9 @@ public struct RevealingCard: View {
 
   /// The card whose art is in `imageURL`, framed at `aspectRatio` (width
   /// over height), upside down if `isReversed`. It turns over unless
-  /// `isSettled`.
-  public init(imageURL: URL, aspectRatio: Double, isReversed: Bool, isSettled: Bool) {
+  /// `isSettled`. With no `imageURL` its face is the placeholder of art that
+  /// cannot be shown.
+  public init(imageURL: URL?, aspectRatio: Double, isReversed: Bool, isSettled: Bool) {
     self.imageURL = imageURL
     self.aspectRatio = aspectRatio
     self.isReversed = isReversed
@@ -46,7 +47,7 @@ public struct RevealingCard: View {
 
   @State private var art = CardArtLoader()
 
-  private let imageURL: URL
+  private let imageURL: URL?
   private let aspectRatio: Double
   private let isReversed: Bool
   private let isSettled: Bool
