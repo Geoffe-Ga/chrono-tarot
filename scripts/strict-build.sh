@@ -3,10 +3,11 @@
 # rules of docs/SPEC.md 12.2. scripts/check-all.sh runs it on a Mac, and CI's
 # "Strict build (watchOS 27)" job runs it on Xcode 27.
 #
-# Usage: scripts/strict-build.sh
+# Usage: scripts/strict-build.sh [--changed]
 #
-# It builds the watch scheme for testing (the app, the package for watchOS and
-# the UI tests) and the package's own tests for macOS, then fails unless:
+# With no argument it builds the watch scheme for testing (the app, the package
+# for watchOS and the UI tests) and the package's own tests for macOS, then
+# fails unless:
 #   1. neither build reported a warning of any kind. The asset and string
 #      catalog compilers have no warnings-as-errors setting (QE-2);
 #   2. every Swift module was compiled with -swift-version 6,
@@ -19,6 +20,12 @@
 #
 # Logs and result bundles stay in .build/strict; the DerivedData it builds into
 # is removed at the end, so the disk does not fill up.
+#
+# --changed is the quick look before the gate, not a part of it (#231): it runs
+# the analyzer rules on the Swift files that differ from origin/main, committed
+# or not. It builds the watch scheme alone, which compiles every Swift file,
+# and incrementally, into .build/changed. It keeps the DerivedData there, about
+# 1.5 GB, for the next run; delete .build/changed to have the space back.
 set -euo pipefail
 
 # From the script's own path, not from git: in a linked worktree git exports
@@ -26,20 +33,25 @@ set -euo pipefail
 # current directory instead of the top of the tree.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT
-readonly OUT="${ROOT}/.build/strict"
-readonly DERIVED_DATA="${OUT}/DerivedData"
 readonly PACKAGE="${ROOT}/Packages/ChronoTarotKit"
 readonly CHECK="${ROOT}/scripts/ci/strict_build.py"
+readonly CHANGED_FILES="${ROOT}/scripts/ci/changed_files.py"
 
 die() {
   echo "strict-build.sh: $*" >&2
   exit 1
 }
 
-if [[ $# -ne 0 ]]; then
-  sed -n '6p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
-  exit 2
-fi
+case "$#:${1:-}" in
+  0:) OUT="${ROOT}/.build/strict" ;;
+  1:--changed) OUT="${ROOT}/.build/changed" ;;
+  *)
+    sed -n '6p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+    ;;
+esac
+readonly OUT
+readonly DERIVED_DATA="${OUT}/DerivedData"
 os="$(uname -s)"
 [[ ${os} == "Darwin" ]] || die "the strict build needs macOS and Xcode"
 
@@ -57,15 +69,80 @@ build() {
   xcrun xcresulttool get build-results --path "${OUT}/${name}.xcresult" >"${OUT}/${name}-build-results.json"
 }
 
+build_watch() {
+  build watch xcodebuild build-for-testing \
+    -project "${ROOT}/App/ChronoTarot.xcodeproj" \
+    -scheme "ChronoTarot Watch App" \
+    -destination "generic/platform=watchOS Simulator"
+}
+
+# Runs swiftlint analyze on a compiler log, with any more arguments given.
+analyze() {
+  local log="$1"
+  shift
+  "${ROOT}/scripts/tools/swiftlint.sh" analyze --strict --compiler-log-path "${log}" "$@" 2>&1 |
+    tee "${OUT}/analyze.txt" | sed -E '/^(Analyzing|Collecting) /d'
+}
+
+# Keeps the compiler commands of the last --changed build, by module.
+record_build() {
+  python3 "${CHANGED_FILES}" record "${OUT}/watch.log" --started "${OUT}/build-started" --modules "${OUT}/modules"
+}
+
+# The --changed mode. swiftlint analyze exits 0 having analyzed nothing when a
+# file is missing from the compiler log, when the log's DerivedData is gone (as
+# it is for the full step's log) and when a path is relative. So the checks
+# here come before it and after it.
+analyze_changed() {
+  local files=() file status
+  mkdir -p "${OUT}"
+  python3 "${CHANGED_FILES}" list --root "${ROOT}" --output "${OUT}/changed-files"
+  while IFS= read -r -d '' file; do
+    files+=("${file}")
+  done <"${OUT}/changed-files"
+
+  # A build that failed or was stopped also compiled modules, which the next
+  # build will not compile, or log, again.
+  if [[ -f "${OUT}/watch.log" ]]; then
+    record_build
+  fi
+  # The old log goes first, so its commands can never take the new date.
+  rm -rf "${OUT}/watch.log" "${OUT}/watch.xcresult"
+  touch "${OUT}/build-started"
+  build_watch
+  record_build
+  python3 "${CHANGED_FILES}" check "${OUT}/changed-files" --modules "${OUT}/modules" --output "${OUT}/compiler.log"
+
+  echo "==> swiftlint analyze on ${#files[@]} changed Swift file(s)"
+  # Every analyzer rule in .swiftlint.yml but unused_declaration, which looks
+  # for uses in the files it is given: on a few files it reports declarations
+  # that the others use. capture_variable knows only the variables declared in
+  # those files. The full step runs all four rules on every file.
+  set +e
+  analyze "${OUT}/compiler.log" --only-rule unused_import --only-rule capture_variable \
+    --only-rule typesafe_array_init "${files[@]}"
+  status=$?
+  set -e
+  if [[ ${status} -gt 128 ]]; then
+    tail -n 1 "${OUT}/analyze.txt" >&2
+    die "swiftlint analyze crashed (exit ${status}); the line above names the file, docs/linting.md the known causes"
+  fi
+  [[ ${status} -eq 0 ]] || die "swiftlint analyze failed (exit ${status}); its output is in ${OUT}/analyze.txt"
+  python3 "${CHECK}" analyzed "${OUT}/analyze.txt" --files "${#files[@]}" --log "${OUT}/watch.log"
+  echo "${#files[@]} changed Swift file(s) analyzed clean. NOT RUN: unused_declaration and the rest of the strict build."
+}
+
+if [[ $# -ne 0 ]]; then
+  analyze_changed
+  exit 0
+fi
+
 rm -rf "${OUT}"
 mkdir -p "${OUT}"
 trap 'rm -rf "${DERIVED_DATA}"' EXIT
 
 xcodebuild -version
-build watch xcodebuild build-for-testing \
-  -project "${ROOT}/App/ChronoTarot.xcodeproj" \
-  -scheme "ChronoTarot Watch App" \
-  -destination "generic/platform=watchOS Simulator"
+build_watch
 # A package's schemes are found from its own directory. With more than one
 # product (AppShell and Widgets, docs/adr/0028) Xcode names the scheme that
 # builds every target ChronoTarotKit-Package.
@@ -96,8 +173,7 @@ echo "==> swiftlint analyze (QE-5)"
 # files than the repository has.
 # Every Swift file but the package manifest, which no target compiles.
 swift_files="$(cd "${ROOT}" && git ls-files --cached --others --exclude-standard -- '*.swift' ':!:**/Package.swift' | wc -l | tr -d ' ')"
-"${ROOT}/scripts/tools/swiftlint.sh" analyze --strict --compiler-log-path "${OUT}/build.log" 2>&1 |
-  tee "${OUT}/analyze.txt" | sed -E '/^(Analyzing|Collecting) /d'
+analyze "${OUT}/build.log"
 python3 "${CHECK}" analyzed "${OUT}/analyze.txt" --files "${swift_files}" --log "${OUT}/build.log"
 
 echo "Strict build passed: no warnings, the strict flags on every module, and a clean swiftlint analyze."

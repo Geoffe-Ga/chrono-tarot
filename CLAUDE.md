@@ -25,6 +25,7 @@ Run everything from the repository root, with relative paths.
 ```bash
 scripts/bootstrap.sh          # once per clone
 scripts/check-all.sh          # the gate: every check, exactly as CI runs it
+scripts/strict-build.sh --changed  # before the gate: unused imports in the Swift files this branch changed
 scripts/lint-swift.sh --fix   # format Swift and apply safe lint fixes
 scripts/lint/selftest.py      # prove the Swift lint rules still work
 ```
