@@ -145,6 +145,15 @@ public final class ReferenceModel {
     }
   }
 
+  /// The active deck is another one now, as AppShell reports it: the next
+  /// ``load()`` reads it, and a load still running for the old deck changes
+  /// nothing. The path stays, because every deck has the same positions, so
+  /// an open card becomes the new deck's (FR-DECK-2, docs/adr/0030).
+  public func activeDeckChanged() {
+    latestLoad += 1
+    status = .loading
+  }
+
   /// Asks for the deck to be read again, if it failed: the load task, keyed
   /// on ``loadAttempt``, runs once more.
   public func requestRetry() {

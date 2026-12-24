@@ -1,5 +1,6 @@
 import AppIntents
 import DeckLibrary
+import DeckStore
 import DrawFeature
 import Foundation
 import Journal
@@ -226,6 +227,7 @@ struct DrawCardIntentTests {
     return CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: decks,
+      entitlements: FreeDeckEntitlementProvider(),
       journal: journal,
       settings: settings,
       clock: clock,

@@ -1,12 +1,11 @@
 import AppIntents
 import DeckLibrary
+import DeckStore
 import DrawFeature
 import Foundation
 import Journal
-import JournalFeature
 import ReferenceFeature
 import Settings
-import TarotCore
 import Testing
 import TestSupport
 @testable import AppShell
@@ -175,6 +174,7 @@ struct LookUpCardIntentTests {
     return CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: decks,
+      entitlements: FreeDeckEntitlementProvider(),
       journal: journal,
       settings: settings,
       clock: clock,

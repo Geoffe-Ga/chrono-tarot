@@ -139,7 +139,7 @@ On Xcode 26, `swiftlint analyze` prints `CardFrame.swift:39:58: error: value of 
 
 The strict build fails on any other `error:` line in analyze's output and names it (#165). The known line is the one entry in `KNOWN_ANALYZE_ERRORS` in `scripts/ci/strict_build.py`, keyed to its file, line and column, and message, so a new error in `CardFrame.swift`, or the same message anywhere else, still fails. The entry goes when the `compiler(>=6.4)` guard does. If the call moves, the step fails and names its new position. The "buffer" lines hold no `error:` and need no entry.
 
-`swiftlint analyze` can crash SourceKit (a segfault, exit 139) on a test file that holds a `@Test` suite and a second declaration, such as a probe type beside the suite. It happened with a `@MainActor` suite and a probe store in `SettingsModelTests.swift` (re: #141). Give each test double a file of its own, as `ProbeSettingsStore.swift` and `HeldSettingsStore.swift` have.
+`swiftlint analyze` can crash SourceKit (a segfault, exit 139) on a test file that holds a `@Test` suite and a second declaration, such as a probe type beside the suite. It happened with a `@MainActor` suite and a probe store in `SettingsModelTests.swift` (re: #141). Give each test double a file of its own, as `ProbeSettingsStore.swift` and `HeldSettingsStore.swift` have. It also crashed every time on a test double that called `#require` in an actor's `init` (`SwitchingDrawService.swift`, #43), and stopped when a plain `guard` that throws took its place. The last `Collecting` line in `.build/strict/analyze.txt` names the file.
 
 The strict build runs in `scripts/check-all.sh` on a Mac and in CI's "Strict build (watchOS 27)" job, where it runs on Xcode 27.
 
@@ -175,7 +175,7 @@ The tool names each failure by the rule identifier TarotCore uses (`DeckDecoding
 | Step | Linux | macOS |
 | --- | --- | --- |
 | Static checks and the self-tests (lint rules, Xcode project checker, `scripts/ci/scripts_selftest.py`) | yes | yes |
-| `scripts/ci/settings_pins.py`: every `Setting` case is pinned off (`NO`) and every `SettingList` case empty (`()`) in the UI tests' `XCUIApplication.settingsOff`, and every pin names a case ([ADR-0020](adr/0020-settings-live-in-their-own-module.md), [ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)) | yes | yes |
+| `scripts/ci/settings_pins.py`: every `Setting` case is pinned off (`NO`) and every `SettingList` case empty and every `SettingChoice` case unset (`()`) in the UI tests' `XCUIApplication.settingsOff`, and every pin names a case ([ADR-0020](adr/0020-settings-live-in-their-own-module.md), [ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md), [ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)) | yes | yes |
 | `scripts/generate-project.sh --check` | prints `SKIPPED` | yes |
 | `pytest scripts/ci/tests`: the coverage gate, the strict build checks, the archive guard and the settings pins, against committed or generated fixtures | yes | yes |
 | `pytest scripts/deck_tool/tests`: `scripts/deck validate` against every deck and base-text fixture; `build` and `budget` against scans and packs generated in a temporary directory; their output and exit codes | yes | yes |

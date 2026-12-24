@@ -1,6 +1,8 @@
 import AppIntents
 import DeckLibrary
+import DeckStore
 import Foundation
+import Settings
 import TarotCore
 import Testing
 import TestSupport
@@ -86,11 +88,16 @@ struct CardQueryTests {
   /// no place for image data, and what it displays must have no image.
   @Test
   func `a whole deck's entities are text alone, and within 8 KB`() async throws {
-    let packs = try [FixtureDeckSource.pack("fixture-deck"), FixtureDeckSource.pack("plain-deck")]
-    let bundled = try BundleDeckSource(roots: [Repository.developmentDecks]).packs()
-    #expect(!bundled.isEmpty)
-    for pack in packs + bundled {
-      let entities = try await IntentLookups(decks: DeckLibrary(source: FixtureDeckSource(packs: [pack]))).allCards()
+    let fixtures = try [FixtureDeckSource.pack("fixture-deck"), FixtureDeckSource.pack("plain-deck")]
+    let source = try FixtureDeckSource(packs: fixtures + BundleDeckSource(roots: [Repository.developmentDecks]).packs())
+    let names = ["fixture-deck", "plain-deck", "development", "premium-test"]
+    let owned = FakeEntitlementProvider(owned: Set(names))
+    #expect(source.packs().map(\.directory.lastPathComponent) == names, "every deck in the repository is measured")
+    for name in names {
+      let choice = InMemorySettingsStore(choices: [.activeDeck: name])
+      let library = DeckLibrary(source: source, choices: choice, entitlements: owned)
+      #expect(try await library.activeDeck().manifest.id == name)
+      let entities = try await IntentLookups(decks: library).allCards()
       #expect(entities.count == 78)
       var bytes = 0
       for entity in entities {
@@ -103,7 +110,7 @@ struct CardQueryTests {
         bytes += Self.title(entity).utf8.count
       }
       #expect(bytes > 0)
-      #expect(bytes <= 8192, "\(pack.directory.lastPathComponent) takes \(bytes) bytes")
+      #expect(bytes <= 8192, "\(name) takes \(bytes) bytes")
     }
   }
 

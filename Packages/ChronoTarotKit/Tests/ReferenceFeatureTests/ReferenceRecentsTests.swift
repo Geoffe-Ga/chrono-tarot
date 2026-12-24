@@ -2,6 +2,7 @@ import DeckLibrary
 import Settings
 import TarotCore
 import Testing
+import TestSupport
 @testable import ReferenceFeature
 
 /// The cards Reference shows as recently viewed (FR-REF-6): recorded each

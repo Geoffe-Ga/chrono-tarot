@@ -3,8 +3,9 @@ public import Foundation
 /// The one-time copy of the settings from the defaults they used to live in
 /// into the App Group's (DATA-5, docs/adr/0020, docs/adr/0024).
 ///
-/// It copies every ``Setting`` and every ``SettingList`` (docs/adr/0022) that
-/// the old defaults hold and the new ones do not, then writes
+/// It copies every ``Setting``, every ``SettingList`` (docs/adr/0022) and
+/// every ``SettingChoice`` (docs/adr/0030) that the old defaults hold and the
+/// new ones do not, then writes
 /// ``doneKey`` into the new defaults, so it never runs again. It never
 /// removes anything from the old defaults, and never overwrites a value the
 /// new defaults already hold.
@@ -17,12 +18,14 @@ public import Foundation
 /// before deciding to run.
 public enum SettingsMigration {
   /// The key, in the new defaults, that says the copy has been made. No
-  /// ``Setting`` or ``SettingList`` may use it.
+  /// ``Setting``, ``SettingList`` or ``SettingChoice`` may use it.
   public static let doneKey = "settingsCopiedFromStandardDefaults"
 
-  /// The keys the copy carries: every setting's and every list's.
+  /// The keys the copy carries: every setting's, every list's and every
+  /// choice's.
   public static var keys: [String] {
     Setting.allCases.map(\.rawValue) + SettingList.allCases.map(\.rawValue)
+      + SettingChoice.allCases.map(\.rawValue)
   }
 
   /// Copies the settings from `source`, whose domain is `sourceDomain`, into

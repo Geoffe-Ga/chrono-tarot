@@ -1,8 +1,9 @@
 public import Foundation
 
 /// Settings in `UserDefaults`, kept between launches (DATA-5): the switches
-/// of ``SettingsStore`` and the lists of ``ListSettingsStore`` (docs/adr/0022),
-/// each under its raw value as its key.
+/// of ``SettingsStore``, the lists of ``ListSettingsStore`` (docs/adr/0022)
+/// and the choices of ``ChoiceSettingsStore`` (docs/adr/0030), each under its
+/// raw value as its key.
 ///
 /// It reads and writes the defaults it is given, and never chooses them:
 /// only Live/ does, which passes the App Group's suite after
@@ -11,7 +12,7 @@ public import Foundation
 /// rule keeps the standard defaults
 /// out of every module but Live/ (#126). It is an actor so the defaults it
 /// holds never cross an isolation boundary.
-public actor DefaultsSettingsStore: SettingsStore, ListSettingsStore {
+public actor DefaultsSettingsStore: SettingsStore, ListSettingsStore, ChoiceSettingsStore {
   // MARK: Lifecycle
 
   /// A store over `defaults`. The parameter is `sending`, so the caller
@@ -49,6 +50,14 @@ public actor DefaultsSettingsStore: SettingsStore, ListSettingsStore {
 
   public func set(_ list: SettingList, to values: [String]) {
     defaults.set(values, forKey: list.rawValue)
+  }
+
+  public func value(of choice: SettingChoice) -> String? {
+    defaults.string(forKey: choice.rawValue)
+  }
+
+  public func set(_ choice: SettingChoice, to value: String) {
+    defaults.set(value, forKey: choice.rawValue)
   }
 
   // MARK: Private

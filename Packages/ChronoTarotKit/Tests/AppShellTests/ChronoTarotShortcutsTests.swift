@@ -1,9 +1,8 @@
-import AppIntents
 import DeckLibrary
+import DeckStore
 import DrawFeature
 import Foundation
 import Journal
-import JournalFeature
 import Settings
 import Testing
 import TestSupport
@@ -149,6 +148,7 @@ struct ChronoTarotShortcutsTests {
     return CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: decks,
+      entitlements: FreeDeckEntitlementProvider(),
       journal: InMemoryJournalStore(),
       settings: InMemorySettingsStore(),
       clock: ForbiddenClock(),

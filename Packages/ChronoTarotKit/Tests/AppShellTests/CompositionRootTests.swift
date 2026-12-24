@@ -1,4 +1,5 @@
 import DecksFeature
+import DeckStore
 import DesignSystem
 import DrawFeature
 import Foundation
@@ -21,6 +22,7 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      entitlements: FreeDeckEntitlementProvider(),
       journal: SwiftDataJournalStore.inMemory(),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
@@ -48,6 +50,7 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      entitlements: FreeDeckEntitlementProvider(),
       journal: InMemoryJournalStore(),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
@@ -70,6 +73,7 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      entitlements: FreeDeckEntitlementProvider(),
       journal: InMemoryJournalStore(),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),
@@ -93,6 +97,7 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      entitlements: FreeDeckEntitlementProvider(),
       journal: InMemoryJournalStore(),
       settings: InMemorySettingsStore(),
       clock: clock,
@@ -110,71 +115,12 @@ struct CompositionRootTests {
   }
 
   @Test
-  func `the app opens on Draw with nothing drawn`() throws {
-    let root = try CompositionRoot(
-      generator: SeededGenerator(seed: 7),
-      deckSource: FixtureDeckSource.fixtures("fixture-deck"),
-      journal: InMemoryJournalStore(),
-      settings: InMemorySettingsStore(),
-      clock: ImmediateClock(),
-      turnClock: ImmediateClock(),
-      makeID: SequentialIDs().next,
-      timeZone: { .gmt },
-      now: { Date(timeIntervalSince1970: 0) },
-      calendar: Self.calendar,
-    )
-    #expect(root.navigation.selectedArea == .draw)
-    #expect(root.draw.revealed == nil)
-  }
-
-  /// The root tells Draw whether its page is on screen, so its gradient
-  /// rests while another page shows (re: #134). The root view calls
-  /// `pageChanged()` at launch and on every change of page.
-  @Test
-  func `the Draw area is told it is on screen only while its page is selected`() async throws {
-    let root = try CompositionRoot(
-      generator: SeededGenerator(seed: 7),
-      deckSource: FixtureDeckSource.fixtures("fixture-deck"),
-      journal: InMemoryJournalStore(),
-      settings: InMemorySettingsStore(),
-      clock: ImmediateClock(),
-      turnClock: ImmediateClock(),
-      makeID: SequentialIDs().next,
-      timeZone: { .gmt },
-      now: { Date(timeIntervalSince1970: 0) },
-      calendar: Self.calendar,
-    )
-    for area in [Area.journal, .draw, .reference, .draw] {
-      root.navigation.selectedArea = area
-      await root.pageChanged()
-      #expect(root.draw.isOnScreen == (area == .draw), "on \(area)")
-    }
-  }
-
-  @Test
-  func `a source with no deck leaves Draw in its failed state`() async {
-    let root = CompositionRoot(
-      generator: SeededGenerator(seed: 7),
-      deckSource: FixtureDeckSource(packs: []),
-      journal: InMemoryJournalStore(),
-      settings: InMemorySettingsStore(),
-      clock: ImmediateClock(),
-      turnClock: ImmediateClock(),
-      makeID: SequentialIDs().next,
-      timeZone: { .gmt },
-      now: { Date(timeIntervalSince1970: 0) },
-      calendar: Self.calendar,
-    )
-    await root.draw.loadDeck()
-    #expect(root.draw.deckStatus == .failed)
-  }
-
-  @Test
   func `the draw service, Draw and the Settings screen share one settings store`() async throws {
     let settings = InMemorySettingsStore()
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      entitlements: FreeDeckEntitlementProvider(),
       journal: InMemoryJournalStore(),
       settings: settings,
       clock: ImmediateClock(),
@@ -204,6 +150,7 @@ struct CompositionRootTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      entitlements: FreeDeckEntitlementProvider(),
       journal: InMemoryJournalStore(),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),

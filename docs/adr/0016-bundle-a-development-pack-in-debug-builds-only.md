@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted |
+| **Status** | Accepted; extended to a second pack, `premium-test`, by [ADR-0030](0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md) |
 | **Date** | 2026-12-03 |
 | **Decided by** | The owner, on #22 (the Debug-only rule and the archive-guard requirement); the implementer of #22 (how the guard is armed, and the layout) |
 
