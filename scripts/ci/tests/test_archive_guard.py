@@ -58,13 +58,15 @@ HOLD_REVEAL_HOOK = "-ChronoTarotUITestHoldReveal"
 IN_MEMORY_JOURNAL_HOOK = "-ChronoTarotUITestInMemoryJournal"
 REVERSED_JOURNAL_HOOK = "-ChronoTarotUITestReversedJournalEntry"
 REDUCE_MOTION_HOOK = "-ChronoTarotUITestReduceMotion"
+OPEN_ON_HOOK = "-ChronoTarotUITestOpenOn"
 OWN_PREMIUM_HOOK = "-ChronoTarotUITestOwnPremiumTestDeck"
-HOOKS = (
+UI_TEST_HOOKS = (
     UI_TEST_HOOK,
     HOLD_REVEAL_HOOK,
     IN_MEMORY_JOURNAL_HOOK,
     REVERSED_JOURNAL_HOOK,
     REDUCE_MOTION_HOOK,
+    OPEN_ON_HOOK,
     OWN_PREMIUM_HOOK,
 )
 # The Debug-only type that says a deck is owned, written out for the same reason.
@@ -792,7 +794,7 @@ def test_archive_mode_proves_the_guard_on_the_real_archive(tmp_path: Path) -> No
     expect(NO_REAL_DECK in result.stdout, f"stdout: {result.stdout!r}")
     expect(DEVELOPMENT_IN_DECKS.format(packs="['development']") in result.stdout, f"stdout: {result.stdout!r}")
     expect(DEVELOPMENT_IN_DECKS.format(packs="['premium-test']") in result.stdout, f"stdout: {result.stdout!r}")
-    for hook in HOOKS:
+    for hook in UI_TEST_HOOKS:
         expect(f"Debug-only UI-test hook {hook}" in result.stdout, f"no {hook}: {result.stdout!r}")
     expect(f"names the Debug-only {FAKE_ENTITLEMENTS}" in result.stdout, f"stdout: {result.stdout!r}")
 
@@ -902,18 +904,30 @@ def test_a_watch_binary_holding_the_reduce_motion_hook_fails(tmp_path: Path) -> 
     expect(REDUCE_MOTION_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
 
 
+def test_a_watch_binary_holding_the_open_on_hook_fails(tmp_path: Path) -> None:
+    """A Release that still held the open-on hook would let a launch argument choose the page the app opens on."""
+    archive = make_archive(tmp_path)
+    binary = watch_of(archive) / "ChronoTarot Watch App"
+    with binary.open("ab") as stream:
+        stream.write(b"\0" + OPEN_ON_HOOK.encode() + b"\0")
+    problems = failures(archive)
+    expect(len(problems) == 1, f"got {problems}")
+    expect(OPEN_ON_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
+
+
 def test_each_hook_in_the_watch_app_is_reported(tmp_path: Path) -> None:
     """Every hook leaking gives one failure each, so none hides behind another."""
     archive = make_archive(tmp_path)
     binary = watch_of(archive) / "ChronoTarot Watch App"
     with binary.open("ab") as stream:
-        for hook in HOOKS:
+        for hook in UI_TEST_HOOKS:
             stream.write(b"\0" + hook.encode() + b"\0")
     problems = failures(archive)
     expect(len(problems) == len(archive_guard.UI_TEST_HOOKS), f"got {problems}")
     expect(UI_TEST_HOOK in problems[0] and HOLD_REVEAL_HOOK in problems[1], f"got {problems}")
     expect(IN_MEMORY_JOURNAL_HOOK in problems[2] and REVERSED_JOURNAL_HOOK in problems[3], f"got {problems}")
-    expect(REDUCE_MOTION_HOOK in problems[4] and OWN_PREMIUM_HOOK in problems[5], f"got {problems}")
+    expect(REDUCE_MOTION_HOOK in problems[4] and OPEN_ON_HOOK in problems[5], f"got {problems}")
+    expect(OWN_PREMIUM_HOOK in problems[6], f"got {problems}")
 
 
 def test_a_watch_binary_holding_the_owned_deck_hook_fails(tmp_path: Path) -> None:
@@ -973,7 +987,7 @@ def test_a_watch_app_without_the_hook_passes_the_hook_check(tmp_path: Path) -> N
 
 def test_the_guard_searches_for_the_argument_the_app_defines() -> None:
     """The guard's text and the Swift hook's argument are the same, and the hook is compiled only in Debug."""
-    expect(archive_guard.UI_TEST_HOOKS == HOOKS, "the guard searches for other arguments")
+    expect(archive_guard.UI_TEST_HOOKS == UI_TEST_HOOKS, "the guard searches for other arguments")
     source = archive_guard.HOOK_SOURCE.read_text(encoding="utf-8")
     for hook in archive_guard.UI_TEST_HOOKS:
         expect(f'"{hook}"' in source, f"{archive_guard.HOOK_SOURCE} no longer defines {hook}")

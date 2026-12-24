@@ -75,6 +75,37 @@ struct PrefilledJournalStoreTests {
     #expect(try await store.page(newestFirstFrom: -1, limit: 1) == [Self.entry(20)])
   }
 
+  /// A page deep in a long journal reads a page of the wrapped store, not
+  /// everything before it: at most one entry more for each fixed one, so a
+  /// scroll to the end stays cheap (re: #183).
+  @Test
+  func `a deep page reads only its own entries from the wrapped store`() async throws {
+    let inner = ScriptedJournalStore()
+    let fixed = [5, 995].map { Self.entry($0) }
+    let store = PrefilledJournalStore(wrapping: inner, entries: fixed)
+    for seconds in stride(from: 10, through: 990, by: 10) {
+      try await store.append(Self.entry(seconds))
+    }
+    var paged: [JournalEntry] = []
+    for offset in stride(from: 0, to: 101, by: 10) {
+      paged += try await store.page(newestFirstFrom: offset, limit: 10)
+    }
+    #expect(try await paged == Array(store.entries().reversed()), "no entry is skipped or repeated")
+    #expect(await inner.pageReads.count == 11)
+    #expect(await inner.pageReads.allSatisfy { $0.limit <= 12 })
+  }
+
+  /// An offset or a limit near the largest `Int` is a page past the end, or
+  /// of everything, not a trap (re: #183).
+  @Test
+  func `the largest offset and limit do not overflow`() async throws {
+    let store = PrefilledJournalStore(wrapping: InMemoryJournalStore(), entries: [Self.entry(10)])
+    try await store.append(Self.entry(20))
+    #expect(try await store.page(newestFirstFrom: .max, limit: 50).isEmpty)
+    #expect(try await store.page(newestFirstFrom: .max, limit: .max).isEmpty)
+    #expect(try await store.page(newestFirstFrom: 1, limit: .max) == [Self.entry(10)])
+  }
+
   @Test
   func `the wrapped store's errors pass through on a page read`() async {
     let store = PrefilledJournalStore(wrapping: UnavailableJournalStore(), entries: [Self.entry(10)])

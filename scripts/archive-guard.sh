@@ -24,7 +24,7 @@
 # copy with the container taken out, a copy with the widget extension taken
 # out of the watch app, a copy whose widget extension names NSURLSession, a copy with the development pack added
 # to the watch app, a copy with each development pack copied into Decks/, a
-# copy holding each of the six UI-test hooks' launch arguments, a copy that
+# copy holding each of the seven UI-test hooks' launch arguments, a copy that
 # names the fake entitlements, and, with the real-deck check armed, a copy
 # without Decks/, must each fail with their own message (docs/adr/0016).
 #
@@ -171,6 +171,9 @@ expect_deck_failure() {
     "with the reduce-motion hook added")
       printf '%s' "-ChronoTarotUITestReduceMotion" >"${watch}/UITestHook"
       ;;
+    "with the open-on hook added")
+      printf '%s' "-ChronoTarotUITestOpenOn" >"${watch}/UITestHook"
+      ;;
     "with the owned-deck hook added")
       printf '%s' "-ChronoTarotUITestOwnPremiumTestDeck" >"${watch}/UITestHook"
       ;;
@@ -220,6 +223,8 @@ expect_deck_failure "with the reversed journal entry hook added" \
   "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestReversedJournalEntry in ['UITestHook']; Release must compile it out (QE-8)"
 expect_deck_failure "with the reduce-motion hook added" \
   "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestReduceMotion in ['UITestHook']; Release must compile it out (QE-8)"
+expect_deck_failure "with the open-on hook added" \
+  "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestOpenOn in ['UITestHook']; Release must compile it out (QE-8)"
 expect_deck_failure "with the owned-deck hook added" \
   "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestOwnPremiumTestDeck in ['UITestHook']; Release must compile it out (QE-8)"
 expect_deck_failure "with the fake entitlements added" \

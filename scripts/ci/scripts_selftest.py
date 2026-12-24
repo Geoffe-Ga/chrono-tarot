@@ -942,6 +942,12 @@ def tried_to_shut_down(device_id: str) -> Callable[[Result], list[str]]:
     return check
 
 
+def never_shut_down(result: Result) -> list[str]:
+    """Check that the script never asked simctl to shut any simulator down, whether or not simctl would have."""
+    calls = [call for call in result.state["calls"] if call[:2] == ["simctl", "shutdown"]]
+    return [f"ran {calls}, expected no simctl shutdown"] if calls else []
+
+
 def bundle_named(name: str) -> Callable[[Result], list[str]]:
     """Every test run wrote its result bundle to a path ending in `name`."""
 
@@ -1587,6 +1593,31 @@ CASES = [
         xctestruns=[XCTESTRUN],
         env={"WATCH_SIM_SCREEN": "40mm"},
     ),
+    # clean has already shut the simulator down and deleted it, so there is
+    # nothing left to shut down or to warn about (#185).
+    Case(
+        "a 40 mm run that ends with clean does not warn that its simulator could not be shut down",
+        ["scripts/watch-sim.sh", "--os", "26", "test-without-building", "clean"],
+        all_of(
+            expect(status="zero", contains=(f"Deleted simulator {sim(MAIN, 26, '40mm')}",), tests=1),
+            lacks("could not shut down simulator"),
+            deleted([created_id(1)], shut_down=[created_id(1)]),
+        ),
+        runtimes=[WATCH_26],
+        xctestruns=[XCTESTRUN],
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    Case(
+        "a shutdown that fails is still reported when clean ran before the 40 mm simulator booted",
+        ["scripts/watch-sim.sh", "--os", "26", "clean", "build-for-testing", "test-without-building"],
+        all_of(
+            expect(status="zero", contains=("could not shut down simulator",), tests=1),
+            tried_to_shut_down(created_id(1)),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"shutdown_status": 1},
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
     Case(
         "a 40 mm launch shuts its simulator down as the script exits",
         ["scripts/watch-sim.sh", "--os", "26", "launch"],
@@ -1594,6 +1625,14 @@ CASES = [
         runtimes=[WATCH_26],
         built_app=True,
         env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    # Only the 40 mm simulator is shut down as the script exits (#185).
+    Case(
+        "a 46 mm run leaves its simulator booted",
+        ["scripts/test-watch.sh", "26", "--without-building"],
+        all_of(expect(status="zero", tests=1), booted_before_test(created_id(1)), never_shut_down),
+        runtimes=[WATCH_26],
+        xctestruns=[XCTESTRUN],
     ),
     Case(
         "WATCH_SIM_DEVICE_NAME with WATCH_SIM_SCREEN=40mm stops before any simctl call",

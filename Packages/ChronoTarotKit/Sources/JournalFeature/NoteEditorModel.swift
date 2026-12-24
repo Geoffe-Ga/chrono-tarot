@@ -105,12 +105,14 @@ public final class NoteEditorModel: Identifiable {
     NoteSanitizer.wasShortened(draft)
   }
 
-  /// Asks to save the draft, if Save is offered.
+  /// Asks to save the draft as it is now, if Save is offered. What is typed
+  /// while the save runs is not part of it (re: #199).
   public func requestSave() {
     guard canSave else {
       return
     }
 
+    draftToSave = draft
     ask(.save)
   }
 
@@ -163,7 +165,7 @@ public final class NoteEditorModel: Identifiable {
       self.request = nil
     }
     do {
-      let entry = try await store.setNote(request == .save ? draft : nil, forEntry: entryID)
+      let entry = try await store.setNote(request == .save ? draftToSave : nil, forEntry: entryID)
       stored = entry.note
       savesLanded += 1
       failure = nil
@@ -192,6 +194,9 @@ public final class NoteEditorModel: Identifiable {
   /// Whether a write is in the store now, so a second completion cannot
   /// start another.
   @ObservationIgnored private var inFlight = false
+
+  /// The draft as it was when Save was last tapped, which the save writes.
+  @ObservationIgnored private var draftToSave = ""
 
   /// How many saves have landed, so a read of the stored note can tell it
   /// answered from before one.

@@ -34,6 +34,27 @@ struct NoteEditorModelTests {
     #expect(!editor.model.isSaving)
   }
 
+  /// Save writes the draft as it was when Save was tapped (re: #199). What
+  /// is typed after that is still in the field if the save fails.
+  @Test
+  func `what is typed after Save is tapped is not saved, and is kept if the save fails`() async {
+    let store = await JournalModels.gated(holding: [Self.noted])
+    let editor = Self.editor(store, entry: Self.noted)
+    editor.model.draft = "As tapped."
+    editor.model.requestSave()
+    editor.model.draft = "Typed since."
+    await store.failNextWrite()
+    await editor.model.completeRequest()
+    #expect(editor.model.draft == "Typed since.")
+    #expect(editor.record.saved.isEmpty)
+    editor.model.draft = "Tapped again."
+    editor.model.requestSave()
+    editor.model.draft = "Typed again."
+    await editor.model.completeRequest()
+    #expect(editor.record.saved.map(\.note) == ["Tapped again."])
+    #expect(await store.entries().first?.note == "Tapped again.")
+  }
+
   @Test
   func `a draft of only white space deletes the note`() async throws {
     let store = try await JournalModels.store(holding: [Self.noted])

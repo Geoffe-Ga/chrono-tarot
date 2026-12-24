@@ -51,6 +51,9 @@ final class DecksUITests: XCTestCase {
 
   private static let timeout: TimeInterval = 10
 
+  /// How long a row may take to appear before the test scrolls for it.
+  private static let settle: TimeInterval = 2
+
   /// More swipes than the whole of Settings is screens long.
   private static let swipesToReach = 6
 
@@ -102,16 +105,21 @@ final class DecksUITests: XCTestCase {
     XCTAssertEqual(XCTWaiter.wait(for: [named], timeout: Self.timeout), .completed, "Draw should show \(name)")
   }
 
-  /// Scrolls until `element` is on screen and hittable. A watch list builds
-  /// its rows as they come near, so it may not exist before.
+  /// Scrolls until the row `element` is on screen and hittable, and no
+  /// further: a watch list builds its rows as they come near, so it may not
+  /// exist before. Each swipe is a gesture the simulator may drop (#217), so
+  /// one is made only while the row is not there, and a dropped one is made
+  /// again.
   @MainActor
   private func reach(_ element: XCUIElement, in app: XCUIApplication) {
     var swipes = 0
-    while !(element.exists && element.isHittable), swipes < Self.swipesToReach {
+    var isReached = element.waitUntilHittable(timeout: Self.settle)
+    while !isReached, swipes < Self.swipesToReach {
       app.swipeUp(velocity: .slow)
       swipes += 1
+      isReached = element.waitUntilHittable(timeout: Self.settle)
     }
-    XCTAssertTrue(element.exists && element.isHittable, "\(element) should come on screen")
+    XCTAssertTrue(isReached, "\(element) should come on screen")
   }
 
   /// Keeps a screenshot in the test results, pass or fail.

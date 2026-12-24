@@ -48,11 +48,11 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
   text of any Debug-only launch argument: the one that makes the deck
   source fail, the one that holds the reveal, the one that keeps the
   journal in memory, the one that opens it holding a reversed entry, the one
-  that turns Reduce Motion on, and the one that makes the wearer own the
-  premium test deck. ``#if DEBUG`` compiles the
-  hooks out of Release, and this proves it on what would ship. Each argument
-  is longer than 15 bytes, so Swift keeps it as text in the binary rather
-  than packing it into a small-string immediate.
+  that turns Reduce Motion on, the one that opens the app on a page other than
+  Draw, and the one that makes the wearer own the premium test deck. ``#if
+  DEBUG`` compiles the hooks out of Release, and this proves it on what would
+  ship. Each argument is longer than 15 bytes, so Swift keeps it as text in
+  the binary rather than packing it into a small-string immediate.
 * The watch app holds no fake entitlements (IAP-11, docs/adr/0030): no file in
   it names ``FakeEntitlementProvider``, the Debug-only type that says a deck
   is owned. Swift writes every type's name into the binary that defines it, so
@@ -100,8 +100,9 @@ REPO_DEVELOPMENT_DECKS = ROOT / DEVELOPMENT_DECKS
 # memory, so a UI test counts only its own draws; one opens that journal
 # already holding a reversed entry, so a UI test sees one without a seed; one
 # turns Reduce Motion on below the app's root, so a UI test runs the
-# cross-fades (UX-2); and one makes the wearer own the premium test deck, so a
-# UI test can choose it with no purchase (IAP-11).
+# cross-fades (UX-2); one opens the app on a page other than Draw, so a UI test
+# of a page needs no swipe (#217); and one makes the wearer own the premium test
+# deck, so a UI test can choose it with no purchase (IAP-11).
 # Their text must never be in a Release watch app. HOOK_SOURCE defines them; a
 # test keeps the two in step.
 UI_TEST_HOOK = "-ChronoTarotUITestFailFirstDeckLoad"
@@ -109,6 +110,7 @@ HOLD_REVEAL_HOOK = "-ChronoTarotUITestHoldReveal"
 IN_MEMORY_JOURNAL_HOOK = "-ChronoTarotUITestInMemoryJournal"
 REVERSED_JOURNAL_HOOK = "-ChronoTarotUITestReversedJournalEntry"
 REDUCE_MOTION_HOOK = "-ChronoTarotUITestReduceMotion"
+OPEN_ON_HOOK = "-ChronoTarotUITestOpenOn"
 OWN_PREMIUM_HOOK = "-ChronoTarotUITestOwnPremiumTestDeck"
 UI_TEST_HOOKS = (
     UI_TEST_HOOK,
@@ -116,6 +118,7 @@ UI_TEST_HOOKS = (
     IN_MEMORY_JOURNAL_HOOK,
     REVERSED_JOURNAL_HOOK,
     REDUCE_MOTION_HOOK,
+    OPEN_ON_HOOK,
     OWN_PREMIUM_HOOK,
 )
 HOOK_SOURCE = ROOT / "Packages" / "ChronoTarotKit" / "Sources" / "AppShell" / "Live" / "DebugLaunchHooks.swift"

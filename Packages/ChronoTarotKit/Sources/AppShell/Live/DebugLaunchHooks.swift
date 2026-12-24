@@ -47,6 +47,12 @@ enum DebugLaunchHooks {
   /// archive guard searches for this exact text.
   static let reduceMotion = "-ChronoTarotUITestReduceMotion"
 
+  /// Opens the app on the page named by the argument after it,
+  /// `reference`, `draw` or `journal`, so a UI test of a page starts there
+  /// rather than depending on a swipe it does not test (QE-8, re: #217).
+  /// The archive guard searches for this exact text.
+  static let openOn = "-ChronoTarotUITestOpenOn"
+
   /// Makes the wearer own the premium test deck for the launch, so a UI test
   /// can choose it with no purchase (IAP-11, docs/adr/0030). Without it a
   /// Debug build lists that deck as not owned. The archive guard searches for
@@ -109,6 +115,17 @@ enum DebugLaunchHooks {
     arguments.contains(reduceMotion)
   }
 
+  /// The page the app opens on: the one named after `openOn`, or Draw, as
+  /// for a wearer (docs/SPEC.md 6.1), when the argument is absent or names
+  /// no page.
+  static func opensOn(arguments: [String]) -> Area {
+    guard let name = arguments.drop(while: { $0 != openOn }).dropFirst().first else {
+      return .draw
+    }
+
+    return pages[name] ?? .draw
+  }
+
   /// `source`, or `source` wrapped to fail its first read when the app was
   /// launched with `failFirstDeckLoad`.
   static func deckSource(_ source: any DeckSource, arguments: [String]) -> any DeckSource {
@@ -122,6 +139,9 @@ enum DebugLaunchHooks {
   }
 
   // MARK: Private
+
+  /// What `openOn` calls each page.
+  private static let pages: [String: Area] = ["reference": .reference, "draw": .draw, "journal": .journal]
 
   /// One of `reversedJournalFixtures`: entry `number` of The Fool, lying
   /// `orientation`, drawn at `drawnAt` in UTC, meaning `meaning`. Its id is
