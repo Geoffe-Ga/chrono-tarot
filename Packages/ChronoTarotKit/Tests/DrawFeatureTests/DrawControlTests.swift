@@ -22,12 +22,12 @@ struct DrawControlTests {
     #expect(await journal.count() == 1)
   }
 
-  @Test
+  @Test(.timeLimit(.minutes(1)))
   func `a draw under way is left to finish, and its card shows`() async throws {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
     let model = DrawModels.serving(service)
     async let drawing: Void = model.draw()
-    while await !service.isHeld {
+    while await !service.isHeld, !Task.isCancelled {
       await Task.yield()
     }
     let phase = model.phase
