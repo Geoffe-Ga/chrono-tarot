@@ -62,6 +62,7 @@ public final class CompositionRoot {
     self.journal = JournalModel(store: store, decks: library, calendar: calendar)
     self.settings = SettingsModel(store: settings)
     self.intents = IntentDraws(service: service)
+    self.lookups = IntentLookups(decks: library)
     self.journalStore = store
   }
 
@@ -101,14 +102,16 @@ public final class CompositionRoot {
     PageChange(area: navigation.selectedArea, referenceAttempt: reference.loadAttempt)
   }
 
-  /// Registers this root's draws with `manager`, where the App Intents find
-  /// them. The app calls it once, as it starts and before any scene, because
-  /// the system may run an intent as soon as the app has launched. So an
-  /// intent draws from the root's one deck library into its one journal
-  /// store, and never opens a second (docs/adr/0029).
+  /// Registers this root's draws and lookups with `manager`, where the App
+  /// Intents find them. The app calls it once, as it starts and before any
+  /// scene, because the system may run an intent as soon as the app has
+  /// launched. So an intent reads the root's one deck library and draws into
+  /// its one journal store, and never opens a second (docs/adr/0029).
   public func registerIntents(with manager: AppDependencyManager) {
     let draws = intents
+    let found = lookups
     manager.add(dependency: draws)
+    manager.add(dependency: found)
   }
 
   /// The note editor Draw presents over card detail for `target`: the
@@ -162,6 +165,10 @@ public final class CompositionRoot {
 
   /// The draws the App Intents make, through the same draw service as Draw.
   let intents: IntentDraws
+
+  /// The card lookups the App Intents make, in the same deck library as
+  /// Reference.
+  let lookups: IntentLookups
 
   #if DEBUG
   /// Whether the root turns Reduce Motion on for every view below it, which
