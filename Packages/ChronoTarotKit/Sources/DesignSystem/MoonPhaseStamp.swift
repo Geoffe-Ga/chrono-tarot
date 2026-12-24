@@ -8,8 +8,8 @@ public struct MoonPhaseStamp: View {
   // MARK: Lifecycle
 
   /// The stamp of the phase the feature's catalog calls `name`, drawn by the
-  /// SF Symbol `symbolName`. Unless it `showsName`, where large text leaves
-  /// no room, the symbol stands alone and VoiceOver still reads the name.
+  /// SF Symbol `symbolName`. Unless it `showsName`, where there is no
+  /// room, the symbol stands alone and VoiceOver still reads the name.
   public init(name: Text, symbolName: String, showsName: Bool = true) {
     self.name = name
     self.symbolName = symbolName

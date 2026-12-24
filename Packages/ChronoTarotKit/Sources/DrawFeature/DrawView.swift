@@ -49,6 +49,9 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
         HStack(spacing: Spacing.small) {
           if let daily = screen.dailyControl {
             DailyCardButton(control: daily, action: model.requestCardOfTheDay)
+              // Offered all the width the gear leaves, before the spacer,
+              // which would otherwise take a share of it from the words.
+              .layoutPriority(1)
           }
           Spacer(minLength: .zero)
           settingsButton(isOffered: screen.settingsGear.isOffered)

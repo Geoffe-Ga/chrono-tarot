@@ -4,7 +4,7 @@ import TarotCore
 
 /// What sits over the drawn card at full height: at its top, that it was not
 /// saved, how to draw again, and a card of the day's moon-phase stamp, whose
-/// name gives way at the accessibility text sizes; at its foot, "Reversed" and the info button
+/// name gives way where the card is too narrow for it; at its foot, "Reversed" and the info button
 /// that opens card detail (FR-DRAW-4, FR-DRAW-5).
 ///
 /// The words over the card are notices, not controls: `cardNotice` makes
@@ -72,11 +72,16 @@ struct CardOverlay: View {
     .accessibilityIdentifier("draw.info")
   }
 
-  /// A card of the day's moon-phase stamp, whose name gives way to its symbol
-  /// at the accessibility text sizes, so the info button stays on the card.
-  /// VoiceOver hears it in the card's label, and card detail shows its name.
-  func stampNotice(_ name: Text, symbolName: String) -> MoonPhaseStamp {
-    MoonPhaseStamp(name: name, symbolName: symbolName, showsName: foot == .beside)
+  /// A card of the day's moon-phase stamp, on one line: its name gives way to
+  /// its symbol where the card is too narrow for both, as on the smallest
+  /// watch or at larger text, rather than cover the art with a broken word.
+  /// VoiceOver hears the name in the card's label, and card detail shows it.
+  func stampNotice(_ name: Text, symbolName: String) -> some View {
+    ViewThatFits(in: .horizontal) {
+      MoonPhaseStamp(name: name, symbolName: symbolName)
+        .fixedSize()
+      MoonPhaseStamp(name: name, symbolName: symbolName, showsName: false)
+    }
   }
 
   // MARK: Private

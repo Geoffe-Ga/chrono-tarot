@@ -5,10 +5,11 @@ import SwiftUI
 /// wrapping in the width the gear leaves.
 ///
 /// It is as tall as the gear at every text size, so it never pushes the orb
-/// down the page. Where larger text leaves the words no room in that height,
-/// the symbol stands alone rather than truncate them (A11Y-2), and VoiceOver
-/// still reads them, as the prompt gives way to the orb on the smallest
-/// watch (docs/SPEC.md 15, #175).
+/// down the page. Where the two do not fit that height, as on the smallest
+/// watch, the words stand alone, and where larger text leaves even them no
+/// room, the symbol does, rather than truncate them (A11Y-2). VoiceOver
+/// always reads the words, as it does when the prompt gives way to the orb
+/// on the smallest watch (docs/SPEC.md 15, #175).
 struct DailyCardButton: View {
   // MARK: Internal
 
@@ -23,12 +24,9 @@ struct DailyCardButton: View {
       ViewThatFits(in: .vertical) {
         HStack(spacing: Spacing.small) {
           symbol
-          control.title
-            .text
-            .font(Typography.caption)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
+          words
         }
+        words
         symbol
       }
       .foregroundStyle(Palette.primaryText)
@@ -46,6 +44,14 @@ struct DailyCardButton: View {
   }
 
   // MARK: Private
+
+  private var words: some View {
+    control.title
+      .text
+      .font(Typography.caption)
+      .multilineTextAlignment(.leading)
+      .fixedSize(horizontal: false, vertical: true)
+  }
 
   private var symbol: some View {
     Image(systemName: control.symbolName)
