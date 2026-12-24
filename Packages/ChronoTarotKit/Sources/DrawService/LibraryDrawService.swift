@@ -133,6 +133,11 @@ public actor LibraryDrawService: CardDrawing, DailyCardDrawing {
 
   /// Waits until no other request for the card of the day is being
   /// answered. The wait ends when that request does, whatever became of it.
+  ///
+  /// It does not end when the waiting task is cancelled. A draw the wearer
+  /// asked for is finished even if Draw leaves the screen, and a request with
+  /// no turn could only fail, or risk a second card. Tests bound the wait
+  /// instead (#228).
   private func dailyTurn() async {
     guard isDailyTurnTaken else {
       isDailyTurnTaken = true
