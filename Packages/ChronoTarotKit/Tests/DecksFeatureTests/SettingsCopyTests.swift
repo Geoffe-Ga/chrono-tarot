@@ -67,6 +67,10 @@ struct SettingsCopyTests {
     .reversalsHint: "Cards can come up upside down, with their reversed meanings",
     .quickReveal: "Quick Reveal",
     .quickRevealHint: "Shows the card at once, without turning it over",
+    .decksTitle: "Decks",
+    .deckNotOwned: "Not owned",
+    .deckHint: "Draw and Reference will use this deck",
+    .decksFailed: "The decks could not be loaded. Open Settings again to retry.",
   ]
 
   /// What DecksFeature's catalog holds.

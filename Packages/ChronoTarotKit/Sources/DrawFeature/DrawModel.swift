@@ -44,8 +44,8 @@ public final class DrawModel {
   /// Whether the deck has loaded, and its name once it has.
   public private(set) var deckStatus = DeckStatus.loading
 
-  /// The loaded deck's colours: its accent tints the draw orb and its
-  /// gradient lies behind it (DS-6). `nil` until the deck loads.
+  /// The active deck's colours, as last loaded. `nil` until the deck loads.
+  /// The screen shows ``shownTheme``.
   public private(set) var theme: DeckTheme?
 
   /// The card on show, or `nil` before the first draw.
@@ -128,6 +128,14 @@ public final class DrawModel {
   /// Journal, so the note shows there too (docs/SPEC.md 6.1).
   public internal(set) var savedNotes = 0
 
+  /// The colours on screen: the active deck's at the draw control, and while
+  /// a card is on show those of the deck it was drawn from, so a change of
+  /// deck changes nothing about it (docs/adr/0030). The accent tints the draw
+  /// orb and the gradient lies behind it (DS-6).
+  public var shownTheme: DeckTheme? {
+    phase == .idle ? theme : revealedTheme ?? theme
+  }
+
   /// The sheet presented over Draw, or `nil` for none. The view's sheet
   /// writes `nil` here when the system dismisses it (ARCH-11). The note
   /// editor lives over card detail, so it goes whenever detail does.
@@ -163,6 +171,7 @@ public final class DrawModel {
   /// entering Draw is not, because the failure screen already says it.
   public func loadDeck() async {
     let retrying = isRetrying
+    let changes = deckChanges
     // Only the Retry's own load clears the flag. A reappearance load that
     // ends while a Retry still runs must leave Retry disabled, or a second
     // tap would read the deck again.
@@ -173,10 +182,16 @@ public final class DrawModel {
     }
     do {
       let manifest = try await service.activeDeck().manifest
+      // Overtaken: the deck changed meanwhile, and the load that followed
+      // the change answers for the new one.
+      guard changes == deckChanges else {
+        return
+      }
+
       deckStatus = .ready(name: manifest.name)
       theme = manifest.theme
     } catch {
-      if noteDeckFailure(), retrying {
+      if changes == deckChanges, noteDeckFailure(), retrying {
         announce(.retryFailed)
       }
     }
@@ -192,6 +207,16 @@ public final class DrawModel {
     }
 
     isRetrying = true
+    deckLoadAttempt += 1
+  }
+
+  /// The active deck is another one now, as AppShell reports it: the view's
+  /// load task runs again, so the draw control shows the new deck's name and
+  /// colours. The card on show stays as it was drawn, and the next draw comes
+  /// from the new deck whether or not that load has ended, because the draw
+  /// service asks for the active deck itself (FR-DECK-2, docs/adr/0030).
+  public func activeDeckChanged() {
+    deckChanges += 1
     deckLoadAttempt += 1
   }
 
@@ -228,6 +253,7 @@ public final class DrawModel {
       inFlight = false
       isDrawing = false
     }
+    let changes = deckChanges
     let quickReveal = await settings.isOn(.quickReveal)
     // Only ever raised: a retirement this launch may not be written yet.
     if await settings.isOn(.swipeHintRetired) {
@@ -235,8 +261,13 @@ public final class DrawModel {
     }
     do {
       let draw = try await service.draw()
-      deckStatus = .ready(name: draw.deckName)
-      theme = draw.theme
+      // Unless the active deck changed while the card was being drawn: the
+      // draw control then shows the new deck, not the card's.
+      if changes == deckChanges {
+        deckStatus = .ready(name: draw.deckName)
+        theme = draw.theme
+      }
+      revealedTheme = draw.theme
       revealed = draw.card
       saveStatus = draw.saved ? .saved : .notSaved
       if draw.saved {
@@ -273,8 +304,8 @@ public final class DrawModel {
 
   // MARK: Internal
 
-  /// How many Retries were asked for. The view's load task is keyed on it,
-  /// so each Retry restarts that one task, and a Retry never runs beside the
+  /// How many Retries were asked for, and changes of deck reported. The
+  /// view's load task is keyed on it, so each restarts that one task, and a Retry never runs beside the
   /// load that Draw's appearance starts (ARCH-8).
   private(set) var deckLoadAttempt = 0
 
@@ -288,6 +319,13 @@ public final class DrawModel {
   let turnClock: any Clock<Duration>
 
   // MARK: Private
+
+  /// The colours of the deck the card on show was drawn from.
+  private var revealedTheme: DeckTheme?
+
+  /// How many times the active deck has changed, so a load or a draw that
+  /// began before a change can tell it was overtaken.
+  @ObservationIgnored private var deckChanges = 0
 
   private let service: any CardDrawing
   private let settings: any SettingsStore

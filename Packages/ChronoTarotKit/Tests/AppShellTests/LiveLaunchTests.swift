@@ -1,6 +1,7 @@
 #if DEBUG
 import DeckLibrary
 import DecksFeature
+import DeckStore
 import Foundation
 import Journal
 import JournalFeature
@@ -54,6 +55,27 @@ final class LiveLaunchTests {
   func `the hold argument holds the card's turn`() {
     let launch = Self.launch(Self.inMemory + [DebugLaunchHooks.holdReveal])
     #expect(launch.turnClock is HeldClock<ContinuousClock>)
+  }
+
+  /// And without it the wearer has bought nothing, as in every Release build
+  /// (docs/adr/0030).
+  @Test
+  func `the owning argument gives the wearer the premium test deck`() async {
+    #expect(await Self.launch(Self.inMemory).entitlements.ownedDecks().isEmpty)
+    let owning = Self.launch(Self.inMemory + [DebugLaunchHooks.ownPremiumTestDeck])
+    #expect(await owning.entitlements.ownedDecks() == ["premium-test"])
+  }
+
+  /// Release compiles the hooks out, so no host test can launch it. Its one
+  /// line is pinned here, FreeDeckEntitlementProvider owns nothing by its own
+  /// test, and the archive guard proves the fake is not in the binary.
+  @Test
+  func `a Release launch owns only the free deck`() throws {
+    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/AppShell/Live/CompositionRoot+Live.swift")
+    let release = try #require(lines.firstIndex(of: "#else"))
+    let end = try #require(lines[release...].firstIndex(of: "#endif"))
+    #expect(lines[release ..< end].contains("self.entitlements = FreeDeckEntitlementProvider()"))
+    #expect(lines.count { $0.contains("entitlements = ") } == 2, "one for Debug and one for Release")
   }
 
   @Test

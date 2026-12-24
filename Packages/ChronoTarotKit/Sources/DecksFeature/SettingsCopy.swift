@@ -22,6 +22,18 @@ enum SettingsCopy: String, CaseIterable {
   /// What VoiceOver adds to say what quick reveal does.
   case quickRevealHint = "settings.quickReveal.hint"
 
+  /// The heading over the decks (FR-DECK-1).
+  case decksTitle = "decks.title"
+
+  /// What a deck the wearer does not own says under its name (IAP-8).
+  case deckNotOwned = "decks.notOwned"
+
+  /// What VoiceOver adds to say what choosing an owned deck does.
+  case deckHint = "decks.choose.hint"
+
+  /// What shows when the decks cannot be read (ARCH-9).
+  case decksFailed = "decks.failed"
+
   // MARK: Internal
 
   /// The bundle that holds DecksFeature's String Catalog.

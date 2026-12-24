@@ -1,0 +1,171 @@
+import DeckLibrary
+import DecksFeature
+import DeckStore
+import Foundation
+import Journal
+import JournalFeature
+import ReferenceFeature
+import Settings
+import TarotCore
+import Testing
+import TestSupport
+@testable import AppShell
+@testable import DrawFeature
+
+/// A deck chosen in the Decks list is the one Draw and Reference use at once,
+/// and after a relaunch, while cards already drawn keep their own deck
+/// (FR-DECK-2, docs/adr/0030). Every root here is over the two packs a Debug
+/// build bundles, read from the repository.
+@MainActor
+struct ActiveDeckChangeTests {
+  // MARK: Internal
+
+  @Test
+  func `choosing an owned deck changes Draw and Reference, and still holds after a relaunch`() async throws {
+    let settings = InMemorySettingsStore()
+    let root = Self.root(owned: [Self.premium], settings: settings)
+    await root.draw.loadDeck()
+    #expect(root.draw.deckStatus == .ready(name: "Development Deck"))
+    // Reference has read the old deck, so it must be told to read again.
+    root.navigation.selectedArea = .reference
+    await root.pageChanged()
+    #expect(try Self.referenceDeck(of: root) == "development")
+    root.navigation.selectedArea = .draw
+    await root.pageChanged()
+    await Self.choose(Self.premium, in: root)
+    await root.draw.loadDeck()
+    #expect(root.draw.deckStatus == .ready(name: "Premium Test Deck"))
+    await root.draw.draw()
+    #expect(root.draw.revealedCard?.deckName == "Premium Test Deck")
+    root.navigation.selectedArea = .reference
+    await root.pageChanged()
+    #expect(try Self.referenceDeck(of: root) == Self.premium)
+
+    let relaunched = Self.root(owned: [Self.premium], settings: settings)
+    await relaunched.draw.loadDeck()
+    #expect(relaunched.draw.deckStatus == .ready(name: "Premium Test Deck"))
+    relaunched.navigation.selectedArea = .reference
+    await relaunched.pageChanged()
+    #expect(try Self.referenceDeck(of: relaunched) == Self.premium)
+  }
+
+  @Test
+  func `the card on show and the entries in the journal keep the deck they were drawn from`() async throws {
+    let journal = InMemoryJournalStore()
+    let root = Self.root(owned: [Self.premium], journal: journal)
+    await root.draw.draw()
+    let shown = try #require(root.draw.revealedCard)
+    let entries = await journal.entries()
+    #expect(entries.map(\.deckID) == ["development"])
+    await Self.choose(Self.premium, in: root)
+    await root.draw.loadDeck()
+    #expect(root.draw.revealedCard == shown)
+    #expect(await journal.entries() == entries)
+    await root.journal.load()
+    let entry = try #require(root.journal.entries.first)
+    #expect(root.journal.thumbnail(for: entry)?.url.pathComponents.contains("development") == true)
+    root.draw.returnToDrawControl()
+    await root.draw.draw()
+    #expect(await journal.entries().map(\.deckID).sorted() == ["development", Self.premium])
+  }
+
+  @Test
+  func `a new active deck changes the page key, and Draw is told of it once`() async {
+    let root = Self.root(owned: [Self.premium])
+    await root.decks.load()
+    await root.pageChanged()
+    let key = root.pageKey
+    let attempt = root.draw.deckLoadAttempt
+    await root.pageChanged()
+    #expect(root.draw.deckLoadAttempt == attempt, "a change of page alone is no change of deck")
+    root.decks.requestChoice(of: Self.premium)
+    await root.decks.completeChoice()
+    #expect(root.pageKey != key, "the root view's task is keyed on it")
+    await root.pageChanged()
+    #expect(root.draw.deckLoadAttempt == attempt + 1)
+  }
+
+  /// A refund while the app runs: the deck in use is taken away, and every
+  /// area is back on the free deck with no relaunch (IAP-4; telling the
+  /// wearer is #47's).
+  @Test
+  func `losing the active deck while the app runs brings back the free deck`() async {
+    let entitlements = FakeEntitlementProvider(owned: [Self.premium])
+    let settings = InMemorySettingsStore(choices: [.activeDeck: Self.premium])
+    let root = Self.root(entitlements: entitlements, settings: settings)
+    await root.decks.load()
+    #expect(root.decks.activeDeckID == Self.premium)
+    async let following: Void = root.followEntitlements()
+    while await entitlements.listenerCount < 1 {
+      await Task.yield()
+    }
+    await entitlements.setOwned([])
+    while root.decks.activeDeckID == Self.premium {
+      await Task.yield()
+    }
+    await entitlements.finish()
+    await following
+    #expect(root.decks.activeDeckID == "development")
+    await root.pageChanged()
+    await root.draw.loadDeck()
+    #expect(root.draw.deckStatus == .ready(name: "Development Deck"))
+    #expect(await settings.value(of: .activeDeck) == Self.premium, "the wearer's choice is kept")
+  }
+
+  /// The root view must run both, or nothing above reaches the screen.
+  @Test
+  func `the root view follows the entitlements and hands Settings the decks`() throws {
+    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/AppShell/RootView.swift")
+    #expect(lines.contains(".task { await root.followEntitlements() }"))
+    #expect(lines.contains("SettingsView(model: settings, decks: decks)"))
+  }
+
+  // MARK: Private
+
+  private static let premium = "premium-test"
+
+  /// Chooses the deck in the Decks list as the wearer does, then runs what
+  /// the root view runs when the page key changes.
+  private static func choose(_ id: String, in root: CompositionRoot) async {
+    await root.decks.load()
+    root.decks.requestChoice(of: id)
+    await root.decks.completeChoice()
+    await root.pageChanged()
+  }
+
+  /// The deck whose art Reference shows for the Fool.
+  private static func referenceDeck(of root: CompositionRoot) throws -> String {
+    let fool = try #require(root.reference.rows(in: .major).first)
+    return fool.thumbnailURL.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent
+  }
+
+  private static func root(
+    owned: Set<String>,
+    journal: any JournalStore = InMemoryJournalStore(),
+    settings: InMemorySettingsStore = InMemorySettingsStore(),
+  ) -> CompositionRoot {
+    root(entitlements: FakeEntitlementProvider(owned: owned), settings: settings, journal: journal)
+  }
+
+  private static func root(
+    entitlements: any EntitlementProvider,
+    settings: InMemorySettingsStore,
+    journal: any JournalStore = InMemoryJournalStore(),
+  ) -> CompositionRoot {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .gmt
+    return CompositionRoot(
+      generator: SeededGenerator(seed: 7),
+      deckSource: BundleDeckSource(roots: [Repository.developmentDecks]),
+      entitlements: entitlements,
+      journal: journal,
+      settings: settings,
+      clock: ImmediateClock(),
+      turnClock: ImmediateClock(),
+      makeID: SequentialIDs().next,
+      timeZone: { .gmt },
+      now: { Date(timeIntervalSince1970: 0) },
+      calendar: calendar,
+    )
+  }
+}

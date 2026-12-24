@@ -1,5 +1,6 @@
 public import DeckLibrary
 public import DecksFeature
+public import DeckStore
 public import DrawFeature
 import DrawService
 public import Foundation
@@ -19,7 +20,9 @@ public import Settings
 /// read once per launch (docs/SPEC.md 2.3), and both show the same active
 /// deck. Reference gets it only as read-only browsing, so it can never write
 /// the journal (FR-REF-7, docs/adr/0021), and the Journal gets it only as a
-/// lookup of decks by id, for its rows' thumbnails (docs/adr/0025). So
+/// lookup of decks by id, for its rows' thumbnails (docs/adr/0025). The
+/// Decks list gets it as the catalog and the choice of the active deck
+/// (docs/adr/0030). So
 /// is the one settings store: the Settings screen writes it, and the draw
 /// service and Draw read it on every draw. Reference gets it only as a store
 /// of lists, for the cards last viewed, so it can never read a switch such
@@ -29,6 +32,7 @@ public final class CompositionRoot {
   // MARK: Lifecycle
 
   /// Builds the app's objects around `generator`, the decks in `deckSource`,
+  /// `entitlements`, which says which of them the wearer has bought,
   /// `journal`, `settings`, `clock`, which the orb's morph is waited out on,
   /// `turnClock`, which the card's turn is waited out on, `makeID`, which
   /// names each journal entry, `timeZone`, which each entry records, `now`,
@@ -36,8 +40,9 @@ public final class CompositionRoot {
   public init(
     generator: any RandomNumberGenerator & Sendable,
     deckSource: any DeckSource,
+    entitlements: any EntitlementProvider,
     journal store: any JournalStore,
-    settings: any SettingsStore & ListSettingsStore,
+    settings: any SettingsStore & ListSettingsStore & ChoiceSettingsStore,
     clock: any Clock<Duration>,
     turnClock: any Clock<Duration>,
     makeID: @escaping @Sendable () -> UUID,
@@ -45,7 +50,7 @@ public final class CompositionRoot {
     now: @escaping @Sendable () -> Date,
     calendar: Calendar,
   ) {
-    let library = DeckLibrary(source: deckSource)
+    let library = DeckLibrary(source: deckSource, choices: settings, entitlements: entitlements)
     let service = LibraryDrawService(
       library: library,
       journal: store,
@@ -60,6 +65,8 @@ public final class CompositionRoot {
     self.reference = ReferenceModel(library: library, recents: settings)
     self.journal = JournalModel(store: store, decks: library, calendar: calendar)
     self.settings = SettingsModel(store: settings)
+    self.decks = DecksModel(library: library)
+    self.entitlements = entitlements
     self.journalStore = store
   }
 
@@ -80,6 +87,9 @@ public final class CompositionRoot {
   /// The Settings screen's model, which Draw presents from its gear.
   public let settings: SettingsModel
 
+  /// The Decks list's model, which the Settings screen shows.
+  public let decks: DecksModel
+
   /// What the Journal reloads on: the page on screen, the draws saved and
   /// the notes saved from Draw. The root view keys the Journal's load task
   /// on it (ARCH-8).
@@ -87,11 +97,15 @@ public final class CompositionRoot {
     JournalReload(area: navigation.selectedArea, saves: draw.savedDraws, notes: draw.savedNotes)
   }
 
-  /// What the page reactions run on: the page on screen and Reference's
-  /// Retries. The root view keys one task on it, which calls
+  /// What the page reactions run on: the page on screen, Reference's
+  /// Retries and the active deck. The root view keys one task on it, which calls
   /// ``pageChanged()`` (ARCH-8).
   public var pageKey: PageChange {
-    PageChange(area: navigation.selectedArea, referenceAttempt: reference.loadAttempt)
+    PageChange(
+      area: navigation.selectedArea,
+      referenceAttempt: reference.loadAttempt,
+      activeDeckID: decks.activeDeckID,
+    )
   }
 
   /// The note editor Draw presents over card detail for `target`: the
@@ -117,9 +131,25 @@ public final class CompositionRoot {
     await journal.load(findingArt: navigation.selectedArea == .journal)
   }
 
+  /// Reads the Decks list again each time what the wearer owns may have
+  /// changed, for as long as the root view's task runs (ARCH-8). If that
+  /// changes the active deck, ``pageKey`` changes with it. Draw, Reference
+  /// and the intents need no telling what is owned: the deck library asks on
+  /// every read (docs/adr/0030).
+  public func followEntitlements() async {
+    for await _ in await entitlements.changes() {
+      await decks.load()
+    }
+  }
+
   /// Everything a change of page does, in one place the root view calls at
-  /// launch, on every change of page, and on each Retry of Reference:
+  /// launch, on every change of page, on each Retry of Reference, and when
+  /// the active deck changes:
   ///
+  /// - Draw and Reference are told of a new active deck, once, so both show
+  ///   it (FR-DECK-2). The first time the Decks list is read counts as one:
+  ///   what they show then is read again, which changes nothing unless their
+  ///   first read had failed.
   /// - Draw is told whether its page is on screen, so its gradient freezes
   ///   while another page shows (re: #134).
   /// - Coming back on screen, Draw reads the note of the card it shows as
@@ -130,6 +160,11 @@ public final class CompositionRoot {
   ///   meant for Draw's first read, such as the UI tests' failing deck
   ///   source (QE-8), is never used up by Reference.
   public func pageChanged() async {
+    if toldDeckID != decks.activeDeckID {
+      toldDeckID = decks.activeDeckID
+      draw.activeDeckChanged()
+      reference.activeDeckChanged()
+    }
     draw.noteOnScreen(navigation.selectedArea == .draw)
     if navigation.selectedArea == .draw {
       await readDrawnNote()
@@ -157,6 +192,12 @@ public final class CompositionRoot {
   /// The one journal store: the draw service saves to it, the Journal lists
   /// it, and the note editor Draw presents writes to it.
   private let journalStore: any JournalStore
+
+  /// Which decks the wearer has bought.
+  private let entitlements: any EntitlementProvider
+
+  /// The active deck Draw and Reference were last told of.
+  private var toldDeckID: String?
 
   /// Reads the note of the card Draw shows, if it was saved, and hands it
   /// to Draw. A read that fails leaves Draw showing what it last knew; the

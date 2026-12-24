@@ -30,10 +30,10 @@ struct DrawScreen: Equatable {
     self.stage = stagePhase
     // The deck's colours once it has loaded (DS-6); until then the orb
     // wears the neutral token, on which a light glyph reads.
-    let accent = model.theme?.accent
+    let accent = model.shownTheme?.accent
     self.orbTint = accent.map(DeckTint.init)
     self.orbForeground = accent.map { OrbForeground(Contrast.readableShade(on: $0)) } ?? .light
-    self.gradient = model.theme?.gradient.map(DeckTint.init) ?? []
+    self.gradient = model.shownTheme?.gradient.map(DeckTint.init) ?? []
     // The gradient drifts only where someone can see it move. It holds
     // still behind the card, which covers the stage once it shows; in Always
     // On, where nothing moves (UX-6); behind a sheet; and while another page
