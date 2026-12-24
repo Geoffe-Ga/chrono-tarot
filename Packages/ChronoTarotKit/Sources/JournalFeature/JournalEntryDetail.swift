@@ -10,6 +10,11 @@ struct JournalEntryDetail: Equatable {
   /// The entry shown.
   let entry: JournalEntry
 
+  /// The card's name as VoiceOver reads it: for a card its deck prints
+  /// untitled, the position's name rather than the numeral the heading
+  /// shows (docs/SPEC.md 8.5).
+  let spokenTitle: String
+
   /// The date and time of the draw, in the zone it was drawn in, formatted
   /// for the locale (NFR-7).
   let date: String
@@ -29,8 +34,8 @@ struct JournalEntryDetail: Equatable {
     JournalCopy.orientation(entry.orientation)
   }
 
-  /// VoiceOver's label for the card: its name, orientation and deck, as
-  /// the entry's row reads it (A11Y-1).
+  /// VoiceOver's label for the card: its spoken name, orientation and
+  /// deck, as the entry's row reads it (A11Y-1).
   var accessibilityLabel: String {
     accessibilityLabel(format: JournalCopy.entryLabel.string)
   }
@@ -42,9 +47,10 @@ struct JournalEntryDetail: Equatable {
   }
 
   /// The entry's label laid out by `format`, whose three placeholders take
-  /// the card's name, its orientation and the deck's name, in that order.
+  /// the card's spoken name, its orientation and the deck's name, in that
+  /// order.
   func accessibilityLabel(format: String) -> String {
-    entry.accessibilityLabel(format: format)
+    entry.accessibilityLabel(format: format, spokenTitle: spokenTitle)
   }
 
   /// The art as the detail page draws it. Art still being found is a plain

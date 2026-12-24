@@ -78,10 +78,12 @@ struct CardDetailView: View {
       .accessibilityIdentifier("draw.detail.done")
   }
 
-  /// The card's name and which way up it lies.
+  /// The card's name and which way up it lies. VoiceOver reads the spoken
+  /// name, so an untitled card is read by its position's name.
   private var heading: some View {
     CardDetailHeading(details: [CardDetailHeadingDetail(detail.orientationCopy.text)]) {
       Text(verbatim: detail.name)
+        .accessibilityLabel(Text(verbatim: detail.spokenName))
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("draw.detail.title")
     }

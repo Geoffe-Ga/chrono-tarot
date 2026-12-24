@@ -113,7 +113,7 @@ repos:
         args: ["--severity=style", "--enable=all", "--external-sources"]
         exclude: *vendored
   - repo: https://github.com/maxwinterstein/shfmt-py
-    rev: 259c873d8ebd3f0c90052cf29b5cb829391bc1b3 # frozen: v4.2.0
+    rev: 245d700036f97a6e7f8710b992e6c7c92f7a8124 # frozen: v4.3.0
     hooks:
       - id: shfmt
         args: ["--write", "--indent=2", "--case-indent", "--simplify"]
@@ -121,7 +121,7 @@ repos:
 
   # --- Python (first-party tooling under scripts/) -----------------------------------
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10 # frozen: v0.17.6
+    rev: 38633d9dcfcefeec97cfd6ca7d3466f08dd696d4 # frozen: v0.17.7
     hooks:
       - id: ruff-check
         args: ["--fix", "--exit-non-zero-on-fix"]
@@ -129,7 +129,7 @@ repos:
       - id: ruff-format
         exclude: *vendored
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: ad26ebfa797fcb9b8f83275937c1c1d6e126719c # frozen: v2.4.1
+    rev: 43728187883193f21b390f1d150b9e4c032f167a # frozen: v2.5.0
     hooks:
       - id: mypy
         files: ^scripts/.*\.py$

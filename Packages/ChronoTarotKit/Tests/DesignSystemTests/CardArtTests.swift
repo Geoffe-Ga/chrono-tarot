@@ -47,16 +47,15 @@ struct CardArtTests {
     try FileManager.default.removeItem(at: garbage)
   }
 
-  /// ImageIO opens an empty file on watchOS 26 and fails to decode it, but
-  /// on watchOS 27 will not open it at all, so the error names it
-  /// undecodable on one and unreadable on the other. Either way the card
-  /// shows the emblem of art that cannot be shown and VoiceOver reads its
-  /// label, which is what this pins.
+  /// An empty file can be read but holds no image, so it is undecodable on
+  /// every OS, however ImageIO treats it (#203). The card shows the emblem
+  /// of art that cannot be shown and VoiceOver reads its label.
   @Test
   func `an empty art file reads as unavailable`() async throws {
     let empty = try Self.temporaryFile(named: "CardArtTests-empty.heic", holding: Data())
     let loader = CardArtLoader()
     await CardArt.load(empty, into: loader, decodes: true, maxPixelSize: 200)
+    #expect(loader.art == .failed(.undecodable(empty)))
     #expect(FlippableCardFace.spokenLabel("gone", imageURL: empty, art: loader.art) == "gone")
     try FileManager.default.removeItem(at: empty)
   }

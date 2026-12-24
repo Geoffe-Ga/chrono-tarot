@@ -28,14 +28,23 @@ public actor CardImageDecoder {
   ///
   /// - Throws: ``CardImageError/tooSmall(_:)`` if `maxPixelSize` is below
   ///   ``minimumPixelSize``, ``CardImageError/unreadable(_:)`` if the file
-  ///   cannot be read, or ``CardImageError/undecodable(_:)`` if it holds no
-  ///   image.
+  ///   is missing or this process may not read it, or
+  ///   ``CardImageError/undecodable(_:)`` if it can be read but holds no
+  ///   image: it is empty, truncated or not an image at all.
   public func decode(_ url: URL, maxPixelSize: Int) throws(CardImageError) -> DecodedCardImage {
     guard maxPixelSize >= Self.minimumPixelSize else {
       throw .tooSmall(maxPixelSize)
     }
-    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+
+    // Whether the file can be read is decided here, not by ImageIO: ImageIO
+    // opens a readable empty file on watchOS 26 but refuses it on 27, and
+    // opens a file it may not read only to fail when it decodes. The source
+    // still reads from the URL, so only the thumbnail is ever held in memory.
+    guard FileManager.default.isReadableFile(atPath: url.path(percentEncoded: false)) else {
       throw .unreadable(url)
+    }
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+      throw .undecodable(url)
     }
 
     let options: [CFString: Any] = [

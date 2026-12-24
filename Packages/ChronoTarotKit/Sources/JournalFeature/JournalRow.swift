@@ -16,6 +16,11 @@ struct JournalRow: View {
 
   let entry: JournalEntry
 
+  /// The card's name as VoiceOver reads it: for a card its deck prints
+  /// untitled, the position's name rather than the numeral the row shows
+  /// (docs/SPEC.md 8.5).
+  let spokenTitle: String
+
   /// The card's thumbnail, or `nil` to show a placeholder of its size.
   let thumbnail: JournalThumbnail?
 
@@ -49,9 +54,9 @@ struct JournalRow: View {
     Self.copy(for: entry.orientation)
   }
 
-  /// VoiceOver's label for the entry: the card's name, its orientation and
-  /// the deck's name as it was when drawn (A11Y-1, owner ruling 3 on #29),
-  /// as Draw reads the card.
+  /// VoiceOver's label for the entry: the card's spoken name, its
+  /// orientation and the deck's name as it was when drawn (A11Y-1, owner
+  /// ruling 3 on #29), as Draw reads the card.
   var accessibilityLabel: String {
     accessibilityLabel(format: JournalCopy.entryLabel.string)
   }
@@ -85,9 +90,10 @@ struct JournalRow: View {
   }
 
   /// The entry's label laid out by `format`, whose three placeholders take
-  /// the card's name, its orientation and the deck's name, in that order.
+  /// the card's spoken name, its orientation and the deck's name, in that
+  /// order.
   func accessibilityLabel(format: String) -> String {
-    entry.accessibilityLabel(format: format)
+    entry.accessibilityLabel(format: format, spokenTitle: spokenTitle)
   }
 
   // MARK: Private

@@ -57,6 +57,7 @@ struct RunningOrderTests {
     try ResolvedCard(
       position: #require(CardPosition(rawValue: raw)),
       title: .titled(raw),
+      positionName: raw,
       numeral: nil,
       order: order,
       upright: CardMeaning(text: "Upright.", keywords: []),

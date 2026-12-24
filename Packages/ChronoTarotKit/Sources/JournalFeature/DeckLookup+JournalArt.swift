@@ -10,13 +10,14 @@ import TarotCore
 /// keeps its own words (FR-JRN-10) and shows a placeholder. The library logs
 /// why a pack could not be read.
 extension DeckLookup {
-  /// The art the rows of the deck `deckID` show: its images and aspect
-  /// ratio, or nothing when it cannot be found.
+  /// The art the rows of the deck `deckID` show: its images, with the
+  /// deck that gives their aspect ratio and names their cards to
+  /// VoiceOver, or nothing when it cannot be found.
   func rowArt(ofDeck deckID: String) async -> JournalModel.DeckArt {
     do {
       let deck = try await deck(id: deckID)
       let images = try await images(inDeck: deckID)
-      return .found(images, aspectRatio: Self.aspectRatio(of: deck))
+      return .found(images, deck: deck)
     } catch {
       return .missing
     }
@@ -31,18 +32,12 @@ extension DeckLookup {
       let url = try await imageURL(.card, at: entry.position, inDeck: entry.deckID)
       return .found(CardDetailArt(
         imageURL: url,
-        aspectRatio: Self.aspectRatio(of: deck),
+        aspectRatio: deck.artRatio,
         isReversed: entry.orientation == .reversed,
         tint: deck.manifest.theme.gradient.map(DeckTint.init),
       ))
     } catch {
       return .missing
     }
-  }
-
-  /// `deck`'s art, width over height.
-  private static func aspectRatio(of deck: ResolvedDeck) -> Double {
-    let ratio = deck.manifest.aspectRatio
-    return Double(ratio.width) / Double(ratio.height)
   }
 }
