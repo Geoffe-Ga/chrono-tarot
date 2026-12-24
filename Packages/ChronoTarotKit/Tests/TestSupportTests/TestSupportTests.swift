@@ -138,6 +138,19 @@ struct TestSupportTests {
     }
   }
 
+  @Test
+  func `the recovering journal answers the cards of the day oldest first, once its failures are spent`() async throws {
+    let store: any JournalStore = RecoveringJournalStore(failures: 1)
+    await #expect(throws: JournalError.unavailable) {
+      try await store.dailyCards(drawnIn: .distantPast ..< .distantFuture)
+    }
+    let daily = JournalEntry.fixture(id: SequentialIDs.id(4), drawnAt: Date(timeIntervalSince1970: 90), kind: .daily)
+    let earlier = JournalEntry.fixture(id: SequentialIDs.id(5), drawnAt: Date(timeIntervalSince1970: 60), kind: .daily)
+    try await store.append(daily)
+    try await store.append(earlier)
+    #expect(try await store.dailyCards(drawnIn: .distantPast ..< .distantFuture) == [earlier, daily], "oldest first")
+  }
+
   /// Notes, deletes, counts and holding reads share the one failure count
   /// with every other call, then behave as the journal's stores do.
   @Test
@@ -175,10 +188,7 @@ struct TestSupportTests {
     )
     try await store.delete([between.id])
     #expect(try await store.count() == 2)
-    let daily = JournalEntry.fixture(id: SequentialIDs.id(4), drawnAt: Date(timeIntervalSince1970: 90), kind: .daily)
-    try await store.append(daily)
-    #expect(try await store.dailyCards(drawnIn: .distantPast ..< .distantFuture) == [daily])
-    try await store.delete([first.id, daily.id])
+    try await store.delete([first.id])
     #expect(try await store.entries() == [second])
     try await store.deleteAll()
     #expect(try await store.count() == 0)
