@@ -61,12 +61,36 @@ struct ResolvedDeckTests {
     #expect(try deck.card(position("major.13")).name == "XIII")
   }
 
+  /// SPEC 8.5: the position's name is the base text's title, kept through
+  /// layering whatever the deck's override says, so an untitled card can
+  /// still be named to VoiceOver (#153).
+  @Test
+  func `every card's position name is its base title, whatever the deck overrides`() throws {
+    let deck = try Self.fixtureDeck()
+    for card in deck.cards {
+      #expect(card.positionName == "Title \(card.position.rawValue)")
+    }
+    #expect(try deck.card(position("major.13")).title == .untitled)
+    #expect(try deck.card(position("major.08")).title == .titled("La Force"))
+  }
+
+  @Test
+  func `an untitled card is spoken by its position's name and shown by its numeral`() throws {
+    let deck = try Self.fixtureDeck()
+    let death = try deck.card(position("major.13"))
+    #expect(death.spokenName == "Title major.13")
+    #expect(death.name == "XIII")
+    #expect(try deck.card(position("major.08")).spokenName == "La Force")
+    #expect(try deck.card(position("major.05")).spokenName == "Title major.05")
+  }
+
   @Test
   func `an untitled card with no numeral goes by its position`() throws {
     let death = try Self.fixtureDeck().card(position("major.13"))
     let bare = ResolvedCard(
       position: death.position,
       title: .untitled,
+      positionName: death.positionName,
       numeral: nil,
       order: death.order,
       upright: death.upright,
@@ -74,6 +98,7 @@ struct ResolvedDeckTests {
       summary: death.summary,
     )
     #expect(bare.name == "major.13")
+    #expect(bare.spokenName == "Title major.13")
   }
 
   @Test

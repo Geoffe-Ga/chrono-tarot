@@ -2,8 +2,8 @@ import DesignSystem
 import SwiftUI
 import TarotCore
 
-/// A card's row: its thumbnail beside its name. The thumbnail is hidden from
-/// VoiceOver, which reads the name.
+/// A card's row: its thumbnail beside its name. VoiceOver reads the card's
+/// spoken name as the row's label, so the thumbnail is not read.
 struct ReferenceCardRowView: View {
   // MARK: Lifecycle
 
@@ -36,6 +36,9 @@ struct ReferenceCardRowView: View {
           .foregroundStyle(Palette.primaryText)
       }
     }
+    // Read by the spoken name, so an untitled card is read by its position's
+    // name rather than the numeral it shows (docs/SPEC.md 8.5).
+    .accessibilityLabel(Text(verbatim: row.spokenName))
     .accessibilityIdentifier(identifier)
   }
 

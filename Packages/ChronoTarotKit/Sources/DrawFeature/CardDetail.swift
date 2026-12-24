@@ -11,6 +11,7 @@ public struct CardDetail: Hashable, Sendable {
   init(draw: CardDraw) {
     let chosen = draw.card.meaning(draw.orientation)
     self.name = draw.card.name
+    self.spokenName = draw.card.spokenName
     self.deckName = draw.deckName
     self.orientation = draw.orientation
     self.meaning = chosen.text
@@ -23,6 +24,11 @@ public struct CardDetail: Hashable, Sendable {
 
   /// The name the card goes by: its title, else its numeral, else its position.
   public let name: String
+
+  /// The name VoiceOver reads: the title, or, for a card the deck prints
+  /// untitled, its position's name rather than the numeral it shows
+  /// (docs/SPEC.md 8.5).
+  public let spokenName: String
 
   /// The name of the deck it was drawn from.
   public let deckName: String
@@ -54,7 +60,8 @@ public struct CardDetail: Hashable, Sendable {
     Self.copy(for: orientation)
   }
 
-  /// VoiceOver's label for the card: its name, orientation and deck (A11Y-1).
+  /// VoiceOver's label for the card: its spoken name, orientation and deck
+  /// (A11Y-1).
   var accessibilityLabel: String {
     accessibilityLabel(format: DrawCopy.cardLabel.string)
   }
@@ -68,8 +75,8 @@ public struct CardDetail: Hashable, Sendable {
   }
 
   /// The card's label laid out by `format`, whose three placeholders take
-  /// its name, orientation and deck, in that order.
+  /// its spoken name, orientation and deck, in that order.
   func accessibilityLabel(format: String) -> String {
-    String(format: format, name, orientationCopy.string, deckName)
+    String(format: format, spokenName, orientationCopy.string, deckName)
   }
 }

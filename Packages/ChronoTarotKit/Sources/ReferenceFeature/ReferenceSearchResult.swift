@@ -13,6 +13,11 @@ public struct ReferenceSearchResult: Hashable, Sendable, Identifiable {
   /// The name the card goes by.
   public let name: String
 
+  /// The name VoiceOver reads: the title, or, for a card the deck prints
+  /// untitled, its position's name rather than the numeral it shows
+  /// (docs/SPEC.md 8.5).
+  public let spokenName: String
+
   /// The deck's name for the card's group.
   public let groupName: String
 
@@ -33,14 +38,14 @@ public struct ReferenceSearchResult: Hashable, Sendable, Identifiable {
     "reference.search.result.\(position.rawValue)"
   }
 
-  /// What VoiceOver reads for the row: the name, then the group.
+  /// What VoiceOver reads for the row: the spoken name, then the group.
   var accessibilityLabel: String {
     accessibilityLabel(format: ReferenceCopy.searchResultLabel.string)
   }
 
   /// The row's label laid out by `format`, whose two placeholders take the
-  /// name and then the group's name.
+  /// spoken name and then the group's name.
   func accessibilityLabel(format: String) -> String {
-    String(format: format, name, groupName)
+    String(format: format, spokenName, groupName)
   }
 }

@@ -55,6 +55,36 @@ struct CardDetailTests {
     #expect(detail.orientationCopy == .upright)
   }
 
+  /// SPEC 8.5: an untitled card shows its numeral, and VoiceOver reads its
+  /// position's name, in the reveal's label and in detail's heading (#153).
+  @Test
+  func `an untitled card shows its numeral and reads to VoiceOver as its position's name`() async throws {
+    let detail = try await CardDetail(draw: Self.draw(of: "major.13"))
+    #expect(detail.name == "XIII")
+    #expect(detail.spokenName == "Title major.13")
+    let label = detail.accessibilityLabel(format: "%1$@, %2$@, %3$@")
+    #expect(label == "Title major.13, \(DrawCopy.upright.string), Fixture Deck")
+    #expect(!detail.accessibilityLabel.contains("XIII"))
+  }
+
+  @Test
+  func `a titled card reads to VoiceOver as the title it shows`() async throws {
+    let detail = try await CardDetail(draw: Self.draw(of: "major.08"))
+    #expect(detail.name == "La Force")
+    #expect(detail.spokenName == "La Force")
+  }
+
+  /// The reveal reads the card's label, and detail's heading shows the name
+  /// and reads the spoken one (#153).
+  @Test
+  func `the reveal and detail's heading read the spoken name to VoiceOver`() throws {
+    let detail = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DrawFeature/CardDetailView.swift")
+    let heading = ("Text(verbatim: detail.name)", ".accessibilityLabel(Text(verbatim: detail.spokenName))")
+    #expect(zip(detail, detail.dropFirst()).contains { $0 == heading }, "the heading must read the spoken name")
+    let draw = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DrawFeature/DrawView.swift")
+    #expect(draw.contains(".accessibilityLabel(Text(verbatim: reveal.card.accessibilityLabel))"))
+  }
+
   @Test
   func `the detail is identified by its card and orientation`() async throws {
     let upright = try await CardDetail(draw: Self.draw())
@@ -101,6 +131,22 @@ struct CardDetailTests {
   /// call is tested on the model.
   private static func noAction() {
     // A test of what detail shows opens and closes nothing.
+  }
+
+  /// The fixture pack's card at `raw`, drawn upright and saved.
+  private static func draw(of raw: String) async throws -> CardDraw {
+    let deck = try await FixtureDeckSource.deck("fixture-deck")
+    return try CardDraw(
+      card: deck.card(#require(CardPosition(rawValue: raw))),
+      orientation: .upright,
+      deckName: deck.manifest.name,
+      theme: deck.manifest.theme,
+      imageURL: URL(filePath: "/cards/\(raw).heic"),
+      aspectRatio: deck.manifest.aspectRatio,
+      drawnAt: DrawModels.now,
+      entryID: SequentialIDs.id(1),
+      saveError: nil,
+    )
   }
 
   /// The first card seed 7 draws from the fixture pack, lying `orientation`.
