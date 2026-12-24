@@ -30,6 +30,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0024](0024-the-journal-and-settings-live-in-the-app-group.md) | The journal is a versioned SwiftData store in the App Group, and the settings move there with a one-time copy | Accepted; the owner may revise it |
 | [0025](0025-journal-reads-decks-through-deck-lookup.md) | The Journal reads decks through DeckLibrary's read-only DeckLookup protocol | Accepted; the owner may revise it |
 | [0026](0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md) | Draw edits notes through the Journal's editor, which AppShell hands in, and the store owns the note rules | Accepted; the owner may revise it |
+| [0027](0027-the-widget-extension-is-a-thin-target-over-a-widgets-module.md) | The widget extension is a thin target over a Widgets module, and the intents live in AppShell | Accepted; the owner may revise it |
 
 ADRs 0001 to 0008 were decided by the owner on 2026-12-02, on a decision sheet that laid out the options, trade-offs, costs, and risks for each. Its source is [`../decisions/2026-12-02-chronotarot-scope.json`](../decisions/2026-12-02-chronotarot-scope.json); `.claude/skills/decide/scripts/build.py` turns it back into the page.
 

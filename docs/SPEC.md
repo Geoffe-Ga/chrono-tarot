@@ -113,13 +113,13 @@ Both expect the watch to work with no phone nearby and no signal.
 | Operating system | watchOS 26.0 minimum, built with the watchOS 27 SDK. Every change is tested on both watchOS 26 and watchOS 27 (ADR-0001) |
 | Tools | Xcode 27, Swift 6 language mode. Xcode 27 includes Swift 6.4 ([Appendix B](#appendix-b-platform-facts-and-their-sources)). The package declares `swift-tools-version: 6.2`, so Xcode 26.3 also builds it |
 | UI | SwiftUI only. No WatchKit interface controllers; `WKExtension` and `WKExtensionDelegate` are deprecated in watchOS 27 |
-| App structure | One watch app target, one widget extension, and the empty iOS container target the App Store requires for watch-only apps ([13.5](#135-distribution)) |
+| App structure | One watch app target, one widget extension embedded in it, and the empty iOS container target the App Store requires for watch-only apps ([13.5](#135-distribution)). The extension links the package's `Widgets` module alone and shares the watch app's App Group ([ADR-0027](adr/0027-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)) |
 | Third-party code | None at runtime. Apple frameworks only |
 | Network | None from app code. StoreKit talks to Apple on the app's behalf |
 | Persistence | SwiftData for the journal, in an App Group container so the widget extension and intents can read it. The group is `group.com.creekmasons.ChronoTarot` (owner ruling on #37), and the store is `Journal.store` in the container's `Library/Application Support/` ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)) |
 | Purchases | StoreKit 2 |
 | Size | 75 MB, uncompressed and after app thinning, is App Store Connect's limit for watchOS apps; see NFR-4 |
-| Bundle identifiers | `com.creekmasons.ChronoTarot` (container) and `com.creekmasons.ChronoTarot.watchkitapp` (watch app), confirmed by the owner on #13 |
+| Bundle identifiers | `com.creekmasons.ChronoTarot` (container) and `com.creekmasons.ChronoTarot.watchkitapp` (watch app), confirmed by the owner on #13; `com.creekmasons.ChronoTarot.watchkitapp.widgets` (widget extension), derived from the watch app's as an extension's must be ([ADR-0027](adr/0027-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)) |
 
 ## 6. Experience
 
@@ -395,7 +395,8 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets. It reads reversals from `Settings` on every draw | `TarotCore`, `DeckLibrary`, `Journal`, `Settings` |
 | `DesignSystem` | Tokens, glass components, the card view and its image decoder (DATA-3), motion, haptics | SwiftUI, ImageIO |
 | `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)) and `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)). Draw presents the Journal's note editor, which AppShell hands in ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)) |
-| `AppShell` | Root navigation, the composition root, and `Live/` implementations | everything |
+| `AppShell` | Root navigation, the composition root, `Live/` implementations, and the App Intents (`Intents/`) | everything |
+| `Widgets` | The widget extension's timeline, entries, views and configuration. The extension links it alone ([ADR-0027](adr/0027-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)) | `DesignSystem`, WidgetKit |
 | `TestSupport` | The doubles the test targets share, such as the seeded generator, the immediate and recording clocks, and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckLibrary`, `Journal` |
 
 - **ARCH-1.** Features never import each other. `AppShell` connects them.
@@ -502,7 +503,7 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 | --- | --- | --- | --- |
 | Domain | `TarotCore`: engine, validation, decoding | `swift test` on Linux and macOS | 100% |
 | Services | `DeckLibrary`, `Journal`, `DeckStore`, `Settings`, `DrawService` | `swift test` on macOS | at least 95% |
-| Feature models | every `@Observable` model | `swift test` on macOS | at least 95% |
+| Feature models | every `@Observable` model, and `Widgets`, the widget's timeline and views ([ADR-0027](adr/0027-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)) | `swift test` on macOS | at least 95% |
 | Test support | `TestSupport`: the doubles the test targets share, such as the seeded generator ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `swift test` on macOS | 100% |
 | Views | previews compile; no logic to cover | build | not measured |
 | App | launch, one draw, one lookup, one journal edit, one purchase | XCUITest on the watch simulator | not measured |
@@ -524,7 +525,7 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 | Test (watchOS 27) | `xcode-27`, Xcode 27.2 pinned | builds every package test target with Xcode 27.2 from the package's own scheme and runs them, then runs the UI tests from those products with `xcodebuild test-without-building`, on a watchOS 27 simulator ("Apple Watch Series 12 (46mm)") ([ADR-0023](adr/0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md)) |
 | Build for testing (watchOS 26) | `xcode-27`, Xcode 27.2 pinned | `xcodebuild build-for-testing` of the watch app and its UI test with the watchOS 27 SDK for any watchOS simulator; hands the test products to the next job ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md)) |
 | Test (watchOS 26) | `macos-26` (preinstalled watchOS 26 simulators), Xcode 26.6 pinned | builds every package test target with Xcode 26.6 and the watchOS 26 SDK from the package's own scheme and runs them, then runs the UI test from those products with `xcodebuild test-without-building`, on a watchOS 26 simulator ("Apple Watch Series 11 (46mm)", runtime 26.2 (23S303), preinstalled on the image and pinned in `scripts/tools/versions.env`; no fallback to another 26.x) ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), [ADR-0017](adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md)) |
-| Archive guard | `xcode-27` | archives the container scheme unsigned and checks that the watch app is embedded and under the size budget |
+| Archive guard | `xcode-27` | archives the container scheme unsigned and checks that the watch app is embedded, embeds the widget extension, names no networking framework or class, and is under the size budget |
 
 - **QE-11.** No job retries, sleeps, or continues on error.
 - **QE-12.** The runner label and simulator names were confirmed against GitHub's runner-images README and the `xcode-27` image readme (image 20261123.0387.2) when #14 added the macOS jobs. That image ships watchOS 27 simulators only, and a watchOS 26 runtime downloaded onto it was ejected mid-test by the image (#88), so the watchOS 26 leg is built there and tested on `macos-26`, whose watchOS 26 simulators are preinstalled ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), superseding [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md)). Xcode 26.6 there cannot load Swift Testing bundles Xcode 27.2 built (run 47188078760), so the package's unit tests for watchOS 26 are built on `macos-26` with Xcode 26.6 and the watchOS 26 SDK; package code must therefore compile with both toolchains ([ADR-0017](adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md)).
@@ -581,7 +582,7 @@ The store listing avoids the words "fortune" and "prediction" and describes a re
 Wrist Arcana learned that App Store Connect accepts a watch-only app only inside an iOS container target (product type `watchapp2-container`) that holds no code. Removing it broke uploads with a misleading export error.
 
 - **REL-9.** The project has that container target from Epic 1, with no sources, and a shared `ChronoTarot` scheme that archives it, since Xcode makes no scheme for a container on its own. The requirement holds under Xcode 26 (Appendix B). Before the first upload, the owner confirms it still holds under Xcode 27 by a signed export of the `ChronoTarot` archive ([#82](https://github.com/Geoffe-Ga/chrono-tarot/issues/82)); CI archives unsigned and cannot.
-- **REL-10.** The archive guard job (12.4) fails if the container or the embedded watch app goes missing.
+- **REL-10.** The archive guard job (12.4) fails if the container, the embedded watch app, or the widget extension the watch app embeds goes missing ([ADR-0027](adr/0027-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)).
 - **REL-11.** Tests and day-to-day builds use the watch app scheme and never build the container.
 
 ## 14. Risks

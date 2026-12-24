@@ -55,6 +55,9 @@ THRESHOLDS: dict[str, int] = {
     "ReferenceFeature": 95,
     "JournalFeature": 95,
     "DecksFeature": 95,
+    # The widget's timeline and views (docs/adr/0027), held to the feature
+    # models' bar.
+    "Widgets": 95,
     # The test doubles the test targets share. A double no test exercises is
     # dead, and a double that is wrong makes every test that uses it wrong.
     "TestSupport": 100,
