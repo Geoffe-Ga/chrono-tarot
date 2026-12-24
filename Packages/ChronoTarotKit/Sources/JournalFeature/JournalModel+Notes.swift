@@ -25,10 +25,7 @@ public extension JournalModel {
   /// Shows `entry`, as the store saved it, wherever the Journal shows it,
   /// closes the editor, and counts the save for its haptic.
   func noteSaved(_ entry: JournalEntry) {
-    if let index = entries.firstIndex(where: { $0.id == entry.id }) {
-      entries[index] = entry
-      days = JournalDay.group(entries, calendar: calendar)
-    }
+    list(entries.map { $0.id == entry.id ? entry : $0 })
     if opened[entry.id] != nil {
       opened[entry.id] = entry
     }

@@ -108,13 +108,21 @@ public final class CompositionRoot {
   }
 
   /// Reloads the Journal, which the root view does at launch, on every
-  /// change of page and on every draw saved (docs/SPEC.md 6.1). The
-  /// Journal looks up its rows' decks only while its page is on screen, so
-  /// a failure meant for Draw's first read of the decks, such as the UI
+  /// change of page and on every draw saved (docs/SPEC.md 6.1).
+  ///
+  /// Only while its page is on screen does the Journal read every entry it
+  /// has loaded again; behind another page it reads its newest page alone
+  /// (re: #182). It looks up its rows' decks only on screen too, so a
+  /// failure meant for Draw's first read of the decks, such as the UI
   /// tests' failing deck source (QE-8), is never used up by a Journal the
   /// wearer has not opened, as with Reference in ``pageChanged()``.
   public func reloadJournal() async {
-    await journal.load(findingArt: navigation.selectedArea == .journal)
+    guard navigation.selectedArea == .journal else {
+      await journal.loadNewest()
+      return
+    }
+
+    await journal.load()
   }
 
   /// Everything a change of page does, in one place the root view calls at

@@ -82,8 +82,33 @@ struct RootPageTests {
     #expect(root.journal.thumbnail(for: JournalEntry.fixture()) != nil)
   }
 
-  /// The Journal's reloads are decided in `reloadJournal()`, which the test
-  /// above proves; the root view must call it, keyed on the reload key.
+  /// With the Journal off screen, a change of page or a save reads only its
+  /// newest page, however far the wearer had scrolled; on screen, every
+  /// entry loaded is read again (re: #182).
+  @Test
+  func `the Journal reads every entry loaded only while it is shown`() async throws {
+    let journal = ScriptedJournalStore()
+    for number in 1 ... 120 {
+      try await journal.append(JournalEntry.fixture(
+        id: SequentialIDs.id(UInt64(number)),
+        drawnAt: Date(timeIntervalSince1970: Double(number)),
+      ))
+    }
+    let root = try Self.root(deckSource: FixtureDeckSource.fixtures("fixture-deck"), journal: journal)
+    root.navigation.selectedArea = .journal
+    await root.reloadJournal()
+    await root.journal.loadMore()
+    for area in [Area.draw, .reference, .draw, .journal] {
+      root.navigation.selectedArea = area
+      await root.reloadJournal()
+    }
+    #expect(await journal.pageReads.map(\.limit) == [50, 50, 50, 50, 50, 100])
+    #expect(await journal.pageReads.map(\.offset) == [0, 50, 0, 0, 0, 0])
+    #expect(root.journal.entries.count == 100, "the wearer comes back to the list as they left it")
+  }
+
+  /// The Journal's reloads are decided in `reloadJournal()`, which the tests
+  /// above prove; the root view must call it, keyed on the reload key.
   @Test
   func `the root view reloads the Journal through reloadJournal`() throws {
     let lines = try Self.rootViewLines
