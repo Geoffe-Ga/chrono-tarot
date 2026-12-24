@@ -2,7 +2,6 @@ public import DeckLibrary
 public import Foundation
 public import Journal
 public import Observation
-import TarotCore
 
 /// The Journal area's state: the saved draws loaded so far, newest first and
 /// grouped by day, and the thumbnails their rows show (FR-JRN-1).
@@ -12,17 +11,31 @@ import TarotCore
 /// does, the model asks for the next page, which the view's page task then
 /// loads (ARCH-12). A reload reads as many entries as are already loaded, so
 /// a draw saved since shows at the top and the wearer keeps their place.
+///
+/// Tapping an entry pushes its detail onto ``path``, a plain value the view's
+/// stack is bound to, so the system's Back clears it (ARCH-11). Detail shows
+/// the entry's own snapshot at once, and looks up only its art, through the
+/// same deck lookup (FR-JRN-3, FR-JRN-10, docs/adr/0025). Opening detail
+/// reads no page of the journal.
 @MainActor
 @Observable
 public final class JournalModel {
   // MARK: Lifecycle
 
   /// Creates a model that lists the draws in `store`, finds their
-  /// thumbnails in `decks`, and dates them through `calendar`.
-  public init(store: any JournalStore, decks: any DeckLookup, calendar: Calendar) {
+  /// thumbnails in `decks`, and dates them through `calendar`. Its note
+  /// editors tell a VoiceOver user what went wrong through `announce`,
+  /// which posts to VoiceOver unless a test records it instead.
+  public init(
+    store: any JournalStore,
+    decks: any DeckLookup,
+    calendar: Calendar,
+    announce: @escaping @MainActor (NoteAnnouncement) -> Void = { $0.post() },
+  ) {
     self.store = store
     self.decks = decks
     self.calendar = calendar
+    self.announce = announce
   }
 
   // MARK: Public
@@ -35,11 +48,11 @@ public final class JournalModel {
   public static let prefetchCount = 10
 
   /// The loaded draws, newest first. Empty until the first `load()`.
-  public private(set) var entries: [JournalEntry] = []
+  public internal(set) var entries: [JournalEntry] = []
 
   /// The loaded draws grouped by the day each was drawn on, in its own zone,
   /// newest day first.
-  public private(set) var days: [JournalDay] = []
+  public internal(set) var days: [JournalDay] = []
 
   /// Whether the journal may hold entries older than those loaded: the last
   /// page read was full.
@@ -61,6 +74,87 @@ public final class JournalModel {
 
   /// The calendar every date in the Journal is read through.
   public let calendar: Calendar
+
+  /// The note editor presented over an entry's detail, or `nil` for none
+  /// (FR-JRN-4). The view's sheet writes `nil` here when the system
+  /// dismisses it, which drops the draft and writes nothing (ARCH-11).
+  public var noteEditor: NoteEditorModel?
+
+  /// How many notes have been saved from the Journal. The view plays the
+  /// success haptic each time it rises (UX-5).
+  public internal(set) var noteSaves = 0
+
+  /// Whether the Journal is choosing entries to delete (FR-JRN-6).
+  public internal(set) var isSelecting = false
+
+  /// The entries chosen for deleting, empty when the Journal is not
+  /// choosing.
+  public internal(set) var selection: Set<UUID> = []
+
+  /// The delete waiting for the wearer to confirm it, or `nil` for none
+  /// (FR-JRN-6, FR-JRN-7). The view's dialog derives from it, and a
+  /// dismissal cancels it (ARCH-11).
+  public internal(set) var confirmation: JournalConfirmation?
+
+  /// Why the last delete failed, or `nil`, so the view can say so (ARCH-9,
+  /// FR-JRN-9). The next delete or load that works clears it.
+  public internal(set) var deleteFailure: JournalError?
+
+  /// The write that failed with ``deleteFailure``, or `nil`, so the line
+  /// names what failed: a count, or a delete, and which entries.
+  public internal(set) var failedWrite: JournalWrite?
+
+  /// The delete asked for and not yet finished, or `nil`.
+  public internal(set) var write: JournalWrite?
+
+  /// How many deletes have been asked for. The view keys the task that runs
+  /// each one on it (ARCH-8).
+  public internal(set) var writeNumber = 0
+
+  /// The pages pushed past the list, which the view's stack is bound to
+  /// (ARCH-11). Art found for a detail no longer on it is forgotten.
+  public var path: [JournalRoute] = [] {
+    didSet {
+      detailArt = detailArt.filter { path.contains(.entry($0.key)) }
+      opened = opened.filter { path.contains(.entry($0.key)) }
+      // An editor whose entry's detail has gone, such as one popped because
+      // its entry was deleted, goes with it, writing nothing.
+      if let editor = noteEditor, !path.contains(.entry(editor.entryID)) {
+        noteEditor = nil
+      }
+    }
+  }
+
+  /// Opens `entry`'s detail, unless it is already the page on top.
+  public func open(_ entry: JournalEntry) {
+    let route = JournalRoute.entry(entry.id)
+    opened[entry.id] = entry
+    guard path.last != route else {
+      return
+    }
+
+    path.append(route)
+  }
+
+  /// Looks up the art of the entry with `id` for its detail: the card's
+  /// full image in its deck, the deck's aspect ratio and its colours. The
+  /// view's detail page runs it in a task of its own (ARCH-8).
+  ///
+  /// It does nothing for an entry that is not loaded, whose detail is not
+  /// on the path, or whose art is already found. Art that answers after its
+  /// detail was closed, or after its task was cancelled, changes nothing.
+  public func findArt(forDetail id: UUID) async {
+    guard detailArt[id] == nil, path.contains(.entry(id)), let entry = entry(id) else {
+      return
+    }
+
+    let found = await decks.detailArt(of: entry)
+    guard !Task.isCancelled, path.contains(.entry(id)) else {
+      return
+    }
+
+    detailArt[id] = found
+  }
 
   /// Reads the journal again from the newest entry: one page, or as many
   /// entries as are loaded, whichever is more. Call it whenever the Journal
@@ -127,52 +221,44 @@ public final class JournalModel {
     await loadMore()
   }
 
-  /// The thumbnail of `entry`'s card in its deck (NFR-3), or `nil` if the
-  /// deck could not be found or the entry is not loaded.
-  public func thumbnail(for entry: JournalEntry) -> JournalThumbnail? {
-    guard case let .found(images, aspectRatio) = art[entry.deckID] else {
-      return nil
-    }
-
-    return JournalThumbnail(url: images.url(.thumbnail, at: entry.position), aspectRatio: aspectRatio)
-  }
-
   // MARK: Internal
 
-  /// The art a deck's rows show: its images and its aspect ratio, or
-  /// nothing, when the deck cannot be found.
-  enum DeckArt: Equatable {
-    /// The deck was found.
-    case found(DeckImages, aspectRatio: Double)
+  let store: any JournalStore
 
-    /// The deck could not be found, so its rows show a placeholder.
-    case missing
+  /// The art of each deck the loaded entries come from, by deck id.
+  private(set) var art: [String: DeckArt] = [:]
+
+  /// How the note editors announce a failure.
+  let announce: @MainActor (NoteAnnouncement) -> Void
+
+  /// The art found for each detail on the path, by entry id.
+  var detailArt: [UUID: JournalEntryArt] = [:]
+
+  /// Each entry whose detail is on the path, as it was opened or last
+  /// saved, so a detail stays readable when a reload's window no longer
+  /// reaches its entry.
+  var opened: [UUID: JournalEntry] = [:]
+
+  /// Whether a delete is in the store now, so a second completion cannot
+  /// start another.
+  @ObservationIgnored var writing = false
+
+  /// The loaded entry with `id`, or the one whose detail was opened with
+  /// it, or `nil`.
+  func entry(_ id: UUID) -> JournalEntry? {
+    entries.first { $0.id == id } ?? opened[id]
   }
 
-  /// The time `entry` was drawn, in the zone it was drawn in, in the
-  /// locale's short style (NFR-7).
-  func time(of entry: JournalEntry, locale: Locale) -> String {
-    entry.drawnAt.formatted(Date.FormatStyle(
-      date: .omitted,
-      time: .shortened,
-      locale: locale,
-      calendar: calendar,
-      timeZone: JournalDay.zone(of: entry, calendar: calendar),
-    ))
-  }
-
-  /// `day`'s header in `locale`.
-  func title(of day: JournalDay, locale: Locale) -> String {
-    day.title(locale: locale, calendar: calendar)
+  /// Makes every read already started stale, so none of them changes what
+  /// is shown when it answers: a read that began before a delete must not
+  /// bring back what the delete removed.
+  func overtakeReads() {
+    latestLoad += 1
   }
 
   // MARK: Private
 
-  private let store: any JournalStore
   private let decks: any DeckLookup
-
-  /// The art of each deck the loaded entries come from, by deck id.
-  private var art: [String: DeckArt] = [:]
 
   /// The number of the last read started, so an older read can tell it was
   /// overtaken.
@@ -198,6 +284,7 @@ public final class JournalModel {
       }
 
       show(page, art: found, full: page.count == count)
+      await popDeletedDetails(after: load)
 
     case .failure:
       guard isCurrent(load) else {
@@ -249,6 +336,25 @@ public final class JournalModel {
     await loadMore()
   }
 
+  /// Pops each detail whose entry the journal no longer holds, after the
+  /// reload numbered `load`. An entry outside the reload's window, such as
+  /// the oldest after a draw is saved, is not gone, so its detail stays; only
+  /// a store that answers without it pops it. A store that cannot be read
+  /// pops nothing, and nor does a reload a newer one overtook.
+  private func popDeletedDetails(after load: Int) async {
+    let shown = Set(entries.map(\.id))
+    let unseen = JournalRoute.entries(on: path, notIn: shown)
+    guard !unseen.isEmpty, case let .success(held) = await store.held(unseen), isCurrent(load) else {
+      return
+    }
+
+    let kept = Dictionary(uniqueKeysWithValues: held.map { ($0.id, $0) })
+    path = JournalRoute.keeping(path) { shown.contains($0) || kept[$0] != nil }
+    // A detail past the window shows its entry as now saved, so a note
+    // changed elsewhere, such as from Draw, shows there too.
+    opened.merge(kept.filter { opened[$0.key] != nil }) { _, now in now }
+  }
+
   /// Starts a read, and returns its number.
   private func begin() -> Int {
     latestLoad += 1
@@ -271,6 +377,8 @@ public final class JournalModel {
     hasMore = full
     loadFailed = false
     pageFailed = false
+    deleteFailure = nil
+    failedWrite = nil
   }
 
   /// A page of the journal, or why it could not be read.
@@ -287,23 +395,8 @@ public final class JournalModel {
   private func art(for page: [JournalEntry], known: [String: DeckArt]) async -> [String: DeckArt] {
     var found = known
     for deckID in Set(page.map(\.deckID)).sorted() where found[deckID] == nil {
-      found[deckID] = await lookUp(deckID)
+      found[deckID] = await decks.rowArt(ofDeck: deckID)
     }
     return found
-  }
-
-  /// The art of the deck `deckID`. A deck that cannot be found, because it
-  /// was removed or its pack cannot be read, is not a journal failure: the
-  /// entry keeps its own words (FR-JRN-10), and its row shows a placeholder.
-  /// The library logs why a pack could not be read.
-  private func lookUp(_ deckID: String) async -> DeckArt {
-    do {
-      let deck = try await decks.deck(id: deckID)
-      let images = try await decks.images(inDeck: deckID)
-      let ratio = deck.manifest.aspectRatio
-      return .found(images, aspectRatio: Double(ratio.width) / Double(ratio.height))
-    } catch {
-      return .missing
-    }
   }
 }

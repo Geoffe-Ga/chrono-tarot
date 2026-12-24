@@ -55,4 +55,13 @@ struct TokenTests {
     #expect(Haptics.step != Haptics.draw)
     #expect(Haptics.step != Haptics.reveal)
   }
+
+  /// UX-5: saves play the system's success and failure patterns, which feel
+  /// different from each other.
+  @Test
+  func `a save plays the system's success and a failed write its error`() {
+    #expect(Haptics.saved == .success)
+    #expect(Haptics.failed == .error)
+    #expect(Haptics.saved != Haptics.failed)
+  }
 }

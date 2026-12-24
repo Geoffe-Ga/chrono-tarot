@@ -105,6 +105,56 @@ public actor SwiftDataJournalStore: JournalStore {
     return try read(Self.pageDescriptor(offset: Swift.max(offset, 0), limit: limit))
   }
 
+  public func setNote(_ note: String?, forEntry id: UUID) throws(JournalError) -> JournalEntry {
+    // A context of its own, as `append` has, so a save that fails leaves no
+    // changed note pending for a later read or save to pick up.
+    let write = ModelContext(modelContainer)
+    let rows = try Self.reporting("The journal could not be read") {
+      try write.fetch(Self.descriptor(for: [id]))
+    }
+    guard let row = rows.first else {
+      throw .missing
+    }
+
+    let entry = try JournalRecord.entry(from: row).withNote(note)
+    row.note = entry.note
+    try Self.reporting("A journal note could not be saved") {
+      try write.save()
+    }
+    return entry
+  }
+
+  public func delete(_ ids: Set<UUID>) throws(JournalError) {
+    guard !ids.isEmpty else {
+      return
+    }
+
+    try deleteRows(Self.descriptor(for: ids))
+  }
+
+  public func deleteAll() throws(JournalError) {
+    // Fetched and deleted row by row in one context and one save, rather
+    // than SwiftData's batch delete, so it behaves alike in memory and on
+    // disk and a failed save deletes nothing.
+    try deleteRows(FetchDescriptor<JournalSchema.Entry>())
+  }
+
+  public func count() throws(JournalError) -> Int {
+    try Self.reporting("The journal could not be read") {
+      try modelContext.fetchCount(FetchDescriptor<JournalSchema.Entry>())
+    }
+  }
+
+  public func holding(_ ids: Set<UUID>) throws(JournalError) -> [JournalEntry] {
+    guard !ids.isEmpty else {
+      return []
+    }
+
+    var descriptor = Self.descriptor(for: ids)
+    descriptor.sortBy = [SortDescriptor(\.drawnAt), SortDescriptor(\.id)]
+    return try read(descriptor)
+  }
+
   // MARK: Internal
 
   /// The schema the store opens with: the newest in the migration plan.
@@ -129,6 +179,12 @@ public actor SwiftDataJournalStore: JournalStore {
     return descriptor
   }
 
+  /// The fetch for the rows whose ids are in `ids`, and no others.
+  static func descriptor(for ids: Set<UUID>) -> FetchDescriptor<JournalSchema.Entry> {
+    let wanted = Array(ids)
+    return FetchDescriptor<JournalSchema.Entry>(predicate: #Predicate { wanted.contains($0.id) })
+  }
+
   // MARK: Private
 
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "Journal")
@@ -146,6 +202,22 @@ public actor SwiftDataJournalStore: JournalStore {
     } catch {
       logger.error("\(failure, privacy: .public): \(error)")
       throw .unavailable
+    }
+  }
+
+  /// Deletes the rows `descriptor` fetches, in a context of its own and one
+  /// save, so the delete is all or none and a failed save leaves nothing
+  /// pending.
+  private func deleteRows(_ descriptor: FetchDescriptor<JournalSchema.Entry>) throws(JournalError) {
+    let write = ModelContext(modelContainer)
+    let rows = try Self.reporting("The journal could not be read") {
+      try write.fetch(descriptor)
+    }
+    for row in rows {
+      write.delete(row)
+    }
+    try Self.reporting("Journal entries could not be deleted") {
+      try write.save()
     }
   }
 

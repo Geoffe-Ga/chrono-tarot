@@ -420,13 +420,15 @@ sys.exit(status)
 
 # The fake swift: `swift test` passes (or fails with the case's status), the
 # coverage report is the one the case wrote, and dump-package describes the
-# modules the case declares.
+# modules the case declares. It logs every call it receives.
 FAKE_SWIFT = r"""#!/usr/bin/env python3
 import json, os, sys
 from pathlib import Path
 path = Path(os.environ["FAKE_STATE"])
 state = json.loads(path.read_text(encoding="utf-8"))
 args = sys.argv[1:]
+state["calls"].append(["swift", *args])
+path.write_text(json.dumps(state), encoding="utf-8")
 if args == ["--version"]:
     print("Swift version 6.2 (fake)")
 elif args[:1] == ["test"] and "--show-codecov-path" in args:
@@ -707,6 +709,27 @@ def verdict_after_not_run(*, not_run: tuple[str, ...], verdict: tuple[str, ...])
         return problems
 
     return check
+
+
+# The compiler flags that make every profile counter update atomic (#202).
+# Swift Testing runs tests in parallel threads, and LLVM's plain counter
+# increments lose updates when two threads race on one counter, so the
+# coverage counts, and the lines llvm-cov derives from them, changed from run
+# to run on the same code.
+ATOMIC_COUNTERS = ["-Xswiftc", "-Xllvm", "-Xswiftc", "-instrprof-atomic-counter-update-all"]
+
+
+def coverage_run_is_atomic(result: Result) -> list[str]:
+    """Check that the coverage run, and the codecov-path query beside it, build with atomic profile counters (#202)."""
+    tests = [call for call in result.state["calls"] if call[:2] == ["swift", "test"]]
+    if not tests:
+        return ["ran no swift test"]
+    width = len(ATOMIC_COUNTERS)
+    return [
+        f"swift test without atomic profile counters: {call}"
+        for call in tests
+        if not any(call[i : i + width] == ATOMIC_COUNTERS for i in range(len(call)))
+    ]
 
 
 def all_of(*checks: Callable[[Result], list[str]]) -> Callable[[Result], list[str]]:
@@ -1237,6 +1260,12 @@ CASES = [
         "the package tests pass when every module meets its threshold",
         ["scripts/test-package.sh"],
         expect(status="zero", contains=("Coverage gate passed",)),
+        extra_state=package_tests(EVERY_MODULE_COVERED),
+    ),
+    Case(
+        "the package tests measure coverage with atomic profile counters, so parallel tests count exactly (#202)",
+        ["scripts/test-package.sh"],
+        all_of(expect(status="zero"), coverage_run_is_atomic),
         extra_state=package_tests(EVERY_MODULE_COVERED),
     ),
     Case(

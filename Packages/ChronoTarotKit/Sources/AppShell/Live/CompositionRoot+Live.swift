@@ -6,12 +6,6 @@ import Settings
 
 /// The real world, read here and nowhere else (ARCH-6).
 public extension CompositionRoot {
-  /// The directories in the app bundle that hold deck packs, in the order the
-  /// library reads them: the real packs first, so the first free one is the
-  /// default deck, then the development pack, which only Debug builds bundle
-  /// (docs/adr/0016). A directory the bundle lacks is left out.
-  private static let deckDirectories = ["Decks", "DevelopmentDecks"]
-
   /// The App Group the watch app, and later its widget extension and
   /// intents, share (docs/SPEC.md 5, owner ruling on #37, 2026-12-12). It
   /// must match the watch app's entitlement, which App/project.yml sets as
@@ -33,50 +27,42 @@ public extension CompositionRoot {
   /// each list empty with `-<key> ()`, which the App Group's defaults read
   /// first, as the standard defaults do (QE-8, docs/adr/0022).
   static func live() -> CompositionRoot {
-    CompositionRoot(
+    live(arguments: ProcessInfo.processInfo.arguments)
+  }
+
+  /// The composition root the app runs on, as `live()` builds it, launched
+  /// with `arguments`: the only place the launch arguments are read, so a
+  /// host test can launch it with each Debug hook's argument and see what
+  /// that changes (QE-8, re: #195). `journalOnDisk` opens the journal a
+  /// launch with no journal hook uses, the App Group's; a test hands in
+  /// one of its own, so a launch that lost its arguments fails the test
+  /// rather than opening the App Group container of the machine running it.
+  internal static func live(
+    arguments: [String],
+    journalOnDisk: @MainActor () -> any JournalStore = appGroupJournal,
+  ) -> CompositionRoot {
+    let launch = LiveLaunch(arguments: arguments, journalOnDisk: journalOnDisk)
+    let root = CompositionRoot(
       generator: SystemRandomNumberGenerator(),
-      deckSource: liveDeckSource(),
-      journal: liveJournal(),
+      deckSource: launch.deckSource,
+      journal: launch.journal,
       settings: liveSettings(),
       clock: ContinuousClock(),
-      turnClock: turnClock(),
+      turnClock: launch.turnClock,
       makeID: { UUID() },
       timeZone: { TimeZone.current },
       now: { Date.now },
       calendar: .autoupdatingCurrent,
     )
+    // A Debug build launched by a UI test may turn Reduce Motion on below
+    // the root (QE-8); Release has no such hook.
+    #if DEBUG
+    root.reducesMotion = launch.reducesMotion
+    #endif
+    return root
   }
 
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "AppShell")
-
-  /// The deck packs in the app bundle. A Debug build launched by a UI test
-  /// may wrap them so the first read fails (QE-8); Release has no such hook.
-  private static func liveDeckSource() -> any DeckSource {
-    let roots = deckDirectories.compactMap { Bundle.main.url(forResource: $0, withExtension: nil) }
-    let bundled = BundleDeckSource(roots: roots)
-    #if DEBUG
-    return DebugLaunchHooks.deckSource(bundled, arguments: ProcessInfo.processInfo.arguments)
-    #else
-    return bundled
-    #endif
-  }
-
-  /// The journal: SwiftData in the App Group container's Application
-  /// Support directory, so the widget and intents can read it
-  /// (docs/SPEC.md 5). A Debug build launched by a UI test may hold it in
-  /// memory instead (QE-8); Release has no such hook.
-  ///
-  /// If the container or the store cannot be opened, the app runs on a
-  /// journal that reports every read and write as unavailable, and the file
-  /// is left as it is (NFR-9).
-  private static func liveJournal() -> any JournalStore {
-    #if DEBUG
-    if let inMemory = DebugLaunchHooks.journal(arguments: ProcessInfo.processInfo.arguments) {
-      return inMemory
-    }
-    #endif
-    return appGroupJournal()
-  }
 
   /// The journal in the App Group container, or one that is unavailable.
   private static func appGroupJournal() -> any JournalStore {
@@ -109,15 +95,65 @@ public extension CompositionRoot {
     }
     return DefaultsSettingsStore(defaults: shared)
   }
+}
 
-  /// The clock the card's turn waits on. A Debug build launched by a UI
-  /// test may hold the turn until it is skipped (QE-8); Release has no such
-  /// hook.
-  private static func turnClock() -> any Clock<Duration> {
+// MARK: - LiveLaunch
+
+/// What the launch arguments may change in the app `live(arguments:)`
+/// builds: the deck source, the journal, the clock the card's turn waits
+/// on, and, in Debug, Reduce Motion. A Debug build launched by a UI test
+/// reads each from its hook (QE-8); Release has no hooks and builds the
+/// same parts whatever it is launched with.
+@MainActor
+struct LiveLaunch {
+  // MARK: Lifecycle
+
+  /// The parts the app launched with `arguments` is built from, its
+  /// journal opened by `journalOnDisk` unless a hook keeps it in memory.
+  init(arguments: [String], journalOnDisk: @MainActor () -> any JournalStore) {
     #if DEBUG
-    DebugLaunchHooks.turnClock(ContinuousClock(), arguments: ProcessInfo.processInfo.arguments)
+    self.deckSource = DebugLaunchHooks.deckSource(Self.bundledDecks(), arguments: arguments)
+    self.journal = DebugLaunchHooks.journal(arguments: arguments) ?? journalOnDisk()
+    self.turnClock = DebugLaunchHooks.turnClock(ContinuousClock(), arguments: arguments)
+    self.reducesMotion = DebugLaunchHooks.reducesMotion(arguments: arguments)
     #else
-    ContinuousClock()
+    self.deckSource = Self.bundledDecks()
+    self.journal = journalOnDisk()
+    self.turnClock = ContinuousClock()
     #endif
+  }
+
+  // MARK: Internal
+
+  /// The deck packs in the app bundle, which a Debug build may wrap so the
+  /// first read fails.
+  let deckSource: any DeckSource
+
+  /// The journal on disk, which a Debug build may hold in memory instead,
+  /// empty or holding the reversed-entry fixtures.
+  let journal: any JournalStore
+
+  /// The clock the card's turn waits on, which a Debug build may hold
+  /// until the turn is skipped.
+  let turnClock: any Clock<Duration>
+
+  #if DEBUG
+  /// Whether the root turns Reduce Motion on for every view below it.
+  let reducesMotion: Bool
+  #endif
+
+  // MARK: Private
+
+  /// The directories in the app bundle that hold deck packs, in the order the
+  /// library reads them: the real packs first, so the first free one is the
+  /// default deck, then the development pack, which only Debug builds bundle
+  /// (docs/adr/0016).
+  private static let deckDirectories = ["Decks", "DevelopmentDecks"]
+
+  /// The deck packs in the app bundle's deck directories; a directory the
+  /// bundle lacks is left out.
+  private static func bundledDecks() -> BundleDeckSource {
+    let roots = deckDirectories.compactMap { Bundle.main.url(forResource: $0, withExtension: nil) }
+    return BundleDeckSource(roots: roots)
   }
 }

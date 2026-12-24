@@ -25,7 +25,7 @@ scripts/lint-swift.sh --fix   # format Swift and apply the lint fixes that are s
 | --- | --- | --- |
 | Hygiene hooks | `pre-commit-hooks` v6: YAML/TOML/JSON checks, private keys, whitespace, 250 KB file cap | Kept. Added merge-conflict, case-conflict, symlink, shebang, BOM, and submodule checks, and a block on committing to `main` |
 | Secrets | `detect-secrets` with a baseline | Kept. The baseline is empty; checksum and commit-SHA pin lines are excluded by pattern, not by file, so a real secret in those files is still caught |
-| SwiftFormat | 2-space indent, before-first wrapping, `--self init-only`, installed from Homebrew, skipped on Linux | Same base style. Pinned to 0.64.7, runs on Linux too, 120-column limit, file headers stripped, 30 more opt-in rules |
+| SwiftFormat | 2-space indent, before-first wrapping, `--self init-only`, installed from Homebrew, skipped on Linux | Same base style. Pinned to 0.64.8, runs on Linux too, 120-column limit, file headers stripped, 30 more opt-in rules |
 | SwiftLint | Not used | Added, `--strict`, every opt-in rule on, 17 project rules |
 | Python | ruff (7 rule families), isort, bandit, mypy strict | ruff with every rule (`select = ["ALL"]`), which covers isort and bandit; mypy strict |
 | Shell | Not linted | shellcheck with every optional check, and shfmt |
@@ -41,7 +41,7 @@ SwiftFormat owns layout. SwiftLint owns meaning. No rule is on in both, so the t
 
 SwiftFormat's opt-in rules worth knowing:
 
-- `organizeDeclarations` and `markTypes` sort each type's members and write the `// MARK:` comments. Wrist Arcana kept that order by hand.
+- `organizeDeclarations` and `markTypes` sort each type's members and write the `// MARK:` comments. Wrist Arcana kept that order by hand. `organizeDeclarations` is the costliest rule here (about 0.2 to 0.5 s of CPU on the largest models), so the pin stays at 0.64.8 or later: SwiftFormat aborts a rule that overruns its budget of 1 s plus 1 ms per token, 0.64.7 measured that budget on the wall clock and failed intermittently on a busy CI runner (#197), and 0.64.8 measures the rule's own CPU time.
 - `preferSwiftTesting`, `preferStructSwiftTestingSuites`, and `noGuardInTests` keep unit tests in Swift Testing.
 - Test names are raw identifiers, so a test reads as a sentence: ``func `draw saves to the journal`()``.
 
@@ -188,6 +188,12 @@ CI (`.github/workflows/ci.yml`) has eight jobs, none of which retries, sleeps or
 - **Test (watchOS 26)** (`macos-26`, Xcode 26.6 pinned): `scripts/test-watch.sh 26 --package-tests` builds the package's test targets with Xcode 26.6 and the watchOS 26 SDK, from the package's own scheme, checks the `.xctestrun` file names every one, and runs them. Then `scripts/test-watch.sh 26 --without-building` runs the UI test from the handed-over products. Both run on the image's preinstalled watchOS 26 simulator. Xcode 26.6 cannot load Swift Testing bundles that Xcode 27.2 built, which is why the unit tests are built here ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), [ADR-0017](adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md)). The package-test step fails unless the selected Xcode is Xcode 26.
 
 The watchOS 26 and 27 legs are separate jobs, so one leg's failure never hides the other's result. Both run the package's unit tests on the simulator, not only on the Mac host (#73). In CI both legs run them through the package's own scheme, built with the leg's Xcode: Xcode 27.2 on watchOS 27 (ADR-0023) and Xcode 26.6 on watchOS 26 (ADR-0017). On a Mac, `scripts/test-watch.sh` with no option runs them through the watch scheme, whose test action lists every ChronoTarotKit test target beside the UI tests; `scripts/xcodeproj/check.py` fails if a directory under `Packages/ChronoTarotKit/Tests` is missing from it. Package code must therefore compile with Xcode 26.6 as well as Xcode 27.2: guard a watchOS 27-only API with `#available`, and newer-compiler syntax with `#if compiler(>=6.4)`. A failed or timed-out watch job keeps its result bundle as an artifact. Listed is not run: after a test run passes, `scripts/watch-sim.sh` reads its result bundle with `xcrun xcresulttool` and fails if any test target the run covers ran no test, because a target whose tests were all removed or disabled is still named in the `.xctestrun` file (#102).
+
+### Coverage counts are exact under parallel tests
+
+`scripts/test-package.sh` builds the coverage run with `-Xswiftc -Xllvm -Xswiftc -instrprof-atomic-counter-update-all`, on Linux and on macOS, so every profile counter update is an atomic add (#202). Swift Testing runs tests on parallel threads, and LLVM's profile counters are plain load-add-store increments by default: two threads hitting one counter at once lose an update. llvm-cov derives many region counts by subtracting one counter from another, so a lost update can make a rarely taken branch read as never run, and a module at a 100% threshold passed or failed on the same code. The Domain tests job read TarotCore at 795/797 lines in one run and 797/797 in the next, on #198.
+
+swiftc has no `-fprofile-update=atomic` of its own. The option above is LLVM's instrumentation-pass switch (`InstrProfiling.cpp`), which emits the same atomic adds that clang's flag asks for. Measured on a Mac with TarotCore's tests, 15 runs each and `SWIFT_DETERMINISTIC_HASHING=1` (hash seeding otherwise varies how often `Hashable` code runs, and is not a coverage defect): without the option, the sum of TarotCore's region counts differed on every run, by up to 8,448, and three runs went negative and wrapped to about 2^63 when a subtraction met a lost increment; with it, all 15 runs gave the same sum. So a suite need not run serially for its coverage to be exact; `.serialized` is for tests that share state. A self-test case in `scripts/ci/scripts_selftest.py` fails if the coverage run loses the option.
 
 ### The simulator runtimes
 

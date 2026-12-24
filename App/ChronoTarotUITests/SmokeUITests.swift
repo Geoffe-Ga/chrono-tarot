@@ -125,7 +125,7 @@ final class SmokeUITests: XCTestCase {
     let cardName = title.label
     XCTAssertFalse(cardName.isEmpty)
     XCTAssertTrue(cardLabel.hasPrefix(cardName), "the card's label should start with its name: \(cardLabel)")
-    XCTAssertFalse(app.buttons["draw.detail.note"].isEnabled, "notes arrive with #40")
+    XCTAssertTrue(app.buttons["draw.detail.note"].isEnabled, "a saved card takes a note (FR-DRAW-6)")
     keepScreenshot(of: app, named: "Card detail")
     // Draw shares Reference's detail page, so its meaning is on screen as
     // detail opens too, on every watch (S1, owner ruling on #36).

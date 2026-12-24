@@ -24,4 +24,13 @@ public enum Haptics {
   /// system's tick for a value that moves one step). It plays as the
   /// focused card changes, so the list moving is the change on screen.
   public static let step = SensoryFeedback.selection
+
+  /// A write the wearer asked for, such as a note, was saved: the system's
+  /// success pattern (UX-5). It plays as the editor closes on the saved
+  /// note.
+  public static let saved = SensoryFeedback.success
+
+  /// A write the wearer asked for failed: the system's error pattern
+  /// (UX-5, FR-JRN-9). It plays as the editor shows why.
+  public static let failed = SensoryFeedback.error
 }

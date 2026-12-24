@@ -1,3 +1,5 @@
+public import Foundation
+
 /// The journal the app runs with when its store cannot be opened: every read
 /// and write fails with ``JournalError/unavailable``.
 ///
@@ -25,6 +27,26 @@ public struct UnavailableJournalStore: JournalStore {
   }
 
   public func page(newestFirstFrom _: Int, limit _: Int) throws(JournalError) -> [JournalEntry] {
+    throw .unavailable
+  }
+
+  public func setNote(_: String?, forEntry _: UUID) throws(JournalError) -> JournalEntry {
+    throw .unavailable
+  }
+
+  public func delete(_: Set<UUID>) throws(JournalError) {
+    throw .unavailable
+  }
+
+  public func deleteAll() throws(JournalError) {
+    throw .unavailable
+  }
+
+  public func count() throws(JournalError) -> Int {
+    throw .unavailable
+  }
+
+  public func holding(_: Set<UUID>) throws(JournalError) -> [JournalEntry] {
     throw .unavailable
   }
 }

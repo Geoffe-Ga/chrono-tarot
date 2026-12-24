@@ -42,6 +42,7 @@ struct LibraryDrawServiceTests {
       )
     }
     #expect(entries == expected)
+    #expect(draws.map(\.entryID) == entries.map(\.id), "each draw names the entry it was saved as")
     #expect(draws.allSatisfy { $0.orientation == .upright }, "reversals are off by default (FR-SET-1)")
   }
 
@@ -78,6 +79,7 @@ struct LibraryDrawServiceTests {
     #expect(draw.card.position.rawValue == Self.seedSevenDraws[0])
     #expect(!draw.saved)
     #expect(draw.saveError == .unavailable)
+    #expect(draw.entryID == nil, "a draw that was not saved names no entry")
   }
 
   @Test

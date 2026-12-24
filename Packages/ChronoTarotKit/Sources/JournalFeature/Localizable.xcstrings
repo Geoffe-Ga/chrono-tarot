@@ -1,6 +1,186 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "journal.cancel" : {
+      "comment" : "A button that closes the note editor, or a confirmation to delete, without changing anything.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "journal.delete" : {
+      "comment" : "A button, offered by swiping a saved draw in the Journal and in confirmations, that deletes the draw.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        }
+      }
+    },
+    "journal.delete.all" : {
+      "comment" : "A button under the Journal's list, while choosing draws, that asks to delete every saved draw.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete All"
+          }
+        }
+      }
+    },
+    "journal.delete.confirmAll" : {
+      "comment" : "The question asked before every saved draw is deleted. %lld is how many draws the journal holds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld entry? This can't be undone."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete all %lld entries? This can't be undone."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "journal.delete.confirmSelected" : {
+      "comment" : "The question asked before the selected draws are deleted. %lld is how many are selected.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld entry?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld entries?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "journal.delete.countFailed" : {
+      "comment" : "Shown in the Journal when the journal could not be counted before deleting every saved draw, so nothing was asked and nothing was deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The entries could not be counted, so nothing was deleted"
+          }
+        }
+      }
+    },
+    "journal.delete.entry" : {
+      "comment" : "A button in a saved draw's detail that asks to delete the draw.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Entry"
+          }
+        }
+      }
+    },
+    "journal.delete.failed" : {
+      "comment" : "Shown in the Journal, and in a saved draw's detail, when draws the wearer asked to delete could not be deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The entries could not be deleted"
+          }
+        }
+      }
+    },
+    "journal.delete.selected" : {
+      "comment" : "A button in the Journal's selection mode that asks to delete the selected draws. %lld is how many are selected.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Entry"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Entries"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "journal.detail.artUnavailable" : {
+      "comment" : "Read by VoiceOver in a saved draw's detail in place of the card's picture, when the deck it was drawn from can no longer be found.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card art unavailable"
+          }
+        }
+      }
+    },
+    "journal.detail.meaning" : {
+      "comment" : "A heading in a saved draw's detail, over the card's meaning as it read when the card was drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meaning when drawn"
+          }
+        }
+      }
+    },
+    "journal.detail.note" : {
+      "comment" : "A heading in a saved draw's detail, over the note the wearer wrote about the draw.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        }
+      }
+    },
     "journal.empty" : {
       "comment" : "Shown in the Journal before any card has been drawn: how to make the first entry.",
       "extractionState" : "manual",
@@ -37,6 +217,138 @@
         }
       }
     },
+    "journal.note.add" : {
+      "comment" : "A button in a saved draw's detail that opens the editor to add a note to the draw.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Note"
+          }
+        }
+      }
+    },
+    "journal.note.delete" : {
+      "comment" : "A button in the note editor that deletes the note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Note"
+          }
+        }
+      }
+    },
+    "journal.note.edit" : {
+      "comment" : "A button in a saved draw's detail that opens the editor to change the draw's note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Note"
+          }
+        }
+      }
+    },
+    "journal.note.entryGone" : {
+      "comment" : "Shown in the note editor, and read by VoiceOver, when the draw the note belongs to was deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This entry no longer exists"
+          }
+        }
+      }
+    },
+    "journal.note.field" : {
+      "comment" : "The label of the text field in the note editor where the wearer writes the note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        }
+      }
+    },
+    "journal.note.field.hint" : {
+      "comment" : "VoiceOver's hint on the note editor's text field: how long a note can be.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to 500 characters"
+          }
+        }
+      }
+    },
+    "journal.note.remaining" : {
+      "comment" : "Under the note editor's text field: how many more characters the note can hold. %lld is the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld character left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld characters left"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "journal.note.save" : {
+      "comment" : "A button in the note editor that saves the note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        }
+      }
+    },
+    "journal.note.saveFailed" : {
+      "comment" : "Shown in the note editor, and read by VoiceOver, when the note could not be saved or deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The note could not be saved"
+          }
+        }
+      }
+    },
+    "journal.note.shortened" : {
+      "comment" : "Shown in the note editor when the note is longer than a note can be.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the first 500 characters are kept"
+          }
+        }
+      }
+    },
     "journal.orientation.reversed" : {
       "comment" : "A small label under a saved draw's name in the Journal, and read by VoiceOver: the card was drawn upside down.",
       "extractionState" : "manual",
@@ -69,6 +381,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Older draws could not be loaded"
+          }
+        }
+      }
+    },
+    "journal.select" : {
+      "comment" : "A button at the top of the Journal that starts choosing draws to delete.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select"
+          }
+        }
+      }
+    },
+    "journal.select.done" : {
+      "comment" : "A button at the top of the Journal that stops choosing draws to delete.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
           }
         }
       }

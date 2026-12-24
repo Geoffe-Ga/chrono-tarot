@@ -20,7 +20,9 @@ public import SwiftUI
 ///
 /// The art lies turned a half turn when reversed, and turns over when that
 /// changes, or cross-fades with Reduce Motion (``FlippableCardFace``). It is
-/// hidden from VoiceOver; the heading reads the card.
+/// hidden from VoiceOver; the heading reads the card. Art that is gone shows
+/// a placeholder in its place, which VoiceOver reads as gone
+/// (``CardDetailArt/placeholder(aspectRatio:isReversed:tint:unavailableLabel:)``).
 public struct CardDetailPage<Heading: View, Content: View>: View {
   // MARK: Lifecycle
 
@@ -30,7 +32,7 @@ public struct CardDetailPage<Heading: View, Content: View>: View {
     @ViewBuilder heading: () -> Heading,
     @ViewBuilder content: () -> Content,
   ) {
-    self.face = FlippableCardFace(imageURL: art.imageURL, aspectRatio: art.aspectRatio, isReversed: art.isReversed)
+    self.face = FlippableCardFace(art: art)
     self.aspectRatio = art.aspectRatio
     self.heading = heading()
     self.content = content()
