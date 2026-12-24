@@ -1,7 +1,6 @@
 import Foundation
 import Journal
 import Testing
-import TestSupport
 @testable import DrawService
 
 /// FR-DAY-2: today's card stays until the wearer's next local day, flown east

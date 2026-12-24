@@ -1,5 +1,4 @@
 import DesignSystem
-import Foundation
 import Journal
 import Testing
 import TestSupport

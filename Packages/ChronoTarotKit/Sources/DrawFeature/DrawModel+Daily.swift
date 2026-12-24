@@ -1,5 +1,4 @@
 import DrawService
-import TarotCore
 
 /// The card of the day on Draw (docs/SPEC.md 7.5, docs/adr/0032).
 ///

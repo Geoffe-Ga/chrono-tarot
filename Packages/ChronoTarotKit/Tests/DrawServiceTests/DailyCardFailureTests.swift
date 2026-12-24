@@ -1,5 +1,4 @@
 import DeckLibrary
-import Foundation
 import Journal
 import TarotCore
 import Testing
