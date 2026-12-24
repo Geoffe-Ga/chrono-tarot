@@ -111,6 +111,18 @@ public extension DrawModel {
     isOnScreen = isOn
   }
 
+  /// Shows the draw control, putting away the card on show and any sheet,
+  /// for a wearer sent here by a widget rather than a swipe, so the hint that
+  /// says how to draw again stays. A draw under way is left to finish.
+  func showDrawControl() {
+    guard !isDrawing, !phase.isUnderway else {
+      return
+    }
+
+    destination = nil
+    phase = .idle
+  }
+
   /// Puts the card away and shows the draw control again, by a swipe or
   /// VoiceOver's Back to Draw. Either way the wearer has found how to draw
   /// again, so the hint that says how retires (re: #121). The card stays in

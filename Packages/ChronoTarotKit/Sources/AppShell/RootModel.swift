@@ -1,4 +1,5 @@
 public import Observation
+import Widgets
 
 /// The app's root navigation state: which of the three areas is showing.
 ///
@@ -21,4 +22,28 @@ public final class RootModel {
 
   /// The area on screen.
   public var selectedArea: Area = .draw
+
+  /// How many links from a widget have been taken since launch. The root
+  /// view keys the task that follows each on it (ARCH-8), so the same link
+  /// tapped twice is followed twice.
+  public private(set) var linksOpened = 0
+
+  // MARK: Internal
+
+  /// Takes `link`, in place of one not yet followed.
+  func open(_ link: CardOfTheDayLink) {
+    self.link = link
+    linksOpened += 1
+  }
+
+  /// The link to follow, or `nil` for none. It is handed over once.
+  func takeLink() -> CardOfTheDayLink? {
+    defer { link = nil }
+    return link
+  }
+
+  // MARK: Private
+
+  /// The link taken and not yet followed.
+  @ObservationIgnored private var link: CardOfTheDayLink?
 }
