@@ -75,29 +75,7 @@ public actor SwiftDataJournalStore: JournalStore {
   ///   or protected, the store cannot be opened, or its files cannot be
   ///   protected. The file is left as it is.
   public static func onDisk(in directory: URL) throws(JournalError) -> SwiftDataJournalStore {
-    do {
-      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-      try protect(directory)
-    } catch {
-      logger.error("The journal's directory could not be made or protected: \(error)")
-      throw .unopenable
-    }
-    let store = try SwiftDataJournalStore(opening: ModelConfiguration(
-      schema: schema,
-      url: directory.appending(path: fileName, directoryHint: .notDirectory),
-      cloudKitDatabase: .none,
-    ))
-    do {
-      for file in storeFiles(in: directory)
-        where FileManager.default.fileExists(atPath: file.path(percentEncoded: false))
-      {
-        try protect(file)
-      }
-    } catch {
-      logger.error("The journal's files could not be protected: \(error)")
-      throw .unopenable
-    }
-    return store
+    try onDisk(in: directory, protect: giveProtection)
   }
 
   public func append(_ entry: JournalEntry) throws(JournalError) {
@@ -205,6 +183,39 @@ public actor SwiftDataJournalStore: JournalStore {
   /// Tests read it to prove a page maps only its own rows (FR-JRN-2).
   private(set) var rowsMapped = 0
 
+  /// ``onDisk(in:)``, with `protect` giving a file or directory a data
+  /// protection class. The app's `protect` is the file system's; tests pass
+  /// one that records what it is asked, or throws, because no simulator and
+  /// not every Mac records the class a file is given (docs/adr/0027).
+  static func onDisk(
+    in directory: URL,
+    protect: (URL, FileProtectionType) throws -> Void,
+  ) throws(JournalError) -> SwiftDataJournalStore {
+    do {
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      try protect(directory, fileProtection)
+    } catch {
+      logger.error("The journal's directory could not be made or protected: \(error)")
+      throw .unopenable
+    }
+    let store = try SwiftDataJournalStore(opening: ModelConfiguration(
+      schema: schema,
+      url: directory.appending(path: fileName, directoryHint: .notDirectory),
+      cloudKitDatabase: .none,
+    ))
+    do {
+      for file in storeFiles(in: directory)
+        where FileManager.default.fileExists(atPath: file.path(percentEncoded: false))
+      {
+        try protect(file, fileProtection)
+      }
+    } catch {
+      logger.error("The journal's files could not be protected: \(error)")
+      throw .unopenable
+    }
+    return store
+  }
+
   /// The fetch for one page: the reverse of ``entries()``'s order, with
   /// SQLite skipping `offset` rows and stopping after `limit`, so only the
   /// page's rows are fetched and mapped (FR-JRN-2).
@@ -237,10 +248,11 @@ public actor SwiftDataJournalStore: JournalStore {
 
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "Journal")
 
-  /// Gives the file or directory at `url` ``fileProtection`` (NFR-8).
-  private static func protect(_ url: URL) throws {
+  /// Gives the file or directory at `url` the data protection class
+  /// `protection`, through the file system (NFR-8).
+  private static func giveProtection(to url: URL, _ protection: FileProtectionType) throws {
     try FileManager.default.setAttributes(
-      [.protectionKey: fileProtection],
+      [.protectionKey: protection],
       ofItemAtPath: url.path(percentEncoded: false),
     )
   }
