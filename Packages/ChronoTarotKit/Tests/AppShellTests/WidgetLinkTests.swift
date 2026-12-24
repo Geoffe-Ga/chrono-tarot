@@ -124,6 +124,35 @@ struct WidgetLinkTests {
     #expect(app.root.draw.noteEditor != nil)
   }
 
+  /// The wearer may start a note while the journal is still being read for
+  /// the card, whether or not it turns out to hold it.
+  @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+  func `a note started while the card is looked up stays open`(isHeld: Bool) async throws {
+    let journal = ScriptedJournalStore()
+    try await journal.append(Self.today)
+    let app = try WidgetRoot(journal: journal)
+    app.root.navigation.selectedArea = .draw
+    await app.root.draw.draw()
+    await app.root.draw.finishReveal()
+    app.root.draw.showInfo()
+    try app.root.open(#require(CardOfTheDayLink.card(isHeld ? Self.today.id : SequentialIDs.id(99)).url))
+    await journal.holdNextHolding()
+    async let following: Void = app.root.followLink()
+    while await !journal.isHoldingHeld, !Task.isCancelled {
+      await Task.yield()
+    }
+    app.root.draw.editNote()
+    let editor = app.root.draw.noteEditor
+    // Released before anything may throw, so a failure never leaves it held.
+    await journal.releaseHolding()
+    await following
+    #expect(editor != nil)
+    #expect(app.root.draw.noteEditor == editor)
+    #expect(app.root.draw.phase == .revealed)
+    #expect(app.root.navigation.selectedArea == .draw)
+    #expect(app.root.journal.path.isEmpty)
+  }
+
   /// The same link tapped twice changes the key the root view's task is run
   /// on twice, and a link is followed once.
   @Test

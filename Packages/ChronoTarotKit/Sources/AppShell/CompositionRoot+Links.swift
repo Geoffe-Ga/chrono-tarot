@@ -32,7 +32,7 @@ public extension CompositionRoot {
   /// Whatever is presented over the page is put away, except a note being
   /// written: its draft would be lost, so the link is dropped instead.
   func followLink() async {
-    guard let link = navigation.takeLink(), draw.noteEditor == nil, journal.noteEditor == nil else {
+    guard let link = navigation.takeLink(), !isWritingNote else {
       return
     }
 
@@ -50,20 +50,37 @@ public extension CompositionRoot {
 
   private static let linkLogger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "AppShell")
 
-  /// Opens the entry `id` in the Journal, or Draw if there is none.
-  private func showCard(_ id: UUID) async {
-    do {
-      guard let entry = try await journalStore.holding([id]).first else {
-        showDrawControl()
-        await draw.refreshCardOfTheDay()
-        return
-      }
+  /// Whether a note is being written, over Draw's card or in the Journal.
+  private var isWritingNote: Bool {
+    draw.noteEditor != nil || journal.noteEditor != nil
+  }
 
+  /// Opens the entry `id` in the Journal, or Draw if there is none. The
+  /// wearer may have started a note while the journal was being read, so it
+  /// looks again before it puts anything away.
+  private func showCard(_ id: UUID) async {
+    let found: Result<JournalEntry?, JournalError>
+    do {
+      found = try await .success(journalStore.holding([id]).first)
+    } catch {
+      found = .failure(error)
+    }
+    guard !isWritingNote else {
+      return
+    }
+
+    switch found {
+    case let .success(saved?):
       draw.dismissDetail()
       journal.cancel()
-      journal.open(entry)
+      journal.open(saved)
       navigation.selectedArea = .journal
-    } catch {
+
+    case .success(nil):
+      showDrawControl()
+      await draw.refreshCardOfTheDay()
+
+    case .failure:
       showDrawControl()
       draw.noteDailyUnreadable()
     }

@@ -21,7 +21,7 @@ The card of the day shows in complications and the Smart Stack (FR-SYS-4). The j
 | --- | --- |
 | holds today's card | shows it |
 | holds none for today, or the app has never made one | invites: "Draw today's card" |
-| cannot be read: no App Group container, before the first unlock, damaged, a newer or older schema, or no write-ahead log | says "Card of the day", and in the rectangular family "Open ChronoTarot to check". It never says that no card was drawn. It asks again after 30 minutes |
+| cannot be read: no App Group container, before the first unlock, damaged, a newer or older schema, or no write-ahead log | says "Card of the day", and in the rectangular family "Open ChronoTarot to check"; VoiceOver reads both in every family. It never says that no card was drawn. It asks again after 30 minutes |
 
 **The timeline holds the change.** With a card, it has two entries: the card now, and the invitation when the card's day ends. With none, it has the invitation. WidgetKit is told to ask again at that end, or at the next local midnight, found with the injected calendar on days of 23, 24 and 25 hours.
 
@@ -32,7 +32,7 @@ The card of the day shows in complications and the Smart Stack (FR-SYS-4). The j
 - A card opens as its entry in the Journal, which has the art, meaning, stamp and note, and can show a card whose day has just ended.
 - With no card, or one deleted since, Draw opens at its draw control, with the invitation if today has no card.
 - If the journal cannot be read, Draw opens and says so.
-- A note being written stays open and the link is dropped, since following it would lose the draft.
+- A note being written, or started while the journal is read for the card, stays open and the link is dropped, since following it would lose the draft.
 - Any other URL is ignored.
 
 **The card is private, the invitation is not.** The card's name, phase and stamp are marked `privacySensitive`, so watchOS redacts them where the wearer has chosen to hide sensitive complications. VoiceOver then reads the heading alone. Notes and meanings never enter an entry.
