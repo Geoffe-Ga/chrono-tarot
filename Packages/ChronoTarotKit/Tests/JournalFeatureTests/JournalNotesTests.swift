@@ -62,6 +62,38 @@ struct JournalNotesTests {
     #expect(model.detail(for: Self.noted.id, locale: Self.posix)?.note == "Asked about the house.")
   }
 
+  /// A save that lands after its editor was swiped away closes no editor
+  /// opened since, on another entry or the same one, so its draft is not
+  /// lost (re: #235). The late note still shows, and counts once.
+  @Test(arguments: [SequentialIDs.id(1), SequentialIDs.id(2)])
+  func `a save that lands late leaves an editor opened since open, with its draft`(
+    reopened: UUID,
+  ) async throws {
+    let saved = JournalModels.entries(2)
+    let model = try await JournalModels.model(JournalModels.store(holding: saved))
+    await model.load()
+    model.open(saved[0])
+    model.open(saved[1])
+    model.editNote(saved[1].id)
+    let first = try #require(model.noteEditor)
+    first.draft = "Saved late."
+    first.requestSave()
+    model.noteEditor = nil
+    model.editNote(reopened)
+    let second = try #require(model.noteEditor)
+    second.draft = "Still being written."
+    await first.completeRequest()
+    #expect(model.noteEditor === second)
+    #expect(second.draft == "Still being written.")
+    #expect(model.entries.map(\.note) == ["Saved late.", nil])
+    #expect(model.detail(for: saved[1].id, locale: Self.posix)?.note == "Saved late.")
+    #expect(model.noteSaves == 1)
+    second.requestSave()
+    await second.completeRequest()
+    #expect(model.noteEditor == nil, "its own save closes it")
+    #expect(model.noteSaves == 2)
+  }
+
   /// The PR #189 review: an entry past the reload's window keeps its detail
   /// from the copy taken when it opened, so a note saved on it must update
   /// that copy, or the detail goes on showing the old note.

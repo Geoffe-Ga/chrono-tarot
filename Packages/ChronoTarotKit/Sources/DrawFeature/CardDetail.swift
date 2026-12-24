@@ -17,7 +17,23 @@ public struct CardDetail: Hashable, Sendable {
     self.meaning = chosen.text
     self.keywords = chosen.keywords
     self.imageURL = draw.imageURL
-    self.aspectRatio = Double(draw.aspectRatio.width) / Double(draw.aspectRatio.height)
+    self.aspectRatio = Self.widthOverHeight(draw.aspectRatio)
+    self.stamp = nil
+  }
+
+  /// The detail of `card`, a card of the day, stamped with its moon phase.
+  /// If its deck is no longer available it has no art and no keywords, and
+  /// keeps the words the journal saved (FR-JRN-10).
+  init(daily card: DailyCard) {
+    self.name = card.name
+    self.spokenName = card.spokenName
+    self.deckName = card.deckName
+    self.orientation = card.orientation
+    self.meaning = card.meaning
+    self.keywords = card.deck?.keywords ?? []
+    self.imageURL = card.deck?.imageURL
+    self.aspectRatio = card.deck.map { Self.widthOverHeight($0.aspectRatio) } ?? Self.tallCard
+    self.stamp = card.moonPhase
   }
 
   // MARK: Public
@@ -42,11 +58,16 @@ public struct CardDetail: Hashable, Sendable {
   /// The keywords for that orientation.
   public let keywords: [String]
 
-  /// The file of the card's art.
-  public let imageURL: URL
+  /// The file of the card's art, or `nil` when its deck is no longer
+  /// available.
+  public let imageURL: URL?
 
   /// The art's width over its height.
   public let aspectRatio: Double
+
+  /// The moon's phase on the day it was drawn, for a card of the day, or
+  /// `nil` for an ordinary draw, which carries no stamp (FR-DAY-4).
+  public let stamp: MoonPhase?
 
   // MARK: Internal
 
@@ -61,9 +82,9 @@ public struct CardDetail: Hashable, Sendable {
   }
 
   /// VoiceOver's label for the card: its spoken name, orientation and deck
-  /// (A11Y-1).
+  /// (A11Y-1), and for a card of the day, that it is one, and its stamp.
   var accessibilityLabel: String {
-    accessibilityLabel(format: DrawCopy.cardLabel.string)
+    accessibilityLabel(format: (stamp == nil ? DrawCopy.cardLabel : .dailyCardLabel).string)
   }
 
   /// The line that names `orientation`.
@@ -74,9 +95,26 @@ public struct CardDetail: Hashable, Sendable {
     }
   }
 
-  /// The card's label laid out by `format`, whose three placeholders take
-  /// its spoken name, orientation and deck, in that order.
+  /// The card's label laid out by `format`, whose placeholders take its
+  /// spoken name, orientation, deck and, for a card of the day, the name of
+  /// its moon phase, in that order.
   func accessibilityLabel(format: String) -> String {
-    String(format: format, spokenName, orientationCopy.string, deckName)
+    String(
+      format: format,
+      spokenName,
+      orientationCopy.string,
+      deckName,
+      stamp.map { DrawCopy.moonPhase($0).string } ?? "",
+    )
+  }
+
+  // MARK: Private
+
+  /// The shape of a card whose deck, and so whose shape, is not known: a
+  /// tall card's, as the Journal's placeholders have.
+  private static let tallCard = 11.0 / 19.0
+
+  private static func widthOverHeight(_ ratio: AspectRatio) -> Double {
+    Double(ratio.width) / Double(ratio.height)
   }
 }

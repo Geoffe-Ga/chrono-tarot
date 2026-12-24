@@ -42,11 +42,7 @@ struct DrawSettingsTests {
   @Test
   func `with quick reveal on, a second draw while the first is in the service is still ignored`() async throws {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
-    let model = DrawModel(
-      service: service,
-      settings: InMemorySettingsStore(on: [.quickReveal]),
-      clock: ImmediateClock(),
-    )
+    let model = DrawModels.serving(service, settings: InMemorySettingsStore(on: [.quickReveal]))
     async let first: Void = model.draw()
     while await !service.isHeld {
       await Task.yield()

@@ -42,6 +42,22 @@ struct JournalRowTests {
     #expect(row.accessibilityLabel == row.accessibilityLabel(format: JournalCopy.entryLabel.string))
   }
 
+  /// FR-DAY-4: a card of the day's row draws its moon-phase stamp and
+  /// VoiceOver reads it; an ordinary row draws and reads none.
+  @Test
+  func `a card of the day's row draws its stamp on a line of its own and reads it`() throws {
+    let entry = JournalEntry.fixture(cardTitle: Self.longWords, kind: .daily)
+    var stamped = Self.row(entry)
+    stamped.stamp = .lastQuarter
+    let label = stamped.accessibilityLabel(format: "%1$@, %2$@, %3$@, card of the day, %4$@")
+    #expect(label == "\(Self.longWords), \(JournalCopy.upright.string), Fixture Deck, card of the day, "
+      + JournalCopy.lastQuarter.string)
+    #expect(stamped.accessibilityLabel == stamped.accessibilityLabel(format: JournalCopy.dailyEntryLabel.string))
+    let plain = try #require(Rendered.size(of: Self.row(entry), width: Self.width))
+    let drawn = try #require(Rendered.size(of: stamped, width: Self.width))
+    #expect(drawn.height > plain.height)
+  }
+
   @Test
   func `an upright entry reads to VoiceOver as its name, upright, and its deck as it was when drawn`() {
     let row = Self.row(JournalEntry.fixture(orientation: .upright, deckName: "A Renamed Deck"))

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Journal
 
@@ -35,6 +36,9 @@ struct UnavailableJournalStoreTests {
     }
     await #expect(throws: JournalError.unopenable) {
       try await store.holding([Entries.id(1)])
+    }
+    await #expect(throws: JournalError.unopenable) {
+      try await store.dailyCards(drawnIn: .distantPast ..< .distantFuture)
     }
   }
 

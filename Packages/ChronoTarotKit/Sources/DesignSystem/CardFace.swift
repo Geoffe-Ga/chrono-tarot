@@ -21,8 +21,9 @@ public struct CardFace: View {
 
   /// The art in `imageURL`, turned when `isReversed`, decoded and kept by
   /// `loader` if one is given, so it outlives this view; otherwise by a
-  /// loader of the view's own.
-  init(imageURL: URL, aspectRatio: Double, isReversed: Bool, loader: CardArtLoader?) {
+  /// loader of the view's own. With no `imageURL` the art is gone, and its
+  /// placeholder carries the emblem of art that cannot be shown.
+  init(imageURL: URL?, aspectRatio: Double, isReversed: Bool, loader: CardArtLoader?) {
     self.imageURL = imageURL
     self.aspectRatio = aspectRatio
     self.isReversed = isReversed
@@ -35,7 +36,7 @@ public struct CardFace: View {
   public let isReversed: Bool
 
   public var body: some View {
-    CardArt(imageURL: imageURL, loader: sharedLoader ?? ownLoader)
+    CardArt(imageURL: imageURL, loader: sharedLoader ?? ownLoader, isUnavailable: imageURL == nil)
       .rotationEffect(.degrees(Self.planeRotation(isReversed: isReversed)))
       .cardFrame(aspectRatio: aspectRatio)
   }
@@ -53,7 +54,7 @@ public struct CardFace: View {
 
   @State private var ownLoader = CardArtLoader()
 
-  private let imageURL: URL
+  private let imageURL: URL?
   private let aspectRatio: Double
   private let sharedLoader: CardArtLoader?
 }

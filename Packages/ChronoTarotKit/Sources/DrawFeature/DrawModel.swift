@@ -24,11 +24,15 @@ public final class DrawModel {
   /// the swipe hint from `settings`, waits out each orb's morph on `clock`
   /// and each card's turn on `turnClock`, or on `clock` when none is given,
   /// and tells a VoiceOver user what went wrong through `announce`, which
-  /// posts to VoiceOver unless a test records it instead.
+  /// posts to VoiceOver unless a test records it instead. `now` and
+  /// `calendar` say which day it is, for the card of the day and nothing
+  /// else (ARCH-6).
   public init(
-    service: any CardDrawing,
+    service: any CardDrawing & DailyCardDrawing,
     settings: any SettingsStore,
     clock: any Clock<Duration>,
+    now: @escaping @Sendable () -> Date,
+    calendar: Calendar,
     turnClock: (any Clock<Duration>)? = nil,
     announce: @escaping @MainActor (DrawAnnouncement) -> Void = { $0.post() },
   ) {
@@ -36,6 +40,8 @@ public final class DrawModel {
     self.settings = settings
     self.clock = clock
     self.turnClock = turnClock ?? clock
+    self.now = now
+    self.calendar = calendar
     self.announce = announce
   }
 
@@ -48,8 +54,23 @@ public final class DrawModel {
   /// The screen shows ``shownTheme``.
   public private(set) var theme: DeckTheme?
 
-  /// The card on show, or `nil` before the first draw.
+  /// The card on show as its deck has it, or `nil` before the first draw. A
+  /// card of the day is shown as the journal keeps it, in ``revealedCard``
+  /// alone.
   public private(set) var revealed: ResolvedCard?
+
+  /// What is known of today's card, which the control beside the gear shows
+  /// (FR-DAY-3). See DrawModel+Daily.swift.
+  public internal(set) var dailyStatus = DailyStatus.unknown
+
+  /// Whether Draw says that the journal could not be read for the card of
+  /// the day: from a tap it could not answer until the next request, or
+  /// until the journal answers (FR-JRN-9).
+  public internal(set) var showsDailyUnreadable = false
+
+  /// How many taps on the card of the day the journal could not answer. The
+  /// view plays the system's failure haptic each time it rises (UX-5).
+  public internal(set) var dailyFailures = 0
 
   /// Whether the card on show reached the journal.
   public private(set) var saveStatus = SaveStatus.notDrawn
@@ -151,7 +172,7 @@ public final class DrawModel {
 
   /// The name of the card on show, or `nil` before the first draw.
   public var revealedTitle: String? {
-    revealed?.name
+    revealedCard?.name
   }
 
   /// Whether a draw can be asked for: always, unless the deck failed to load
@@ -225,11 +246,7 @@ public final class DrawModel {
   /// (FR-DRAW-7), and so is one after the deck failed to load (FR-DRAW-8).
   /// The view answers it with `completeRequestedDraw()`.
   public func requestDraw() {
-    guard canDraw, !isDrawing, !phase.isUnderway else {
-      return
-    }
-
-    isDrawing = true
+    request(.card)
   }
 
   /// Draws, if a draw was asked for and none is already running: the
@@ -242,46 +259,30 @@ public final class DrawModel {
   /// A deck that cannot be loaded reveals nothing, never a stand-in card,
   /// and `deckStatus` says why (FR-DRAW-8). If the journal cannot save the
   /// card, it stays on show and `saveStatus` says it was not saved
-  /// (FR-DRAW-4, ARCH-9).
+  /// (FR-DRAW-4, ARCH-9). A request for the card of the day is answered
+  /// here too, in the same task and with the same guards.
   public func completeRequestedDraw() async {
     guard isDrawing, !inFlight else {
       return
     }
 
     inFlight = true
+    // The journal holds every note saved until now, so what this request
+    // reads from it is newer.
+    notesSaved = [:]
     defer {
       inFlight = false
       isDrawing = false
     }
-    let changes = deckChanges
     let quickReveal = await settings.isOn(.quickReveal)
     // Only ever raised: a retirement this launch may not be written yet.
     if await settings.isOn(.swipeHintRetired) {
       isSwipeHintRetired = true
     }
-    do {
-      let draw = try await service.draw()
-      // Unless the active deck changed while the card was being drawn: the
-      // draw control then shows the new deck, not the card's.
-      if changes == deckChanges {
-        deckStatus = .ready(name: draw.deckName)
-        theme = draw.theme
-      }
-      revealedTheme = draw.theme
-      revealed = draw.card
-      saveStatus = draw.saved ? .saved : .notSaved
-      if draw.saved {
-        savedDraws += 1
-      }
-      beginReveal(of: draw, quickly: quickReveal)
-      // Announced as the card starts to turn, the moment the not-saved line
-      // appears over it (FR-DRAW-4).
-      if !draw.saved {
-        unsavedDraws += 1
-        announce(.notSaved)
-      }
-    } catch {
-      noteDeckFailure()
+    switch wanted {
+    case .card: await completeCard(quickly: quickReveal)
+    case .drawDaily: await completeDailyDraw(quickly: quickReveal)
+    case .showDaily: await completeDailyShow()
     }
   }
 
@@ -304,6 +305,15 @@ public final class DrawModel {
 
   // MARK: Internal
 
+  /// How many times the note editor has been opened, which numbers each
+  /// opening, so a save closes only the editor that asked for it.
+  @ObservationIgnored var editorsOpened = 0
+
+  /// The notes saved since the last request began to run, by entry id, `nil`
+  /// for one deleted. Showing today's card reads its note again, and that
+  /// read may answer with the note as it was before (re: #233).
+  @ObservationIgnored var notesSaved: [UUID: String?] = [:]
+
   /// How many Retries were asked for, and changes of deck reported. The
   /// view's load task is keyed on it, so each restarts that one task, and a Retry never runs beside the
   /// load that Draw's appearance starts (ARCH-8).
@@ -318,35 +328,127 @@ public final class DrawModel {
   /// at once in tests.
   let turnClock: any Clock<Duration>
 
-  // MARK: Private
-
-  /// The colours of the deck the card on show was drawn from.
-  private var revealedTheme: DeckTheme?
-
   /// How many times the active deck has changed, so a load or a draw that
   /// began before a change can tell it was overtaken.
-  @ObservationIgnored private var deckChanges = 0
+  @ObservationIgnored private(set) var deckChanges = 0
 
-  private let service: any CardDrawing
-  private let settings: any SettingsStore
-  private let announce: @MainActor (DrawAnnouncement) -> Void
+  /// How many times ``dailyStatus`` has been asked for or learnt, so a read
+  /// that was overtaken changes nothing.
+  @ObservationIgnored var dailyReads = 0
 
-  /// Whether a draw is in the service now. `isDrawing` turns on when a draw
-  /// is asked for, before it starts; this turns on when it starts, so a
-  /// second completion cannot start another.
-  @ObservationIgnored private var inFlight = false
+  /// The draw-then-save path, and the card of the day's.
+  let service: any CardDrawing & DailyCardDrawing
+
+  /// The time, for the card of the day.
+  let now: @Sendable () -> Date
+
+  /// The calendar whose zone says which day it is.
+  let calendar: Calendar
+
+  /// Tells a VoiceOver user what went wrong.
+  let announce: @MainActor (DrawAnnouncement) -> Void
+
+  /// Takes `new` as the wearer's request, unless a draw runs, a card is on
+  /// its way (FR-DRAW-7) or the deck failed to load (FR-DRAW-8).
+  func request(_ new: DrawRequest) {
+    guard canDraw, !isDrawing, !phase.isUnderway else {
+      return
+    }
+
+    wanted = new
+    showsDailyUnreadable = false
+    isDrawing = true
+  }
+
+  /// The deck named `name`, whose colours are `theme`, is loaded.
+  func noteDeck(named name: String, theme colours: DeckTheme) {
+    deckStatus = .ready(name: name)
+    theme = colours
+  }
+
+  /// Puts `card`, just drawn, on show and starts its reveal: counted when it
+  /// was saved, and said not to be when it was not (FR-DRAW-4).
+  func reveal(_ card: ShownCard, saved: Bool, quickly: Bool) {
+    put(card, saved: saved)
+    if saved {
+      savedDraws += 1
+    }
+    beginReveal(quickly: quickly)
+    // Announced as the card starts to turn, the moment the not-saved line
+    // appears over it (FR-DRAW-4).
+    if !saved {
+      unsavedDraws += 1
+      announce(.notSaved)
+    }
+  }
+
+  /// Puts `card`, drawn and saved before, on show face up. It is no draw and
+  /// no reveal, so it plays neither's haptic and counts nothing.
+  func showAtOnce(_ card: ShownCard) {
+    put(card, saved: true)
+    phase = .revealed
+  }
 
   /// Marks the deck failed, unless the load failed because this task was
   /// cancelled, such as the view's task when Draw disappears mid-load: that
   /// is not the deck failing, so the status stays as it was. Returns whether
   /// it marked the deck failed.
   @discardableResult
-  private func noteDeckFailure() -> Bool {
+  func noteDeckFailure() -> Bool {
     guard !Task.isCancelled else {
       return false
     }
 
     deckStatus = .failed
     return true
+  }
+
+  // MARK: Private
+
+  /// The colours of the deck the card on show was drawn from.
+  private var revealedTheme: DeckTheme?
+
+  private let settings: any SettingsStore
+
+  /// What ``isDrawing`` is answering.
+  @ObservationIgnored private var wanted = DrawRequest.card
+
+  /// Whether a draw is in the service now. `isDrawing` turns on when a draw
+  /// is asked for, before it starts; this turns on when it starts, so a
+  /// second completion cannot start another.
+  @ObservationIgnored private var inFlight = false
+
+  /// Makes `card` the card on show, closing any sheet over the last one.
+  private func put(_ card: ShownCard, saved: Bool) {
+    revealed = card.resolved
+    revealedCard = card.detail
+    revealedTheme = card.theme
+    revealedEntryID = card.entryID
+    revealedNote = card.note
+    saveStatus = saved ? .saved : .notSaved
+    destination = nil
+  }
+
+  /// Draws an ordinary card and reveals it.
+  private func completeCard(quickly: Bool) async {
+    let changes = deckChanges
+    do {
+      let draw = try await service.draw()
+      // Unless the active deck changed while the card was being drawn: the
+      // draw control then shows the new deck, not the card's.
+      if changes == deckChanges {
+        noteDeck(named: draw.deckName, theme: draw.theme)
+      }
+      let shown = ShownCard(
+        detail: CardDetail(draw: draw),
+        resolved: draw.card,
+        theme: draw.theme,
+        entryID: draw.entryID,
+        note: nil,
+      )
+      reveal(shown, saved: draw.saved, quickly: quickly)
+    } catch {
+      noteDeckFailure()
+    }
   }
 }

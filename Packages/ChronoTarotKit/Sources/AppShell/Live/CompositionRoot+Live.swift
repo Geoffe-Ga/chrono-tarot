@@ -61,6 +61,7 @@ public extension CompositionRoot {
       timeZone: { TimeZone.current },
       now: { Date.now },
       calendar: .autoupdatingCurrent,
+      dayChanges: { await DayChanges.follow(on: .default, $0) },
     )
     // A Debug build launched by a UI test may turn Reduce Motion on below
     // the root, and open on a page other than Draw (QE-8); Release has no

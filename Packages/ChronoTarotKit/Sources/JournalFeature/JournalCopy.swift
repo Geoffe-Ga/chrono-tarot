@@ -39,6 +39,10 @@ enum JournalCopy: String, CaseIterable {
   /// (`JournalRow.accessibilityLabel`, A11Y-1, owner ruling 3 on #29).
   case entryLabel = "journal.entry.label"
 
+  /// VoiceOver's label for a card of the day: `entryLabel`, then that it is
+  /// one, and its moon phase (FR-DAY-4).
+  case dailyEntryLabel = "journal.daily.entry.label"
+
   /// The card was drawn the way up it is printed. Read by VoiceOver only.
   case upright = "journal.orientation.upright"
 
@@ -115,6 +119,30 @@ enum JournalCopy: String, CaseIterable {
   /// Stops choosing entries to delete.
   case selectDone = "journal.select.done"
 
+  /// The moon-phase stamp: new moon (FR-DAY-4).
+  case newMoon = "journal.moonPhase.newMoon"
+
+  /// The moon-phase stamp: waxing crescent (FR-DAY-4).
+  case waxingCrescent = "journal.moonPhase.waxingCrescent"
+
+  /// The moon-phase stamp: first quarter (FR-DAY-4).
+  case firstQuarter = "journal.moonPhase.firstQuarter"
+
+  /// The moon-phase stamp: waxing gibbous (FR-DAY-4).
+  case waxingGibbous = "journal.moonPhase.waxingGibbous"
+
+  /// The moon-phase stamp: full moon (FR-DAY-4).
+  case fullMoon = "journal.moonPhase.fullMoon"
+
+  /// The moon-phase stamp: waning gibbous (FR-DAY-4).
+  case waningGibbous = "journal.moonPhase.waningGibbous"
+
+  /// The moon-phase stamp: last quarter (FR-DAY-4).
+  case lastQuarter = "journal.moonPhase.lastQuarter"
+
+  /// The moon-phase stamp: waning crescent (FR-DAY-4).
+  case waningCrescent = "journal.moonPhase.waningCrescent"
+
   // MARK: Internal
 
   /// The bundle that holds JournalFeature's String Catalog.
@@ -137,6 +165,20 @@ enum JournalCopy: String, CaseIterable {
     switch orientation {
     case .upright: .upright
     case .reversed: .reversed
+    }
+  }
+
+  /// The line that names `phase`.
+  static func moonPhase(_ phase: MoonPhase) -> JournalCopy {
+    switch phase {
+    case .newMoon: .newMoon
+    case .waxingCrescent: .waxingCrescent
+    case .firstQuarter: .firstQuarter
+    case .waxingGibbous: .waxingGibbous
+    case .fullMoon: .fullMoon
+    case .waningGibbous: .waningGibbous
+    case .lastQuarter: .lastQuarter
+    case .waningCrescent: .waningCrescent
     }
   }
 

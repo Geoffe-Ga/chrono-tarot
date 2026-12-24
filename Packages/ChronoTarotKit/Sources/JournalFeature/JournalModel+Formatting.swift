@@ -1,5 +1,6 @@
 import Foundation
 import Journal
+import TarotCore
 
 /// How the Journal formats what it shows: times and dates in the zone each
 /// draw was made in, for the wearer's locale (NFR-7), and entry detail.
@@ -27,6 +28,7 @@ extension JournalModel {
       entry: entry,
       spokenTitle: spokenTitle(of: entry),
       date: date(of: entry, locale: locale),
+      stamp: stamp(of: entry),
       art: detailArt[id] ?? .finding,
       placeholderAspectRatio: placeholderAspectRatio(for: entry),
     )
@@ -42,6 +44,12 @@ extension JournalModel {
       calendar: calendar,
       timeZone: JournalDay.zone(of: entry, calendar: calendar),
     ))
+  }
+
+  /// The moon-phase stamp `entry` carries: the phase on the day it was drawn,
+  /// where it was drawn, or `nil` for an ordinary draw (FR-DAY-4).
+  func stamp(of entry: JournalEntry) -> MoonPhase? {
+    entry.moonPhase(in: calendar)
   }
 
   /// `day`'s header in `locale`.

@@ -159,9 +159,7 @@ struct DrawFeedbackTests {
   private func repeatingModel(settings: any SettingsStore = InMemorySettingsStore()) async throws -> DrawModel {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
     await service.release()
-    return DrawModel(service: service, settings: settings, clock: ImmediateClock()) { _ in
-      // Nothing to announce: every draw is saved.
-    }
+    return DrawModels.serving(service, settings: settings)
   }
 
   /// Whether `clock` comes to hold a wait, polled a bounded number of times

@@ -71,7 +71,7 @@ chrono-tarot/
 │   ├── tools/                    # pinned tool versions and their installers
 │   └── xcodeproj/                # the Xcode project check and its self-test
 ├── .claude/skills/               # skills imported from well-worn-tools (vendored; do not edit here)
-├── .github/                      # CI and Dependabot
+├── .github/                      # CI, Claude review, the Discord merge recap and Dependabot
 └── .swiftformat, .swiftlint.yml, .pre-commit-config.yaml, pyproject.toml
 ```
 

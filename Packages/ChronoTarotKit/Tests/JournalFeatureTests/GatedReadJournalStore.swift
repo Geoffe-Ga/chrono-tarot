@@ -32,6 +32,11 @@ actor GatedReadJournalStore: JournalStore {
     holdingGate != nil
   }
 
+  /// Whether a read of either kind, or a delete, is being held.
+  var isReading: Bool {
+    isHeld || isHoldingHeld
+  }
+
   func append(_ entry: JournalEntry) {
     saved.append(entry)
   }
@@ -57,6 +62,10 @@ actor GatedReadJournalStore: JournalStore {
     let answer = heldHolding.sorted { $0.precedes($1) }.filter { ids.contains($0.id) }
     await withCheckedContinuation { holdingGate = $0 }
     return answer
+  }
+
+  func dailyCards(drawnIn dates: Range<Date>) -> [JournalEntry] {
+    sorted.dailyCards(drawnIn: dates)
   }
 
   /// Holds the next check of which entries it holds, which then answers

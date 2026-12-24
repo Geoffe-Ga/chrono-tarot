@@ -19,6 +19,10 @@ struct JournalEntryDetail: Equatable {
   /// for the locale (NFR-7).
   let date: String
 
+  /// The moon's phase on the day a card of the day was drawn, or `nil` for
+  /// an ordinary draw, which carries no stamp (FR-DAY-4).
+  var stamp: MoonPhase?
+
   /// The card's art, or what stands in its place.
   let art: JournalEntryArt
 
@@ -42,7 +46,7 @@ struct JournalEntryDetail: Equatable {
   /// VoiceOver's label for the card: its spoken name, orientation and
   /// deck, as the entry's row reads it (A11Y-1).
   var accessibilityLabel: String {
-    accessibilityLabel(format: JournalCopy.entryLabel.string)
+    accessibilityLabel(format: JournalEntry.labelCopy(stamp: stamp).string)
   }
 
   /// The note, without the blank space around it, or `nil` if the entry has
@@ -51,11 +55,11 @@ struct JournalEntryDetail: Equatable {
     entry.trimmedNote
   }
 
-  /// The entry's label laid out by `format`, whose three placeholders take
-  /// the card's spoken name, its orientation and the deck's name, in that
-  /// order.
+  /// The entry's label laid out by `format`, whose placeholders take the
+  /// card's spoken name, its orientation, the deck's name and its stamp, in
+  /// that order.
   func accessibilityLabel(format: String) -> String {
-    entry.accessibilityLabel(format: format, spokenTitle: spokenTitle)
+    entry.accessibilityLabel(format: format, spokenTitle: spokenTitle, stamp: stamp)
   }
 
   /// The art as the detail page draws it. Art still being found is a plain

@@ -154,4 +154,20 @@ struct JournalStoreWriteContractTests {
     #expect(held == [entries[0], entries[2].withNote("Changed.")])
     #expect(try await store.holding([]).isEmpty)
   }
+
+  /// The cards of the day drawn in a span: never an ordinary draw, never one
+  /// at the span's end or outside it, oldest first (FR-DAY-1).
+  @Test(arguments: Kind.allCases)
+  func `dailyCards answers the cards of the day drawn in a span, and nothing else`(kind: Kind) async throws {
+    let day = 86400.0
+    let daily = [3.0, 1, 2, 0].map { place in
+      Entries.entry(UInt8(place) + 1, drawnAt: Date(timeIntervalSince1970: place * day), kind: .daily)
+    }
+    let ordinary = Entries.entry(9, drawnAt: Date(timeIntervalSince1970: 1.5 * day))
+    let store = try await kind.make(holding: daily + [ordinary])
+    let span = Date(timeIntervalSince1970: day) ..< Date(timeIntervalSince1970: 3 * day)
+    #expect(try await store.dailyCards(drawnIn: span) == [daily[1], daily[2]])
+    try await store.delete([daily[1].id])
+    #expect(try await store.dailyCards(drawnIn: span) == [daily[2]], "a deleted card is gone")
+  }
 }

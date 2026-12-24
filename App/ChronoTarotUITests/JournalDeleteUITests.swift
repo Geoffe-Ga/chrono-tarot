@@ -25,7 +25,7 @@ final class JournalDeleteUITests: XCTestCase {
     XCTAssertTrue(first.waitForExistence(timeout: Self.timeout), "the Journal should list the pre-filled entries")
     XCTAssertTrue(first.waitUntilHittable(timeout: Self.timeout), "the app should open on the Journal")
     // No gesture the test depends on may be the simulator's first (#87).
-    app.spendFirstTouch(atHeight: XCUIApplication.statusBarHeight)
+    app.spendFirstTouch()
     XCTAssertTrue(first.isHittable, "the first-touch tap should leave the Journal's list on screen")
 
     swipeDeleteNewest(rows, in: app)

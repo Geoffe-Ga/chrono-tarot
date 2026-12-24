@@ -26,7 +26,7 @@ final class ReferenceSearchUITests: XCTestCase {
     XCTAssertTrue(majors.waitForExistence(timeout: Self.timeout), "Reference should list the deck's groups")
     let onReference = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: majors)
     wait(for: [onReference], timeout: Self.timeout)
-    app.spendFirstTouch(atHeight: XCUIApplication.statusBarHeight)
+    app.spendFirstTouch()
     XCTAssertTrue(majors.isHittable, "the first-touch tap should leave Reference's groups on screen")
 
     // watchOS tucks the search field above the list until the list is pulled

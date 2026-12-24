@@ -1,8 +1,10 @@
 import DesignSystem
 import SwiftUI
+import TarotCore
 
 /// What sits over the drawn card at full height: at its top, that it was not
-/// saved and how to draw again; at its foot, "Reversed" and the info button
+/// saved, how to draw again, and a card of the day's moon-phase stamp, whose
+/// name gives way where the card is too narrow for it; at its foot, "Reversed" and the info button
 /// that opens card detail (FR-DRAW-4, FR-DRAW-5).
 ///
 /// The words over the card are notices, not controls: `cardNotice` makes
@@ -34,6 +36,11 @@ struct CardOverlay: View {
         cardNotice(DrawCopy.swipeHint.text.foregroundStyle(Palette.primaryText))
           .accessibilityIdentifier("draw.swipeHint")
       }
+      if let stamp = reveal.stamp {
+        cardNotice(stampNotice(DrawCopy.moonPhase(stamp).text, symbolName: stamp.symbolName))
+          .accessibilityHidden(true)
+          .accessibilityIdentifier("draw.stamp")
+      }
       Spacer(minLength: .zero)
       cardFoot
     }
@@ -63,6 +70,18 @@ struct CardOverlay: View {
     .buttonStyle(.plain)
     .accessibilityLabel(DrawCopy.infoButton.text)
     .accessibilityIdentifier("draw.info")
+  }
+
+  /// A card of the day's moon-phase stamp, on one line: its name gives way to
+  /// its symbol where the card is too narrow for both, as on the smallest
+  /// watch or at larger text, rather than cover the art with a broken word.
+  /// VoiceOver hears the name in the card's label, and card detail shows it.
+  func stampNotice(_ name: Text, symbolName: String) -> some View {
+    ViewThatFits(in: .horizontal) {
+      MoonPhaseStamp(name: name, symbolName: symbolName)
+        .fixedSize()
+      MoonPhaseStamp(name: name, symbolName: symbolName, showsName: false)
+    }
   }
 
   // MARK: Private
