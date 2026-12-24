@@ -44,13 +44,18 @@ actor PrefilledJournalStore: JournalStore {
   /// A page of the fixed entries and the saved ones together, newest first,
   /// in the journal's order (``JournalStore/page(newestFirstFrom:limit:)``).
   ///
-  /// However the two interleave, the merged list's first `offset + limit`
-  /// entries are among the first `offset + limit` of each, so only that many
-  /// are read from the wrapped store.
+  /// However the two interleave, at most every fixed entry comes before the
+  /// page, so all but that many of the `offset` entries skipped are the
+  /// wrapped store's newest. They are skipped there, unread, and the page
+  /// lies within the next `limit` saved entries and one more for each fixed
+  /// one, however deep it is (re: #183).
   func page(newestFirstFrom offset: Int, limit: Int) async throws(JournalError) -> [JournalEntry] {
+    let own = fixed
     let start = max(offset, 0)
-    let saved = try await inner.page(newestFirstFrom: 0, limit: start + max(limit, 0))
-    return (fixed + saved).sorted { $0.precedes($1) }.newestFirstPage(from: start, limit: limit)
+    let unread = max(start - own.count, 0)
+    let wanted = min(max(limit, 0), .max - own.count) + own.count
+    let saved = try await inner.page(newestFirstFrom: unread, limit: wanted)
+    return (own + saved).sorted { $0.precedes($1) }.newestFirstPage(from: start - unread, limit: limit)
   }
 
   /// A fixed entry's note changes here, so a UI test can edit the entry it

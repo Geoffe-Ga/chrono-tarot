@@ -49,7 +49,7 @@
 # watchos<os>-40mm-<step>.xcresult on the 40 mm screen, and fail after a
 # passing run if any test target the run covers ran no test (#102).
 #
-# package-tests builds the package's own ChronoTarotKit scheme, from
+# package-tests builds the package's own ChronoTarotKit-Package scheme, from
 # Packages/ChronoTarotKit, for any watchOS simulator, into
 # WATCH_SIM_PACKAGE_DERIVED_DATA (default .build/PackageDerivedData). It fails
 # unless the selected Xcode's major version is the --os version, so the watchOS
@@ -109,7 +109,9 @@ readonly BOOT_TIMEOUT_S="${WATCH_SIM_BOOT_TIMEOUT_S:-600}"
 # The test targets the scheme runs, besides the UI tests: one per directory here.
 readonly PACKAGE_DIR="${ROOT}/Packages/ChronoTarotKit"
 readonly PACKAGE_TESTS="${PACKAGE_DIR}/Tests"
-readonly PACKAGE_SCHEME="ChronoTarotKit"
+# The scheme Xcode makes for every target of a package with more than one
+# product (AppShell and Widgets, docs/adr/0028).
+readonly PACKAGE_SCHEME="ChronoTarotKit-Package"
 readonly PACKAGE_DERIVED_DATA="${WATCH_SIM_PACKAGE_DERIVED_DATA:-${ROOT}/.build/PackageDerivedData}"
 readonly PACKAGE_PRODUCTS="${PACKAGE_DERIVED_DATA}/Build/Products"
 readonly UI_TESTS="ChronoTarotUITests"

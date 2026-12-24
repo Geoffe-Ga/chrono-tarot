@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import plistlib
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -27,6 +28,13 @@ SCRIPT = ROOT / "scripts" / "archive-guard.sh"
 BUNDLE_ID = "com.example.ChronoTarot"
 WATCH_ID = f"{BUNDLE_ID}.watchkitapp"
 WATCH_APP = "ChronoTarot Watch App.app"
+WIDGETS_APPEX = "ChronoTarot Widgets.appex"
+WIDGETS_ID = f"{BUNDLE_ID}.watchkitapp.widgets"
+WIDGET_EXTENSION_POINT = "com.apple.widgetkit-extension"
+NO_WIDGETS = "archive-guard: the widget extension is not embedded in the watch app's PlugIns/ (docs/adr/0028)"
+# The networking names the guard looks for, written out here so the test does
+# not take them from the code it checks (non-negotiable 2).
+NETWORKING = ("Network.framework", "WatchConnectivity.framework", "NSURLSession", "NSURLConnection")
 NOT_EMBEDDED = "archive-guard: watch app not embedded in ChronoTarot.app/Watch/"
 MISSING_CONTAINER = "archive-guard: container ChronoTarot.app missing from archive"
 DEVELOPMENT_PACK = (
@@ -49,6 +57,15 @@ HOLD_REVEAL_HOOK = "-ChronoTarotUITestHoldReveal"
 IN_MEMORY_JOURNAL_HOOK = "-ChronoTarotUITestInMemoryJournal"
 REVERSED_JOURNAL_HOOK = "-ChronoTarotUITestReversedJournalEntry"
 REDUCE_MOTION_HOOK = "-ChronoTarotUITestReduceMotion"
+OPEN_ON_HOOK = "-ChronoTarotUITestOpenOn"
+UI_TEST_HOOKS = (
+    UI_TEST_HOOK,
+    HOLD_REVEAL_HOOK,
+    IN_MEMORY_JOURNAL_HOOK,
+    REVERSED_JOURNAL_HOOK,
+    REDUCE_MOTION_HOOK,
+    OPEN_ON_HOOK,
+)
 # 60 MB in decimal megabytes, written out here so the test does not take the
 # budget from the code it checks.
 SIXTY_MB = 60_000_000
@@ -102,6 +119,16 @@ def make_archive(tmp_path: Path, *, watch_bytes: int = 4096, bundle_id: str = BU
         watch / "Info.plist",
         {"CFBundleIdentifier": f"{bundle_id}.watchkitapp", "WKWatchOnly": True, "WKApplication": True},
     )
+    widgets = watch / "PlugIns" / WIDGETS_APPEX
+    write_plist(
+        widgets / "Info.plist",
+        {
+            "CFBundleIdentifier": f"{bundle_id}.watchkitapp.widgets",
+            "CFBundleExecutable": "ChronoTarot Widgets",
+            "NSExtension": {"NSExtensionPointIdentifier": WIDGET_EXTENSION_POINT},
+        },
+    )
+    (widgets / "ChronoTarot Widgets").write_bytes(b"widgets")
     binary = watch / "ChronoTarot Watch App"
     binary.touch()
     rest = archive_guard.apparent_size(watch)
@@ -118,6 +145,11 @@ def container_of(archive: Path) -> Path:
 def watch_of(archive: Path) -> Path:
     """The embedded watch app inside an archive."""
     return container_of(archive) / "Watch" / WATCH_APP
+
+
+def widgets_of(archive: Path) -> Path:
+    """The widget extension the watch app embeds."""
+    return watch_of(archive) / "PlugIns" / WIDGETS_APPEX
 
 
 def edit_plist(path: Path, **changes: object) -> None:
@@ -730,6 +762,7 @@ def test_archive_mode_proves_the_guard_on_the_real_archive(tmp_path: Path) -> No
     expect(f"Debug-only UI-test hook {IN_MEMORY_JOURNAL_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
     expect(f"Debug-only UI-test hook {REVERSED_JOURNAL_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
     expect(f"Debug-only UI-test hook {REDUCE_MOTION_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
+    expect(f"Debug-only UI-test hook {OPEN_ON_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
 
 
 def test_archive_mode_fails_when_xcodebuild_fails(tmp_path: Path) -> None:
@@ -837,18 +870,29 @@ def test_a_watch_binary_holding_the_reduce_motion_hook_fails(tmp_path: Path) -> 
     expect(REDUCE_MOTION_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
 
 
+def test_a_watch_binary_holding_the_open_on_hook_fails(tmp_path: Path) -> None:
+    """A Release that still held the open-on hook would let a launch argument choose the page the app opens on."""
+    archive = make_archive(tmp_path)
+    binary = watch_of(archive) / "ChronoTarot Watch App"
+    with binary.open("ab") as stream:
+        stream.write(b"\0" + OPEN_ON_HOOK.encode() + b"\0")
+    problems = failures(archive)
+    expect(len(problems) == 1, f"got {problems}")
+    expect(OPEN_ON_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
+
+
 def test_each_hook_in_the_watch_app_is_reported(tmp_path: Path) -> None:
     """Every hook leaking gives one failure each, so none hides behind another."""
     archive = make_archive(tmp_path)
     binary = watch_of(archive) / "ChronoTarot Watch App"
     with binary.open("ab") as stream:
-        for hook in (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK, REVERSED_JOURNAL_HOOK, REDUCE_MOTION_HOOK):
+        for hook in UI_TEST_HOOKS:
             stream.write(b"\0" + hook.encode() + b"\0")
     problems = failures(archive)
     expect(len(problems) == len(archive_guard.UI_TEST_HOOKS), f"got {problems}")
     expect(UI_TEST_HOOK in problems[0] and HOLD_REVEAL_HOOK in problems[1], f"got {problems}")
     expect(IN_MEMORY_JOURNAL_HOOK in problems[2] and REVERSED_JOURNAL_HOOK in problems[3], f"got {problems}")
-    expect(REDUCE_MOTION_HOOK in problems[4], f"got {problems}")
+    expect(REDUCE_MOTION_HOOK in problems[4] and OPEN_ON_HOOK in problems[5], f"got {problems}")
 
 
 def test_the_hook_is_found_in_any_file_of_the_watch_app(tmp_path: Path) -> None:
@@ -877,8 +921,7 @@ def test_a_watch_app_without_the_hook_passes_the_hook_check(tmp_path: Path) -> N
 def test_the_guard_searches_for_the_argument_the_app_defines() -> None:
     """The guard's text and the Swift hook's argument are the same, and the hook is compiled only in Debug."""
     expect(
-        archive_guard.UI_TEST_HOOKS
-        == (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK, REVERSED_JOURNAL_HOOK, REDUCE_MOTION_HOOK),
+        archive_guard.UI_TEST_HOOKS == UI_TEST_HOOKS,
         "the guard searches for other arguments",
     )
     source = archive_guard.HOOK_SOURCE.read_text(encoding="utf-8")
@@ -914,3 +957,94 @@ def test_the_draw_stages_reduce_motion_probe_is_compiled_only_in_debug() -> None
         stage[probing[0] - 1] == "#if DEBUG" and stage[probing[0] + 1] == "#endif",
         "the draw stage lays the probe in Debug only",
     )
+
+
+# --- The widget extension and networking (docs/adr/0028, #50) ------------------------------------
+
+
+def test_a_well_formed_archive_embeds_the_widget_extension(tmp_path: Path) -> None:
+    """The fixture holds the widget extension, and the guard finds nothing wrong with it."""
+    archive = make_archive(tmp_path)
+    expect(archive_guard.check_widget_extension(watch_of(archive), BUNDLE_ID) == [], "a good extension failed")
+    expect(failures(archive) == [], f"got {failures(archive)}")
+
+
+def test_a_watch_app_without_the_widget_extension_fails(tmp_path: Path) -> None:
+    """Taking the extension out of PlugIns/ fails the guard with its own message."""
+    archive = make_archive(tmp_path)
+    shutil.rmtree(widgets_of(archive))
+    expect(failures(archive) == [NO_WIDGETS], f"got {failures(archive)}")
+
+
+def test_a_watch_app_without_plugins_fails(tmp_path: Path) -> None:
+    """A watch app with no PlugIns/ directory at all fails the same way."""
+    archive = make_archive(tmp_path)
+    plugins = watch_of(archive) / "PlugIns"
+    plugins.rename(tmp_path / "PlugIns")
+    expect(failures(archive) == [NO_WIDGETS], f"got {failures(archive)}")
+
+
+def test_a_second_extension_fails(tmp_path: Path) -> None:
+    """The watch app embeds the widget extension and nothing else."""
+    archive = make_archive(tmp_path)
+    write_plist(watch_of(archive) / "PlugIns" / "Extra.appex" / "Info.plist", {"CFBundleIdentifier": "x"})
+    expected = (
+        f"archive-guard: the watch app's PlugIns/ holds 2 extensions, expected one: ['{WIDGETS_APPEX}', 'Extra.appex']"
+    )
+    expect(failures(archive) == [expected], f"got {failures(archive)}")
+
+
+def test_an_extension_with_another_bundle_id_fails(tmp_path: Path) -> None:
+    """The extension's identifier is the watch app's with .widgets after it."""
+    archive = make_archive(tmp_path)
+    edit_plist(widgets_of(archive) / "Info.plist", CFBundleIdentifier="com.example.other")
+    expected = (
+        f"archive-guard: the widget extension has CFBundleIdentifier 'com.example.other', expected '{WIDGETS_ID}'"
+    )
+    expect(failures(archive) == [expected], f"got {failures(archive)}")
+
+
+def test_an_extension_that_is_not_a_widget_fails(tmp_path: Path) -> None:
+    """An extension whose Info.plist names another extension point is not the widget."""
+    archive = make_archive(tmp_path)
+    edit_plist(widgets_of(archive) / "Info.plist", NSExtension={"NSExtensionPointIdentifier": "com.apple.watchkit"})
+    expected = (
+        "archive-guard: the widget extension's NSExtensionPointIdentifier is 'com.apple.watchkit', "
+        f"expected '{WIDGET_EXTENSION_POINT}'"
+    )
+    expect(failures(archive) == [expected], f"got {failures(archive)}")
+
+
+def test_an_extension_without_an_extension_point_fails(tmp_path: Path) -> None:
+    """An Info.plist with no NSExtension names no extension point."""
+    archive = make_archive(tmp_path)
+    edit_plist(widgets_of(archive) / "Info.plist", NSExtension=None)
+    expected = (
+        f"archive-guard: the widget extension's NSExtensionPointIdentifier is None, expected '{WIDGET_EXTENSION_POINT}'"
+    )
+    expect(failures(archive) == [expected], f"got {failures(archive)}")
+
+
+def test_the_guard_looks_for_each_networking_name() -> None:
+    """The guard's list of networking names is the one written out here."""
+    expect(archive_guard.NETWORKING_MARKERS == NETWORKING, f"got {archive_guard.NETWORKING_MARKERS}")
+
+
+def test_a_widget_binary_that_names_networking_fails(tmp_path: Path) -> None:
+    """Each networking name in the widget extension's binary is its own failure."""
+    for marker in NETWORKING:
+        archive = make_archive(tmp_path / marker)
+        (widgets_of(archive) / "ChronoTarot Widgets").write_bytes(b"\0_OBJC_CLASS_$_" + marker.encode() + b"\0")
+        expected = (
+            f"archive-guard: the watch app names {marker} in ['PlugIns/{WIDGETS_APPEX}/ChronoTarot Widgets']; "
+            "the app makes no network requests of its own (non-negotiable 2)"
+        )
+        expect(failures(archive) == [expected], f"{marker}: got {failures(archive)}")
+
+
+def test_a_watch_binary_that_names_networking_fails(tmp_path: Path) -> None:
+    """The watch app's own binary is checked as the extension's is."""
+    archive = make_archive(tmp_path)
+    (watch_of(archive) / "Frameworks.bin").write_bytes(b"/System/Library/Frameworks/Network.framework/Network")
+    got = failures(archive)
+    expect(len(got) == 1 and "names Network.framework in ['Frameworks.bin']" in got[0], f"got {got}")

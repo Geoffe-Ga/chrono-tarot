@@ -17,6 +17,18 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
 * ``ChronoTarot.app/Watch/`` holds exactly one app, and it is ChronoTarot's
   watch app: bundle identifier ``<id>.watchkitapp``, ``WKWatchOnly`` true, and
   no ``WKCompanionAppBundleIdentifier``.
+* The watch app embeds the widget extension (docs/adr/0028): its
+  ``PlugIns/`` holds exactly one app extension, with bundle identifier
+  ``<id>.watchkitapp.widgets``, whose Info.plist names the WidgetKit
+  extension point. scripts/xcodeproj/check.py checks the same on the project;
+  this checks what would ship.
+* Nothing in the watch app, its widget extension included, links a
+  networking framework or names a networking class (non-negotiable 2,
+  NFR-5): no file holds ``Network.framework``, ``WatchConnectivity.framework``,
+  ``NSURLSession`` or ``NSURLConnection``. A binary that uses one names it in
+  its load commands or its symbol table, so a ``URLSession`` the
+  ``no_networking`` lint rule missed would still be caught here. StoreKit
+  talks to Apple from its own process and names none of them.
 * The watch app is at most 60 MB.
 * The watch app holds no placeholder content (docs/adr/0016): no
   ``DevelopmentDecks/``, the development pack only Debug builds bundle, and no
@@ -34,11 +46,12 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
 * The watch app holds no UI-test hook (QE-8): no file in it contains the
   text of any Debug-only launch argument: the one that makes the deck
   source fail, the one that holds the reveal, the one that keeps the
-  journal in memory, the one that opens it holding a reversed entry, and
-  the one that turns Reduce Motion on. ``#if DEBUG`` compiles the
-  hooks out of Release, and this proves it on what would ship. Each argument
-  is longer than 15 bytes, so Swift keeps it as text in the binary rather
-  than packing it into a small-string immediate.
+  journal in memory, the one that opens it holding a reversed entry,
+  the one that turns Reduce Motion on, and the one that opens the app on a
+  page other than Draw. ``#if DEBUG`` compiles the hooks out of Release, and
+  this proves it on what would ship. Each argument is longer than 15 bytes,
+  so Swift keeps it as text in the binary rather than packing it into a
+  small-string immediate.
 
 How size is measured: the sum of the apparent sizes, in bytes, of every file in
 the embedded watch app, before app thinning. App Store Connect's watchOS limit
@@ -91,7 +104,15 @@ HOLD_REVEAL_HOOK = "-ChronoTarotUITestHoldReveal"
 IN_MEMORY_JOURNAL_HOOK = "-ChronoTarotUITestInMemoryJournal"
 REVERSED_JOURNAL_HOOK = "-ChronoTarotUITestReversedJournalEntry"
 REDUCE_MOTION_HOOK = "-ChronoTarotUITestReduceMotion"
-UI_TEST_HOOKS = (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK, REVERSED_JOURNAL_HOOK, REDUCE_MOTION_HOOK)
+OPEN_ON_HOOK = "-ChronoTarotUITestOpenOn"
+UI_TEST_HOOKS = (
+    UI_TEST_HOOK,
+    HOLD_REVEAL_HOOK,
+    IN_MEMORY_JOURNAL_HOOK,
+    REVERSED_JOURNAL_HOOK,
+    REDUCE_MOTION_HOOK,
+    OPEN_ON_HOOK,
+)
 HOOK_SOURCE = ROOT / "Packages" / "ChronoTarotKit" / "Sources" / "AppShell" / "Live" / "DebugLaunchHooks.swift"
 # How much of a file is read at a time when searching it for the hook.
 SCAN_CHUNK = 1 << 20
@@ -99,6 +120,15 @@ SCAN_CHUNK = 1 << 20
 # real pack, sets it to True; arming_problem() fails the guard if Decks/ holds
 # a pack while it is still False (docs/adr/0016).
 REAL_DECK_REQUIRED = False
+
+# The widget extension the watch app embeds (docs/adr/0028).
+PLUGINS_DIR = "PlugIns"
+WIDGETS_SUFFIX = ".watchkitapp.widgets"
+WIDGET_EXTENSION_POINT = "com.apple.widgetkit-extension"
+# What a file names when its code links or calls into networking. Swift's
+# URLSession is the Objective-C class NSURLSession underneath, so its symbol
+# names it; NWConnection lives in Network.framework.
+NETWORKING_MARKERS = ("Network.framework", "WatchConnectivity.framework", "NSURLSession", "NSURLConnection")
 
 CONTAINER = "ChronoTarot.app"
 APPLICATION_PATH = f"Applications/{CONTAINER}"
@@ -253,6 +283,50 @@ def check_watch_app(watch: Path, bundle_id: str) -> list[str]:
     if "WKCompanionAppBundleIdentifier" in info:
         failures.append("archive-guard: the watch app names a companion (WKCompanionAppBundleIdentifier)")
     return failures
+
+
+def check_widget_extension(watch: Path, bundle_id: str) -> list[str]:
+    """The watch app embeds exactly one app extension, and it is ChronoTarot's widget extension."""
+    plugins = watch / PLUGINS_DIR
+    extensions = sorted(path for path in plugins.glob("*.appex") if path.is_dir()) if plugins.is_dir() else []
+    if not extensions:
+        return [
+            f"archive-guard: the widget extension is not embedded in the watch app's {PLUGINS_DIR}/ (docs/adr/0028)"
+        ]
+    if len(extensions) > 1:
+        names = [extension.name for extension in extensions]
+        return [
+            f"archive-guard: the watch app's {PLUGINS_DIR}/ holds {len(extensions)} extensions, expected one: {names}"
+        ]
+    info = read_plist(extensions[0] / "Info.plist", "the widget extension")
+    expected = f"{bundle_id}{WIDGETS_SUFFIX}"
+    failures: list[str] = []
+    if info.get("CFBundleIdentifier") != expected:
+        failures.append(
+            f"archive-guard: the widget extension has CFBundleIdentifier {info.get('CFBundleIdentifier')!r}, "
+            f"expected {expected!r}",
+        )
+    extension = info.get("NSExtension")
+    point = extension.get("NSExtensionPointIdentifier") if isinstance(extension, dict) else None
+    if point != WIDGET_EXTENSION_POINT:
+        failures.append(
+            f"archive-guard: the widget extension's NSExtensionPointIdentifier is {point!r}, "
+            f"expected {WIDGET_EXTENSION_POINT!r}",
+        )
+    return failures
+
+
+def check_offline(watch: Path) -> list[str]:
+    """Nothing in the watch app names a networking framework or class: one failure per marker found."""
+    messages: list[str] = []
+    for marker in NETWORKING_MARKERS:
+        holders = files_containing(watch, marker.encode())
+        if holders:
+            messages.append(
+                f"archive-guard: the watch app names {marker} in {holders}; the app makes no network requests "
+                "of its own (non-negotiable 2)"
+            )
+    return messages
 
 
 def packs_in(decks: Path) -> list[str]:
@@ -422,6 +496,8 @@ def inspect(
         report.failures += check_container(container, bundle_id)
         watch = find_watch_app(container)
         report.failures += check_watch_app(watch, bundle_id)
+        report.failures += check_widget_extension(watch, bundle_id)
+        report.failures += check_offline(watch)
         report.failures += check_decks(
             watch,
             require_real_deck=require_real_deck,
@@ -476,7 +552,8 @@ def main(argv: list[str] | None = None, repo_decks: Path = REPO_DECKS) -> int:
         return 1
     print(
         f"archive-guard: passed: {CONTAINER} is the watch-only stub, the watch app is embedded in "
-        f"{CONTAINER}/{WATCH_DIR}/, it is within budget, and it holds no development pack and no UI-test hook.",
+        f"{CONTAINER}/{WATCH_DIR}/ with its widget extension, it is within budget, and it holds no development "
+        "pack, no UI-test hook and no networking.",
     )
     return 0
 

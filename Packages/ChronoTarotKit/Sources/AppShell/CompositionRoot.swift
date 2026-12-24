@@ -159,7 +159,9 @@ public final class CompositionRoot {
   private let journalStore: any JournalStore
 
   /// Reads the note of the card Draw shows, if it was saved, and hands it
-  /// to Draw. A read that fails leaves Draw showing what it last knew; the
+  /// to Draw. A save from Draw's own editor that lands during the read is
+  /// newer than what the read answers, so the read then changes nothing
+  /// (re: #199). A read that fails leaves Draw showing what it last knew; the
   /// editor reads the note again as it opens, and its save reports any
   /// failure (FR-JRN-9).
   private func readDrawnNote() async {
@@ -167,8 +169,13 @@ public final class CompositionRoot {
       return
     }
 
+    let savesBefore = draw.savedNotes
     do {
       let held = try await journalStore.holding([id])
+      guard draw.savedNotes == savesBefore else {
+        return
+      }
+
       draw.noteRead(held.first?.note, forEntry: id)
     } catch {
       // A read, not a write: Draw keeps the note it last showed.

@@ -1,3 +1,4 @@
+import DeckLibrary
 import DesignSystem
 import Foundation
 import Journal
@@ -45,6 +46,34 @@ struct JournalEntryArtTests {
     #expect(art.isReversed, "The Tower was drawn reversed")
     #expect(art.tint == Self.fixtureGradient)
     #expect(art.unavailableLabel == nil)
+  }
+
+  /// The placeholder stands in the deck's own proportions once the rows'
+  /// art has found the deck, so the art does not change shape when it
+  /// arrives (re: #190). An entry whose deck is not known keeps a tall
+  /// card's proportions.
+  @Test
+  func `a placeholder takes its deck's proportions when the deck is known`() async throws {
+    let gone = JournalEntry.fixture(id: SequentialIDs.id(9), deckID: "gone")
+    let model = try await JournalModel(
+      store: JournalModels.store(holding: [Self.tower, gone]),
+      decks: DeckLibrary(source: FixtureDeckSource(packs: [Self.squarePack()])),
+      calendar: JournalModels.london(),
+    )
+    await model.load(findingArt: false)
+    let unknown = try #require(model.detail(for: Self.tower.id, locale: Self.posix))
+    #expect(unknown.cardDetailArt(unavailableLabel: "").aspectRatio == 11.0 / 19.0, "no deck has been read yet")
+    await model.load()
+    model.open(Self.tower)
+    let finding = try #require(model.detail(for: Self.tower.id, locale: Self.posix))
+    #expect(finding.art == .finding)
+    #expect(finding.cardDetailArt(unavailableLabel: "").aspectRatio == 1)
+    await model.findArt(forDetail: Self.tower.id)
+    let found = try #require(model.detail(for: Self.tower.id, locale: Self.posix))
+    #expect(found.art != .finding)
+    #expect(found.cardDetailArt(unavailableLabel: "").aspectRatio == 1, "the art arrives in the same shape")
+    let missing = try #require(model.detail(for: gone.id, locale: Self.posix))
+    #expect(missing.cardDetailArt(unavailableLabel: "").aspectRatio == 11.0 / 19.0)
   }
 
   @Test
@@ -116,7 +145,7 @@ struct JournalEntryArtTests {
 
   /// ARCH-8: art that answers after its detail was closed changes nothing,
   /// and is looked up again if the entry is opened again.
-  @Test
+  @Test(.timeLimit(.minutes(1)))
   func `art that answers after its detail was closed is dropped`() async throws {
     let decks = try GatedDeckLookup(library: JournalModels.library())
     let model = try await JournalModel(
@@ -128,7 +157,7 @@ struct JournalEntryArtTests {
     model.open(Self.tower)
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.findArt(forDetail: Self.tower.id) }
-      while await !decks.isHeld {
+      while await !decks.isHeld, !Task.isCancelled {
         await Task.yield()
       }
       model.path = []
@@ -139,7 +168,7 @@ struct JournalEntryArtTests {
     #expect(detail.art == .finding)
   }
 
-  @Test
+  @Test(.timeLimit(.minutes(1)))
   func `art whose task was cancelled is dropped`() async throws {
     let decks = try GatedDeckLookup(library: JournalModels.library())
     let model = try await JournalModel(
@@ -151,7 +180,7 @@ struct JournalEntryArtTests {
     model.open(Self.tower)
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.findArt(forDetail: Self.tower.id) }
-      while await !decks.isHeld {
+      while await !decks.isHeld, !Task.isCancelled {
         await Task.yield()
       }
       // As SwiftUI cancels detail's task when the page goes away.
@@ -200,6 +229,19 @@ struct JournalEntryArtTests {
     cardTitle: "The Tower",
     drawnAt: Date(timeIntervalSince1970: 1_800_000_060),
   )
+
+  /// The fixture pack with square art in place of its 11 by 19.
+  private static func squarePack() throws -> DeckPack {
+    let pack = try FixtureDeckSource.pack("fixture-deck")
+    var manifest = try #require(JSONSerialization.jsonObject(with: pack.manifest) as? [String: Any])
+    manifest["aspectRatio"] = [1, 1]
+    return try DeckPack(
+      directory: pack.directory,
+      manifest: JSONSerialization.data(withJSONObject: manifest),
+      baseText: pack.baseText,
+      files: pack.files,
+    )
+  }
 
   /// A loaded model over a journal holding `entries`.
   private static func model(holding entries: [JournalEntry]) async throws -> JournalModel {
