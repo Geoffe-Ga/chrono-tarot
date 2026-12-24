@@ -313,11 +313,11 @@ jobs:
       - name: Run the watch app's UI test on watchOS 26
         run: scripts/test-watch.sh 26 --without-building
 
-      # S1 must hold on every watch watchOS 26 runs on, and the 40 mm
+      # S1 and S2 must hold on every watch watchOS 26 runs on, and the 40 mm
       # watches have the smallest screen (owner ruling on #36, 2026-12-12).
-      # The same UI test runs again on an Apple Watch SE 3 (40mm) simulator
-      # of its own.
-      - name: Run the watch app's UI test on the smallest watch (40 mm)
+      # Every UI test, Double Tap's included, runs again on an Apple Watch
+      # SE 3 (40mm) simulator of its own (#175).
+      - name: Run the watch app's UI tests on the smallest watch (40 mm)
         env:
           WATCH_SIM_SCREEN: 40mm
         run: scripts/test-watch.sh 26 --without-building
