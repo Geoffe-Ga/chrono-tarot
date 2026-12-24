@@ -9,7 +9,7 @@ import TestSupport
 /// A draw service over two decks, "First" and "Second", with colours of their
 /// own, of which a test chooses the active one, and which can hold its next
 /// answer until the test releases it.
-actor SwitchingDrawService: CardDrawing {
+actor SwitchingDrawService: CardDrawing, DailyCardDrawing {
   // MARK: Lifecycle
 
   init() async throws {
@@ -63,6 +63,16 @@ actor SwitchingDrawService: CardDrawing {
       entryID: SequentialIDs.id(1),
       saveError: nil,
     )
+  }
+
+  /// Today has no card until one is drawn.
+  func cardOfTheDay(now _: Date, calendar _: Calendar) -> DailyCard? {
+    nil
+  }
+
+  /// A draw like any other, stamped with a full moon.
+  func drawCardOfTheDay(now _: Date, calendar _: Calendar) async -> DailyCard {
+    await DailyCard(draw: draw(), moonPhase: .fullMoon)
   }
 
   /// Makes the deck at `index` the active one.

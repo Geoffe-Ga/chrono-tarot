@@ -54,6 +54,10 @@ actor OverlappingJournalStore: JournalStore {
     try await inner.holding(ids)
   }
 
+  func dailyCards(drawnIn dates: Range<Date>) async throws(JournalError) -> [JournalEntry] {
+    try await inner.dailyCards(drawnIn: dates)
+  }
+
   // MARK: Private
 
   private let inner: any JournalStore

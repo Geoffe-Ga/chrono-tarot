@@ -7,7 +7,7 @@ import TarotCore
 ///
 /// Every later draw answers at once. A model that wrongly starts a second
 /// draw then shows up as a second draw counted, not as a test that hangs.
-actor GatedDrawService: CardDrawing {
+actor GatedDrawService: CardDrawing, DailyCardDrawing {
   // MARK: Lifecycle
 
   /// A service whose every draw turns up the first card of `deck`.
@@ -46,6 +46,16 @@ actor GatedDrawService: CardDrawing {
       entryID: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, UInt8(truncatingIfNeeded: draws))),
       saveError: nil,
     )
+  }
+
+  /// Today has no card until one is drawn.
+  func cardOfTheDay(now _: Date, calendar _: Calendar) -> DailyCard? {
+    nil
+  }
+
+  /// A draw like any other, stamped with a full moon.
+  func drawCardOfTheDay(now _: Date, calendar _: Calendar) async -> DailyCard {
+    await DailyCard(draw: draw(), moonPhase: .fullMoon)
   }
 
   /// Lets the first draw answer.

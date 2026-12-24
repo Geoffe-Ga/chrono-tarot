@@ -148,6 +148,22 @@ struct PrefilledJournalStoreTests {
     #expect(try await store.count() == 0)
   }
 
+  /// The cards of the day come from both, in the journal's order.
+  @Test
+  func `the cards of the day are the fixed entries' and the saved ones'`() async throws {
+    let day = Date(timeIntervalSince1970: 0) ..< Date(timeIntervalSince1970: 100)
+    let daily = [10, 20].map { second in
+      JournalEntry.fixture(
+        id: SequentialIDs.id(UInt64(second)),
+        drawnAt: Date(timeIntervalSince1970: Double(second)),
+        kind: .daily,
+      )
+    }
+    let store = PrefilledJournalStore(wrapping: InMemoryJournalStore(), entries: [daily[1], Self.entry(30)])
+    try await store.append(daily[0])
+    #expect(try await store.dailyCards(drawnIn: day) == daily)
+  }
+
   /// Delete all takes the fixed entries too, not only what the wrapped
   /// store saved.
   @Test

@@ -236,7 +236,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 ### 7.5 Card of the day
 
 - **FR-DAY-1.** Once per local day the wearer can draw a card of the day. It uses the same engine and is saved to the journal marked as the daily card.
-- **FR-DAY-2.** The card of the day does not change until the next local day, including across time-zone travel within that day.
+- **FR-DAY-2.** The card of the day does not change until the next local day, including across time-zone travel within that day. The next local day begins once the card's own date has ended both where it was drawn and where the wearer is. The journal is the only record of the card ([ADR-0032](adr/0032-the-journal-is-the-only-record-of-the-card-of-the-day.md)).
 - **FR-DAY-3.** Before it is drawn, surfaces that show it invite the wearer to draw. Nothing is drawn without the wearer asking.
 - **FR-DAY-4.** The card of the day carries a moon-phase stamp: the name and symbol of the moon's phase on the day it was drawn. Ordinary draws carry none (ADR-0002).
 - **FR-DAY-5.** The phase is computed on the watch from the date alone, by a pure function in `TarotCore`. It names one of the eight phases and agrees with a published almanac to within a day. Its tests use a table of known dates.
@@ -357,7 +357,7 @@ One SwiftData model, versioned from the first release.
 
 The journal lists entries oldest first by `drawnAt`, and entries drawn at the same instant by `id`; the Journal area reads them newest first, a page at a time, in exactly the reverse of that order (FR-JRN-2). The orientation and kind are stored as fixed names, never a Swift encoding ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)).
 
-The store cleans every note it saves with TarotCore's `NoteSanitizer`, so the 500-character rule of FR-JRN-4 holds for every caller, and a note that is empty once cleaned is no note. Beside `append`, the store sets a note on an entry it holds, deletes the entries with given ids or all of them, counts them, and reads only the entries with given ids ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)). Each write is one save, and a write that fails leaves the journal as it was.
+The store cleans every note it saves with TarotCore's `NoteSanitizer`, so the 500-character rule of FR-JRN-4 holds for every caller, and a note that is empty once cleaned is no note. Beside `append`, the store sets a note on an entry it holds, deletes the entries with given ids or all of them, counts them, reads only the entries with given ids, and reads the cards of the day drawn in a range of dates ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)). Each write is one save, and a write that fails leaves the journal as it was.
 
 - **DATA-4.** The schema is a `VersionedSchema` with a `SchemaMigrationPlan` from version 1, and every later change ships with a migration and a migration test. Each released version leaves a store file it wrote among the tests' fixtures, which every later version must open; [docs/journal-migrations.md](journal-migrations.md) is the template.
 - **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper. Before #37 they were in the standard defaults ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)); on its first launch after #37 the app copies each setting, list and choice from there into the App Group's defaults, once, and after that reads only the App Group's, unless the App Group's defaults cannot be opened, when it falls back to the standard defaults for that launch rather than lose the settings ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)). The active deck is a deck's identifier, unset until the wearer chooses one ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
@@ -694,7 +694,7 @@ Also open, for the owner: details of Journal entry detail (7.3, #39). Entry deta
 - **Date shown.** The date and time of the draw in the zone it was drawn in, as day grouping uses, in the locale's abbreviated date and short time, with no zone name. An entry whose recorded zone this version does not know is shown in the watch's zone.
 - **Placeholder colours.** If the deck is found but its art cannot be decoded, the placeholder is the deck's gradient, top to bottom, with the art-unavailable emblem, and VoiceOver reads it as "Card art unavailable", as for a deck that cannot be found; art that decodes stays decorative. If the deck itself cannot be found, the placeholder is the neutral card-placeholder colour with the emblem, and VoiceOver reads it as "Card art unavailable": the entry does not save the deck's colours, so no schema change was made. While the art is being looked up, the placeholder is plain. A plain placeholder has the deck's own proportions when the Journal has already found the deck, so the art does not change shape as it arrives, and 11 by 19 otherwise.
 - **Locked and refunded decks.** No entitlements exist yet (#45, #47), so entry detail shows a bundled deck's art whenever it decodes. Withholding a locked deck's art beyond its preview cards (IAP-8) and the relock after a refund (IAP-4) arrive with entitlements; the entry stays readable either way.
-- **What detail omits.** No keywords (the entry does not save them), no moon-phase stamp yet (card of the day is Epic 7), and no link to the card in Reference.
+- **What detail omits.** No keywords (the entry does not save them) and no link to the card in Reference.
 - **Note.** Shown read-only under the heading "Note", and hidden in Always On. An entry without a note shows no note section and no empty-note line until #40 adds the editor.
 - **Failed deck lookup.** Not reported as an error: the entry is readable, so only the art falls back.
 - **VoiceOver.** The heading reads name, orientation and deck, as the row does. The line under the name is not read again.
@@ -746,6 +746,19 @@ Also open, for the owner: what the "Look up a card" intent answers, and the phra
 - **Asking.** With no card named, Siri asks "Which card?"
 - **Phrases to draw.** "Draw a card in ChronoTarot", "Draw a card with ChronoTarot", "Draw a tarot card with ChronoTarot".
 - **Phrases to look up.** "Look up a card in ChronoTarot", and, with a card's name, "What does the … mean in ChronoTarot", "What does … mean in ChronoTarot", "Look up the … in ChronoTarot", "Look up … in ChronoTarot". The forms without "the" are for names that start with it, such as The Fool.
+
+Also open, for the owner: the card of the day (7.5, #54). It shipped on these defaults, which the owner may revise ([ADR-0032](adr/0032-the-journal-is-the-only-record-of-the-card-of-the-day.md)):
+
+- **Where it is offered.** On Draw, in the gear's row, at its leading edge: a moon symbol and "Draw today's card", then today's moon phase and "Today's card". The row is as tall as the gear at every text size, so the four stage layouts and the orb are where they were (#175). Where the symbol and the words do not fit that height together, as on the 40 mm watch, the words stand alone; where larger text leaves even them no room, the symbol does, and VoiceOver reads the words. The control is hidden while a draw runs, like the gear, and there is none over a card or on the deck-failure screen. The orb and Double Tap still draw ordinary cards.
+- **Before the journal has answered.** The control reads "Card of the day" and claims neither. A tap on it, or on "Today's card", only looks: it never draws.
+- **Drawing it.** The same ceremony as any draw, with reversals, the chosen deck and Quick reveal applied.
+- **Seeing it again.** The card shows face up at once, with no draw or reveal haptic, and its note can be edited.
+- **The stamp.** The phase's symbol and name, over the revealed card, in card detail above the meaning, under the time in the Journal's rows, and under the date in entry detail. Over the card, the name gives way to the symbol where the card is too narrow for it on one line, as on the 40 mm watch; card detail always shows both. VoiceOver reads "card of the day" and the phase at the end of the card's label.
+- **When the day turns.** A card on show stays until it is put away. The control behind it invites again at once, or as the app comes back to the front, and nothing is drawn.
+- **Deleted.** The invitation returns, and another card can be drawn that day.
+- **Not saved.** The card is shown and said not to be saved. The invitation stays, and draws another card.
+- **The journal cannot be read.** A tap draws nothing, plays the failure haptic, and says "The card of the day needs your journal, which couldn't be read" until the next request. At launch nothing is said.
+- **The deck is gone.** The card shows in the words the journal kept, with a placeholder for its art, no keywords, and the active deck's colours behind it.
 
 Draw's first page shipped on these defaults, which the owner may revise (#175). Before them, the orb on the 40 mm watch lay under the page indicator, so a tap on it turned no card (S2):
 

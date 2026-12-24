@@ -1,4 +1,5 @@
 import Foundation
+import TarotCore
 import Testing
 import TestSupport
 @testable import DrawFeature
@@ -50,6 +51,13 @@ struct DrawCopyTests {
   func `each announcement reads its own line`() {
     #expect(DrawAnnouncement.notSaved.copy == .notSavedAnnouncement)
     #expect(DrawAnnouncement.retryFailed.copy == .retryFailedAnnouncement)
+    #expect(DrawAnnouncement.dailyUnreadable.copy == .dailyUnreadable)
+  }
+
+  /// Each phase's key is made from its raw value, which is not translated.
+  @Test(arguments: MoonPhase.allCases)
+  func `each moon phase has its own line, keyed by its raw value`(phase: MoonPhase) {
+    #expect(DrawCopy.moonPhase(phase).rawValue == "draw.moonPhase.\(phase.rawValue)")
   }
 
   // MARK: Private
@@ -68,6 +76,20 @@ struct DrawCopyTests {
   /// The English wording, as drafted in the SPEC 6.6 voice for the owner.
   private static let drafted: [DrawCopy: String] = [
     .prompt: "Tap the orb for a card",
+    .artUnavailable: "Card art unavailable",
+    .dailyInvitation: "Draw today's card",
+    .dailyDrawn: "Today's card",
+    .dailyUnknown: "Card of the day",
+    .dailyUnreadable: "The card of the day needs your journal, which couldn't be read",
+    .dailyCardLabel: "%1$@, %2$@, %3$@, card of the day, %4$@",
+    .newMoon: "New Moon",
+    .waxingCrescent: "Waxing Crescent",
+    .firstQuarter: "First Quarter",
+    .waxingGibbous: "Waxing Gibbous",
+    .fullMoon: "Full Moon",
+    .waningGibbous: "Waning Gibbous",
+    .lastQuarter: "Last Quarter",
+    .waningCrescent: "Waning Crescent",
     .drawButton: "Draw a card",
     .notSaved: "Not saved to the journal",
     .notSavedAnnouncement: "Card drawn, but not saved to the journal",

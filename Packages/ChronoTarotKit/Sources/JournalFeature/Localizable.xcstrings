@@ -13,6 +13,18 @@
         }
       }
     },
+    "journal.daily.entry.label" : {
+      "comment" : "VoiceOver's label for a journal entry that is a card of the day. The placeholders are the card's name, its orientation, the deck's name and the moon's phase on the day it was drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, %3$@, card of the day, %4$@"
+          }
+        }
+      }
+    },
     "journal.delete" : {
       "comment" : "A button, offered by swiping a saved draw in the Journal and in confirmations, that deletes the draw.",
       "extractionState" : "manual",
@@ -213,6 +225,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The journal could not be read"
+          }
+        }
+      }
+    },
+    "journal.moonPhase.firstQuarter" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, first quarter, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First Quarter"
+          }
+        }
+      }
+    },
+    "journal.moonPhase.fullMoon" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, full moon, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full Moon"
+          }
+        }
+      }
+    },
+    "journal.moonPhase.lastQuarter" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, last quarter, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last Quarter"
+          }
+        }
+      }
+    },
+    "journal.moonPhase.newMoon" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, new moon, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Moon"
+          }
+        }
+      }
+    },
+    "journal.moonPhase.waningCrescent" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, waning crescent, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waning Crescent"
+          }
+        }
+      }
+    },
+    "journal.moonPhase.waningGibbous" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, waning gibbous, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waning Gibbous"
+          }
+        }
+      }
+    },
+    "journal.moonPhase.waxingCrescent" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, waxing crescent, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waxing Crescent"
+          }
+        }
+      }
+    },
+    "journal.moonPhase.waxingGibbous" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, waxing gibbous, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waxing Gibbous"
           }
         }
       }

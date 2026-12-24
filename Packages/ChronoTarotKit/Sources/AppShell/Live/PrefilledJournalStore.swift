@@ -89,6 +89,10 @@ actor PrefilledJournalStore: JournalStore {
     try await (fixed.filter { ids.contains($0.id) } + inner.holding(ids)).sorted { $0.precedes($1) }
   }
 
+  func dailyCards(drawnIn dates: Range<Date>) async throws(JournalError) -> [JournalEntry] {
+    try await (fixed.dailyCards(drawnIn: dates) + inner.dailyCards(drawnIn: dates)).sorted { $0.precedes($1) }
+  }
+
   // MARK: Private
 
   private let inner: any JournalStore

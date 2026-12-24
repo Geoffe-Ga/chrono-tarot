@@ -116,7 +116,13 @@ struct DrawModelTests {
   func `a model built without an announcer still reports a failed save`() async throws {
     let source = try FixtureDeckSource.fixtures("fixture-deck")
     let service = DrawModels.service(over: source, journal: FailingJournalStore())
-    let model = DrawModel(service: service, settings: InMemorySettingsStore(), clock: ImmediateClock())
+    let model = DrawModel(
+      service: service,
+      settings: InMemorySettingsStore(),
+      clock: ImmediateClock(),
+      now: { DrawModels.now },
+      calendar: DrawModels.calendar,
+    )
     await model.draw()
     #expect(model.saveStatus == .notSaved)
   }
@@ -136,7 +142,7 @@ struct DrawModelTests {
   @Test
   func `a second draw while the first is still in the service is ignored`() async throws {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
-    let model = DrawModel(service: service, settings: InMemorySettingsStore(), clock: ImmediateClock())
+    let model = DrawModels.serving(service)
     async let first: Void = model.draw()
     while await !service.isHeld {
       await Task.yield()
@@ -155,7 +161,7 @@ struct DrawModelTests {
   @Test
   func `a draw whose task is cancelled while it is in the service still finishes, and Draw works again`() async throws {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
-    let model = DrawModel(service: service, settings: InMemorySettingsStore(), clock: ImmediateClock())
+    let model = DrawModels.serving(service)
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.draw() }
       while await !service.isHeld {

@@ -61,6 +61,66 @@
         }
       }
     },
+    "draw.daily.card.label" : {
+      "comment" : "VoiceOver's label for a card of the day. The placeholders are the card's name, its orientation, the deck's name and the moon's phase on the day it was drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, %3$@, card of the day, %4$@"
+          }
+        }
+      }
+    },
+    "draw.daily.drawn" : {
+      "comment" : "The control beside the Settings gear that shows the card of the day again, once it is drawn. The moon's phase is beside it. Keep it short.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today's card"
+          }
+        }
+      }
+    },
+    "draw.daily.invitation" : {
+      "comment" : "The control beside the Settings gear that draws the card of the day, before today's card is drawn. Keep it short: it has about 80 points on the smallest watch and may wrap to two lines.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw today's card"
+          }
+        }
+      }
+    },
+    "draw.daily.unknown" : {
+      "comment" : "The control beside the Settings gear while the app does not know whether today's card has been drawn. It must not say either. Keep it short.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card of the day"
+          }
+        }
+      }
+    },
+    "draw.daily.unreadable" : {
+      "comment" : "Shown above the orb and read by VoiceOver after a tap on the card of the day, when the journal could not be read, so no card was drawn or shown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The card of the day needs your journal, which couldn't be read"
+          }
+        }
+      }
+    },
     "draw.deckFailed.message" : {
       "comment" : "The explanation under the heading when the deck cannot be loaded.",
       "extractionState" : "manual",
@@ -81,6 +141,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deck unavailable"
+          }
+        }
+      }
+    },
+    "draw.detail.artUnavailable" : {
+      "comment" : "VoiceOver's label for the placeholder in card detail when the art of a card of the day can no longer be found.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card art unavailable"
           }
         }
       }
@@ -153,6 +225,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Card detail"
+          }
+        }
+      }
+    },
+    "draw.moonPhase.firstQuarter" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, first quarter, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First Quarter"
+          }
+        }
+      }
+    },
+    "draw.moonPhase.fullMoon" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, full moon, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full Moon"
+          }
+        }
+      }
+    },
+    "draw.moonPhase.lastQuarter" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, last quarter, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last Quarter"
+          }
+        }
+      }
+    },
+    "draw.moonPhase.newMoon" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, new moon, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Moon"
+          }
+        }
+      }
+    },
+    "draw.moonPhase.waningCrescent" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, waning crescent, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waning Crescent"
+          }
+        }
+      }
+    },
+    "draw.moonPhase.waningGibbous" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, waning gibbous, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waning Gibbous"
+          }
+        }
+      }
+    },
+    "draw.moonPhase.waxingCrescent" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, waxing crescent, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waxing Crescent"
+          }
+        }
+      }
+    },
+    "draw.moonPhase.waxingGibbous" : {
+      "comment" : "The moon-phase stamp on a card of the day: the name of the moon's phase, waxing gibbous, beside its symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waxing Gibbous"
           }
         }
       }

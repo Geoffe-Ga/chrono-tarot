@@ -5,7 +5,8 @@ import TarotCore
 
 /// One saved draw in the list (FR-JRN-1): the card's thumbnail beside its
 /// name, a "Reversed" label under the name when it was drawn reversed (owner
-/// ruling 3 on #29), the time of the draw, and the start of its note.
+/// ruling 3 on #29), the time of the draw, a card of the day's moon-phase
+/// stamp, and the start of its note.
 ///
 /// VoiceOver reads the name, orientation and deck as the row's label and the
 /// time as its value. The thumbnail is hidden from it. The note's preview is
@@ -27,6 +28,10 @@ struct JournalRow: View {
   /// The time of the draw, formatted for the locale in the zone it was
   /// drawn in.
   let time: String
+
+  /// The moon's phase on the day a card of the day was drawn, or `nil` for
+  /// an ordinary draw, which carries no stamp (FR-DAY-4).
+  var stamp: MoonPhase?
 
   /// Whether the entry is chosen for deleting (FR-JRN-6). While the
   /// Journal is choosing, a checkmark glyph shows the choice, so it never
@@ -58,7 +63,7 @@ struct JournalRow: View {
   /// orientation and the deck's name as it was when drawn (A11Y-1, owner
   /// ruling 3 on #29), as Draw reads the card.
   var accessibilityLabel: String {
-    accessibilityLabel(format: JournalCopy.entryLabel.string)
+    accessibilityLabel(format: JournalEntry.labelCopy(stamp: stamp).string)
   }
 
   /// The start of the note, shown on one line under the row, or `nil` if
@@ -89,11 +94,11 @@ struct JournalRow: View {
     JournalCopy.orientation(orientation)
   }
 
-  /// The entry's label laid out by `format`, whose three placeholders take
-  /// the card's spoken name, its orientation and the deck's name, in that
-  /// order.
+  /// The entry's label laid out by `format`, whose placeholders take the
+  /// card's spoken name, its orientation, the deck's name and its stamp, in
+  /// that order.
   func accessibilityLabel(format: String) -> String {
-    entry.accessibilityLabel(format: format, spokenTitle: spokenTitle)
+    entry.accessibilityLabel(format: format, spokenTitle: spokenTitle, stamp: stamp)
   }
 
   // MARK: Private
@@ -117,6 +122,14 @@ struct JournalRow: View {
         .foregroundStyle(Palette.secondaryText)
         // Read as the name's value.
         .accessibilityHidden(true)
+      if let stamp {
+        MoonPhaseStamp(name: JournalCopy.moonPhase(stamp).text, symbolName: stamp.symbolName)
+          .font(Typography.caption)
+          .foregroundStyle(Palette.secondaryText)
+          // Read as part of the name's label, which already says it.
+          .accessibilityHidden(true)
+          .accessibilityIdentifier("journal.stamp")
+      }
       if let notePreview {
         Text(verbatim: notePreview)
           .font(Typography.caption)

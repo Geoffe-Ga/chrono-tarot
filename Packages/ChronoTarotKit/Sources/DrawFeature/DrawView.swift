@@ -4,10 +4,10 @@ public import SwiftUI
 // MARK: - DrawView
 
 /// The Draw area: the glass orb with the deck's name over the deck's slow
-/// gradient, and the gear that opens Settings; pressed, the orb morphs into
-/// the drawn card's outline, and the card turns over at full height with its
-/// detail in a sheet. When the deck cannot be loaded, a screen says so with a
-/// Retry.
+/// gradient, the card of the day's control and the gear that opens Settings;
+/// pressed, the orb morphs into the drawn card's outline, and the card turns
+/// over at full height with its detail in a sheet. When the deck cannot be
+/// loaded, a screen says so with a Retry.
 ///
 /// The orb, its morph and the gradient are DesignSystem's `DrawStage` and
 /// `DeckGradient`, which own the glass and the wearer's accessibility
@@ -46,7 +46,16 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
     let screen = DrawScreen(model: model)
     VStack(spacing: .zero) {
       if screen.settingsGear.holdsRow {
-        HStack { Spacer(); settingsButton(isOffered: screen.settingsGear.isOffered) }
+        HStack(spacing: Spacing.small) {
+          if let daily = screen.dailyControl {
+            DailyCardButton(control: daily, action: model.requestCardOfTheDay)
+              // Offered all the width the gear leaves, before the spacer,
+              // which would otherwise take a share of it from the words.
+              .layoutPriority(1)
+          }
+          Spacer(minLength: .zero)
+          settingsButton(isOffered: screen.settingsGear.isOffered)
+        }
       }
       ZStack { content(screen) }
     }
@@ -79,6 +88,8 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
     // A card the journal could not save plays the system's failure as its
     // not-saved line appears (UX-5, FR-DRAW-4).
     .sensoryFeedback(Haptics.failed, trigger: model.unsavedDraws)
+    // So does a tap on the card of the day that the journal cannot answer.
+    .sensoryFeedback(Haptics.failed, trigger: model.dailyFailures)
     // Always On is read here and decided in the model, which completes a
     // reveal under way and stills the gradient (UX-6, ARCH-12).
     .onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }
@@ -168,7 +179,7 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
             answersDoubleTap: screen.doubleTap == .draw,
             action: model.requestDraw,
           ),
-          prompt: { prompt(screen.content, fit: $0) },
+          prompt: { prompt(screen, fit: $0) },
           card: card(screen.content, answersDoubleTap: screen.doubleTap == .draw),
         )
       }
@@ -177,9 +188,14 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
 
   /// What sits above the orb at the draw control, laid out as `fit` says.
   @ViewBuilder
-  private func prompt(_ content: DrawScreen.Content, fit: OrbStageFit) -> some View {
-    if case let .draw(deckName, showsNotSaved) = content {
-      DrawWords(deckName: deckName, showsNotSaved: showsNotSaved, fit: fit)
+  private func prompt(_ screen: DrawScreen, fit: OrbStageFit) -> some View {
+    if case let .draw(deckName, showsNotSaved) = screen.content {
+      DrawWords(
+        deckName: deckName,
+        showsNotSaved: showsNotSaved,
+        showsDailyUnreadable: screen.showsDailyUnreadable,
+        fit: fit,
+      )
     }
   }
 

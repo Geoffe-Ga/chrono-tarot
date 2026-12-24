@@ -37,7 +37,11 @@ public final class CompositionRoot {
   /// `journal`, `settings`, `clock`, which the orb's morph is waited out on,
   /// `turnClock`, which the card's turn is waited out on, `makeID`, which
   /// names each journal entry, `timeZone`, which each entry records, `now`,
-  /// and `calendar`, which the Journal reads dates through (ARCH-6).
+  /// `calendar`, which the Journal reads dates through and whose zone says
+  /// which day it is for the card of the day (ARCH-6), and `dayChanges`,
+  /// which calls back each time that day may have become another one, for as
+  /// long as it runs. By default nothing says so, and only a change of page
+  /// asks the journal again.
   public init(
     generator: any RandomNumberGenerator & Sendable,
     deckSource: any DeckSource,
@@ -50,6 +54,9 @@ public final class CompositionRoot {
     timeZone: @escaping @Sendable () -> TimeZone,
     now: @escaping @Sendable () -> Date,
     calendar: Calendar,
+    dayChanges: @escaping FollowDays = { _ in
+      // Nothing to follow.
+    },
   ) {
     let library = DeckLibrary(source: deckSource, choices: settings, entitlements: entitlements)
     let service = LibraryDrawService(
@@ -62,7 +69,14 @@ public final class CompositionRoot {
       now: now,
     )
     self.navigation = RootModel()
-    self.draw = DrawModel(service: service, settings: settings, clock: clock, turnClock: turnClock)
+    self.draw = DrawModel(
+      service: service,
+      settings: settings,
+      clock: clock,
+      now: now,
+      calendar: calendar,
+      turnClock: turnClock,
+    )
     self.reference = ReferenceModel(library: library, recents: settings)
     self.journal = JournalModel(store: store, decks: library, calendar: calendar)
     self.settings = SettingsModel(store: settings)
@@ -71,9 +85,14 @@ public final class CompositionRoot {
     self.intents = IntentDraws(service: service)
     self.lookups = IntentLookups(decks: library)
     self.journalStore = store
+    self.dayChanges = dayChanges
   }
 
   // MARK: Public
+
+  /// Follows the wearer's local day: calls back each time it may have become
+  /// another one, until the task it runs in is cancelled.
+  public typealias FollowDays = @Sendable (@escaping @Sendable () async -> Void) async -> Void
 
   /// Which area is on screen.
   public let navigation: RootModel
@@ -197,6 +216,26 @@ public final class CompositionRoot {
     }
   }
 
+  /// Has Draw ask the journal again whether today has a card each time the
+  /// day may have become another one, for as long as the root view's task
+  /// runs (ARCH-8), so a day that turns while Draw shows brings back the
+  /// invitation. It reads and never draws (FR-DAY-3).
+  public func followDays() async {
+    await dayChanges { [draw] in await draw.refreshCardOfTheDay() }
+  }
+
+  /// Has Draw ask the journal again whether today has a card as the app
+  /// becomes active, since a day that turned while it was suspended may not
+  /// have been told to it (docs/adr/0032). It reads and never draws
+  /// (FR-DAY-3).
+  public func activityChanged(isActive: Bool) async {
+    guard isActive else {
+      return
+    }
+
+    await draw.refreshCardOfTheDay()
+  }
+
   /// Everything a change of page does, in one place the root view calls at
   /// launch, on every change of page, on each Retry of Reference, and when
   /// the active deck changes:
@@ -210,6 +249,9 @@ public final class CompositionRoot {
   /// - Coming back on screen, Draw reads the note of the card it shows as
   ///   the journal holds it, so a note edited in the Journal meanwhile shows
   ///   there, and Draw's editor opens on it (re: PR #198 review).
+  /// - Coming on screen, Draw asks the journal whether today has a card, so
+  ///   a card of the day deleted in the Journal is invited again. It never
+  ///   draws one (FR-DAY-3, docs/adr/0032).
   /// - Reference loads its deck if, and only if, its page is on screen. A
   ///   page the wearer has not opened never reads the deck, so a failure
   ///   meant for Draw's first read, such as the UI tests' failing deck
@@ -223,6 +265,7 @@ public final class CompositionRoot {
     draw.noteOnScreen(navigation.selectedArea == .draw)
     if navigation.selectedArea == .draw {
       await readDrawnNote()
+      await draw.refreshCardOfTheDay()
     }
     guard navigation.selectedArea == .reference else {
       return
@@ -250,6 +293,9 @@ public final class CompositionRoot {
   #endif
 
   // MARK: Private
+
+  /// Says when the wearer's local day may have become another one.
+  private let dayChanges: FollowDays
 
   /// The one journal store: the draw service saves to it, the Journal lists
   /// it, and the note editor Draw presents writes to it.

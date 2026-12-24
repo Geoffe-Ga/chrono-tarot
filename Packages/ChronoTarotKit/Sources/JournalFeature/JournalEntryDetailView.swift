@@ -7,8 +7,8 @@ import TarotCore
 /// A saved draw's detail (FR-JRN-3), on the card detail page Draw and
 /// Reference share (owner ruling 4 on #27): the art, lying as it was drawn,
 /// beside the card's name, with "Reversed" under it when it was drawn
-/// reversed and the deck's name; then the date and time of the draw, the
-/// meaning as it was when drawn, and the note.
+/// reversed and the deck's name; then the date and time of the draw, a card of
+/// the day's moon-phase stamp (FR-DAY-4), the meaning as it was when drawn, and the note.
 ///
 /// Everything it says comes from the entry's own snapshot, so an entry
 /// whose deck is gone stays readable over a placeholder (FR-JRN-10).
@@ -80,6 +80,14 @@ struct JournalEntryDetailView: View {
       .foregroundStyle(Palette.secondaryText)
       .fixedSize(horizontal: false, vertical: true)
       .accessibilityIdentifier("journal.detail.date")
+    if let stamp = detail.stamp {
+      MoonPhaseStamp(name: JournalCopy.moonPhase(stamp).text, symbolName: stamp.symbolName)
+        .font(Typography.caption)
+        .foregroundStyle(Palette.secondaryText)
+        // Read as part of the heading's label, which already says it.
+        .accessibilityHidden(true)
+        .accessibilityIdentifier("journal.detail.stamp")
+    }
     CardMeaning(heading: JournalCopy.meaningHeading.text, text: detail.entry.meaning, keywords: [])
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier("journal.detail.meaning")

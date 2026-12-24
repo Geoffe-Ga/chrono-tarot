@@ -2,10 +2,6 @@ import XCUIAutomation
 
 @MainActor
 extension XCUIApplication {
-  /// A height in the status bar, as a part of the screen's: above every
-  /// row of a list, on every watch.
-  static let statusBarHeight: CGFloat = 0.04
-
   /// Spends the simulator's first synthesized touch on an empty part of the
   /// screen, so that no gesture a test depends on is the first one (#87).
   ///
@@ -26,14 +22,17 @@ extension XCUIApplication {
   /// backboardd's "unknown digitizer" at the time of the lost gesture.
   ///
   /// Call it after `launch()` and before the first gesture a test depends on.
-  /// On Draw it taps the band between the status bar and the content. On a
-  /// page that is a list, rows fill that band, so tap at ``statusBarHeight``.
+  /// It taps the status bar, above every row of a list and above Draw's card
+  /// of the day and gear, on every watch.
   /// Each test then checks that the tap changed nothing, so a layout that puts
   /// a control there fails the test instead of passing by luck.
   ///
   /// Remove it once the pinned watchOS 26 runtime no longer registers the
   /// first digitizer twice (#97).
-  func spendFirstTouch(atHeight height: CGFloat = 0.25) {
-    coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: height)).tap()
+  func spendFirstTouch() {
+    coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: Self.statusBarHeight)).tap()
   }
+
+  /// A height in the status bar, as a part of the screen's.
+  private static let statusBarHeight: CGFloat = 0.04
 }

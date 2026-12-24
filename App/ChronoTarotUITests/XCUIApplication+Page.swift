@@ -12,7 +12,7 @@ extension XCUIApplication {
   /// that page shows or does.
   ///
   /// Every swipe is a chance for the watchOS 26 simulator to drop a touch
-  /// and leave the app on Draw (#217, ``spendFirstTouch(atHeight:)``), so a
+  /// and leave the app on Draw (#217, ``spendFirstTouch()``), so a
   /// test swipes to a page only if paging is what it checks, or if it needs
   /// what an earlier page did in the same launch. `SmokeUITests` swipes to
   /// the Journal and `ReferenceUITests` to Reference; the page loads the
