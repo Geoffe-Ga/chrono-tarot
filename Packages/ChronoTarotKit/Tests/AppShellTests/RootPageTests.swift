@@ -86,9 +86,9 @@ struct RootPageTests {
   /// above proves; the root view must call it, keyed on the reload key.
   @Test
   func `the root view reloads the Journal through reloadJournal`() throws {
-    let source = try String(contentsOf: Self.rootViewSource, encoding: .utf8)
-    #expect(source.contains(".task(id: root.journalReloadKey) { await root.reloadJournal() }"))
-    #expect(!source.contains("journal.load("), "the view never loads the Journal directly")
+    let lines = try Self.rootViewLines
+    #expect(lines.contains(".task(id: root.journalReloadKey) { await root.reloadJournal() }"))
+    #expect(!lines.contains { $0.contains("journal.load(") }, "the view never loads the Journal directly")
   }
 
   @Test
@@ -113,16 +113,12 @@ struct RootPageTests {
   /// the view, untested, and lost in a merge (re: #134, #154).
   @Test
   func `the root view runs the page reactions through pageChanged alone`() throws {
-    let source = try String(contentsOf: Self.rootViewSource, encoding: .utf8)
-    #expect(source.contains(".task(id: root.pageKey) { await root.pageChanged() }"))
-    #expect(!source.contains(".onChange("), "page reactions go through pageChanged(), not onChange")
+    let lines = try Self.rootViewLines
+    #expect(lines.contains(".task(id: root.pageKey) { await root.pageChanged() }"))
+    #expect(!lines.contains { $0.contains(".onChange(") }, "page reactions go through pageChanged(), not onChange")
   }
 
   // MARK: Private
-
-  /// RootView's source, for the guard on its wiring.
-  private static let rootViewSource = Repository.root
-    .appending(path: "Packages/ChronoTarotKit/Sources/AppShell/RootView.swift")
 
   /// A fixed gregorian calendar in GMT (ARCH-6, QE-7).
   private static let calendar: Calendar = {
@@ -130,6 +126,13 @@ struct RootPageTests {
     gregorian.timeZone = .gmt
     return gregorian
   }()
+
+  /// RootView's trimmed lines, for the guard on its wiring.
+  private static var rootViewLines: [String] {
+    get throws {
+      try Repository.sourceLines("Packages/ChronoTarotKit/Sources/AppShell/RootView.swift")
+    }
+  }
 
   /// A root over `deckSource` and `journal`, with every other dependency fixed.
   private static func root(
