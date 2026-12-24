@@ -19,7 +19,8 @@ public extension DrawModel {
       return
     }
 
-    noteEditor = NoteTarget(entryID: entryID, note: revealedNote)
+    editorsOpened += 1
+    noteEditor = NoteTarget(number: editorsOpened, entryID: entryID, note: revealedNote)
   }
 
   /// Shows `note` as the note of the entry `id` as the journal holds it
@@ -34,17 +35,18 @@ public extension DrawModel {
     revealedNote = note
   }
 
-  /// Shows `note` as the note of the entry `id`, as the editor saved it, if
-  /// that entry's card is still on show, closes its editor, and counts the
-  /// save, for its haptic and the Journal's reload. A save that lands after
-  /// another card was drawn changes nothing on show.
-  func noteSaved(_ note: String?, forEntry id: UUID) {
+  /// Shows `note`, as the editor open on `target` saved it, if that entry's
+  /// card is still on show, closes that editor, and counts the save, for its
+  /// haptic and the Journal's reload. A save that lands after another card
+  /// was drawn changes nothing on show, and an editor opened since, even on
+  /// the same card, stays open with its draft (re: #235).
+  func noteSaved(_ note: String?, from target: NoteTarget) {
     savedNotes += 1
-    guard revealedEntryID == id else {
-      return
+    if revealedEntryID == target.entryID {
+      revealedNote = note
     }
-
-    revealedNote = note
-    noteEditor = nil
+    if noteEditor?.id == target.id {
+      noteEditor = nil
+    }
   }
 }

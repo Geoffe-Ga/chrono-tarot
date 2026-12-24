@@ -304,6 +304,10 @@ public final class DrawModel {
 
   // MARK: Internal
 
+  /// How many times the note editor has been opened, which numbers each
+  /// opening, so a save closes only the editor that asked for it.
+  @ObservationIgnored var editorsOpened = 0
+
   /// How many Retries were asked for, and changes of deck reported. The
   /// view's load task is keyed on it, so each restarts that one task, and a Retry never runs beside the
   /// load that Draw's appearance starts (ARCH-8).

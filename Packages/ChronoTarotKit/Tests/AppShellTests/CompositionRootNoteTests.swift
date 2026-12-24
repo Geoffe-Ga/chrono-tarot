@@ -27,7 +27,7 @@ struct CompositionRootNoteTests {
     let target = try #require(root.draw.noteEditor)
     let before = root.journalReloadKey
     let editor = root.noteEditor(for: target) { note in
-      root.draw.noteSaved(note, forEntry: target.entryID)
+      root.draw.noteSaved(note, from: target)
     }
     #expect(editor.entryID == SequentialIDs.id(1), "the editor writes the entry the draw saved")
     editor.draft = "  Asked about the move.  "
@@ -51,7 +51,7 @@ struct CompositionRootNoteTests {
     await root.draw.draw()
     await root.draw.finishReveal()
     let entryID = try #require(root.draw.revealedEntryID)
-    root.draw.noteSaved("Written in Draw.", forEntry: entryID)
+    root.draw.noteSaved("Written in Draw.", from: NoteTarget(number: 1, entryID: entryID, note: nil))
     root.navigation.selectedArea = .journal
     await root.pageChanged()
     _ = try await store.setNote("Edited in the Journal.", forEntry: entryID)
@@ -83,8 +83,9 @@ struct CompositionRootNoteTests {
       while await !store.isHoldingHeld, !Task.isCancelled {
         await Task.yield()
       }
-      let editor = root.noteEditor(for: NoteTarget(entryID: entryID, note: nil)) { note in
-        root.draw.noteSaved(note, forEntry: entryID)
+      let target = NoteTarget(number: 1, entryID: entryID, note: nil)
+      let editor = root.noteEditor(for: target) { note in
+        root.draw.noteSaved(note, from: target)
       }
       editor.draft = "Saved during the read."
       editor.requestSave()
@@ -157,7 +158,7 @@ struct CompositionRootNoteTests {
     let root = try Self.root(journal: FailingJournalStore())
     let before = root.journalReloadKey
     var handedBack: [String?] = []
-    let editor = root.noteEditor(for: NoteTarget(entryID: SequentialIDs.id(1), note: "Kept.")) { note in
+    let editor = root.noteEditor(for: NoteTarget(number: 1, entryID: SequentialIDs.id(1), note: "Kept.")) { note in
       handedBack.append(note)
     }
     editor.draft = "A change the journal will refuse."

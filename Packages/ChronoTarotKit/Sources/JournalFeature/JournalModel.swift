@@ -264,6 +264,10 @@ public final class JournalModel {
   /// reaches its entry.
   var opened: [UUID: JournalEntry] = [:]
 
+  /// How many note editors have been opened, which numbers each one, so a
+  /// save closes only the editor that asked for it.
+  @ObservationIgnored var editorsOpened = 0
+
   /// Each entry whose note was saved since the last read began, as saved, by
   /// id. That read may answer with the note as it was before
   /// (``keepingSavedNotes(_:)``).
