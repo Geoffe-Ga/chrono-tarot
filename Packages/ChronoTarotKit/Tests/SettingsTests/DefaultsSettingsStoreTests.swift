@@ -72,8 +72,9 @@ struct DefaultsSettingsStoreTests {
   }
 
   @Test
-  func `no list setting shares a key with another setting`() {
+  func `no list setting or choice shares a key with another setting`() {
     let keys = Setting.allCases.map(\.rawValue) + SettingList.allCases.map(\.rawValue)
+      + SettingChoice.allCases.map(\.rawValue)
     #expect(Set(keys).count == keys.count)
   }
 
@@ -102,6 +103,28 @@ struct DefaultsSettingsStoreTests {
       #expect(await store.list(.recentCards).isEmpty)
       defaults.set([1, 2], forKey: "recentCards")
       #expect(await store.list(.recentCards).isEmpty)
+    }
+  }
+
+  @Test
+  func `a choice is unset until it is made, and a relaunch reads the one last made`() async throws {
+    try await Self.withSuite("Choice") { store, defaults in
+      #expect(await store.value(of: .activeDeck) == nil)
+      await store.set(.activeDeck, to: "waite-smith-1909")
+      await store.set(.activeDeck, to: "premium-test")
+      #expect(defaults.string(forKey: "activeDeck") == "premium-test")
+      let relaunched = try #require(DefaultsSettingsStore(suiteName: Self.suiteName("Choice")))
+      #expect(await relaunched.value(of: .activeDeck) == "premium-test")
+    }
+  }
+
+  /// The UI tests pin a choice unset with `-activeDeck ()`, which
+  /// `UserDefaults` reads as an empty array (QE-8).
+  @Test
+  func `a stored value that is not a string, such as the UI tests' pin, reads as unset`() async throws {
+    try await Self.withSuite("ChoicePin") { store, defaults in
+      defaults.set([String](), forKey: "activeDeck")
+      #expect(await store.value(of: .activeDeck) == nil)
     }
   }
 
