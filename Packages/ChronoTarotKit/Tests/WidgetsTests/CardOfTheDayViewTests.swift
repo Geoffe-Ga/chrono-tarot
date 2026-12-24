@@ -1,6 +1,4 @@
-import Foundation
 import Testing
-import WidgetKit
 @testable import Widgets
 
 /// The widget's view and configuration lay out on stub data, so no layout

@@ -1,4 +1,3 @@
-import AppIntents
 import Foundation
 import Testing
 @testable import AppShell

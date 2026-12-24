@@ -1,6 +1,4 @@
 import SwiftUI
-import WidgetKit
-import Widgets
 
 // MARK: - ChronoTarotWidgets
 
