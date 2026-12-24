@@ -27,14 +27,5 @@ extension XCUIApplication {
   /// argument sets any default for that launch alone. The app has no code for
   /// it. When the limit does pass, the app's log says "presentation watchdog
   /// expired!".
-  ///
-  /// This commit alone gives watchOS 27 a hundredth of a second, to show on CI
-  /// that watchOS 27 reads the argument: its test must fail with that line in
-  /// the app's log. The next commit takes this out.
-  static var patientTextInput: [String] {
-    if #available(watchOS 27, *) {
-      return ["-quickboardPresentationTimeout", "0.01"]
-    }
-    return ["-quickboardPresentationTimeout", "120"]
-  }
+  static let patientTextInput = ["-quickboardPresentationTimeout", "120"]
 }
