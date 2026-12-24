@@ -1433,6 +1433,31 @@ CASES = [
         xctestruns=[XCTESTRUN],
         env={"WATCH_SIM_SCREEN": "40mm"},
     ),
+    # clean has already shut the simulator down and deleted it, so there is
+    # nothing left to shut down or to warn about (#185).
+    Case(
+        "a 40 mm run that ends with clean does not warn that its simulator could not be shut down",
+        ["scripts/watch-sim.sh", "--os", "26", "test-without-building", "clean"],
+        all_of(
+            expect(status="zero", contains=(f"Deleted simulator {sim(MAIN, 26, '40mm')}",), tests=1),
+            lacks("could not shut down simulator"),
+            deleted([created_id(1)], shut_down=[created_id(1)]),
+        ),
+        runtimes=[WATCH_26],
+        xctestruns=[XCTESTRUN],
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
+    Case(
+        "a shutdown that fails is still reported when clean ran before the 40 mm simulator booted",
+        ["scripts/watch-sim.sh", "--os", "26", "clean", "build-for-testing", "test-without-building"],
+        all_of(
+            expect(status="zero", contains=("could not shut down simulator",), tests=1),
+            tried_to_shut_down(created_id(1)),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"shutdown_status": 1},
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
     Case(
         "a 40 mm launch shuts its simulator down as the script exits",
         ["scripts/watch-sim.sh", "--os", "26", "launch"],

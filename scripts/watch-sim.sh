@@ -793,6 +793,10 @@ step_clean() {
   rm -rf "${DERIVED_DATA}" "${PACKAGE_DERIVED_DATA}" "${ROOT}/.build/screenshots"
   echo "Removed ${DERIVED_DATA#"${ROOT}/"} and ${PACKAGE_DERIVED_DATA#"${ROOT}/"}"
   delete_simulators
+  # The 40 mm simulator a step before this one booted is gone, so nothing is
+  # left to shut down as the script exits. A later step that boots one sets the
+  # trap again (#185).
+  trap - EXIT
 }
 
 main() {
