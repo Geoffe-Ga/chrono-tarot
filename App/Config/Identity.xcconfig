@@ -5,7 +5,9 @@
 //   iOS container    $(CHRONOTAROT_BUNDLE_ID)
 //   watch app        $(CHRONOTAROT_BUNDLE_ID).watchkitapp
 //   watch UI tests   $(CHRONOTAROT_BUNDLE_ID).watchkitapp.uitests
-//   App Group        $(CHRONOTAROT_APP_GROUP), the watch app's entitlement
+//   widget extension $(CHRONOTAROT_BUNDLE_ID).watchkitapp.widgets
+//   App Group        $(CHRONOTAROT_APP_GROUP), the watch app's and the widget
+//                    extension's entitlement
 //
 // The owner confirmed the bundle identifier on #13, and ruled on #37
 // (2026-12-12) that the App Group derives from it. The app's code names the

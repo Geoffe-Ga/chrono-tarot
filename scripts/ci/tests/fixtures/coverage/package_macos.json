@@ -104,6 +104,14 @@
     {
       "name": "TestSupportTests",
       "type": "test"
+    },
+    {
+      "name": "Widgets",
+      "type": "regular"
+    },
+    {
+      "name": "WidgetsTests",
+      "type": "test"
     }
   ]
 }

@@ -216,6 +216,11 @@ def xctestrun(targets: list[str], *, configurations: bool = False) -> bytes:
 # record the id, in "shutdown" and "deleted". A simctl command whose
 # arguments, joined by spaces, are a key of the case's "raw_output" prints that
 # value instead, as a simctl that printed something this script cannot read.
+# `llvm-cov export -instr-profile <profile> <binary> -object <binary>...`
+# records the binaries it was given, in "llvm_cov", fails as llvm-cov does when
+# the profile or a binary does not exist, and prints the case's "export", or
+# else its "codecov", narrowed, when the case gives "covers", to the modules
+# the given binaries cover.
 FAKE_XCRUN = r"""#!/usr/bin/env python3
 import json, os, sys, threading
 path = os.environ["FAKE_STATE"]
@@ -235,6 +240,31 @@ if args[:5] == ["xcresulttool", "get", "test-results", "tests", "--path"] and le
         sys.exit(0)
     with open(tree, encoding="utf-8") as handle:
         print(handle.read())
+    sys.exit(0)
+if args[:2] == ["llvm-cov", "export"]:
+    rest, profile, binaries = args[2:], None, []
+    while rest:
+        word, rest = rest[0], rest[1:]
+        if word == "-instr-profile":
+            profile, rest = rest[0], rest[1:]
+        elif word == "-object":
+            binaries.append(rest[0])
+            rest = rest[1:]
+        elif not word.startswith("-"):
+            binaries.append(word)
+    state["llvm_cov"].append([os.path.basename(binary) for binary in binaries])
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(state, handle)
+    if profile is None or not os.path.isfile(profile):
+        sys.exit(f"error: {profile}: No such file or directory")
+    if not binaries or not all(os.path.isfile(binary) for binary in binaries):
+        sys.exit(f"error: missing a binary among {binaries}")
+    report = state.get("export", state["codecov"])
+    if "covers" in state:
+        modules = {module for binary in binaries for module in state["covers"].get(os.path.basename(binary), [])}
+        files = [f for f in report["data"][0]["files"] if os.path.basename(os.path.dirname(f["filename"])) in modules]
+        report = {**report, "data": [{"files": files}]}
+    print(json.dumps(report))
     sys.exit(0)
 if args[:1] != ["simctl"]:
     sys.exit(f"fake xcrun: unexpected {args}")
@@ -363,7 +393,7 @@ if args[:1] == ["build-for-testing"] and not state.get("xcodebuild_status"):
         targets = state.get("package_xctestrun_targets") or scheme_targets()
         configuration = {"Name": "Test Scheme Action", "TestTargets": [{"BlueprintName": n} for n in targets]}
         run = {"__xctestrun_metadata__": {"FormatVersion": 2}, "TestConfigurations": [configuration]}
-        written = ["ChronoTarotKit_ChronoTarotKit_watchsimulator26.2-arm64.xctestrun"]
+        written = ["ChronoTarotKit-Package_ChronoTarotKit-Package_watchsimulator26.2-arm64.xctestrun"]
     else:
         targets = state.get("xctestrun_targets") or scheme_targets()
         run = {"__xctestrun_metadata__": {"FormatVersion": 1}, **{n: {"BlueprintName": n} for n in targets}}
@@ -419,8 +449,18 @@ sys.exit(status)
 """
 
 # The fake swift: `swift test` passes (or fails with the case's status), the
-# coverage report is the one the case wrote, and dump-package describes the
-# modules the case declares. It logs every call it receives.
+# coverage report SwiftPM writes is the one the case wrote, and dump-package
+# describes the modules the case declares, each with a test target, or the
+# case's "test_targets". The build directory is build/debug beside the state
+# file, and the report is in its codecov directory, as SwiftPM's are. A
+# passing `swift test` builds the test bundles of the case's "layout":
+# "combined", one ChronoTarotKitPackageTests bundle as SwiftPM's native build
+# system makes (the default); "per-target", a bundle per test target, less the
+# case's "missing_bundles", as Swift Build makes; or "none". It also builds the
+# case's "stale_bundles", as an earlier build would have left them, and writes
+# default.profdata beside the report unless the case sets "no_profdata". With
+# "stale_profdata", the codecov-path query finds a profile already there, as
+# an earlier run leaves one. It logs every call it receives.
 FAKE_SWIFT = r"""#!/usr/bin/env python3
 import json, os, sys
 from pathlib import Path
@@ -429,16 +469,40 @@ state = json.loads(path.read_text(encoding="utf-8"))
 args = sys.argv[1:]
 state["calls"].append(["swift", *args])
 path.write_text(json.dumps(state), encoding="utf-8")
+products = path.parent / "build" / "debug"
+codecov = products / "codecov"
+test_targets = state.get("test_targets", [f"{name}Tests" for name in state.get("declared", [])])
+def bundle(name):
+    binary = products / f"{name}.xctest" / "Contents" / "MacOS" / name
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    binary.write_text("", encoding="utf-8")
 if args == ["--version"]:
     print("Swift version 6.2 (fake)")
 elif args[:1] == ["test"] and "--show-codecov-path" in args:
-    report = path.parent / "codecov.json"
+    codecov.mkdir(parents=True, exist_ok=True)
+    report = codecov / "ChronoTarotKit.json"
     report.write_text(json.dumps(state["codecov"]), encoding="utf-8")
+    if state.get("stale_profdata"):
+        (codecov / "default.profdata").write_text("", encoding="utf-8")
     print(report)
 elif args[:1] == ["test"]:
-    sys.exit(state.get("swift_test_status", 0))
+    if state.get("swift_test_status", 0):
+        sys.exit(state["swift_test_status"])
+    layout = state.get("layout", "combined")
+    if layout == "combined":
+        bundle("ChronoTarotKitPackageTests")
+    elif layout == "per-target":
+        for name in test_targets:
+            if name not in state.get("missing_bundles", []):
+                bundle(name)
+    for name in state.get("stale_bundles", []):
+        bundle(name)
+    codecov.mkdir(parents=True, exist_ok=True)
+    if not state.get("no_profdata"):
+        (codecov / "default.profdata").write_text("", encoding="utf-8")
 elif args[:1] == ["package"] and args[-1:] == ["dump-package"]:
     targets = [{"name": name, "type": "regular"} for name in state["declared"]]
+    targets += [{"name": name, "type": "test"} for name in test_targets]
     print(json.dumps({"name": "ChronoTarotKit", "targets": targets}))
 else:
     sys.exit(f"fake swift: unexpected {args}")
@@ -610,6 +674,7 @@ def run(case: Case) -> Result:
             "calls": [],
             "shutdown": [],
             "deleted": [],
+            "llvm_cov": [],
             **given_state,
         }
         state_path.write_text(json.dumps(state), encoding="utf-8")
@@ -926,7 +991,7 @@ def double_tap_left_out(*, left_out: bool) -> Callable[[Result], list[str]]:
 def built_package_tests_then_ran_them(device_id: str) -> Callable[[Result], list[str]]:
     """Check the watchOS 26 package-test path (ADR-0017).
 
-    One build-for-testing of the package's own ChronoTarotKit scheme, from the
+    One build-for-testing of the package's own ChronoTarotKit-Package scheme, from the
     package directory, for any watchOS simulator; then one test-without-building
     of the .xctestrun file it wrote, on this simulator, after its boot.
     """
@@ -936,13 +1001,19 @@ def built_package_tests_then_ran_them(device_id: str) -> Callable[[Result], list
         builds_ = [args for args in calls if args[:1] == ["build-for-testing"]]
         runs = [args for args in calls if args[:1] == ["test-without-building"]]
         problems: list[str] = []
-        wanted_build = ["build-for-testing", "-scheme", "ChronoTarotKit", "-destination", PACKAGE_SCHEME_DESTINATION]
+        wanted_build = [
+            "build-for-testing",
+            "-scheme",
+            "ChronoTarotKit-Package",
+            "-destination",
+            PACKAGE_SCHEME_DESTINATION,
+        ]
         if len(builds_) != 1 or builds_[0][:5] != wanted_build or "-project" in builds_[0]:
             problems.append(f"built {builds_}, expected one {wanted_build} from the package directory")
         if len(runs) != 1:
             return [*problems, f"ran {runs}, expected one test-without-building"]
         given = Path(runs[0][runs[0].index("-xctestrun") + 1]).name if "-xctestrun" in runs[0] else ""
-        if not given.startswith("ChronoTarotKit_"):
+        if not given.startswith("ChronoTarotKit-Package_"):
             problems.append(f"ran -xctestrun {given!r}, expected the package scheme's .xctestrun file")
         if calls.index(builds_[0]) > calls.index(runs[0]) if builds_ else False:
             problems.append("ran the package tests before building them")
@@ -1254,6 +1325,43 @@ def without(module: str) -> dict[str, tuple[int, int]]:
     return {name: lines for name, lines in EVERY_MODULE_COVERED.items() if name != module}
 
 
+EVERY_TEST_TARGET = [f"{module}Tests" for module in EVERY_MODULE]
+
+
+def per_target(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Swift Build's layout, a test bundle per test target, as CI's Swift 6.4 builds it (#223).
+
+    Each bundle covers its own module, and AppShellTests every module but
+    Widgets, as AppShell links them. SwiftPM 6.4.0 to 6.4.3 exports coverage
+    from one binary at a time into one file, so its report holds only what
+    the last bundle run, AppShellTests, covers; an export over every bundle
+    holds every module.
+    """
+    covers = {f"{module}Tests": [module] for module in EVERY_MODULE}
+    covers["AppShellTests"] = [module for module in EVERY_MODULE if module != "Widgets"]
+    return {
+        **package_tests(without("Widgets")),
+        "export": codecov(PACKAGE_SOURCES, EVERY_MODULE_COVERED),
+        "covers": covers,
+        "layout": "per-target",
+        **(overrides or {}),
+    }
+
+
+def exported(binaries: list[str]) -> Callable[[Result], list[str]]:
+    """Check that coverage was exported once, from exactly these binaries, or, given none, never."""
+
+    def check(result: Result) -> list[str]:
+        calls = result.state["llvm_cov"]
+        if not binaries:
+            return [f"llvm-cov export ran {calls}, and should not have"] if calls else []
+        if len(calls) != 1 or sorted(calls[0]) != sorted(binaries):
+            return [f"llvm-cov export ran {calls}, not once over {sorted(binaries)}"]
+        return []
+
+    return check
+
+
 CASES = [
     # scripts/test-package.sh enforces coverage and never passes for want of data (#15).
     Case(
@@ -1312,6 +1420,58 @@ CASES = [
         ["scripts/test-package.sh"],
         expect(status="nonzero"),
         extra_state={**package_tests(EVERY_MODULE_COVERED), "swift_test_status": 1},
+    ),
+    # scripts/test-package.sh exports coverage itself, over every test binary
+    # the run built, and never takes SwiftPM 6.4.0-6.4.3's report of the last
+    # one (#223).
+    Case(
+        "the package tests export coverage from the one combined test binary of SwiftPM's native build",
+        ["scripts/test-package.sh"],
+        all_of(expect(status="zero", contains=("Coverage gate passed",)), exported(["ChronoTarotKitPackageTests"])),
+        extra_state=package_tests(EVERY_MODULE_COVERED),
+    ),
+    Case(
+        "the package tests export coverage from every test binary when each test target has its own (#223)",
+        ["scripts/test-package.sh"],
+        all_of(
+            expect(status="zero", contains=("Coverage gate passed", "Widgets ")),
+            lacks("Widgets has a 95% threshold and is missing"),
+            exported(EVERY_TEST_TARGET),
+        ),
+        extra_state=per_target(),
+    ),
+    Case(
+        "the package tests leave out a test bundle an earlier build left for a test target since removed",
+        ["scripts/test-package.sh"],
+        all_of(expect(status="zero", contains=("Coverage gate passed",)), exported(EVERY_TEST_TARGET)),
+        extra_state=per_target({"stale_bundles": ["RetiredTests"]}),
+    ),
+    Case(
+        "the package tests fail when a test target's binary is missing",
+        ["scripts/test-package.sh"],
+        all_of(expect(status="nonzero", contains=("no test binary", "WidgetsTests")), exported([])),
+        # SwiftPM's own report is whole here, so only a script that checks the binaries fails.
+        extra_state=per_target(
+            {"missing_bundles": ["WidgetsTests"], "codecov": codecov(PACKAGE_SOURCES, EVERY_MODULE_COVERED)}
+        ),
+    ),
+    Case(
+        "the package tests fail when the run built no test binary at all",
+        ["scripts/test-package.sh"],
+        all_of(expect(status="nonzero", contains=("no test binary", "ChronoTarotKitPackageTests")), exported([])),
+        extra_state={**package_tests(EVERY_MODULE_COVERED), "layout": "none"},
+    ),
+    Case(
+        "the package tests fail when the run wrote no coverage profile",
+        ["scripts/test-package.sh"],
+        all_of(expect(status="nonzero", contains=("no coverage profile", "default.profdata")), exported([])),
+        extra_state={**package_tests(EVERY_MODULE_COVERED), "no_profdata": True},
+    ),
+    Case(
+        "the package tests fail when the only coverage profile is an earlier run's",
+        ["scripts/test-package.sh"],
+        all_of(expect(status="nonzero", contains=("no coverage profile", "default.profdata")), exported([])),
+        extra_state={**package_tests(EVERY_MODULE_COVERED), "no_profdata": True, "stale_profdata": True},
     ),
     Case(
         "watchOS 26 requested, only watchOS 27 installed",
