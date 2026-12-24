@@ -44,4 +44,34 @@ public enum Repository {
       line.trimmingCharacters(in: .whitespacesAndNewlines)
     }
   }
+
+  /// The lines of a block in `lines`: from the first line that starts with
+  /// `prefix` to the line that closes the first brace it opens, so a
+  /// signature that wraps over several lines is part of it. Braces are
+  /// counted on lines of code only, never on `//` comments. A pin then reads
+  /// one function's or one property's body as whole lines, without matching
+  /// the file's indentation. `nil` when no line starts with `prefix`, or the
+  /// block never closes.
+  public static func block(startingWith prefix: String, in lines: [String]) -> ArraySlice<String>? {
+    guard let start = lines.firstIndex(where: { $0.hasPrefix(prefix) }) else {
+      return nil
+    }
+
+    var depth = 0
+    var opened = false
+    for index in lines[start...].indices where !lines[index].hasPrefix("//") {
+      for character in lines[index] {
+        if character == "{" {
+          depth += 1
+          opened = true
+        } else if character == "}" {
+          depth -= 1
+        }
+      }
+      if opened, depth == 0 {
+        return lines[start ... index]
+      }
+    }
+    return nil
+  }
 }

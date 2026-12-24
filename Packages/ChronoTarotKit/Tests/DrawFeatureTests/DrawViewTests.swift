@@ -38,19 +38,16 @@ struct DrawViewTests {
   /// would leave with it before the card lands.
   @Test
   func `every task and the sheet hang on the stack around the screens, not on a screen`() throws {
-    let source = try String(contentsOf: Self.viewSource, encoding: .utf8)
-    let bodyStart = try #require(source.range(of: "  public var body: some View {"))
-    let bodyEnd = try #require(source.range(of: "\n  }\n", range: bodyStart.upperBound ..< source.endIndex))
-    let body = String(source[bodyStart.lowerBound ..< bodyEnd.upperBound])
+    let lines = try Self.viewLines
+    let body = try #require(Repository.block(startingWith: "public var body: some View {", in: lines))
     // The note editor's sheet hangs on card detail, inside Draw's own sheet,
     // so closing it returns to detail; it is no screen of the switch.
-    let detailStart = try #require(source.range(of: "  func detailSheet("))
-    let detailEnd = try #require(source.range(of: "\n  }\n", range: detailStart.upperBound ..< source.endIndex))
-    let outsideDetail = source.replacingCharacters(in: detailStart.lowerBound ..< detailEnd.upperBound, with: "")
+    let detail = try #require(Repository.block(startingWith: "func detailSheet(", in: lines))
+    let outsideDetail = lines[..<detail.startIndex] + lines[detail.endIndex...]
     #expect(body.contains("ZStack { content(screen) }"))
     for modifier in [".task(", ".sheet(", ".sensoryFeedback(", ".onChange("] {
-      let inBody = body.components(separatedBy: modifier).count - 1
-      let inFile = outsideDetail.components(separatedBy: modifier).count - 1
+      let inBody = body.count { $0.contains(modifier) }
+      let inFile = outsideDetail.count { $0.contains(modifier) }
       #expect(inBody > 0, "\(modifier) should be in body")
       #expect(inBody == inFile, "every \(modifier) must hang on the stack in body, never on a screen")
     }
@@ -60,10 +57,10 @@ struct DrawViewTests {
   /// it, and DrawFeature names no haptic of its own (DS-7, UX-5).
   @Test
   func `the draw view plays the haptic tokens on the model's counters, and names no haptic itself`() throws {
-    let source = try String(contentsOf: Self.viewSource, encoding: .utf8)
-    #expect(source.contains(".sensoryFeedback(Haptics.draw, trigger: model.drawFeedback)"))
-    #expect(source.contains(".sensoryFeedback(Haptics.reveal, trigger: model.revealFeedback)"))
-    #expect(source.contains(".sensoryFeedback(Haptics.failed, trigger: model.unsavedDraws)"))
+    let lines = try Self.viewLines
+    #expect(lines.contains(".sensoryFeedback(Haptics.draw, trigger: model.drawFeedback)"))
+    #expect(lines.contains(".sensoryFeedback(Haptics.reveal, trigger: model.revealFeedback)"))
+    #expect(lines.contains(".sensoryFeedback(Haptics.failed, trigger: model.unsavedDraws)"))
     let feature = Self.viewSource.deletingLastPathComponent()
     for file in try FileManager.default.contentsOfDirectory(at: feature, includingPropertiesForKeys: nil)
       where file.pathExtension == "swift"
@@ -175,11 +172,20 @@ struct DrawViewTests {
   // MARK: Private
 
   /// DrawView's source, as written in the repository.
-  private static let viewSource = Repository.root
-    .appending(path: "Packages/ChronoTarotKit/Sources/DrawFeature/DrawView.swift")
+  private static let viewSource = Repository.root.appending(path: viewPath)
+
+  /// DrawView's path under the repository's top directory.
+  private static let viewPath = "Packages/ChronoTarotKit/Sources/DrawFeature/DrawView.swift"
 
   /// How a view reads Reduce Motion: its environment key path.
   private static let readsReduceMotion = "\\.accessibilityReduceMotion"
+
+  /// The trimmed lines of DrawView.swift.
+  private static var viewLines: [String] {
+    get throws {
+      try Repository.sourceLines(viewPath)
+    }
+  }
 
   /// The name and code of every Swift file under `directory`, at any depth:
   /// its lines that are not comments.
@@ -189,8 +195,8 @@ struct DrawViewTests {
       .compactMap { $0 as? URL }
       .filter { $0.pathExtension == "swift" } ?? []
     return try files.map { file in
-      let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
-      let code = lines.filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+      let lines = try Repository.lines(of: String(contentsOf: file, encoding: .utf8))
+      let code = lines.filter { !$0.hasPrefix("//") }
       return (file.lastPathComponent, code.joined(separator: "\n"))
     }
   }

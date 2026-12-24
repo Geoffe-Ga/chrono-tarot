@@ -28,23 +28,34 @@ struct ChipFlow: Layout {
     return rows
   }
 
-  /// The size chips of `sizes` take in rows of `width`: as wide as the
-  /// widest row, and as tall as their rows, each as tall as its tallest
-  /// chip, with the gap between rows.
-  static func size(of sizes: [CGSize], width: Double, spacing: Double) -> CGSize {
-    var widest = 0.0
-    var height = 0.0
-    for (number, row) in rows(widths: sizes.map { Double($0.width) }, width: width, spacing: spacing).enumerated() {
-      var rowWidth = spacing * Double(row.count - 1)
+  /// Each chip's frame, by index, when chips of `sizes` flow in rows of
+  /// `width` from `origin`: a row's first chip at the row's left, each other
+  /// chip a gap after the last, every chip from its row's top, and each row
+  /// below the last by the last's tallest chip and the gap. A chip keeps its
+  /// own size, so one wider than `width` reaches past the row's right.
+  static func frames(of sizes: [CGSize], origin: CGPoint, width: Double, spacing: Double) -> [CGRect] {
+    var frames = [CGRect](repeating: .zero, count: sizes.count)
+    var top = Double(origin.y)
+    for row in rows(widths: sizes.map { Double($0.width) }, width: width, spacing: spacing) {
+      var left = Double(origin.x)
       var rowHeight = 0.0
       for index in row {
-        rowWidth += Double(sizes[index].width)
+        frames[index] = CGRect(origin: CGPoint(x: left, y: top), size: sizes[index])
+        left += Double(sizes[index].width) + spacing
         rowHeight = max(rowHeight, Double(sizes[index].height))
       }
-      widest = max(widest, rowWidth)
-      height += rowHeight + (number > 0 ? spacing : 0)
+      top += rowHeight + spacing
     }
-    return CGSize(width: widest, height: height)
+    return frames
+  }
+
+  /// The size chips of `sizes` take in rows of `width`: as wide as the
+  /// widest row, and as tall as their rows, each as tall as its tallest
+  /// chip, with the gap between rows. It is the reach of their
+  /// ``frames(of:origin:width:spacing:)``, so every chip lies inside it.
+  static func size(of sizes: [CGSize], width: Double, spacing: Double) -> CGSize {
+    let frames = frames(of: sizes, origin: .zero, width: width, spacing: spacing)
+    return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
   }
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
@@ -54,16 +65,9 @@ struct ChipFlow: Layout {
 
   func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
     let sizes = sizes(of: subviews, in: bounds.width)
-    var top = Double(bounds.minY)
-    for row in Self.rows(widths: sizes.map { Double($0.width) }, width: bounds.width, spacing: spacing) {
-      var left = Double(bounds.minX)
-      var rowHeight = 0.0
-      for index in row {
-        subviews[index].place(at: CGPoint(x: left, y: top), proposal: ProposedViewSize(sizes[index]))
-        left += Double(sizes[index].width) + spacing
-        rowHeight = max(rowHeight, Double(sizes[index].height))
-      }
-      top += rowHeight + spacing
+    let frames = Self.frames(of: sizes, origin: bounds.origin, width: bounds.width, spacing: spacing)
+    for (index, frame) in frames.enumerated() {
+      subviews[index].place(at: frame.origin, proposal: ProposedViewSize(frame.size))
     }
   }
 

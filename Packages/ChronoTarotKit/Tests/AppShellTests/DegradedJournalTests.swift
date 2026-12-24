@@ -24,10 +24,16 @@ struct DegradedJournalTests {
   @Test
   func `a launch over a store that cannot be opened says so in the Journal, and leaves the file as it was`(
   ) async throws {
+    // A settings suite of the test's own, so the launch never writes the
+    // App Group's defaults of the machine running it (#206).
+    let suite = "ChronoTarotTests.DegradedJournal.\(UUID().uuidString)"
+    defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
     try await Self.inCorruptContainer { container, before in
-      let root = CompositionRoot.live(arguments: [Self.app]) {
-        CompositionRoot.journal(inContainer: container)
-      }
+      let root = CompositionRoot.live(
+        arguments: [Self.app],
+        journalOnDisk: { CompositionRoot.journal(inContainer: container) },
+        settingsSuite: suite,
+      )
       root.navigation.selectedArea = .journal
       await root.reloadJournal()
       #expect(root.journal.loadFailed)

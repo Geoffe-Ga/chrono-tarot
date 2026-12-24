@@ -146,11 +146,7 @@ struct JournalEntryDetailViewTests {
   /// it, as a line of its own.
   @Test
   func `the detail page looks up its art while it shows`() throws {
-    let source = try String(
-      contentsOf: Repository.root.appending(path: "Packages/ChronoTarotKit/Sources/JournalFeature/JournalView.swift"),
-      encoding: .utf8,
-    )
-    let lines = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/JournalFeature/JournalView.swift")
     #expect(lines.contains(".task(id: id) { await model.findArt(forDetail: id) }"))
   }
 

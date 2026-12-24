@@ -73,8 +73,8 @@ struct CardOverlayTests {
   /// break them unseen.
   @Test
   func `every notice over the card goes through cardNotice`() throws {
-    let source = try String(contentsOf: Self.overlaySource, encoding: .utf8)
-    let code = source.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DrawFeature/CardOverlay.swift")
+    let code = lines.filter { !$0.hasPrefix("//") }
     let notices = code.filter { line in
       (line.contains("DrawCopy.") || line.contains("NotSavedLine(")) && !line.contains("DrawCopy.infoButton")
     }
@@ -82,10 +82,7 @@ struct CardOverlayTests {
     for line in notices {
       #expect(line.contains("cardNotice("), "a notice outside cardNotice: \(line)")
     }
-    let helperStart = try #require(source.range(of: "private func cardNotice("))
-    let helper = source[helperStart.lowerBound...]
-    let helperEnd = try #require(helper.range(of: "\n  }\n"))
-    let body = helper[..<helperEnd.upperBound]
+    let body = try #require(Repository.block(startingWith: "private func cardNotice(", in: lines))
     #expect(body.contains(".allowsHitTesting(false)"), "a notice passes touches through to the card")
     #expect(body.contains(".fixedSize(horizontal: false, vertical: true)"), "a notice wraps, never truncates")
     #expect(
@@ -95,10 +92,6 @@ struct CardOverlayTests {
   }
 
   // MARK: Private
-
-  /// CardOverlay's source, as written in the repository.
-  private static let overlaySource = Repository.root
-    .appending(path: "Packages/ChronoTarotKit/Sources/DrawFeature/CardOverlay.swift")
 
   /// A narrow card: about the width of the reveal on a 40 mm watch, less
   /// the overlay's padding.

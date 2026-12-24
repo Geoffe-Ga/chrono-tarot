@@ -10,8 +10,10 @@ public extension CompositionRoot {
   /// intents, share (docs/SPEC.md 5, owner ruling on #37, 2026-12-12). It
   /// must match the watch app's entitlement, which App/project.yml sets as
   /// `group.$(CHRONOTAROT_BUNDLE_ID)` (docs/adr/0024);
-  /// scripts/xcodeproj/check.py fails the gate when they differ.
-  private static let appGroup = "group.com.creekmasons.ChronoTarot"
+  /// scripts/xcodeproj/check.py fails the gate when they differ. Its
+  /// defaults hold the settings unless a host test hands in a suite of its
+  /// own, which then checks they are left alone (#206).
+  internal static let appGroup = "group.com.creekmasons.ChronoTarot"
 
   /// The composition root the app runs on: the operating system's secure
   /// generator (RNG-1), the deck packs in the app bundle, the journal and
@@ -37,16 +39,20 @@ public extension CompositionRoot {
   /// launch with no journal hook uses, the App Group's; a test hands in
   /// one of its own, so a launch that lost its arguments fails the test
   /// rather than opening the App Group container of the machine running it.
+  /// `settingsSuite` names the defaults the settings are kept in, the App
+  /// Group's; a test hands in a suite of its own and removes it afterwards,
+  /// so no host test writes the machine's App Group defaults (#206).
   internal static func live(
     arguments: [String],
     journalOnDisk: @MainActor () -> any JournalStore = appGroupJournal,
+    settingsSuite: String = appGroup,
   ) -> CompositionRoot {
     let launch = LiveLaunch(arguments: arguments, journalOnDisk: journalOnDisk)
     let root = CompositionRoot(
       generator: SystemRandomNumberGenerator(),
       deckSource: launch.deckSource,
       journal: launch.journal,
-      settings: liveSettings(),
+      settings: liveSettings(suite: settingsSuite),
       clock: ContinuousClock(),
       turnClock: launch.turnClock,
       makeID: { UUID() },
@@ -97,17 +103,17 @@ public extension CompositionRoot {
     }
   }
 
-  /// The settings, in the App Group's defaults once the standard defaults'
-  /// have been copied there, or in the standard defaults if the App Group's
-  /// cannot be had.
-  private static func liveSettings() -> DefaultsSettingsStore {
-    guard let shared = UserDefaults(suiteName: appGroup) else {
-      logger.error("The App Group defaults \(appGroup, privacy: .public) are not available; using the app's own")
+  /// The settings, in the defaults of `suite`, the App Group's in the app,
+  /// once the standard defaults' have been copied there, or in the standard
+  /// defaults if that suite cannot be had.
+  private static func liveSettings(suite: String) -> DefaultsSettingsStore {
+    guard let shared = UserDefaults(suiteName: suite) else {
+      logger.error("The App Group defaults \(suite, privacy: .public) are not available; using the app's own")
       return DefaultsSettingsStore(defaults: .standard)
     }
 
     if let appDomain = Bundle.main.bundleIdentifier {
-      let copied = SettingsMigration.copyOnce(from: .standard, domain: appDomain, to: shared, domain: appGroup)
+      let copied = SettingsMigration.copyOnce(from: .standard, domain: appDomain, to: shared, domain: suite)
       logger.info("Copied \(copied.count) settings into the App Group's defaults")
     }
     return DefaultsSettingsStore(defaults: shared)

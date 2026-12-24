@@ -5,10 +5,12 @@ import XCTest
 ///
 /// It launches with `-ChronoTarotUITestReduceMotion`, which Debug builds
 /// answer by turning Reduce Motion on below the app's root, through the
-/// environment every feature reads, and by laying a one-point probe over the
-/// root, `debug.revealStyle`, whose value is the reveal style the features
-/// choose from it. Reduce Motion is the system's setting, so the probe is
-/// what a UI test can read: an animation's look is not visible to
+/// environment every feature reads, and by asking the draw stage for a
+/// one-point probe, `debug.revealStyle`, whose value is the reveal style the
+/// stage chose from the Reduce Motion it read itself (re: #195). The probe
+/// sits in the reveal, not at the root, so finding "cross-fade" proves the
+/// reveal saw the override. Reduce Motion is the system's setting, so the
+/// probe is what a UI test can read: an animation's look is not visible to
 /// accessibility, and timing one would be flaky.
 ///
 /// It then draws a card with every setting off and the journal in memory,
@@ -30,7 +32,7 @@ final class ReduceMotionUITests: XCTestCase {
 
     let probe = app.descendants(matching: .any)["debug.revealStyle"]
     XCTAssertTrue(probe.waitForExistence(timeout: Self.timeout), "the launch argument should turn the override on")
-    XCTAssertEqual(probe.value as? String, "cross-fade", "the features should read Reduce Motion on")
+    XCTAssertEqual(probe.value as? String, "cross-fade", "the draw stage should read Reduce Motion on")
 
     XCTAssertTrue(drawButton.isHittable, "Draw should be on screen and hittable before the first-touch tap")
     app.spendFirstTouch()
