@@ -102,7 +102,7 @@ struct JournalPagingTests {
 
   /// A page asked for while a load is running is not read beside it, nor
   /// lost when the load ends: it is read once the load has finished.
-  @Test
+  @Test(.timeLimit(.minutes(1)))
   func `a page asked for while a load is running is read once the load finishes`() async throws {
     let saved = JournalModels.entries(120)
     let store = await JournalModels.gated(holding: saved)
@@ -112,7 +112,7 @@ struct JournalPagingTests {
     await store.holdNextRead(answering: saved)
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await !store.isHeld {
+      while await !store.isHeld, !Task.isCancelled {
         await Task.yield()
       }
       model.rowAppeared(last)
@@ -126,7 +126,7 @@ struct JournalPagingTests {
 
   /// A page asked for while that same page is being read is not read again
   /// once it lands: it is no longer the next page.
-  @Test
+  @Test(.timeLimit(.minutes(1)))
   func `a page asked for while it is being read is read once`() async throws {
     let saved = JournalModels.entries(200)
     let store = await JournalModels.gated(holding: saved)
@@ -135,7 +135,7 @@ struct JournalPagingTests {
     await store.holdNextRead(answering: saved)
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.loadMore() }
-      while await !store.isHeld {
+      while await !store.isHeld, !Task.isCancelled {
         await Task.yield()
       }
       await model.loadMore()
@@ -145,7 +145,7 @@ struct JournalPagingTests {
     #expect(model.entries == Array(JournalModels.newestFirst(saved).prefix(100)))
   }
 
-  @Test
+  @Test(.timeLimit(.minutes(1)))
   func `a page that a newer load overtook adds nothing`() async throws {
     let saved = JournalModels.entries(120)
     let store = await JournalModels.gated(holding: saved)
@@ -154,7 +154,7 @@ struct JournalPagingTests {
     await store.holdNextRead(answering: saved)
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.loadMore() }
-      while await !store.isHeld {
+      while await !store.isHeld, !Task.isCancelled {
         await Task.yield()
       }
       await model.load()
@@ -163,7 +163,7 @@ struct JournalPagingTests {
     #expect(model.entries == Array(JournalModels.newestFirst(saved).prefix(50)), "the late page must not be added")
   }
 
-  @Test
+  @Test(.timeLimit(.minutes(1)))
   func `a page whose task was cancelled adds nothing`() async throws {
     let saved = JournalModels.entries(120)
     let store = await JournalModels.gated(holding: saved)
@@ -172,7 +172,7 @@ struct JournalPagingTests {
     await store.holdNextRead(answering: saved)
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await model.loadMore() }
-      while await !store.isHeld {
+      while await !store.isHeld, !Task.isCancelled {
         await Task.yield()
       }
       group.cancelAll()
