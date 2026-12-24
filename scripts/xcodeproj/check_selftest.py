@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Prove that scripts/xcodeproj/check.py catches what it claims to catch.
 
-Each case copies the committed project, the App/Config xcconfig files and the
-Swift file that names the App Group into a scratch directory, breaks one invariant, and runs the checker. A case passes
-only if the checker reports a failure containing that case's message. The
-untouched copy must pass, so the checker is shown to tell the two apart.
+Each case copies the committed project, the App/Config xcconfig files, the app
+icon and the Swift file that names the App Group into a scratch directory,
+breaks one invariant, and runs the checker. A case passes only if the checker
+reports a failure containing that case's message. The untouched copy must pass,
+so the checker is shown to tell the two apart.
 
 Every edit has to change the file: an edit whose text is not there fails the
 self-test, so a regenerated project cannot quietly turn a case into a no-op.
@@ -16,8 +17,10 @@ from __future__ import annotations
 
 import re
 import shutil
+import struct
 import sys
 import tempfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -33,6 +36,12 @@ SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.SCHE
 CONTAINER_SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.CONTAINER_SCHEME_NAME}.xcscheme"
 # The Swift file that names the App Group, from the scratch App directory.
 LIVE = Path("..") / check.LIVE_SOURCE
+# The app icon's image and the list that names it, from the scratch App directory.
+ICON = check.ICON_SET / "AppIcon.png"
+ICON_CONTENTS = check.ICON_SET / "Contents.json"
+# Where the fields of a PNG's first chunk start: the signature is 8 bytes, the
+# chunk's length and name 8 more, then width, height, bit depth, colour type.
+PNG_WIDTH, PNG_COLOR_TYPE, PNG_HEADER_END = 16, 25, 33
 # One test target's TestableReference in the scheme, whole; and the same with
 # its `skipped` value split out. A BuildableReference's attributes hold no '>'.
 TESTABLE = (
@@ -86,6 +95,30 @@ def delete(relative: Path) -> Callable[[Path], None]:
 def write_large_file(app_dir: Path) -> None:
     """Put a file over the size limit inside the project."""
     (app_dir / check.PROJECT_NAME / "large.bin").write_bytes(b"\0" * (check.MAX_FILE_BYTES + 1))
+
+
+def patch_icon(offset: int, new: bytes) -> Callable[[Path], None]:
+    """Return an edit that overwrites bytes of the app icon, whose header is at a fixed place in any PNG."""
+
+    def edit(app_dir: Path) -> None:
+        image = app_dir / ICON
+        data = image.read_bytes()
+        patched = data[:offset] + new + data[offset + len(new) :]
+        if patched == data:
+            message = f"{ICON}: already {new!r} at {offset}"
+            raise SelfTestError(message)
+        image.write_bytes(patched)
+
+    return edit
+
+
+def add_icon_transparency(app_dir: Path) -> None:
+    """Give the app icon a tRNS chunk, which marks one colour of an RGB image as transparent."""
+    image = app_dir / ICON
+    chunk = b"tRNS" + bytes(6)
+    length, checksum = struct.pack(">I", 6), struct.pack(">I", zlib.crc32(chunk))
+    data = image.read_bytes()
+    image.write_bytes(data[:PNG_HEADER_END] + length + chunk + checksum + data[PNG_HEADER_END:])
 
 
 @dataclass(frozen=True)
@@ -457,16 +490,50 @@ CASES = [
         ),
         "target 'ChronoTarot Watch App' (Debug) has an xcconfig of its own",
     ),
+    Case("the app icon is gone", delete(ICON), "the app icon AppIcon.png not found"),
+    Case("the app icon set is gone", delete(ICON_CONTENTS), "AppIcon.appiconset/Contents.json not found"),
+    Case(
+        "the app icon set names no image, as before #70",
+        substitute(ICON_CONTENTS, r'\s*"filename" : "AppIcon\.png",', ""),
+        "must name exactly one image file, found [None]",
+    ),
+    Case(
+        "the app icon set is not JSON",
+        replace(ICON_CONTENTS, '"images" : [', '"images" : '),
+        "AppIcon.appiconset/Contents.json is not readable",
+    ),
+    Case(
+        "the app icon set has no images",
+        replace(ICON_CONTENTS, '"images"', '"pictures"'),
+        "it holds no list of images",
+    ),
+    Case("the app icon is not a PNG", patch_icon(0, b"JFIF"), "the app icon AppIcon.png is not a PNG"),
+    Case(
+        "the app icon is the wrong size",
+        patch_icon(PNG_WIDTH, struct.pack(">I", 512)),
+        "the app icon is 512 by 1024 pixels",
+    ),
+    Case(
+        "the app icon has an alpha channel",
+        patch_icon(PNG_COLOR_TYPE, b"\x06"),
+        "the app icon must be an RGB PNG with no transparency",
+    ),
+    Case(
+        "the app icon has a transparent colour",
+        add_icon_transparency,
+        "the app icon must be an RGB PNG with no transparency",
+    ),
 ]
 
 
 def copy_app(source: Path, destination: Path) -> Path:
-    """Copy the project, the xcconfig files and the Swift file naming the App Group into scratch."""
+    """Copy the project, the xcconfig files, the app icon and the Swift file naming the App Group into scratch."""
     app_dir = destination / "App"
     shutil.copytree(
         source / check.PROJECT_NAME, app_dir / check.PROJECT_NAME, ignore=shutil.ignore_patterns("xcuserdata")
     )
     shutil.copytree(source / check.CONFIG_DIR, app_dir / check.CONFIG_DIR)
+    shutil.copytree(source / check.ICON_SET, app_dir / check.ICON_SET)
     live = destination / check.LIVE_SOURCE
     live.parent.mkdir(parents=True)
     shutil.copy2(source.parent / check.LIVE_SOURCE, live)
