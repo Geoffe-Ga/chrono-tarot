@@ -363,7 +363,7 @@ if args[:1] == ["build-for-testing"] and not state.get("xcodebuild_status"):
         targets = state.get("package_xctestrun_targets") or scheme_targets()
         configuration = {"Name": "Test Scheme Action", "TestTargets": [{"BlueprintName": n} for n in targets]}
         run = {"__xctestrun_metadata__": {"FormatVersion": 2}, "TestConfigurations": [configuration]}
-        written = ["ChronoTarotKit_ChronoTarotKit_watchsimulator26.2-arm64.xctestrun"]
+        written = ["ChronoTarotKit-Package_ChronoTarotKit-Package_watchsimulator26.2-arm64.xctestrun"]
     else:
         targets = state.get("xctestrun_targets") or scheme_targets()
         run = {"__xctestrun_metadata__": {"FormatVersion": 1}, **{n: {"BlueprintName": n} for n in targets}}
@@ -926,7 +926,7 @@ def double_tap_left_out(*, left_out: bool) -> Callable[[Result], list[str]]:
 def built_package_tests_then_ran_them(device_id: str) -> Callable[[Result], list[str]]:
     """Check the watchOS 26 package-test path (ADR-0017).
 
-    One build-for-testing of the package's own ChronoTarotKit scheme, from the
+    One build-for-testing of the package's own ChronoTarotKit-Package scheme, from the
     package directory, for any watchOS simulator; then one test-without-building
     of the .xctestrun file it wrote, on this simulator, after its boot.
     """
@@ -936,13 +936,19 @@ def built_package_tests_then_ran_them(device_id: str) -> Callable[[Result], list
         builds_ = [args for args in calls if args[:1] == ["build-for-testing"]]
         runs = [args for args in calls if args[:1] == ["test-without-building"]]
         problems: list[str] = []
-        wanted_build = ["build-for-testing", "-scheme", "ChronoTarotKit", "-destination", PACKAGE_SCHEME_DESTINATION]
+        wanted_build = [
+            "build-for-testing",
+            "-scheme",
+            "ChronoTarotKit-Package",
+            "-destination",
+            PACKAGE_SCHEME_DESTINATION,
+        ]
         if len(builds_) != 1 or builds_[0][:5] != wanted_build or "-project" in builds_[0]:
             problems.append(f"built {builds_}, expected one {wanted_build} from the package directory")
         if len(runs) != 1:
             return [*problems, f"ran {runs}, expected one test-without-building"]
         given = Path(runs[0][runs[0].index("-xctestrun") + 1]).name if "-xctestrun" in runs[0] else ""
-        if not given.startswith("ChronoTarotKit_"):
+        if not given.startswith("ChronoTarotKit-Package_"):
             problems.append(f"ran -xctestrun {given!r}, expected the package scheme's .xctestrun file")
         if calls.index(builds_[0]) > calls.index(runs[0]) if builds_ else False:
             problems.append("ran the package tests before building them")
