@@ -1,5 +1,6 @@
 import DeckLibrary
 import Foundation
+import TestSupport
 
 /// A deck source that fails a set number of reads before it serves its packs,
 /// or that holds every read until its task is cancelled, so a test can drive
@@ -46,12 +47,12 @@ actor ScriptedDeckSource: DeckSource {
       return packs
 
     case .waitingForCancellation:
-      await waitForCancellation()
+      await neverOpened.hold()
       throw Self.failure
 
     case .failingOnceThenWaitingForCancellation:
       if reads > 1 {
-        await waitForCancellation()
+        await neverOpened.hold()
       }
       throw Self.failure
     }
@@ -61,9 +62,7 @@ actor ScriptedDeckSource: DeckSource {
 
   private let script: Script
 
-  private func waitForCancellation() async {
-    while !Task.isCancelled {
-      await Task.yield()
-    }
-  }
+  /// What a read that waits for cancellation is held at: only cancellation
+  /// ends it.
+  private let neverOpened = Gate()
 }

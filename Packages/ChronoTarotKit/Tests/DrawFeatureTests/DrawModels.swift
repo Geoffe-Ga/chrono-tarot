@@ -105,8 +105,18 @@ enum DrawModels {
     journal: any JournalStore = InMemoryJournalStore(),
     settings: any SettingsStore = InMemorySettingsStore(),
   ) -> LibraryDrawService {
+    service(over: DeckLibrary(source: source), journal: journal, settings: settings)
+  }
+
+  /// The same service over `library`, for a test that watches the library
+  /// too.
+  static func service(
+    over library: DeckLibrary,
+    journal: any JournalStore = InMemoryJournalStore(),
+    settings: any SettingsStore = InMemorySettingsStore(),
+  ) -> LibraryDrawService {
     LibraryDrawService(
-      library: DeckLibrary(source: source),
+      library: library,
       journal: journal,
       generator: SeededGenerator(seed: 7),
       settings: settings,

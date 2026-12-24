@@ -10,6 +10,7 @@ import TestSupport
 /// reveal skips the turn, a reversed card is shown reversed, the swipe hint
 /// stays retired across launches, and the gear opens Settings.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct DrawSettingsTests {
   @Test
   func `with quick reveal on, a draw shows the card revealed without waiting on the clock`() async throws {
@@ -44,9 +45,7 @@ struct DrawSettingsTests {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
     let model = DrawModels.serving(service, settings: InMemorySettingsStore(on: [.quickReveal]))
     async let first: Void = model.draw()
-    while await !service.isHeld {
-      await Task.yield()
-    }
+    try await waitUntil("the service holds the call") { await service.isHeld }
     await model.draw()
     await service.release()
     await first
@@ -59,9 +58,7 @@ struct DrawSettingsTests {
     let journal = GatedJournalStore()
     let model = try DrawModels.fixture(journal: journal, settings: InMemorySettingsStore(on: [.quickReveal]))
     async let drawing: Void = model.draw()
-    while await !journal.isHeld {
-      await Task.yield()
-    }
+    try await waitUntil("the journal holds the save") { await journal.isHeld }
     #expect(model.phase == .idle, "the card must not show while the save is still running (FR-DRAW-4)")
     await journal.release()
     await drawing

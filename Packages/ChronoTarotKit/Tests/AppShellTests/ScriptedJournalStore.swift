@@ -1,5 +1,6 @@
 import Foundation
 import Journal
+import TestSupport
 
 /// A journal in memory that records each page read from it, and can fail or
 /// hold its next check of which entries it holds, once, so a test can see
@@ -18,7 +19,7 @@ actor ScriptedJournalStore: JournalStore {
 
   /// Whether a check of which entries it holds is being held.
   var isHoldingHeld: Bool {
-    gate != nil
+    gate.isHeld
   }
 
   func append(_ entry: JournalEntry) async throws(JournalError) {
@@ -60,7 +61,7 @@ actor ScriptedJournalStore: JournalStore {
     let answer = await inner.holding(ids)
     if holdsNextHolding {
       holdsNextHolding = false
-      await withCheckedContinuation { gate = $0 }
+      await gate.hold(pastCancellation: holdsPastCancellation)
     }
     return answer
   }
@@ -74,15 +75,17 @@ actor ScriptedJournalStore: JournalStore {
     failsNextHolding = true
   }
 
-  /// Holds the next check of which entries it holds.
-  func holdNextHolding() {
+  /// Holds the next check of which entries it holds. With
+  /// `pastCancellation` it stays held when its task is cancelled, as in a
+  /// store that ignores cancellation: make that check through a `Call`.
+  func holdNextHolding(pastCancellation: Bool = false) {
     holdsNextHolding = true
+    holdsPastCancellation = pastCancellation
   }
 
   /// Lets the held check answer.
   func releaseHolding() {
-    gate?.resume()
-    gate = nil
+    gate.release()
   }
 
   // MARK: Private
@@ -90,5 +93,6 @@ actor ScriptedJournalStore: JournalStore {
   private let inner = InMemoryJournalStore()
   private var failsNextHolding = false
   private var holdsNextHolding = false
-  private var gate: CheckedContinuation<Void, Never>?
+  private var holdsPastCancellation = false
+  private let gate = Gate()
 }

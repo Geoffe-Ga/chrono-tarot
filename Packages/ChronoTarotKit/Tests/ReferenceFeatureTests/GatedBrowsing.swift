@@ -14,19 +14,20 @@ actor GatedBrowsing: DeckBrowsing {
   init(succeeding: [Bool]) throws(DeckLibraryError) {
     self.library = try DeckLibrary(source: FixtureDeckSource.fixtures("fixture-deck"))
     self.succeeding = succeeding
+    self.gates = succeeding.map { _ in Gate() }
   }
 
   // MARK: Internal
 
   /// How many requests are being held.
   var heldCount: Int {
-    held.count
+    gates.count { $0.isHeld }
   }
 
   func activeDeck() async throws(DeckLibraryError) -> ResolvedDeck {
     let call = calls
     calls += 1
-    await withCheckedContinuation { held[call] = $0 }
+    await gates[call].hold()
     guard succeeding[call] else {
       throw .noFreeDeck
     }
@@ -40,13 +41,14 @@ actor GatedBrowsing: DeckBrowsing {
 
   /// Lets the n-th request answer.
   func release(_ call: Int) {
-    held.removeValue(forKey: call)?.resume()
+    gates[call].release()
   }
 
   // MARK: Private
 
   private let library: DeckLibrary
   private let succeeding: [Bool]
+  /// One for each request, in the order they are made.
+  private let gates: [Gate]
   private var calls = 0
-  private var held: [Int: CheckedContinuation<Void, Never>] = [:]
 }

@@ -13,6 +13,7 @@ import TestSupport
 /// it is not (FR-JRN-10). Art that answers after its detail closed changes
 /// nothing (ARCH-8).
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct JournalEntryArtTests {
   // MARK: Internal
 
@@ -145,7 +146,7 @@ struct JournalEntryArtTests {
 
   /// ARCH-8: art that answers after its detail was closed changes nothing,
   /// and is looked up again if the entry is opened again.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `art that answers after its detail was closed is dropped`() async throws {
     let decks = try GatedDeckLookup(library: JournalModels.library())
     let model = try await JournalModel(
@@ -155,11 +156,9 @@ struct JournalEntryArtTests {
     )
     await model.load(findingArt: false)
     model.open(Self.tower)
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.findArt(forDetail: Self.tower.id) }
-      while await !decks.isHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the deck lookup is held") { await decks.isHeld }
       model.path = []
       await decks.release()
     }
@@ -168,7 +167,7 @@ struct JournalEntryArtTests {
     #expect(detail.art == .finding)
   }
 
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `art whose task was cancelled is dropped`() async throws {
     let decks = try GatedDeckLookup(library: JournalModels.library())
     let model = try await JournalModel(
@@ -178,11 +177,9 @@ struct JournalEntryArtTests {
     )
     await model.load(findingArt: false)
     model.open(Self.tower)
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.findArt(forDetail: Self.tower.id) }
-      while await !decks.isHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the deck lookup is held") { await decks.isHeld }
       // As SwiftUI cancels detail's task when the page goes away.
       group.cancelAll()
       await decks.release()

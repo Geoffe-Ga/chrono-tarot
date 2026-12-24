@@ -8,6 +8,7 @@ import TestSupport
 /// per draw. The model raises a counter for each, which the view plays as a
 /// DesignSystem haptic, so a test can count them without a watch.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct DrawFeedbackTests {
   // MARK: Internal
 
@@ -71,7 +72,8 @@ struct DrawFeedbackTests {
     let model = try DrawModels.fixture(clock: clock)
     await model.draw()
     async let waiting: Void = model.finishReveal()
-    let held = await clockHolds(clock)
+    try await waitUntil("the morph is waited out on the clock") { await clock.isHeld }
+    let held = await clock.isHeld
     let duringMorph = model.revealFeedback
     await clock.release()
     await waiting
@@ -160,17 +162,5 @@ struct DrawFeedbackTests {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
     await service.release()
     return DrawModels.serving(service, settings: settings)
-  }
-
-  /// Whether `clock` comes to hold a wait, polled a bounded number of times
-  /// so a model that never waits fails rather than hangs.
-  private func clockHolds(_ clock: GatedClock) async -> Bool {
-    for _ in 0 ..< 10000 {
-      if await clock.isHeld {
-        return true
-      }
-      await Task.yield()
-    }
-    return await clock.isHeld
   }
 }

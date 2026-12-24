@@ -5,6 +5,7 @@ import TestSupport
 
 /// The steered journal keeps what it is given as the journal's stores do,
 /// and refuses or holds saves only when told to.
+@Suite(.timeLimit(.minutes(1)))
 struct SteeredJournalStoreTests {
   // MARK: Internal
 
@@ -40,24 +41,20 @@ struct SteeredJournalStoreTests {
     #expect(await store.saves == 2)
   }
 
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a held save ends when it is released, or when its task is cancelled`() async throws {
     let store = SteeredJournalStore()
     await store.holdSaves()
     try await withThrowingTaskGroup { group in
       group.addTask { try await store.append(Self.first) }
-      while await store.saves == 0, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the save is asked for") { await store.saves == 1 }
       #expect(await store.count() == 0, "held")
       group.cancelAll()
       try await group.waitForAll()
     }
     #expect(await store.count() == 1, "a cancelled save stops waiting")
     async let held: Void = store.append(Self.second)
-    while await store.saves == 1, !Task.isCancelled {
-      await Task.yield()
-    }
+    try await waitUntil("the second save is asked for") { await store.saves == 2 }
     #expect(await store.count() == 1, "held")
     await store.release()
     try await held
