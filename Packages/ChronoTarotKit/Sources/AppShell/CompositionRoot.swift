@@ -310,9 +310,11 @@ public final class CompositionRoot {
   /// Reads the note of the card Draw shows, if it was saved, and hands it
   /// to Draw. A save from Draw's own editor that lands during the read is
   /// newer than what the read answers, so the read then changes nothing
-  /// (re: #199). A read that fails leaves Draw showing what it last knew; the
-  /// editor reads the note again as it opens, and its save reports any
-  /// failure (FR-JRN-9).
+  /// (re: #199). Nor does a read whose task was cancelled, as a change of
+  /// page does: the note may have been edited in the Journal since, and a
+  /// newer read shown it (re: #233). A read that fails leaves Draw showing
+  /// what it last knew; the editor reads the note again as it opens, and its
+  /// save reports any failure (FR-JRN-9).
   private func readDrawnNote() async {
     guard let id = draw.revealedEntryID else {
       return
@@ -321,7 +323,7 @@ public final class CompositionRoot {
     let savesBefore = draw.savedNotes
     do {
       let held = try await journalStore.holding([id])
-      guard draw.savedNotes == savesBefore else {
+      guard !Task.isCancelled, draw.savedNotes == savesBefore else {
         return
       }
 

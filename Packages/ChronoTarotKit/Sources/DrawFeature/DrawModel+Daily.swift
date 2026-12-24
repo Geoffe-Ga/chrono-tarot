@@ -95,6 +95,16 @@ extension DrawModel {
     announce(.dailyUnreadable)
   }
 
+  /// The note of `card`, just read: the one saved since the read began, if
+  /// one was.
+  private func note(of card: DailyCard) -> String? {
+    guard let id = card.entryID, let saved = notesSaved[id] else {
+      return card.note
+    }
+
+    return saved
+  }
+
   /// Shows `card`: turning over if this request drew it, face up at once if
   /// it was drawn before. One the journal could not save is on show and said
   /// not to be saved, and today still has no card: the invitation stays.
@@ -105,7 +115,7 @@ extension DrawModel {
       resolved: nil,
       theme: card.deck?.theme,
       entryID: card.entryID,
-      note: card.note,
+      note: note(of: card),
     )
     guard card.isNew else {
       showAtOnce(shown)
