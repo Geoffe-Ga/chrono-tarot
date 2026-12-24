@@ -131,14 +131,11 @@ struct JournalMigrationTests {
   ) throws {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let schema = Schema(versionedSchema: version)
-    let container = try ModelContainer(
-      for: schema,
-      configurations: [ModelConfiguration(
-        schema: schema,
-        url: directory.appending(path: SwiftDataJournalStore.fileName),
-        cloudKitDatabase: .none,
-      )],
-    )
+    let container = try JournalContainer.open(schema, through: nil, ModelConfiguration(
+      schema: schema,
+      url: directory.appending(path: SwiftDataJournalStore.fileName),
+      cloudKitDatabase: .none,
+    ))
     let context = ModelContext(container)
     for entry in entries {
       context.insert(JournalRecord.row(for: entry))
