@@ -49,6 +49,9 @@ public struct JournalView: View {
     // A note saved plays the system's success, as the editor closes on it
     // (UX-5).
     .sensoryFeedback(Haptics.saved, trigger: model.noteSaves)
+    // A delete, or the count before Delete All, that failed plays the
+    // system's failure, beside the line saying so (UX-5, FR-JRN-9).
+    .sensoryFeedback(Haptics.failed, trigger: model.writeFailures)
   }
 
   // MARK: Internal
@@ -67,8 +70,8 @@ public struct JournalView: View {
   var list: some View {
     List {
       writeFailureLine
-      if model.loadFailed {
-        JournalCopy.loadFailed
+      if let failure = model.loadFailureCopy {
+        failure
           .text
           .font(Typography.caption)
           .foregroundStyle(Palette.warning)

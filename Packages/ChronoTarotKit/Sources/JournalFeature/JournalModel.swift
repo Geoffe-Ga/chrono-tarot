@@ -58,9 +58,15 @@ public final class JournalModel {
   /// page read was full.
   public private(set) var hasMore = false
 
-  /// Whether the last reload failed, so the view can say so (ARCH-9). The
-  /// entries already loaded stay shown.
-  public private(set) var loadFailed = false
+  /// Why the last reload failed, or `nil` if it worked, so the view can say
+  /// so (ARCH-9): that the journal could not be opened, or could not be
+  /// read. The entries already loaded stay shown.
+  public private(set) var loadFailure: JournalError?
+
+  /// How many writes have failed: a delete, or the count before Delete
+  /// All. The view plays the system's failure haptic each time it rises,
+  /// beside the line saying what failed (UX-5, FR-JRN-9).
+  public internal(set) var writeFailures = 0
 
   /// Whether the last page of older entries failed to read, so the view can
   /// say so at the end of the list, where the wearer is (ARCH-9). The next
@@ -286,12 +292,12 @@ public final class JournalModel {
       show(page, art: found, full: page.count == count)
       await popDeletedDetails(after: load)
 
-    case .failure:
+    case let .failure(error):
       guard isCurrent(load) else {
         return
       }
 
-      loadFailed = true
+      loadFailure = error
     }
     pageRequest = nil
   }
@@ -375,7 +381,7 @@ public final class JournalModel {
     days = JournalDay.group(loaded, calendar: calendar)
     art = found
     hasMore = full
-    loadFailed = false
+    loadFailure = nil
     pageFailed = false
     deleteFailure = nil
     failedWrite = nil

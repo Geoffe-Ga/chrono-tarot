@@ -76,6 +76,9 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
     .sensoryFeedback(Haptics.draw, trigger: model.drawFeedback)
     .sensoryFeedback(Haptics.reveal, trigger: model.revealFeedback)
     .sensoryFeedback(Haptics.saved, trigger: model.savedNotes)
+    // A card the journal could not save plays the system's failure as its
+    // not-saved line appears (UX-5, FR-DRAW-4).
+    .sensoryFeedback(Haptics.failed, trigger: model.unsavedDraws)
     // Always On is read here and decided in the model, which completes a
     // reveal under way and stills the gradient (UX-6, ARCH-12).
     .onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }

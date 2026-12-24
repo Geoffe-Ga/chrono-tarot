@@ -1,7 +1,11 @@
 /// Why the journal could not be read or written (ARCH-9).
 public enum JournalError: Error, Equatable {
-  /// The store could not be reached: it could not be opened, or a read or
-  /// write to it failed.
+  /// The store could not be opened, so nothing in it can be read or
+  /// written this launch. Its file is left exactly as it was: never
+  /// deleted, reset or rewritten (NFR-9).
+  case unopenable
+
+  /// A read or write to a store that opened failed.
   case unavailable
 
   /// An entry with the same id is already saved. Nothing was written, and

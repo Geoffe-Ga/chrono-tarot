@@ -77,7 +77,12 @@ let sourceResources: [String: [Resource]] = [
 
 /// The test targets that read fixture files through `Bundle.module`. TarotCore's
 /// fixture deck packs are shared with the deck tool (docs/SPEC.md 8.4, TOOL-3).
-let testResources: [String: [Resource]] = ["TarotCore": [.copy("Fixtures")]]
+/// Journal's are the stores each released schema wrote, which every later
+/// schema must open (DATA-4, docs/journal-migrations.md).
+let testResources: [String: [Resource]] = [
+  "TarotCore": [.copy("Fixtures")],
+  "Journal": [.copy("Fixtures")],
+]
 
 /// The strict compiler settings, given to every target, test targets included
 /// (docs/SPEC.md 12.2). They match App/Config/Compiler.xcconfig: a local
