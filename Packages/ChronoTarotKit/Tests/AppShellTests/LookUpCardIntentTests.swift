@@ -100,7 +100,7 @@ struct LookUpCardIntentTests {
     await root.pageChanged()
     let shown = root.draw.revealedCard
     let entries = await journal.entries()
-    let keys = (root.journalReloadKey, root.pageKey)
+    let keys = (root.journalReloadKey, root.pageKey, root.shortcutsDeck)
 
     _ = await Self.run("swords.03", on: root)
 
@@ -111,6 +111,7 @@ struct LookUpCardIntentTests {
     #expect(root.draw.phase == .revealed)
     #expect(root.journalReloadKey == keys.0)
     #expect(root.pageKey == keys.1)
+    #expect(root.shortcutsDeck == keys.2)
     #expect(root.navigation.selectedArea == .reference)
     #expect(root.reference.recentRows.isEmpty, "a lookup by voice is not a card viewed in Reference")
   }

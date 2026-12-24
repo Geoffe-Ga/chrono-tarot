@@ -102,6 +102,17 @@ public final class CompositionRoot {
     PageChange(area: navigation.selectedArea, referenceAttempt: reference.loadAttempt)
   }
 
+  /// The deck whose cards the App Shortcuts' phrases name: the one Draw
+  /// shows, or `nil` until Draw has read it. The app keys its call of
+  /// ``refreshShortcuts(with:)`` on it.
+  public var shortcutsDeck: String? {
+    guard case let .ready(name) = draw.deckStatus else {
+      return nil
+    }
+
+    return name
+  }
+
   /// Registers this root's draws and lookups with `manager`, where the App
   /// Intents find them. The app calls it once, as it starts and before any
   /// scene, because the system may run an intent as soon as the app has
@@ -112,6 +123,20 @@ public final class CompositionRoot {
     let found = lookups
     manager.add(dependency: draws)
     manager.add(dependency: found)
+  }
+
+  /// Runs `update`, which tells the system that the cards a phrase can name
+  /// may have changed, as Apple asks of an app each time they do
+  /// (docs/adr/0031). The system then reads every card's name from the deck,
+  /// so this waits until Draw has read it: a failure meant for Draw's first
+  /// read, such as the UI tests' failing deck source (QE-8), is never used up
+  /// here.
+  public func refreshShortcuts(with update: () -> Void) {
+    guard shortcutsDeck != nil else {
+      return
+    }
+
+    update()
   }
 
   /// The note editor Draw presents over card detail for `target`: the

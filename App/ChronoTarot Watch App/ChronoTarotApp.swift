@@ -22,6 +22,11 @@ struct ChronoTarotApp: App {
   var body: some Scene {
     WindowGroup {
       RootView(root: root)
+        // Once Draw has read the deck, and again when it reads another, so
+        // Siri knows the active deck's cards by name (FR-SYS-3).
+        .task(id: root.shortcutsDeck) {
+          root.refreshShortcuts(with: ChronoTarotShortcuts.updateAppShortcutParameters)
+        }
     }
   }
 
