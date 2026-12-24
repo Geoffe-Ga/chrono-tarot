@@ -36,7 +36,7 @@ Issue #52 adds the "Look up a card" App Intent, a text-only card entity, and App
 
 **A phrase holds the app's name and at most one card.** Apple requires the first and allows one parameter, whose values must be known ahead of time ([WWDC22, Implement App Shortcuts with App Intents](https://developer.apple.com/videos/play/wwdc2022/10170/)). One phrase for each intent has no parameter; Siri then asks which card.
 
-**The app refreshes the card names once Draw has read a deck.** Apple asks an app to call `updateAppShortcutParameters()` whenever a phrase's values change, which makes the system ask the query for its suggestions again (both sessions above). The app calls it from a task keyed on the deck Draw shows: once per launch, and again when the active deck changes. It waits for Draw because the system's query reads the deck too, and must not use up a failure meant for Draw's first read (QE-8).
+**The app refreshes the card names once Draw has read a deck.** Apple asks an app to call `updateAppShortcutParameters()` whenever a phrase's values change, which makes the system ask the query for its suggestions again (both sessions above). The app calls it from a task keyed on `ShortcutsRefresh`: whether Draw has read its deck, and the active deck's identifier (ADR-0030). So it runs at launch and again when another deck is active, even one of the same name. It also runs once when the Decks list is first read, which changes nothing. It waits for Draw because the system's query reads the deck too, and must not use up a failure meant for Draw's first read (QE-8).
 
 ## Options considered
 

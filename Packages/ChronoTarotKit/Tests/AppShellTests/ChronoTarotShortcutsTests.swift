@@ -83,11 +83,11 @@ struct ChronoTarotShortcutsTests {
   func `the phrases' cards are refreshed once Draw has read the deck, and not before`() async throws {
     let root = try Self.root(FixtureDeckSource.fixtures("fixture-deck"))
     var refreshes = 0
-    #expect(root.shortcutsDeck == nil)
+    #expect(!root.shortcutsKey.deckRead)
     root.refreshShortcuts { refreshes += 1 }
     #expect(refreshes == 0)
     await root.draw.loadDeck()
-    #expect(root.shortcutsDeck == "Fixture Deck")
+    #expect(root.shortcutsKey.deckRead)
     root.refreshShortcuts { refreshes += 1 }
     #expect(refreshes == 1)
   }
@@ -103,9 +103,9 @@ struct ChronoTarotShortcutsTests {
 
   /// The app target makes the call, so its source is read.
   @Test
-  func `the app refreshes the phrases' cards each time Draw reads a deck`() throws {
+  func `the app refreshes the phrases' cards once Draw has read the deck and when another is active`() throws {
     let lines = try Repository.sourceLines("App/ChronoTarot Watch App/ChronoTarotApp.swift")
-    let task = try #require(Repository.block(startingWith: ".task(id: root.shortcutsDeck) {", in: lines))
+    let task = try #require(Repository.block(startingWith: ".task(id: root.shortcutsKey) {", in: lines))
     #expect(task.contains("root.refreshShortcuts(with: ChronoTarotShortcuts.updateAppShortcutParameters)"))
   }
 

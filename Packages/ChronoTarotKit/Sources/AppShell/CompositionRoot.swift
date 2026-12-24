@@ -116,15 +116,17 @@ public final class CompositionRoot {
     )
   }
 
-  /// The deck whose cards the App Shortcuts' phrases name: the one Draw
-  /// shows, or `nil` until Draw has read it. The app keys its call of
+  /// What the App Shortcuts' card names are refreshed on: whether Draw has
+  /// read its deck, and which deck is active. The app keys its call of
   /// ``refreshShortcuts(with:)`` on it.
-  public var shortcutsDeck: String? {
-    guard case let .ready(name) = draw.deckStatus else {
-      return nil
-    }
-
-    return name
+  public var shortcutsKey: ShortcutsRefresh {
+    let deckRead =
+      if case .ready = draw.deckStatus {
+        true
+      } else {
+        false
+      }
+    return ShortcutsRefresh(deckRead: deckRead, activeDeckID: decks.activeDeckID)
   }
 
   /// Registers this root's draws and lookups with `manager`, where the App
@@ -146,7 +148,7 @@ public final class CompositionRoot {
   /// read, such as the UI tests' failing deck source (QE-8), is never used up
   /// here.
   public func refreshShortcuts(with update: () -> Void) {
-    guard shortcutsDeck != nil else {
+    guard shortcutsKey.deckRead else {
       return
     }
 
