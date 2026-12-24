@@ -9,7 +9,7 @@
 # It fails, with a message starting "archive-guard:", unless the archive holds
 # the empty iOS container ChronoTarot.app, the watch app is embedded in
 # ChronoTarot.app/Watch/ and is watch-only, the watch app embeds the widget
-# extension in PlugIns/ (docs/adr/0027), the watch app is at most 60 MB
+# extension in PlugIns/ (docs/adr/0028), the watch app is at most 60 MB
 # (60,000,000 bytes, uncompressed, before thinning), and the watch app holds
 # no development pack (docs/adr/0016), no Debug-only UI-test hook (QE-8) and
 # no networking framework or class (non-negotiable 2).
@@ -140,7 +140,7 @@ echo "==> Proving the guard on this archive"
 expect_failure "${CONTAINER_PATH}/Watch" "archive-guard: watch app not embedded in ChronoTarot.app/Watch/"
 expect_failure "${CONTAINER_PATH}" "archive-guard: container ChronoTarot.app missing from archive"
 expect_failure "${WIDGETS_PATH}" \
-  "archive-guard: the widget extension is not embedded in the watch app's PlugIns/ (docs/adr/0027)"
+  "archive-guard: the widget extension is not embedded in the watch app's PlugIns/ (docs/adr/0028)"
 
 # Changes a copy of the archive's watch app and requires the inspection, given
 # any further arguments, to fail with the given message (docs/adr/0016).

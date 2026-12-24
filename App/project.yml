@@ -9,7 +9,7 @@
 # Four targets (docs/SPEC.md 5, 9.1 and 13.5):
 #   ChronoTarot Watch App   the watch-only app; logic lives in ChronoTarotKit
 #   ChronoTarot Widgets     the widget extension, embedded in the watch app;
-#                           logic lives in ChronoTarotKit's Widgets (docs/adr/0027)
+#                           logic lives in ChronoTarotKit's Widgets (docs/adr/0028)
 #   ChronoTarot             the empty iOS container the App Store requires (REL-9)
 #   ChronoTarotUITests      XCUITest smoke tests on the watch simulator
 #
@@ -63,7 +63,7 @@ targets:
     dependencies:
       - package: ChronoTarotKit
         product: AppShell
-      # Embedded in the watch app's PlugIns/ (docs/adr/0027); the archive
+      # Embedded in the watch app's PlugIns/ (docs/adr/0028); the archive
       # guard fails a Release whose watch app does not hold it.
       - target: ChronoTarot Widgets
     # The App Group the journal and the settings live in, so the widget
@@ -92,7 +92,7 @@ targets:
         ENABLE_PREVIEWS: YES
         SKIP_INSTALL: YES
 
-  # The widget extension (docs/SPEC.md 5 and 7.6, docs/adr/0027). Its
+  # The widget extension (docs/SPEC.md 5 and 7.6, docs/adr/0028). Its
   # sources are the @main Widget and, under Live/, the timeline provider that
   # reads the clock and the calendar; everything else is the package's
   # Widgets module, the only product it links. It shares the watch app's App

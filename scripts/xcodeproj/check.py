@@ -12,7 +12,7 @@ What it checks (docs/SPEC.md sections 5, 9.1 and 13.5):
 * The watch app is a single-target watchOS application, watch-only, with
   deployment target watchOS 26.0 (ADR-0001), and links ``AppShell`` from the
   local ChronoTarotKit package.
-* The widget extension (docs/adr/0027) is a watchOS app extension with
+* The widget extension (docs/adr/0028) is a watchOS app extension with
   deployment target watchOS 26.0 and the bundle identifier
   ``<id>.watchkitapp.widgets``. It links the package product ``Widgets`` and
   nothing else: no AppShell, so no feature, and no framework, so nothing that
@@ -435,7 +435,7 @@ def check_widgets(project: Project, targets: Targets, app_dir: Path) -> list[str
     if products != [WIDGETS_PRODUCT]:
         failures.append(
             f"the widget extension links the package products {products}; it may link only {WIDGETS_PRODUCT!r}, "
-            "never AppShell (docs/adr/0027)",
+            "never AppShell (docs/adr/0028)",
         )
     linked = [
         project.obj(item)
@@ -476,7 +476,7 @@ def check_widgets(project: Project, targets: Targets, app_dir: Path) -> list[str
         for item in _as_list(phase.get("files"))
     ]
     if widgets_product not in embedded:
-        failures.append("the watch app does not embed the widget extension in PlugIns (docs/adr/0027)")
+        failures.append("the watch app does not embed the widget extension in PlugIns (docs/adr/0028)")
     return failures
 
 

@@ -31,7 +31,7 @@ WATCH_APP = "ChronoTarot Watch App.app"
 WIDGETS_APPEX = "ChronoTarot Widgets.appex"
 WIDGETS_ID = f"{BUNDLE_ID}.watchkitapp.widgets"
 WIDGET_EXTENSION_POINT = "com.apple.widgetkit-extension"
-NO_WIDGETS = "archive-guard: the widget extension is not embedded in the watch app's PlugIns/ (docs/adr/0027)"
+NO_WIDGETS = "archive-guard: the widget extension is not embedded in the watch app's PlugIns/ (docs/adr/0028)"
 # The networking names the guard looks for, written out here so the test does
 # not take them from the code it checks (non-negotiable 2).
 NETWORKING = ("Network.framework", "WatchConnectivity.framework", "NSURLSession", "NSURLConnection")
@@ -939,7 +939,7 @@ def test_the_draw_stages_reduce_motion_probe_is_compiled_only_in_debug() -> None
     )
 
 
-# --- The widget extension and networking (docs/adr/0027, #50) ------------------------------------
+# --- The widget extension and networking (docs/adr/0028, #50) ------------------------------------
 
 
 def test_a_well_formed_archive_embeds_the_widget_extension(tmp_path: Path) -> None:

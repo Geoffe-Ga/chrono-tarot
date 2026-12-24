@@ -110,7 +110,7 @@ readonly BOOT_TIMEOUT_S="${WATCH_SIM_BOOT_TIMEOUT_S:-600}"
 readonly PACKAGE_DIR="${ROOT}/Packages/ChronoTarotKit"
 readonly PACKAGE_TESTS="${PACKAGE_DIR}/Tests"
 # The scheme Xcode makes for every target of a package with more than one
-# product (AppShell and Widgets, docs/adr/0027).
+# product (AppShell and Widgets, docs/adr/0028).
 readonly PACKAGE_SCHEME="ChronoTarotKit-Package"
 readonly PACKAGE_DERIVED_DATA="${WATCH_SIM_PACKAGE_DERIVED_DATA:-${ROOT}/.build/PackageDerivedData}"
 readonly PACKAGE_PRODUCTS="${PACKAGE_DERIVED_DATA}/Build/Products"

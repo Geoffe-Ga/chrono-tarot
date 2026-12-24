@@ -5,7 +5,7 @@ public import WidgetKit
 ///
 /// The extension's timeline provider hands it the moment and the wearer's
 /// calendar, and it decides everything else, so the decisions are tested
-/// without WidgetKit's context (docs/adr/0027). Until #54 saves a card of
+/// without WidgetKit's context (docs/adr/0028). Until #54 saves a card of
 /// the day, every entry is the invitation to draw (FR-DAY-3). The card of
 /// the day changes at local midnight (FR-DAY-2), so that is when the
 /// timeline asks to be reloaded.

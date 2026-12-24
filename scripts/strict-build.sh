@@ -67,7 +67,7 @@ build watch xcodebuild build-for-testing \
   -scheme "ChronoTarot Watch App" \
   -destination "generic/platform=watchOS Simulator"
 # A package's schemes are found from its own directory. With more than one
-# product (AppShell and Widgets, docs/adr/0027) Xcode names the scheme that
+# product (AppShell and Widgets, docs/adr/0028) Xcode names the scheme that
 # builds every target ChronoTarotKit-Package.
 (cd "${PACKAGE}" && build package xcodebuild build-for-testing -scheme ChronoTarotKit-Package -destination "platform=macOS")
 cat "${OUT}/watch.log" "${OUT}/package.log" >"${OUT}/build.log"

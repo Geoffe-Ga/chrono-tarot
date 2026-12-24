@@ -8,7 +8,7 @@ public import WidgetKit
 /// The widget extension's `Widget` returns this, handing in a timeline
 /// provider that reads the clock and the wearer's calendar (ARCH-6), and
 /// names the families it supports, which exist on watchOS alone; a test
-/// hands in a stub provider (docs/adr/0027).
+/// hands in a stub provider (docs/adr/0028).
 public enum CardOfTheDayConfiguration {
   /// The configuration, with its entries from `provider`.
   @MainActor

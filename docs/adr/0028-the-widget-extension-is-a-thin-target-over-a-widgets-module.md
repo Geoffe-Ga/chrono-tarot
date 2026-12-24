@@ -1,4 +1,4 @@
-# ADR-0027: The widget extension is a thin target over a Widgets module, and the intents live in AppShell
+# ADR-0028: The widget extension is a thin target over a Widgets module, and the intents live in AppShell
 
 | | |
 | --- | --- |

@@ -17,7 +17,7 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
 * ``ChronoTarot.app/Watch/`` holds exactly one app, and it is ChronoTarot's
   watch app: bundle identifier ``<id>.watchkitapp``, ``WKWatchOnly`` true, and
   no ``WKCompanionAppBundleIdentifier``.
-* The watch app embeds the widget extension (docs/adr/0027): its
+* The watch app embeds the widget extension (docs/adr/0028): its
   ``PlugIns/`` holds exactly one app extension, with bundle identifier
   ``<id>.watchkitapp.widgets``, whose Info.plist names the WidgetKit
   extension point. scripts/xcodeproj/check.py checks the same on the project;
@@ -112,7 +112,7 @@ SCAN_CHUNK = 1 << 20
 # a pack while it is still False (docs/adr/0016).
 REAL_DECK_REQUIRED = False
 
-# The widget extension the watch app embeds (docs/adr/0027).
+# The widget extension the watch app embeds (docs/adr/0028).
 PLUGINS_DIR = "PlugIns"
 WIDGETS_SUFFIX = ".watchkitapp.widgets"
 WIDGET_EXTENSION_POINT = "com.apple.widgetkit-extension"
@@ -282,7 +282,7 @@ def check_widget_extension(watch: Path, bundle_id: str) -> list[str]:
     extensions = sorted(path for path in plugins.glob("*.appex") if path.is_dir()) if plugins.is_dir() else []
     if not extensions:
         return [
-            f"archive-guard: the widget extension is not embedded in the watch app's {PLUGINS_DIR}/ (docs/adr/0027)"
+            f"archive-guard: the widget extension is not embedded in the watch app's {PLUGINS_DIR}/ (docs/adr/0028)"
         ]
     if len(extensions) > 1:
         names = [extension.name for extension in extensions]

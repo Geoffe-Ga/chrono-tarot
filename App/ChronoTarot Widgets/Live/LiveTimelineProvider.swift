@@ -5,7 +5,7 @@ import Widgets
 /// The real world for the card-of-the-day widget, read here and nowhere else
 /// (ARCH-6): the moment WidgetKit asks, and the wearer's calendar, which
 /// follows their time zone as they travel. `CardOfTheDayTimeline` decides the
-/// rest, and its tests fix both (docs/adr/0027).
+/// rest, and its tests fix both (docs/adr/0028).
 struct LiveTimelineProvider: TimelineProvider {
   // MARK: Internal
 

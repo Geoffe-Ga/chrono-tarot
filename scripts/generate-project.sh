@@ -16,7 +16,7 @@ readonly APP_DIR="${ROOT}/App"
 readonly PROJECT="${APP_DIR}/ChronoTarot.xcodeproj"
 # XcodeGen writes the entitlements files and the widget extension's
 # Info.plist from App/project.yml too, so the check covers them as it covers
-# the project (docs/adr/0024, docs/adr/0027).
+# the project (docs/adr/0024, docs/adr/0028).
 readonly ENTITLEMENTS_DIR="${APP_DIR}/Config"
 
 usage() {

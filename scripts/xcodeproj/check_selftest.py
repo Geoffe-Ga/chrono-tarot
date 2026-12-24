@@ -169,7 +169,7 @@ CASES = [
         replace(PBXPROJ, f'"{check.UI_TEST_TYPE}"', '"com.apple.product-type.bundle.unit-test"'),
         f"expected one target of type {check.UI_TEST_TYPE}, found 0",
     ),
-    # The widget extension (docs/adr/0027, #50).
+    # The widget extension (docs/adr/0028, #50).
     Case(
         "the widget extension is not an app extension",
         replace(PBXPROJ, f'"{check.WIDGETS_TYPE}"', '"com.apple.product-type.bundle"'),

@@ -54,7 +54,7 @@ let modules: [(name: String, dependencies: [String])] = [
   ("AppShell", ["DesignSystem"] + shellServices + features),
   // The widget extension's timeline and views (docs/SPEC.md 7.6, FR-SYS-4).
   // The extension links this module alone, never AppShell, so it carries no
-  // feature, no deck and no draw (docs/adr/0027).
+  // feature, no deck and no draw (docs/adr/0028).
   ("Widgets", ["DesignSystem"]),
   // Test doubles the test targets share: the seeded generator, a journal that
   // fails, and the fixture and counting deck sources (docs/SPEC.md 9.3). No product and no other module depends on
