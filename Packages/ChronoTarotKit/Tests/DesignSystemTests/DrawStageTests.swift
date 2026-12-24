@@ -105,8 +105,7 @@ struct DrawStageTests {
   /// either would ask `ViewThatFits` for the wrong height (#175).
   @Test
   func `every layout of the stage lays out the words and the orb as the layout says`() throws {
-    let source = try String(contentsOf: Self.sources.appending(path: "Glass/DrawStage.swift"), encoding: .utf8)
-    let lines = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+    let lines = try Self.lines(of: "Glass/DrawStage.swift")
     #expect(lines.count { $0 == "VStack(spacing: fit.spacing) {" } == 2)
     #expect(lines.count { $0 == "prompt(fit)" } == 2)
   }
