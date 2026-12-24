@@ -142,7 +142,7 @@ struct JournalRowTests {
 
   /// `entry`'s row, with no thumbnail and a fixed time.
   private static func row(_ entry: JournalEntry) -> JournalRow {
-    JournalRow(entry: entry, thumbnail: nil, time: time)
+    JournalRow(entry: entry, spokenTitle: entry.cardTitle, thumbnail: nil, time: time)
   }
 
   /// The size of `entry`'s row at the largest text size, at the row's width.

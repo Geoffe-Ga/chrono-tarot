@@ -126,6 +126,7 @@ struct JournalEntryDetailView: View {
       kind: .ordinary,
       note: "Asked about the move.",
     ),
+    spokenTitle: "The Tower",
     date: "Dec 13, 2026 at 12:30 AM",
     art: .missing,
   )

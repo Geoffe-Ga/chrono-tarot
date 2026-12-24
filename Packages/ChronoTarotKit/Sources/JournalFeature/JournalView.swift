@@ -181,6 +181,7 @@ public struct JournalView: View {
     } label: {
       JournalRow(
         entry: entry,
+        spokenTitle: model.spokenTitle(of: entry),
         thumbnail: model.thumbnail(for: entry),
         time: model.time(of: entry, locale: locale),
         selection: JournalRow.Selection(isSelecting: model.isSelecting, isSelected: model.isSelected(entry.id)),

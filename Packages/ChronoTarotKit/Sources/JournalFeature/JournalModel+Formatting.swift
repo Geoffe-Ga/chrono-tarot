@@ -23,7 +23,12 @@ extension JournalModel {
       return nil
     }
 
-    return JournalEntryDetail(entry: entry, date: date(of: entry, locale: locale), art: detailArt[id] ?? .finding)
+    return JournalEntryDetail(
+      entry: entry,
+      spokenTitle: spokenTitle(of: entry),
+      date: date(of: entry, locale: locale),
+      art: detailArt[id] ?? .finding,
+    )
   }
 
   /// The date and time `entry` was drawn, in the zone it was drawn in, in

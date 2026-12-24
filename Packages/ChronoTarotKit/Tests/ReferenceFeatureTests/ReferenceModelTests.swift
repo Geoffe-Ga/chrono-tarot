@@ -1,4 +1,5 @@
 import Foundation
+import Settings
 import TarotCore
 import Testing
 import TestSupport
@@ -93,13 +94,59 @@ struct ReferenceModelTests {
     #expect(detail.aspectRatio == 11.0 / 19.0)
   }
 
-  /// SPEC 8.5 asks VoiceOver to read an untitled card's position name, which
-  /// TarotCore does not keep yet: until it does, the name is the numeral.
+  /// SPEC 8.5: an untitled card shows its numeral, and VoiceOver reads its
+  /// position's name in detail's heading (#153).
   @Test
   func `an untitled card goes by its numeral`() async throws {
     let model = try await ReferenceModels.loaded()
     let detail = try #require(try model.detail(for: Self.position("major.13")))
     #expect(detail.name == "XIII")
+    #expect(detail.spokenName == "Title major.13")
+    #expect(detail.accessibilityLabel(format: "%1$@, %2$@") == "Title major.13, \(ReferenceCopy.upright.string)")
+    #expect(!detail.accessibilityLabel.contains("XIII"))
+  }
+
+  /// SPEC 8.5 in every list that names a card: a group's rows, the recent
+  /// cards and the search results show the numeral and read the position's
+  /// name (#153).
+  @Test
+  func `an untitled card's rows show its numeral and read its position's name`() async throws {
+    let store = InMemorySettingsStore(lists: [.recentCards: ["major.13"]])
+    let model = try await ReferenceModels.loaded(recents: store)
+    let death = try Self.position("major.13")
+    let row = try #require(model.rows(in: .major).first { $0.position == death })
+    #expect(row.name == "XIII")
+    #expect(row.spokenName == "Title major.13")
+    #expect(model.recentRows == [row])
+    model.query = "XIII"
+    let result = try #require(model.results.first)
+    #expect(result.position == death)
+    #expect(result.name == "XIII")
+    #expect(result.spokenName == "Title major.13")
+    #expect(result.accessibilityLabel(format: "%1$@, %2$@") == "Title major.13, Arcanes majeurs")
+  }
+
+  @Test
+  func `a titled card's rows read the title they show`() async throws {
+    let model = try await ReferenceModels.loaded()
+    let strength = try #require(model.rows(in: .major).first { $0.position.rawValue == "major.08" })
+    #expect(strength.spokenName == "La Force")
+    let detail = try #require(try model.detail(for: Self.position("major.08")))
+    #expect(detail.spokenName == "La Force")
+  }
+
+  /// A card row has no label of its own to build: the view reads the row's
+  /// spoken name, not the name it shows (#153).
+  @Test
+  func `a card row and detail's heading read the spoken name to VoiceOver`() throws {
+    let sources = "Packages/ChronoTarotKit/Sources/ReferenceFeature"
+    let row = try Repository.sourceLines("\(sources)/ReferenceCardRowView.swift")
+    #expect(row.contains(".accessibilityLabel(Text(verbatim: row.spokenName))"))
+    let result = try Repository.sourceLines("\(sources)/ReferenceSearchResultRow.swift")
+    #expect(result.contains(".accessibilityLabel(Text(verbatim: result.accessibilityLabel))"))
+    let detail = try Repository.sourceLines("\(sources)/ReferenceCardDetailView.swift")
+    let heading = ("Text(verbatim: detail.name)", ".accessibilityLabel(Text(verbatim: detail.accessibilityLabel))")
+    #expect(zip(detail, detail.dropFirst()).contains { $0 == heading }, "the heading must read its label")
   }
 
   @Test
