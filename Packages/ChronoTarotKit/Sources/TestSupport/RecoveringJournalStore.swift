@@ -66,6 +66,11 @@ public actor RecoveringJournalStore: JournalStore {
     return saved.filter { ids.contains($0.id) }.sorted { $0.precedes($1) }
   }
 
+  public func dailyCards(drawnIn dates: Range<Date>) throws(JournalError) -> [JournalEntry] {
+    try failIfDue()
+    return saved.dailyCards(drawnIn: dates).sorted { $0.precedes($1) }
+  }
+
   // MARK: Private
 
   private let failures: Int

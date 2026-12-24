@@ -133,6 +133,9 @@ struct TestSupportTests {
     await #expect(throws: JournalError.unavailable) {
       try await store.holding([SequentialIDs.id(1)])
     }
+    await #expect(throws: JournalError.unavailable) {
+      try await store.dailyCards(drawnIn: .distantPast ..< .distantFuture)
+    }
   }
 
   /// Notes, deletes, counts and holding reads share the one failure count
@@ -172,7 +175,10 @@ struct TestSupportTests {
     )
     try await store.delete([between.id])
     #expect(try await store.count() == 2)
-    try await store.delete([first.id])
+    let daily = JournalEntry.fixture(id: SequentialIDs.id(4), drawnAt: Date(timeIntervalSince1970: 90), kind: .daily)
+    try await store.append(daily)
+    #expect(try await store.dailyCards(drawnIn: .distantPast ..< .distantFuture) == [daily])
+    try await store.delete([first.id, daily.id])
     #expect(try await store.entries() == [second])
     try await store.deleteAll()
     #expect(try await store.count() == 0)

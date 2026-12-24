@@ -161,6 +161,16 @@ public actor SwiftDataJournalStore: JournalStore {
     return try read(descriptor)
   }
 
+  public func dailyCards(drawnIn dates: Range<Date>) throws(JournalError) -> [JournalEntry] {
+    let daily = JournalRecord.name(of: .daily)
+    let start = dates.lowerBound
+    let end = dates.upperBound
+    return try read(FetchDescriptor<JournalSchema.Entry>(
+      predicate: #Predicate { $0.kind == daily && $0.drawnAt >= start && $0.drawnAt < end },
+      sortBy: [SortDescriptor(\.drawnAt), SortDescriptor(\.id)],
+    ))
+  }
+
   // MARK: Internal
 
   /// The data protection a store on disk is given (NFR-8): encrypted from

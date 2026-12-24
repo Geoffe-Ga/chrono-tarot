@@ -93,7 +93,7 @@ public struct JournalDay: Identifiable, Hashable, Sendable {
   /// The zone `entry` was drawn in, or `calendar`'s if this version does
   /// not know it.
   static func zone(of entry: JournalEntry, calendar: Calendar) -> TimeZone {
-    TimeZone(identifier: entry.timeZoneID) ?? calendar.timeZone
+    entry.drawnZone(orIn: calendar)
   }
 
   /// The date `entry` was drawn on, in the zone it was drawn in.
