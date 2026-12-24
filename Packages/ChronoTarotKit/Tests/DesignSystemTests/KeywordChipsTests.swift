@@ -39,6 +39,63 @@ struct KeywordChipsTests {
     #expect(ChipFlow.size(of: [], width: 100, spacing: Self.gap) == .zero)
   }
 
+  /// Where the chips go: `Rendered` reports a view's size, not where its
+  /// parts sit, so the flow decides each chip's frame in
+  /// ``ChipFlow/frames(of:origin:width:spacing:)``, which these tests read,
+  /// and places its chips at them, which the source pins below (re: #195).
+  /// In a flow 100 wide at (5, 7): the first two chips share a row, a gap
+  /// apart, from its left; the third starts the next row, below the taller
+  /// of the two and the gap; each chip keeps its own size, from its row's
+  /// top.
+  @Test
+  func `each chip sits at its row's left or a gap after the last, and each row below the last`() {
+    let sizes = [CGSize(width: 40, height: 10), CGSize(width: 40, height: 14), CGSize(width: 30, height: 12)]
+    let frames = ChipFlow.frames(of: sizes, origin: CGPoint(x: 5, y: 7), width: 100, spacing: Self.gap)
+    #expect(frames == [
+      CGRect(x: 5, y: 7, width: 40, height: 10),
+      CGRect(x: 5 + 40 + Self.gap, y: 7, width: 40, height: 14),
+      CGRect(x: 5, y: 7 + 14 + Self.gap, width: 30, height: 12),
+    ])
+    #expect(ChipFlow.frames(of: [], origin: .zero, width: 100, spacing: Self.gap).isEmpty)
+  }
+
+  /// A chip wider than the row sits on a row of its own at the row's left,
+  /// past the row's trailing edge rather than shrunk or dropped.
+  @Test
+  func `a chip wider than the row sits alone at the row's left`() {
+    let sizes = [CGSize(width: 30, height: 10), CGSize(width: 150, height: 20), CGSize(width: 30, height: 10)]
+    let frames = ChipFlow.frames(of: sizes, origin: .zero, width: 100, spacing: Self.gap)
+    let rowTops: [Double] = [0, 10 + Self.gap, 10 + Self.gap + 20 + Self.gap]
+    #expect(frames.map { Double($0.minX) } == [0, 0, 0])
+    #expect(frames.map { Double($0.minY) } == rowTops)
+    #expect(frames[1].width == 150)
+  }
+
+  /// The flow is as big as the frames it places, so nothing it draws lies
+  /// outside the size it reports.
+  @Test(arguments: [100.0, 60.0, 30.0])
+  func `the flow's size holds every chip it places`(width: Double) {
+    let sizes = [CGSize(width: 40, height: 10), CGSize(width: 40, height: 14), CGSize(width: 50, height: 12)]
+    let size = ChipFlow.size(of: sizes, width: width, spacing: Self.gap)
+    let frames = ChipFlow.frames(of: sizes, origin: .zero, width: width, spacing: Self.gap)
+    let union = frames.dropFirst().reduce(frames[0]) { $0.union($1) }
+    #expect(CGSize(width: union.maxX, height: union.maxY) == size)
+  }
+
+  /// The flow places each chip once, at the frame the tests above read,
+  /// offered its own size: a second `place`, or a chip placed anywhere
+  /// else, would pass the frame tests unseen.
+  @Test
+  func `the flow places each chip at its frame, once`() throws {
+    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DesignSystem/Glass/ChipFlow.swift")
+    let place = try #require(Repository.block(startingWith: "func placeSubviews(", in: lines))
+    #expect(place.contains("let sizes = sizes(of: subviews, in: bounds.width)"))
+    #expect(place
+      .contains("let frames = Self.frames(of: sizes, origin: bounds.origin, width: bounds.width, spacing: spacing)"))
+    #expect(place.contains("subviews[index].place(at: frame.origin, proposal: ProposedViewSize(frame.size))"))
+    #expect(lines.count { $0.contains(".place(") } == 1, "ChipFlow.swift places chips more than once")
+  }
+
   @Test(arguments: [
     (GlassAppearance.glass, true, true),
     (GlassAppearance.opaque, true, false),

@@ -68,6 +68,11 @@ public struct DrawStage<Prompt: View, Card: View>: View {
     }
     .modifier(GlassStage(appearance: appearance))
     .animation(Motion.animation(into: phase, style: style, isLuminanceReduced: isLuminanceReduced), value: phase)
+    // A Debug build launched by a UI test names the reveal style this stage
+    // chose, from the Reduce Motion it read, to accessibility (QE-8).
+    #if DEBUG
+    .modifier(ReduceMotionProbing(reduceMotion: reduceMotion))
+    #endif
   }
 
   // MARK: Private

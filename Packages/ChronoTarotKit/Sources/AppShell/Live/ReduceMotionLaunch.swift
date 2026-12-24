@@ -1,4 +1,5 @@
 #if DEBUG
+import DesignSystem
 import SwiftUI
 
 /// Turns Reduce Motion on for every view below the app's root when a UI test
@@ -12,11 +13,13 @@ import SwiftUI
 /// of their own (UX-2). Off, it leaves the wearer's setting as it is, and on
 /// it never turns Reduce Motion off.
 ///
-/// On, it also lays a one-point probe over the root, which names the reveal
-/// style the features choose (``ReduceMotionProbe``), so a UI test can check
-/// the override reached them through accessibility rather than by timing an
-/// animation. Only the Debug-only launch hook uses it (`DebugLaunchHooks`),
-/// so the whole file is compiled out of Release.
+/// On, it also asks the draw stage for its probe, through the environment
+/// (DesignSystem's `showsReduceMotionProbe`). The stage lays a one-point
+/// element that names the reveal style it chose from the Reduce Motion it
+/// read, so a UI test checks, through accessibility rather than by timing an
+/// animation, that the override reached the reveal itself (re: #195). Only
+/// the Debug-only launch hook uses it (`DebugLaunchHooks`), so the whole
+/// file is compiled out of Release.
 struct ReduceMotionLaunch: ViewModifier {
   /// The setting the modifier writes, which every view reads back through
   /// `\.accessibilityReduceMotion`.
@@ -29,11 +32,7 @@ struct ReduceMotionLaunch: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .overlay(alignment: .topLeading) {
-        if isOn {
-          ReduceMotionProbe()
-        }
-      }
+      .environment(\.showsReduceMotionProbe, isOn)
       .transformEnvironment(Self.setting) { $0 = Self.reducesMotion(wearer: $0, isOn: isOn) }
   }
 

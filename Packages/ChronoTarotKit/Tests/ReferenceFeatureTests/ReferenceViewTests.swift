@@ -79,12 +79,12 @@ struct ReferenceViewTests {
   /// shared meaning with chips.
   @Test
   func `detail renders the page Reference shares with Draw`() throws {
-    let sources = Repository.root.appending(path: "Packages/ChronoTarotKit/Sources/ReferenceFeature")
-    let detail = try String(contentsOf: sources.appending(path: "ReferenceCardDetailView.swift"), encoding: .utf8)
-    let meaning = try String(contentsOf: sources.appending(path: "ReferenceMeaningSection.swift"), encoding: .utf8)
-    #expect(detail.contains("CardDetailPage(art: art)"))
-    #expect(!detail.contains("ScrollView"), "the shared page does the scrolling")
-    #expect(meaning.contains("CardMeaning("))
+    let sources = "Packages/ChronoTarotKit/Sources/ReferenceFeature"
+    let detail = try Repository.sourceLines("\(sources)/ReferenceCardDetailView.swift")
+    let meaning = try Repository.sourceLines("\(sources)/ReferenceMeaningSection.swift")
+    #expect(detail.contains("CardDetailPage(art: art) {"))
+    #expect(!detail.contains { $0.contains("ScrollView") }, "the shared page does the scrolling")
+    #expect(meaning.contains { $0.hasPrefix("CardMeaning(") })
   }
 
   @Test

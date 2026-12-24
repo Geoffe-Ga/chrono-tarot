@@ -666,7 +666,11 @@ def check_identity(identity: Path) -> list[str]:
 
 
 _SETTING_REFERENCE = re.compile(r"\$[({](?P<name>[A-Za-z_][A-Za-z0-9_]*)[)}]")
-_SWIFT_APP_GROUP = re.compile(r'^\s*(?:private\s+)?static\s+let\s+appGroup\s*=\s*"(?P<value>[^"]*)"', re.MULTILINE)
+_SWIFT_ACCESS = r"(?:(?:private|fileprivate|internal|public)\s+)?"
+_SWIFT_APP_GROUP = re.compile(
+    rf'^\s*{_SWIFT_ACCESS}static\s+let\s+appGroup\s*=\s*"(?P<value>[^"]*)"',
+    re.MULTILINE,
+)
 
 
 def expand(value: str, settings: dict[str, str], depth: int = 0) -> str | None:
