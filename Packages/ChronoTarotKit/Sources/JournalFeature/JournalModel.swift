@@ -3,6 +3,8 @@ public import Foundation
 public import Journal
 public import Observation
 
+// MARK: - JournalModel
+
 /// The Journal area's state: the saved draws loaded so far, newest first and
 /// grouped by day, and the thumbnails their rows show (FR-JRN-1).
 ///
@@ -11,6 +13,8 @@ public import Observation
 /// does, the model asks for the next page, which the view's page task then
 /// loads (ARCH-12). A reload reads as many entries as are already loaded, so
 /// a draw saved since shows at the top and the wearer keeps their place.
+/// While another page of the app is on screen, ``loadNewest()`` reads one
+/// page alone instead, and keeps the older entries loaded (re: #182).
 ///
 /// Tapping an entry pushes its detail onto ``path``, a plain value the view's
 /// stack is bound to, so the system's Back clears it (ARCH-11). Detail shows
@@ -48,11 +52,11 @@ public final class JournalModel {
   public static let prefetchCount = 10
 
   /// The loaded draws, newest first. Empty until the first `load()`.
-  public internal(set) var entries: [JournalEntry] = []
+  public private(set) var entries: [JournalEntry] = []
 
   /// The loaded draws grouped by the day each was drawn on, in its own zone,
   /// newest day first.
-  public internal(set) var days: [JournalDay] = []
+  public private(set) var days: [JournalDay] = []
 
   /// Whether the journal may hold entries older than those loaded: the last
   /// page read was full.
@@ -164,9 +168,9 @@ public final class JournalModel {
 
   /// Reads the journal again from the newest entry: one page, or as many
   /// entries as are loaded, whichever is more. Call it whenever the Journal
-  /// area may have become stale, such as when the wearer navigates or a draw
-  /// is saved, so a draw saved since the last load shows up (docs/SPEC.md
-  /// 6.1).
+  /// comes on screen, or may have become stale while it is, such as when a
+  /// draw is saved, so a draw saved since the last load shows up
+  /// (docs/SPEC.md 6.1). Off screen, call ``loadNewest()``.
   ///
   /// When `findingArt`, each deck the entries come from is looked up again.
   /// Otherwise no deck is read: the decks already found are kept, and rows
@@ -180,7 +184,22 @@ public final class JournalModel {
   ///
   /// A page asked for while the load runs is read once it has finished.
   public func load(findingArt: Bool = true) async {
-    await reload(findingArt: findingArt)
+    await reload(max(entries.count, Self.pageSize), findingArt: findingArt, keepingOlder: false)
+    await loadPendingPage()
+  }
+
+  /// Reads the newest page alone, and keeps the older entries loaded after
+  /// it as they are: what the Journal does in place of ``load(findingArt:)``
+  /// while another page of the app is on screen, so a change of page or a
+  /// save there costs one page however far the wearer has scrolled (re:
+  /// #182). A draw saved meanwhile is at the top before the Journal is next
+  /// seen, and the wearer comes back to the place they left. The load as it
+  /// comes back on screen then reads the older entries again.
+  ///
+  /// It reads no deck, and gives way to a newer load, as a load does. An
+  /// open detail past the page is still checked, by reading its entry alone.
+  public func loadNewest() async {
+    await reload(Self.pageSize, findingArt: false, keepingOlder: true)
     await loadPendingPage()
   }
 
@@ -260,6 +279,10 @@ public final class JournalModel {
   /// one that works nor a load hides it.
   @ObservationIgnored var keepsFailure = false
 
+  /// How many times the entries have been grouped by day. Tests read it to
+  /// prove a reload that finds nothing new groups nothing (re: #182).
+  @ObservationIgnored private(set) var groupings = 0
+
   /// The loaded entry with `id`, or the one whose detail was opened with
   /// it, or `nil`.
   func entry(_ id: UUID) -> JournalEntry? {
@@ -271,6 +294,18 @@ public final class JournalModel {
   /// bring back what the delete removed.
   func overtakeReads() {
     latestLoad += 1
+  }
+
+  /// Lists `loaded`, newest first, grouped by day. Entries already listed
+  /// so are left alone, since grouping thousands is not free.
+  func list(_ loaded: [JournalEntry]) {
+    guard loaded != entries else {
+      return
+    }
+
+    entries = loaded
+    days = JournalDay.group(loaded, calendar: calendar)
+    groupings += 1
   }
 
   // MARK: Private
@@ -287,12 +322,17 @@ public final class JournalModel {
   /// The offset of a page asked for while a read was running, to be read
   /// once no read runs.
   @ObservationIgnored private var pendingPage: Int?
+}
 
-  /// Reads the journal again from the newest entry (``load(findingArt:)``).
-  private func reload(findingArt: Bool) async {
+// MARK: - Reading
+
+private extension JournalModel {
+  /// Reads the newest `count` entries again (``load(findingArt:)``), and
+  /// when `keepingOlder`, lists the older ones loaded after them
+  /// (``loadNewest()``).
+  func reload(_ count: Int, findingArt: Bool, keepingOlder: Bool) async {
     let load = begin()
     defer { running -= 1 }
-    let count = max(entries.count, Self.pageSize)
     switch await read(from: 0, limit: count) {
     case let .success(page):
       let found = findingArt ? await art(for: page, known: [:]) : art
@@ -300,8 +340,10 @@ public final class JournalModel {
         return
       }
 
-      show(page, art: found, full: page.count == count)
-      await popDeletedDetails(after: load)
+      let isFull = page.count == count
+      let older = keepingOlder && isFull ? entriesFollowing(page) : []
+      show(page + older, art: found, full: isFull && (older.isEmpty || hasMore))
+      await checkDetails(after: load, notIn: page)
 
     case let .failure(error):
       guard isCurrent(load) else {
@@ -314,7 +356,7 @@ public final class JournalModel {
   }
 
   /// Reads the page after the entries loaded (``loadMore()``).
-  private func readNextPage() async {
+  func readNextPage() async {
     let load = begin()
     defer { running -= 1 }
     switch await read(from: entries.count, limit: Self.pageSize) {
@@ -340,7 +382,7 @@ public final class JournalModel {
   /// Reads the page asked for while a read ran, if it is still the next
   /// page and no read runs now. A page asked for by a task since cancelled
   /// stays asked for.
-  private func loadPendingPage() async {
+  func loadPendingPage() async {
     guard running == 0, !Task.isCancelled, let pending = pendingPage else {
       return
     }
@@ -353,27 +395,41 @@ public final class JournalModel {
     await loadMore()
   }
 
-  /// Pops each detail whose entry the journal no longer holds, after the
-  /// reload numbered `load`. An entry outside the reload's window, such as
-  /// the oldest after a draw is saved, is not gone, so its detail stays; only
-  /// a store that answers without it pops it. A store that cannot be read
-  /// pops nothing, and nor does a reload a newer one overtook.
-  private func popDeletedDetails(after load: Int) async {
-    let shown = Set(entries.map(\.id))
-    let unseen = JournalRoute.entries(on: path, notIn: shown)
+  /// The entries loaded that come after `page`, the newest ones, or none if
+  /// `page` stops short of the first loaded: entries never read may then lie
+  /// between them, and the next page, found by its offset, would skip them.
+  func entriesFollowing(_ page: [JournalEntry]) -> [JournalEntry] {
+    guard let last = page.last, let first = entries.first, !first.precedes(last) else {
+      return []
+    }
+
+    return entries.filter { $0.precedes(last) }
+  }
+
+  /// Reads again the entry of each open detail that `page`, which the reload
+  /// numbered `load` read, does not hold, and pops the detail if the journal
+  /// no longer holds it. An entry outside the reload's window, such as the
+  /// oldest after a draw is saved, is not gone, so its detail stays; only a
+  /// store that answers without it pops it. A store that cannot be read pops
+  /// nothing, and nor does a reload a newer one overtook.
+  func checkDetails(after load: Int, notIn page: [JournalEntry]) async {
+    let unseen = JournalRoute.entries(on: path, notIn: Set(page.map(\.id)))
     guard !unseen.isEmpty, case let .success(held) = await store.held(unseen), isCurrent(load) else {
       return
     }
 
     let kept = Dictionary(uniqueKeysWithValues: held.map { ($0.id, $0) })
-    path = JournalRoute.keeping(path) { shown.contains($0) || kept[$0] != nil }
+    let gone = Set(unseen).subtracting(kept.keys)
+    path = JournalRoute.keeping(path) { !gone.contains($0) }
     // A detail past the window shows its entry as now saved, so a note
-    // changed elsewhere, such as from Draw, shows there too.
+    // changed elsewhere, such as from Draw, shows there too, and in its row
+    // if one is listed.
     opened.merge(kept.filter { opened[$0.key] != nil }) { _, now in now }
+    list(entries.filter { !gone.contains($0.id) }.map { kept[$0.id] ?? $0 })
   }
 
   /// Starts a read, and returns its number.
-  private func begin() -> Int {
+  func begin() -> Int {
     latestLoad += 1
     running += 1
     return latestLoad
@@ -381,15 +437,14 @@ public final class JournalModel {
 
   /// Whether the read numbered `load` may change what is shown: its task
   /// was not cancelled, and no newer read has started.
-  private func isCurrent(_ load: Int) -> Bool {
+  func isCurrent(_ load: Int) -> Bool {
     !Task.isCancelled && load == latestLoad
   }
 
   /// Shows `loaded`, newest first, with the art of their decks. `full` is
   /// whether the last page read was full, so more may remain.
-  private func show(_ loaded: [JournalEntry], art found: [String: DeckArt], full: Bool) {
-    entries = loaded
-    days = JournalDay.group(loaded, calendar: calendar)
+  func show(_ loaded: [JournalEntry], art found: [String: DeckArt], full: Bool) {
+    list(loaded)
     art = found
     hasMore = full
     loadFailure = nil
@@ -398,7 +453,7 @@ public final class JournalModel {
   }
 
   /// A page of the journal, or why it could not be read.
-  private func read(from offset: Int, limit: Int) async -> Result<[JournalEntry], JournalError> {
+  func read(from offset: Int, limit: Int) async -> Result<[JournalEntry], JournalError> {
     do {
       return try await .success(store.page(newestFirstFrom: offset, limit: limit))
     } catch {
@@ -408,7 +463,7 @@ public final class JournalModel {
 
   /// `known`, with the art of every deck `page` comes from that it lacks,
   /// each looked up once.
-  private func art(for page: [JournalEntry], known: [String: DeckArt]) async -> [String: DeckArt] {
+  func art(for page: [JournalEntry], known: [String: DeckArt]) async -> [String: DeckArt] {
     var found = known
     for deckID in Set(page.map(\.deckID)).sorted() where found[deckID] == nil {
       found[deckID] = await decks.rowArt(ofDeck: deckID)

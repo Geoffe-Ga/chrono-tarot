@@ -260,8 +260,7 @@ public extension JournalModel {
 
   /// Takes the entries with `ids` out of the list, and pops their details.
   private func removeShown(_ ids: Set<UUID>) {
-    entries.removeAll { ids.contains($0.id) }
-    days = JournalDay.group(entries, calendar: calendar)
+    list(entries.filter { !ids.contains($0.id) })
     selection.subtract(ids)
     path = JournalRoute.keeping(path) { !ids.contains($0) }
   }

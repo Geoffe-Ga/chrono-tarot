@@ -63,4 +63,23 @@ enum JournalModels {
   static func newestFirst(_ entries: [JournalEntry]) -> [JournalEntry] {
     entries.sorted { $1.precedes($0) }
   }
+
+  /// The draw numbered `number` of those newer than every entry of
+  /// ``entries(_:deckID:)``.
+  static func newer(_ number: Int) -> JournalEntry {
+    JournalEntry.fixture(
+      id: SequentialIDs.id(UInt64(1000 + number)),
+      drawnAt: Date(timeIntervalSince1970: 1_900_000_000 + Double(number) * 60),
+    )
+  }
+
+  /// Loads the first `count` pages of `model`, as a wearer scrolling down
+  /// does.
+  static func loadPages(_ count: Int, of model: JournalModel) async throws {
+    await model.load()
+    for _ in 1 ..< count {
+      await model.loadMore()
+    }
+    try #require(model.entries.count > (count - 1) * JournalModel.pageSize)
+  }
 }

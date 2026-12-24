@@ -74,6 +74,13 @@ struct AppShellCopyTests {
     %1$@, reversed. Not saved, because your journal couldn't be opened. It hasn't been changed. %2$@
     """,
     .deckFailed: "The deck could not be opened, so no card was drawn. Try again.",
+    .lookUpCardTitle: "Look up a card",
+    .whichCard: "Which card?",
+    .lookedUp: "%1$@, upright. %2$@",
+    .lookUpDeckFailed: "The deck could not be opened, so the card could not be looked up. Try again.",
+    .noSuchCard: "That card is no longer in ChronoTarot. Choose another card.",
+    .cardType: "Card",
+    .cardsDeckFailed: "The deck could not be opened. Try again.",
   ]
 
   /// What AppShell's catalog holds.

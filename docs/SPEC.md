@@ -244,8 +244,8 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 ### 7.6 System surfaces
 
 - **FR-SYS-1.** A **Draw a card** App Intent draws, saves, and answers with the card's name and meaning without opening the app. It uses the same draw service as the interface and adds no artificial delay. It runs in the app's process without a scene, and an open Journal then lists the card while Draw stays as it was ([ADR-0029](adr/0029-the-draw-intent-runs-in-the-app-process-on-the-root-the-app-registers.md)). The card is named as VoiceOver names it (8.5). A card that could not be saved, a journal that could not be opened, or a deck that could not be loaded is said in the answer.
-- **FR-SYS-2.** A **Look up a card** App Intent takes a card and answers with its meaning. Card entities carry text only, never image data; watchOS 27 limits an app's entities to 10 MB in total.
-- **FR-SYS-3.** App Shortcuts expose both intents to Siri and the Shortcuts app with spoken phrases.
+- **FR-SYS-2.** A **Look up a card** App Intent takes a card and answers with its upright meaning in the active deck. It draws nothing, saves nothing, and changes no screen. Card entities carry text only, never image data; watchOS 27 limits an app's entities to 10 MB in total. An entity is a card's position and name, so a card saved in a shortcut stays valid in every deck ([ADR-0031](adr/0031-a-card-entity-is-a-position-and-a-name-and-the-app-target-holds-the-app-shortcuts.md)). A card this version does not know, or a deck that could not be opened, is said in the answer.
+- **FR-SYS-3.** App Shortcuts expose both intents to Siri and the Shortcuts app with spoken phrases, each of which holds the app's name. A phrase may name a card of the active deck ([ADR-0031](adr/0031-a-card-entity-is-a-position-and-a-name-and-the-app-target-holds-the-app-shortcuts.md)).
 - **FR-SYS-4.** Complications and a Smart Stack widget show the card of the day in the circular, corner, inline, and rectangular accessory families. The rectangular family also shows the moon-phase stamp. Tapping opens that card (ADR-0002).
 - **FR-SYS-5.** A Control Center and Action button control for drawing a card is wanted if controls are available to watchOS apps (*verify* in Epic 7).
 
@@ -395,7 +395,7 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets. It reads reversals from `Settings` on every draw | `TarotCore`, `DeckLibrary`, `Journal`, `Settings` |
 | `DesignSystem` | Tokens, glass components, the card view and its image decoder (DATA-3), motion, haptics | SwiftUI, ImageIO |
 | `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)), `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)), and `DeckChoosing` for Decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)). Draw presents the Journal's note editor, which AppShell hands in ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)) |
-| `AppShell` | Root navigation, the composition root, `Live/` implementations, and the App Intents (`Intents/`) | everything |
+| `AppShell` | Root navigation, the composition root, `Live/` implementations, and the App Intents (`Intents/`); their App Shortcuts are in the app target (ADR-0031) | everything |
 | `Widgets` | The widget extension's timeline, entries, views and configuration. The extension links it alone ([ADR-0028](adr/0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)) | `DesignSystem`, WidgetKit |
 | `TestSupport` | The doubles the test targets share, such as the seeded generator, the immediate and recording clocks, and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckStore`, `Settings`, `DeckLibrary`, `Journal` |
 
@@ -682,8 +682,8 @@ Also open, for the owner: how the Journal groups and pages (7.3, #38). The list 
 - **One section per day.** Entries from the same date share one section even when travel interleaves them with another date's entries by instant. Sections run newest date first, and the entries within one newest first.
 - **Headers.** A day's header is its date in the locale's abbreviated style, year included, with no "Today" or "Yesterday".
 - **Row time.** A row's time is the draw's time in the zone it was drawn in, in the locale's short time style.
-- **Pages.** 50 entries per page. The next page loads when one of the last 10 loaded rows appears. A page asked for while a reload runs loads once the reload ends. A page that cannot be read is reported at the end of the list, and is asked for again when one of the last rows next appears. A reload keeps as many entries as were already loaded.
-- **Cost of a reload.** Keeping its place means a reload, after a save or on returning to the Journal, reads every loaded row again, up to all 5,000.
+- **Pages.** 50 entries per page. The next page loads when one of the last 10 loaded rows appears. A page asked for while a reload runs loads once the reload ends. A page that cannot be read is reported at the end of the list, and is asked for again when one of the last rows next appears. A reload on screen keeps as many entries as were already loaded.
+- **Cost of a reload.** While the Journal is on screen, keeping its place means a reload, after a save, after a delete or on returning to the Journal, reads every loaded row again, up to all 5,000. While another page is on screen, a change of page or a save reads only the newest page, at most 50 rows, and keeps the older rows as they were loaded, so the wearer returns to the same place with a new draw already at the top; the reload on return then brings the older rows up to date. If an entry's detail is open and its entry is not on that page, that one entry is read too. If a page or more of new draws was saved since the last load, the older rows are dropped, and load again as pages, rather than leave a gap (#182).
 - **Thumbnail.** A row shows its card's thumbnail lying as it was drawn, beside the name. A row whose deck cannot be found shows a plain placeholder of the thumbnail's size; entry detail's placeholder in the deck's colours is FR-JRN-10's (#39).
 - **Note preview.** The start of a note shows on one line under the row, and is hidden in Always On.
 - **VoiceOver.** A row is still read as name, orientation and deck. The time is read after it as the row's value, and day headers are headings.
@@ -738,6 +738,14 @@ Also open, for the owner: what the "Draw a card" intent answers (7.6, #51). It s
 - **Saved.** "The Star, upright." and then the whole meaning for that way up, as the deck holds it; "reversed" for a reversed card.
 - **Not saved.** "Not saved to the journal." comes between the card and its meaning, so it is heard before a long meaning. When the journal cannot be opened, the line there is "Not saved, because your journal couldn't be opened. It hasn't been changed."
 - **No deck.** "The deck could not be opened, so no card was drawn. Try again."
+
+Also open, for the owner: what the "Look up a card" intent answers, and the phrases for both intents (7.6, #52). They shipped on these defaults, which the owner may revise:
+
+- **Answer.** "Three of Swords, upright." and then the whole upright meaning, as the active deck holds it. The reversed meaning is not offered.
+- **No card, or no deck.** "That card is no longer in ChronoTarot. Choose another card." and "The deck could not be opened, so the card could not be looked up. Try again." A list or a search with no deck to read says "The deck could not be opened. Try again."
+- **Asking.** With no card named, Siri asks "Which card?"
+- **Phrases to draw.** "Draw a card in ChronoTarot", "Draw a card with ChronoTarot", "Draw a tarot card with ChronoTarot".
+- **Phrases to look up.** "Look up a card in ChronoTarot", and, with a card's name, "What does the … mean in ChronoTarot", "What does … mean in ChronoTarot", "Look up the … in ChronoTarot", "Look up … in ChronoTarot". The forms without "the" are for names that start with it, such as The Fool.
 
 Also open, for the owner: the card of the day (7.5, #54). It shipped on these defaults, which the owner may revise ([ADR-0032](adr/0032-the-journal-is-the-only-record-of-the-card-of-the-day.md)):
 
