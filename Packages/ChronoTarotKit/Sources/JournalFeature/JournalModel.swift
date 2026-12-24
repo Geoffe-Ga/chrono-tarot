@@ -249,6 +249,9 @@ public final class JournalModel {
   /// start another.
   @ObservationIgnored var writing = false
 
+  /// Whether the last write has finished and the reload after it runs.
+  @ObservationIgnored var isReloading = false
+
   /// The writes asked for while another ran, in the order asked, each run
   /// in its turn.
   @ObservationIgnored var waiting: [JournalWrite] = []

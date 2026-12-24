@@ -139,6 +139,78 @@ struct JournalDeleteOrderTests {
     #expect(model.writeFailureCopy == nil, "a later load that works clears it, as before")
   }
 
+  /// A delete that failed is over, so asking for it again while the reload
+  /// after an earlier delete still runs is a retry, not a repeat: it runs,
+  /// and once it has worked its failure is no longer reported.
+  @Test(.timeLimit(.minutes(1)))
+  func `a failed delete asked for again during the reload runs again`() async throws {
+    let entries = JournalModels.entries(3)
+    let store = await JournalModels.gated(holding: entries)
+    let model = try JournalModels.model(store)
+    await model.load()
+    await store.holdNextRead(answering: [entries[1], entries[2]])
+    await store.failWrite(after: 1)
+    model.delete(entries[0])
+    model.delete(entries[1])
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await model.completeWrite() }
+      while await !store.isHeld, !Task.isCancelled {
+        await Task.yield()
+      }
+      #expect(model.deleteFailed(for: entries[1].id))
+      model.delete(entries[1])
+      model.delete(entries[1])
+      await store.release()
+    }
+    #expect(await store.deletes == [[entries[0].id], [entries[1].id]], "the retry runs, once")
+    #expect(model.entries == [entries[2]])
+    #expect(model.writeFailures == 1)
+    #expect(model.writeFailureCopy == nil, "the entry that failed is deleted now")
+  }
+
+  /// A delete asked for again while the store is still deleting it is a
+  /// repeat, and runs once.
+  @Test(.timeLimit(.minutes(1)))
+  func `a delete asked for again while it runs runs once`() async throws {
+    let entries = JournalModels.entries(2)
+    let store = await JournalModels.gated(holding: entries)
+    let model = try JournalModels.model(store)
+    await model.load()
+    await store.holdNextDelete()
+    model.delete(entries[0])
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await model.completeWrite() }
+      while await !store.isHeld, !Task.isCancelled {
+        await Task.yield()
+      }
+      model.delete(entries[0])
+      await store.release()
+    }
+    #expect(await store.deletes == [[entries[0].id]])
+    #expect(model.entries == [entries[1]])
+  }
+
+  /// Delete All is disabled for as long as a write or its reload runs, so a
+  /// tap on it is never taken and then dropped.
+  @Test(.timeLimit(.minutes(1)))
+  func `delete all is disabled until another delete's reload ends`() async throws {
+    let entries = JournalModels.entries(2)
+    let store = await JournalModels.gated(holding: entries)
+    let model = try JournalModels.model(store)
+    await model.load()
+    await store.holdNextRead(answering: [entries[1]])
+    model.delete(entries[0])
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await model.completeWrite() }
+      while await !store.isHeld, !Task.isCancelled {
+        await Task.yield()
+      }
+      #expect(!model.canDeleteAll)
+      await store.release()
+    }
+    #expect(model.canDeleteAll)
+  }
+
   @Test
   func `two deletes that fail are both reported`() async throws {
     let entries = JournalModels.entries(2)

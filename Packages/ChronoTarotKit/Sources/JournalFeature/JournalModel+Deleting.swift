@@ -162,13 +162,16 @@ public extension JournalModel {
       do {
         try await run(next)
         isStale = isStale || next != .countAll
-        clearWriteFailure()
+        settle(next)
       } catch {
         report(error, of: next)
       }
       if isStale, waiting.isEmpty {
         isStale = false
+        // The last write is over, so asking for it again is a retry.
+        isReloading = true
         await load(findingArt: false)
+        isReloading = false
       }
       write = waiting.isEmpty ? nil : waiting.removeFirst()
     }
@@ -188,7 +191,9 @@ public extension JournalModel {
   // MARK: Private
 
   /// Asks for `next`: now if no write runs, else after those that wait. The
-  /// same write asked for twice runs once. A write that waits raises no
+  /// same write asked for again while it runs or waits runs once; one that
+  /// has finished, such as a delete that failed, runs again, even while the
+  /// reload after it still runs. A write that waits raises no
   /// write number, since the view's task keyed on it would be cancelled with
   /// the write it runs.
   private func ask(_ next: JournalWrite) {
@@ -198,9 +203,20 @@ public extension JournalModel {
       return
     }
 
-    if write != next, !waiting.contains(next) {
+    if isReloading || write != next, !waiting.contains(next) {
       waiting.append(next)
     }
+  }
+
+  /// Notes that `done` worked: a delete among the writes running now that
+  /// failed and has now worked on a retry is no longer reported.
+  private func settle(_ done: JournalWrite) {
+    if case let .delete(failed) = failedWrite, case let .delete(ids) = done {
+      let left = failed.subtracting(ids)
+      failedWrite = .delete(left)
+      keepsFailure = keepsFailure && !left.isEmpty
+    }
+    clearWriteFailure()
   }
 
   /// Reports that `failed` failed with `error`, beside any other delete

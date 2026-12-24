@@ -22,7 +22,7 @@ actor GatedReadJournalStore: JournalStore {
   /// The ids of each delete that worked, in the order they ran.
   private(set) var deletes: [Set<UUID>] = []
 
-  /// Whether a read is being held.
+  /// Whether a page read or a delete is being held.
   var isHeld: Bool {
     gate != nil
   }
@@ -107,9 +107,14 @@ actor GatedReadJournalStore: JournalStore {
     return saved[index]
   }
 
-  /// Loses the entries with `ids`, unless set to fail.
-  func delete(_ ids: Set<UUID>) throws(JournalError) {
+  /// Loses the entries with `ids`, unless set to fail, once released if set
+  /// to be held.
+  func delete(_ ids: Set<UUID>) async throws(JournalError) {
     try failIfDue()
+    if holdsNextDelete {
+      holdsNextDelete = false
+      await withCheckedContinuation { gate = $0 }
+    }
     deletes.append(ids)
     saved.removeAll { ids.contains($0.id) }
   }
@@ -147,7 +152,19 @@ actor GatedReadJournalStore: JournalStore {
     writesToFail = count
   }
 
-  /// Lets the held read answer.
+  /// Lets the next `count` notes, deletes or counts work, and makes the one
+  /// after them fail as unavailable.
+  func failWrite(after count: Int) {
+    writesBeforeFailure = count
+    writesToFail = 1
+  }
+
+  /// Holds the next delete before it loses anything.
+  func holdNextDelete() {
+    holdsNextDelete = true
+  }
+
+  /// Lets the held read or delete go on.
   func release() {
     gate?.resume()
     gate = nil
@@ -161,6 +178,8 @@ actor GatedReadJournalStore: JournalStore {
   private var failsNextHolding = false
   private var holdsNextHolding = false
   private var writesToFail = 0
+  private var writesBeforeFailure = 0
+  private var holdsNextDelete = false
   private var heldHolding: [JournalEntry] = []
   private var holdingGate: CheckedContinuation<Void, Never>?
   private var heldAnswer: [JournalEntry] = []
@@ -172,7 +191,9 @@ actor GatedReadJournalStore: JournalStore {
   }
 
   private func failIfDue() throws(JournalError) {
-    if writesToFail > 0 {
+    if writesBeforeFailure > 0 {
+      writesBeforeFailure -= 1
+    } else if writesToFail > 0 {
       writesToFail -= 1
       throw .unavailable
     }
