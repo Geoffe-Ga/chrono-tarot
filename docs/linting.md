@@ -108,6 +108,14 @@ SwiftLint's custom rules need SourceKit. A Mac has it, so there the pinned binar
 
 It ignores any Swift toolchain on the Linux host, deliberately. The first CI run failed because GitHub's `ubuntu-26.04` runner has Swift installed but lacks a library the SwiftLint release binary links against. The self-test now puts a decoy `swift` on the `PATH` to prove the host's toolchain cannot change the result.
 
+## Shell
+
+shellcheck runs with every optional check on and fails on any finding, `info` included. It also checks the `run:` blocks in the workflows, through actionlint. `.pre-commit-config.yaml` pins it twice, as the hook's `rev` and as actionlint's `shellcheck-py`; change both together.
+
+Bash turns `set -e` off inside a command substitution, so in `x="$(f)"` a command that fails in the middle of the function `f` is passed over and `f` carries on. A script calls its own functions as `x="$(set -e && f)"`, which stops `f` at the first failure and then stops the script. shellcheck enforces this (SC2311). `shopt -s inherit_errexit` would do it once per script, but it needs bash 4.4, and these scripts also run under macOS's `/bin/bash`, which is 3.2.
+
+Keep `local x` and `x="$(set -e && f)"` on separate lines: `local x="$(...)"` returns `local`'s own status and hides the failure.
+
 ## The Xcode project
 
 `App/ChronoTarot.xcodeproj` is generated from `App/project.yml` ([ADR-0010](adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md)), and three steps of `scripts/check-all.sh` guard it:
