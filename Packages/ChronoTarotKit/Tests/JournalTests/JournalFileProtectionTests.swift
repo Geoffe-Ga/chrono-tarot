@@ -3,11 +3,13 @@ import SwiftData
 import Testing
 @testable import Journal
 
+// MARK: - JournalFileProtectionTests
+
 /// Data protection on the store (NFR-8, docs/adr/0027): the directory the
 /// store is opened in is protected before the store is, and every file of
 /// the store after it opens, each with the store's class; a store that
 /// cannot be opened has no file protected, as it has no byte changed
-/// (NFR-9); and a protection that fails is a store that does not open.
+/// (NFR-9). `JournalProtectionRefusalTests` covers a protection that fails.
 ///
 /// The tests reach the one side effect through `onDisk(in:protect:)` and
 /// record what the store asks for. They never read a class back from the
@@ -18,21 +20,6 @@ import Testing
 struct JournalFileProtectionTests {
   // MARK: Internal
 
-  /// Where the file system refuses a protection.
-  enum Refusal: CaseIterable {
-    case directory
-    case storeFile
-
-    // MARK: Internal
-
-    func target(in directory: URL) -> URL {
-      switch self {
-      case .directory: directory
-      case .storeFile: directory.appending(path: SwiftDataJournalStore.fileName, directoryHint: .notDirectory)
-      }
-    }
-  }
-
   @Test
   func `the protection is the one that lets the App Group read the journal once the watch is unlocked`() {
     #expect(SwiftDataJournalStore.fileProtection == .completeUntilFirstUserAuthentication)
@@ -41,16 +28,18 @@ struct JournalFileProtectionTests {
   @Test
   func `a new store protects its directory before the store file exists, then each file of the store`() async throws {
     try await Entries.inDirectory { directory in
-      let recorder = Recorder(directory: directory)
-      let store = try SwiftDataJournalStore.onDisk(in: directory, protect: recorder.protect)
+      var calls: [ProtectionCall] = []
+      let store = try SwiftDataJournalStore.onDisk(in: directory) { url, protection in
+        calls.append(ProtectionCall(url, protection, in: directory))
+      }
       try await store.append(Entries.entry(1))
       let files = Self.existing(SwiftDataJournalStore.storeFiles(in: directory))
       #expect(files.map(\.lastPathComponent).contains(SwiftDataJournalStore.fileName))
-      #expect(recorder.calls.map(\.url) == [directory] + files)
-      #expect(recorder.calls.first?.storeExisted == false, "the directory is protected before the store is made")
-      let filesAfterStore = recorder.calls.dropFirst().map(\.storeExisted)
+      #expect(calls.map(\.url) == [directory] + files)
+      #expect(calls.first?.storeExisted == false, "the directory is protected before the store is made")
+      let filesAfterStore = calls.dropFirst().map(\.storeExisted)
       #expect(!filesAfterStore.contains(false), "each file is protected once the store exists")
-      #expect(recorder.calls.allSatisfy { $0.protection == SwiftDataJournalStore.fileProtection })
+      #expect(calls.allSatisfy { $0.protection == SwiftDataJournalStore.fileProtection })
     }
   }
 
@@ -60,13 +49,15 @@ struct JournalFileProtectionTests {
   func `a store that exists is protected again, file by file, when it is opened`() async throws {
     try await Entries.inDirectory { directory in
       try Self.write(Entries.entry(1), in: directory)
-      let recorder = Recorder(directory: directory)
-      let store = try SwiftDataJournalStore.onDisk(in: directory, protect: recorder.protect)
+      var calls: [ProtectionCall] = []
+      let store = try SwiftDataJournalStore.onDisk(in: directory) { url, protection in
+        calls.append(ProtectionCall(url, protection, in: directory))
+      }
       let count = try await store.count()
       #expect(count == 1)
       let files = Self.existing(SwiftDataJournalStore.storeFiles(in: directory))
-      #expect(recorder.calls.map(\.url) == [directory] + files)
-      #expect(recorder.calls.allSatisfy { $0.protection == SwiftDataJournalStore.fileProtection })
+      #expect(calls.map(\.url) == [directory] + files)
+      #expect(calls.allSatisfy { $0.protection == SwiftDataJournalStore.fileProtection })
     }
   }
 
@@ -79,38 +70,14 @@ struct JournalFileProtectionTests {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       try Data("Not a journal.".utf8).write(to: directory.appending(path: SwiftDataJournalStore.fileName))
       let before = try Entries.fingerprint(of: directory)
-      let recorder = Recorder(directory: directory)
+      var calls: [ProtectionCall] = []
       #expect(throws: JournalError.unopenable) {
-        try SwiftDataJournalStore.onDisk(in: directory, protect: recorder.protect)
-      }
-      #expect(recorder.calls.map(\.url) == [directory])
-      let after = try Entries.fingerprint(of: directory)
-      #expect(after == before)
-    }
-  }
-
-  /// A protection the file system refuses, for the directory or for a file
-  /// of the store, is a store that does not open, and its bytes are left
-  /// as they were (NFR-8, NFR-9).
-  @Test(arguments: Refusal.allCases)
-  func `a protection that fails is a store that cannot be opened, with every byte kept`(
-    _ refusal: Refusal,
-  ) async throws {
-    try await Entries.inDirectory { directory in
-      try JournalV1Fixture.copy(to: directory)
-      let store = directory.appending(path: SwiftDataJournalStore.fileName)
-      let before = try Data(contentsOf: store)
-      var asked: [URL] = []
-      #expect(throws: JournalError.unopenable) {
-        try SwiftDataJournalStore.onDisk(in: directory) { url, _ in
-          asked.append(url)
-          if url == refusal.target(in: directory) {
-            throw CocoaError(.fileWriteNoPermission)
-          }
+        try SwiftDataJournalStore.onDisk(in: directory) { url, protection in
+          calls.append(ProtectionCall(url, protection, in: directory))
         }
       }
-      #expect(asked.last == refusal.target(in: directory), "nothing is asked for after the refusal")
-      let after = try Data(contentsOf: store)
+      #expect(calls.map(\.url) == [directory])
+      let after = try Entries.fingerprint(of: directory)
       #expect(after == before)
     }
   }
@@ -132,36 +99,6 @@ struct JournalFileProtectionTests {
   }
 
   // MARK: Private
-
-  /// Records each protection the store asks for: what, with which class,
-  /// and whether the store's file existed when it asked.
-  private final class Recorder {
-    // MARK: Lifecycle
-
-    init(directory: URL) {
-      self.directory = directory
-    }
-
-    // MARK: Internal
-
-    struct Call {
-      let url: URL
-      let protection: FileProtectionType
-      let storeExisted: Bool
-    }
-
-    private(set) var calls: [Call] = []
-
-    func protect(_ url: URL, _ protection: FileProtectionType) {
-      let store = directory.appending(path: SwiftDataJournalStore.fileName)
-      let existed = FileManager.default.fileExists(atPath: store.path(percentEncoded: false))
-      calls.append(Call(url: url, protection: protection, storeExisted: existed))
-    }
-
-    // MARK: Private
-
-    private let directory: URL
-  }
 
   /// Those of `files` that exist.
   private static func existing(_ files: [URL]) -> [URL] {
@@ -199,3 +136,5 @@ struct JournalFileProtectionTests {
     try context.save()
   }
 }
+
+// MARK: - ProtectionCall
