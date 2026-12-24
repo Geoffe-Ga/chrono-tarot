@@ -31,13 +31,14 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
   talks to Apple from its own process and names none of them.
 * The watch app is at most 60 MB.
 * The watch app holds no placeholder content (docs/adr/0016): no
-  ``DevelopmentDecks/``, the development pack only Debug builds bundle, and no
-  ``deck.json`` anywhere but ``Decks/<pack>/``, where the real packs go. Nor
-  is the development pack let in by moving it: a pack in ``Decks/`` whose id
-  is ``development``, or whose provenance shares any field with the
-  development pack's, fails, so the check does not rest on location alone.
-  Once armed, it must also hold at least one real pack in ``Decks/``, and the
-  development pack does not count as one. The owner
+  ``DevelopmentDecks/``, the development packs only Debug builds bundle, and
+  no ``deck.json`` anywhere but ``Decks/<pack>/``, where the real packs go.
+  Nor is a development pack let in by moving it: a pack in ``Decks/`` whose id
+  is that of any pack in the repository's ``DevelopmentDecks/``, such as
+  ``development`` or ``premium-test`` (docs/adr/0030), or whose provenance
+  shares any field with one's, fails, so the check does not rest on location
+  alone. Once armed, it must also hold at least one real pack in ``Decks/``,
+  and a development pack does not count as one. The owner
   ruled that a Release with zero real decks fails; until #25 adds the first
   real pack there is none to require, so the check is armed by
   ``REAL_DECK_REQUIRED`` (or ``--require-real-deck``), and a tripwire refuses
@@ -46,11 +47,16 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
 * The watch app holds no UI-test hook (QE-8): no file in it contains the
   text of any Debug-only launch argument: the one that makes the deck
   source fail, the one that holds the reveal, the one that keeps the
-  journal in memory, the one that opens it holding a reversed entry, and
-  the one that turns Reduce Motion on. ``#if DEBUG`` compiles the
+  journal in memory, the one that opens it holding a reversed entry, the one
+  that turns Reduce Motion on, and the one that makes the wearer own the
+  premium test deck. ``#if DEBUG`` compiles the
   hooks out of Release, and this proves it on what would ship. Each argument
   is longer than 15 bytes, so Swift keeps it as text in the binary rather
   than packing it into a small-string immediate.
+* The watch app holds no fake entitlements (IAP-11, docs/adr/0030): no file in
+  it names ``FakeEntitlementProvider``, the Debug-only type that says a deck
+  is owned. Swift writes every type's name into the binary that defines it, so
+  a Release that compiled the fake in would be caught here.
 
 How size is measured: the sum of the apparent sizes, in bytes, of every file in
 the embedded watch app, before app thinning. App Store Connect's watchOS limit
@@ -82,20 +88,20 @@ IDENTITY_CONFIG = ROOT / "App" / "Config" / "Identity.xcconfig"
 # The real deck packs, in the repository and in the watch app alike.
 REAL_DECKS = "Decks"
 REPO_DECKS = ROOT / REAL_DECKS
-# The placeholder pack only Debug builds bundle (docs/adr/0016).
+# The placeholder packs only Debug builds bundle (docs/adr/0016).
 DEVELOPMENT_DECKS = "DevelopmentDecks"
 MANIFEST = "deck.json"
-# The development pack's identifier, and its manifest in the repository, whose
-# provenance marks a copy of it however it is renamed.
-DEVELOPMENT_ID = "development"
-DEVELOPMENT_MANIFEST = ROOT / DEVELOPMENT_DECKS / DEVELOPMENT_ID / MANIFEST
+# The development packs in the repository. Their ids and provenance mark a copy
+# of one however it is moved or renamed.
+REPO_DEVELOPMENT_DECKS = ROOT / DEVELOPMENT_DECKS
 # The Debug-only launch arguments a UI test uses (QE-8): one makes the app's
 # deck source fail its first read, so a UI test can drive the deck-failure
 # screen; one holds the reveal until it is skipped; one keeps the journal in
 # memory, so a UI test counts only its own draws; one opens that journal
-# already holding a reversed entry, so a UI test sees one without a seed; and
-# one turns Reduce Motion on below the app's root, so a UI test runs the
-# cross-fades (UX-2).
+# already holding a reversed entry, so a UI test sees one without a seed; one
+# turns Reduce Motion on below the app's root, so a UI test runs the
+# cross-fades (UX-2); and one makes the wearer own the premium test deck, so a
+# UI test can choose it with no purchase (IAP-11).
 # Their text must never be in a Release watch app. HOOK_SOURCE defines them; a
 # test keeps the two in step.
 UI_TEST_HOOK = "-ChronoTarotUITestFailFirstDeckLoad"
@@ -103,8 +109,22 @@ HOLD_REVEAL_HOOK = "-ChronoTarotUITestHoldReveal"
 IN_MEMORY_JOURNAL_HOOK = "-ChronoTarotUITestInMemoryJournal"
 REVERSED_JOURNAL_HOOK = "-ChronoTarotUITestReversedJournalEntry"
 REDUCE_MOTION_HOOK = "-ChronoTarotUITestReduceMotion"
-UI_TEST_HOOKS = (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK, REVERSED_JOURNAL_HOOK, REDUCE_MOTION_HOOK)
+OWN_PREMIUM_HOOK = "-ChronoTarotUITestOwnPremiumTestDeck"
+UI_TEST_HOOKS = (
+    UI_TEST_HOOK,
+    HOLD_REVEAL_HOOK,
+    IN_MEMORY_JOURNAL_HOOK,
+    REVERSED_JOURNAL_HOOK,
+    REDUCE_MOTION_HOOK,
+    OWN_PREMIUM_HOOK,
+)
 HOOK_SOURCE = ROOT / "Packages" / "ChronoTarotKit" / "Sources" / "AppShell" / "Live" / "DebugLaunchHooks.swift"
+# The Debug-only type that says the wearer owns a deck (docs/adr/0030), and
+# where it is defined; a test keeps the two in step.
+FAKE_ENTITLEMENTS = "FakeEntitlementProvider"
+FAKE_ENTITLEMENTS_SOURCE = (
+    ROOT / "Packages" / "ChronoTarotKit" / "Sources" / "DeckStore" / "FakeEntitlementProvider.swift"
+)
 # How much of a file is read at a time when searching it for the hook.
 SCAN_CHUNK = 1 << 20
 # Whether a Release must hold at least one real deck. #25, which adds the first
@@ -329,8 +349,8 @@ def read_manifest(path: Path) -> dict[str, Any] | None:
     """A deck.json as a dictionary, or None when it is not a JSON object.
 
     The deck tool validates a manifest's contents; here a manifest is only read
-    for what identifies the development pack, so one that does not parse is
-    simply not that pack.
+    for what identifies a development pack, so one that does not parse is
+    simply not one.
     """
     try:
         values = json.loads(path.read_text(encoding="utf-8"))
@@ -339,42 +359,51 @@ def read_manifest(path: Path) -> dict[str, Any] | None:
     return values if isinstance(values, dict) else None
 
 
-def development_provenance(manifest: Path = DEVELOPMENT_MANIFEST) -> dict[str, Any]:
-    """The development pack's provenance, from its manifest in the repository.
+def development_packs(decks: Path = REPO_DEVELOPMENT_DECKS) -> list[dict[str, Any]]:
+    """Every development pack's manifest, from the repository.
 
     Raises:
-        GuardError: the manifest is unreadable or has no provenance, so a copy
-            of the pack could not be recognised.
+        GuardError: there is none, or one is unreadable, or has no id or no
+            provenance, so a copy of it could not be recognised.
     """
-    values = read_manifest(manifest)
-    provenance = values.get("provenance") if values is not None else None
-    if not isinstance(provenance, dict) or not provenance:
-        message = f"archive-guard: cannot read the development pack {manifest}'s provenance (docs/adr/0016)"
+    names = packs_in(decks)
+    if not names:
+        message = f"archive-guard: no development pack in {decks} to recognise a copy by (docs/adr/0016)"
         raise GuardError(message)
-    return provenance
+    found: list[dict[str, Any]] = []
+    for name in names:
+        path = decks / name / MANIFEST
+        values = read_manifest(path)
+        if values is None or not values.get("id") or not isinstance(values.get("provenance"), dict):
+            message = f"archive-guard: cannot read the development pack {path}'s id and provenance (docs/adr/0016)"
+            raise GuardError(message)
+        found.append(values)
+    return found
 
 
-def is_development_pack(manifest: dict[str, Any] | None, provenance: dict[str, Any]) -> bool:
-    """Whether a manifest is the development pack's: its id, or any field of its provenance."""
+def is_development_pack(manifest: dict[str, Any] | None, development: list[dict[str, Any]]) -> bool:
+    """Whether a manifest is a development pack's: the id of one, or any field of one's provenance."""
     if manifest is None:
         return False
-    if manifest.get("id") == DEVELOPMENT_ID:
+    if any(manifest.get("id") == pack["id"] for pack in development):
         return True
     theirs = manifest.get("provenance")
-    return isinstance(theirs, dict) and any(theirs.get(key) == value for key, value in provenance.items())
+    return isinstance(theirs, dict) and any(
+        theirs.get(key) == value for pack in development for key, value in pack["provenance"].items()
+    )
 
 
-def check_decks(watch: Path, *, require_real_deck: bool, development: dict[str, Any]) -> list[str]:
+def check_decks(watch: Path, *, require_real_deck: bool, development: list[dict[str, Any]]) -> list[str]:
     """The watch app holds no placeholder pack, and, once armed, at least one real pack.
 
-    ``development`` is the development pack's provenance. A pack in Decks/ is
-    judged by its manifest as well as its location: the development pack moved
+    ``development`` is the development packs' manifests. A pack in Decks/ is
+    judged by its manifest as well as its location: a development pack moved
     there is still placeholder content (#100).
     """
     failures: list[str] = []
     if (watch / DEVELOPMENT_DECKS).exists():
         failures.append(
-            f"archive-guard: the watch app holds {DEVELOPMENT_DECKS}/, the placeholder pack only Debug builds "
+            f"archive-guard: the watch app holds {DEVELOPMENT_DECKS}/, the placeholder packs only Debug builds "
             "may bundle (docs/adr/0016)",
         )
     packs = packs_in(watch / REAL_DECKS)
@@ -392,7 +421,7 @@ def check_decks(watch: Path, *, require_real_deck: bool, development: dict[str, 
     ]
     if placeholders:
         failures.append(
-            f"archive-guard: {REAL_DECKS}/ holds the development pack ({placeholders}); it is placeholder content, "
+            f"archive-guard: {REAL_DECKS}/ holds a development pack ({placeholders}); it is placeholder content, "
             "never a real deck (docs/adr/0016)",
         )
     real = [name for name in packs if name not in placeholders]
@@ -439,6 +468,18 @@ def check_ui_test_hook(watch: Path) -> list[str]:
     return messages
 
 
+def check_fake_entitlements(watch: Path) -> list[str]:
+    """Nothing in the watch app names the Debug-only fake that says a deck is owned (docs/adr/0030)."""
+    holders = files_containing(watch, FAKE_ENTITLEMENTS.encode())
+    if not holders:
+        return []
+    message = (
+        f"archive-guard: the watch app names the Debug-only {FAKE_ENTITLEMENTS} in {holders}; "
+        "Release must compile it out, or a deck could be owned without a purchase (docs/adr/0030)"
+    )
+    return [message]
+
+
 def arming_problem(repo_decks: Path, *, armed: bool) -> str | None:
     """Why the guard must not run unarmed: the repository has real packs it would not require."""
     packs = packs_in(repo_decks)
@@ -472,12 +513,12 @@ def inspect(
     bundle_id: str,
     budget: int = BUDGET_BYTES,
     require_real_deck: bool = REAL_DECK_REQUIRED,
-    development_manifest: Path = DEVELOPMENT_MANIFEST,
+    development_decks: Path = REPO_DEVELOPMENT_DECKS,
 ) -> Report:
     """Run every check on ``archive``; return the failures and the watch app's size.
 
-    ``development_manifest`` is the development pack's deck.json, which a copy
-    of that pack in Decks/ is recognised by.
+    ``development_decks`` holds the development packs, whose manifests a copy
+    of one in Decks/ is recognised by.
     """
     report = Report()
     try:
@@ -492,9 +533,10 @@ def inspect(
         report.failures += check_decks(
             watch,
             require_real_deck=require_real_deck,
-            development=development_provenance(development_manifest),
+            development=development_packs(development_decks),
         )
         report.failures += check_ui_test_hook(watch)
+        report.failures += check_fake_entitlements(watch)
     except GuardError as error:
         report.failures.append(str(error))
         return report
@@ -544,7 +586,7 @@ def main(argv: list[str] | None = None, repo_decks: Path = REPO_DECKS) -> int:
     print(
         f"archive-guard: passed: {CONTAINER} is the watch-only stub, the watch app is embedded in "
         f"{CONTAINER}/{WATCH_DIR}/ with its widget extension, it is within budget, and it holds no development "
-        "pack, no UI-test hook and no networking.",
+        "pack, no UI-test hook, no fake entitlements and no networking.",
     )
     return 0
 

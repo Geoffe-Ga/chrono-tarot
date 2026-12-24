@@ -11,10 +11,9 @@
 # ChronoTarot.app/Watch/ and is watch-only, the watch app embeds the widget
 # extension in PlugIns/ (docs/adr/0028), the watch app is at most 60 MB
 # (60,000,000 bytes, uncompressed, before thinning), and the watch app holds
-# no development pack (docs/adr/0016), no Debug-only UI-test hook (QE-8) and
-# no networking framework or class (non-negotiable 2).
-# scripts/ci/archive_guard.py
-# does the inspection and documents each check; it needs no Xcode, so its tests
+# no development pack (docs/adr/0016), no Debug-only UI-test hook (QE-8),
+# no fake entitlements (docs/adr/0030) and no networking framework or class
+# (non-negotiable 2). scripts/ci/archive_guard.py does the inspection and documents each check; it needs no Xcode, so its tests
 # run in the gate on any machine.
 #
 # Nothing is signed: CODE_SIGNING_ALLOWED=NO turns signing off for every target,
@@ -24,10 +23,10 @@
 # archive: a copy with the watch app taken out of ChronoTarot.app/Watch/, a
 # copy with the container taken out, a copy with the widget extension taken
 # out of the watch app, a copy whose widget extension names NSURLSession, a copy with the development pack added
-# to the watch app, a copy with it copied into Decks/, a copy holding each of
-# the five UI-test hooks' launch arguments, and, with the
-# real-deck check armed, a copy without Decks/, must each fail with their own
-# message (docs/adr/0016).
+# to the watch app, a copy with each development pack copied into Decks/, a
+# copy holding each of the six UI-test hooks' launch arguments, a copy that
+# names the fake entitlements, and, with the real-deck check armed, a copy
+# without Decks/, must each fail with their own message (docs/adr/0016).
 #
 # The archive and its log stay in .build/archive. ARCHIVE_GUARD_OUT moves them
 # to another directory below .build/ or $TMPDIR, and anywhere else is refused.
@@ -172,6 +171,13 @@ expect_deck_failure() {
     "with the reduce-motion hook added")
       printf '%s' "-ChronoTarotUITestReduceMotion" >"${watch}/UITestHook"
       ;;
+    "with the owned-deck hook added")
+      printf '%s' "-ChronoTarotUITestOwnPremiumTestDeck" >"${watch}/UITestHook"
+      ;;
+    "with the fake entitlements added")
+      # What a Release that compiled the fake in would name in its binary.
+      printf '%s' "FakeEntitlementProvider" >"${watch}/Entitlements"
+      ;;
     "with networking in the widget extension")
       # What a widget that called URLSession would name in its binary.
       printf '%s' "NSURLSession" >"${watch}/PlugIns/ChronoTarot Widgets.appex/Networking"
@@ -182,6 +188,10 @@ expect_deck_failure() {
     "with the development pack copied into Decks/")
       mkdir -p "${watch}/Decks/development"
       cp "${ROOT}/DevelopmentDecks/development/deck.json" "${watch}/Decks/development/deck.json"
+      ;;
+    "with the premium test pack copied into Decks/")
+      mkdir -p "${watch}/Decks/premium-test"
+      cp "${ROOT}/DevelopmentDecks/premium-test/deck.json" "${watch}/Decks/premium-test/deck.json"
       ;;
     *) die "unknown change: ${change}" ;;
   esac
@@ -194,10 +204,12 @@ expect_deck_failure() {
 }
 
 expect_deck_failure "with the development pack added" \
-  "archive-guard: the watch app holds DevelopmentDecks/, the placeholder pack only Debug builds may bundle (docs/adr/0016)"
+  "archive-guard: the watch app holds DevelopmentDecks/, the placeholder packs only Debug builds may bundle (docs/adr/0016)"
 # Location alone does not make a pack real (#100).
 expect_deck_failure "with the development pack copied into Decks/" \
-  "archive-guard: Decks/ holds the development pack (['development']); it is placeholder content, never a real deck (docs/adr/0016)"
+  "archive-guard: Decks/ holds a development pack (['development']); it is placeholder content, never a real deck (docs/adr/0016)"
+expect_deck_failure "with the premium test pack copied into Decks/" \
+  "archive-guard: Decks/ holds a development pack (['premium-test']); it is placeholder content, never a real deck (docs/adr/0016)"
 expect_deck_failure "with the UI-test hook added" \
   "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestFailFirstDeckLoad in ['UITestHook']; Release must compile it out (QE-8)"
 expect_deck_failure "with the hold-reveal hook added" \
@@ -208,6 +220,10 @@ expect_deck_failure "with the reversed journal entry hook added" \
   "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestReversedJournalEntry in ['UITestHook']; Release must compile it out (QE-8)"
 expect_deck_failure "with the reduce-motion hook added" \
   "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestReduceMotion in ['UITestHook']; Release must compile it out (QE-8)"
+expect_deck_failure "with the owned-deck hook added" \
+  "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestOwnPremiumTestDeck in ['UITestHook']; Release must compile it out (QE-8)"
+expect_deck_failure "with the fake entitlements added" \
+  "archive-guard: the watch app names the Debug-only FakeEntitlementProvider in ['Entitlements']; Release must compile it out, or a deck could be owned without a purchase (docs/adr/0030)"
 expect_deck_failure "with networking in the widget extension" \
   "archive-guard: the watch app names NSURLSession in ['PlugIns/ChronoTarot Widgets.appex/Networking']; the app makes no network requests of its own (non-negotiable 2)"
 # The real-deck check is armed by #25 (REAL_DECK_REQUIRED); armed by hand
@@ -215,4 +231,4 @@ expect_deck_failure "with networking in the widget extension" \
 expect_deck_failure "armed, with Decks/ taken out" \
   "archive-guard: the watch app holds no real deck pack in Decks/; a Release needs at least one (docs/adr/0016)" \
   --require-real-deck
-echo "archive-guard: the archive passes, and fails without the watch app, the container or the widget extension, with networking in the widget extension, with the development pack in DevelopmentDecks/ or Decks/, with any UI-test hook, or, armed, without a real deck."
+echo "archive-guard: the archive passes, and fails without the watch app, the container or the widget extension, with networking in the widget extension, with a development pack in DevelopmentDecks/ or Decks/, with any UI-test hook, with the fake entitlements, or, armed, without a real deck."
