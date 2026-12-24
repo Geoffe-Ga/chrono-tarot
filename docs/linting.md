@@ -139,7 +139,7 @@ On Xcode 26, `swiftlint analyze` prints `CardFrame.swift:39:58: error: value of 
 
 The strict build fails on any other `error:` line in analyze's output and names it (#165). The known line is the one entry in `KNOWN_ANALYZE_ERRORS` in `scripts/ci/strict_build.py`, keyed to its file, line and column, and message, so a new error in `CardFrame.swift`, or the same message anywhere else, still fails. The entry goes when the `compiler(>=6.4)` guard does. If the call moves, the step fails and names its new position. The "buffer" lines hold no `error:` and need no entry.
 
-`swiftlint analyze` can crash SourceKit (a segfault, exit 139) on a test file that holds a `@Test` suite and a second declaration, such as a probe type beside the suite. It happened with a `@MainActor` suite and a probe store in `SettingsModelTests.swift` (re: #141). Give each test double a file of its own, as `ProbeSettingsStore.swift` and `HeldSettingsStore.swift` have.
+`swiftlint analyze` can crash SourceKit (a segfault, exit 139) on a test file that holds a `@Test` suite and a second declaration, such as a probe type beside the suite. It happened with a `@MainActor` suite and a probe store in `SettingsModelTests.swift` (re: #141). Give each test double a file of its own, as `ProbeSettingsStore.swift` and `HeldSettingsStore.swift` have. It also crashed every time on a test double that called `#require` in an actor's `init` (`SwitchingDrawService.swift`, #43), and stopped when a plain `guard` that throws took its place. The last `Collecting` line in `.build/strict/analyze.txt` names the file.
 
 The strict build runs in `scripts/check-all.sh` on a Mac and in CI's "Strict build (watchOS 27)" job, where it runs on Xcode 27.
 

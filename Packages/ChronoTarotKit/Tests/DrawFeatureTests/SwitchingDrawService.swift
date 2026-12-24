@@ -3,7 +3,6 @@ import DesignSystem
 import DrawService
 import Foundation
 import TarotCore
-import Testing
 import TestSupport
 @testable import DrawFeature
 
@@ -15,7 +14,10 @@ actor SwitchingDrawService: CardDrawing {
 
   init() async throws {
     let pack = try FixtureDeckSource.pack("fixture-deck")
-    let text = try #require(String(bytes: pack.manifest, encoding: .utf8))
+    guard let text = String(bytes: pack.manifest, encoding: .utf8) else {
+      throw CocoaError(.fileReadInapplicableStringEncoding)
+    }
+
     var loaded: [ResolvedDeck] = []
     for (name, accent) in [("First", "#FFFFFF"), ("Second", "#FFFF00")] {
       let manifest = text
