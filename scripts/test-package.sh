@@ -51,7 +51,7 @@ cd "${ROOT}"
 swift_cmd --version
 swift_cmd test --package-path "${PACKAGE}" --enable-code-coverage "${ATOMIC_COUNTERS[@]}"
 
-codecov="$(swift_cmd test --package-path "${PACKAGE}" --show-codecov-path "${ATOMIC_COUNTERS[@]}")"
+codecov="$(set -e && swift_cmd test --package-path "${PACKAGE}" --show-codecov-path "${ATOMIC_COUNTERS[@]}")"
 # The modules the package declares here: all of them on macOS, TarotCore on Linux.
 description="$(mktemp)"
 trap 'rm -f "${description}"' EXIT

@@ -73,7 +73,7 @@ download_verified() {
   curl --fail --silent --show-error --location --retry 3 --output "${work}/tool.zip" "${url}"
 
   local actual
-  actual="$(sha256_of "${work}/tool.zip")"
+  actual="$(set -e && sha256_of "${work}/tool.zip")"
   if [[ ${actual} != "${expected}" ]]; then
     die "${name} ${version} checksum mismatch: expected ${expected}, got ${actual}"
   fi
@@ -86,7 +86,7 @@ download_verified() {
 install_tool() {
   local name="$1" version="$2" url="$3" expected="$4" member="$5"
   local state
-  state="$(install_state "${name}" "${version}")"
+  state="$(set -e && install_state "${name}" "${version}")"
   if [[ ${state} == "current" ]]; then
     echo "${name} ${version} already installed"
     return
@@ -106,7 +106,7 @@ install_tool() {
 install_tree() {
   local name="$1" version="$2" url="$3" expected="$4" subdir="$5"
   local state
-  state="$(install_state "${name}" "${version}")"
+  state="$(set -e && install_state "${name}" "${version}")"
   if [[ ${state} == "current" ]]; then
     echo "${name} ${version} already installed"
     return
@@ -131,7 +131,7 @@ main() {
   trap 'rm -rf "${WORK_DIR}"' EXIT
 
   local key
-  key="$(platform_key)"
+  key="$(set -e && platform_key)"
 
   local lint_asset lint_member format_asset format_member
   case "${key}" in

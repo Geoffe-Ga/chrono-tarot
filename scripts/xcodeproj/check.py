@@ -42,6 +42,9 @@ What it checks (docs/SPEC.md sections 5, 9.1 and 13.5):
   Live/CompositionRoot+Live.swift (docs/adr/0024). The two are written in two
   languages and nothing at build time joins them, so a rename of one alone
   would build, sign and ship an app that cannot reach its own journal.
+* The watch app's icon set names its one watchOS image, and that file is an
+  opaque 1024 by 1024 RGB PNG. App Store Connect refuses a build with no icon
+  or with one that has an alpha channel, long after CI is green (#70).
 * The project format is one Xcode 16 and later can read, and no file in the
   project is over the 250 KB limit of check-added-large-files.
 
@@ -51,7 +54,9 @@ Usage: scripts/xcodeproj/check.py [--app-dir DIR]
 from __future__ import annotations
 
 import argparse
+import json
 import re
+import struct
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -72,6 +77,11 @@ APP_GROUP_SETTING = "CHRONOTAROT_APP_GROUP"
 # The Swift file that names the App Group, relative to the directory above the
 # App directory: the repository root, or a self-test's scratch copy of it.
 LIVE_SOURCE = Path("Packages/ChronoTarotKit/Sources/AppShell/Live/CompositionRoot+Live.swift")
+# The watch app's icon set, relative to the App directory.
+ICON_SET = Path("ChronoTarot Watch App/Assets.xcassets/AppIcon.appiconset")
+ICON_PIXELS = 1024
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PNG_RGB = 2
 CONTAINER_BUNDLE_ID = f"$({BUNDLE_ID_SETTING})"
 WATCH_BUNDLE_ID = f"$({BUNDLE_ID_SETTING}).watchkitapp"
 
@@ -773,6 +783,52 @@ def check_container_scheme(scheme: Path, targets: Targets) -> list[str]:
     return failures
 
 
+def icon_filenames(icon_set: Path) -> list[str | None]:
+    """The file each image of an icon set names, None for an image that names none.
+
+    Raises:
+        ValueError: Contents.json is not an icon set's JSON.
+    """
+    contents = json.loads((icon_set / "Contents.json").read_text(encoding="utf-8"))
+    images = contents.get("images") if isinstance(contents, dict) else None
+    if not isinstance(images, list) or not all(isinstance(image, dict) for image in images):
+        message = "it holds no list of images"
+        raise ValueError(message)
+    return [image.get("filename") for image in images]
+
+
+def check_icon_image(image: Path) -> list[str]:
+    """The icon is a PNG of the one size watchOS takes, in RGB with no transparency."""
+    if not image.is_file():
+        return [f"the app icon {image.name} not found"]
+    data = image.read_bytes()
+    header = struct.Struct(">8s4x4sIIBB")
+    if len(data) < header.size:
+        return [f"the app icon {image.name} is not a PNG"]
+    signature, chunk, width, height, _, color_type = header.unpack_from(data)
+    if signature != PNG_SIGNATURE or chunk != b"IHDR":
+        return [f"the app icon {image.name} is not a PNG"]
+    failures: list[str] = []
+    if (width, height) != (ICON_PIXELS, ICON_PIXELS):
+        failures.append(f"the app icon is {width} by {height} pixels, expected {ICON_PIXELS} by {ICON_PIXELS}")
+    if color_type != PNG_RGB or b"tRNS" in data[: data.find(b"IDAT")]:
+        failures.append("the app icon must be an RGB PNG with no transparency")
+    return failures
+
+
+def check_app_icon(icon_set: Path) -> list[str]:
+    """The watch app's icon set names one image, and that image can ship (#70)."""
+    if not (icon_set / "Contents.json").is_file():
+        return [f"{icon_set.name}/Contents.json not found"]
+    try:
+        names = icon_filenames(icon_set)
+    except ValueError as error:
+        return [f"{icon_set.name}/Contents.json is not readable: {error}"]
+    if len(names) != 1 or not names[0]:
+        return [f"{icon_set.name} must name exactly one image file, found {names}"]
+    return check_icon_image(icon_set / names[0])
+
+
 def check_sizes(project_dir: Path) -> list[str]:
     """No file in the project may exceed check-added-large-files' limit."""
     return [
@@ -802,6 +858,7 @@ def check(app_dir: Path, package_tests: Path = PACKAGE_TESTS) -> list[str]:
 
     failures = check_identity(identity) + check_app_group(identity, app_dir.parent / LIVE_SOURCE)
     failures += check_project_level(project, base) + check_sizes(project_dir)
+    failures += check_app_icon(app_dir / ICON_SET)
     failures += check_xcconfig_settings(base) + check_project_file_settings(project, base)
     targets, target_failures = find_targets(project)
     failures += target_failures
@@ -832,6 +889,7 @@ def main(argv: list[str] | None = None) -> int:
         "and tests the UI tests and every package test target, "
         "a container scheme that only archives it, "
         "one App Group in the entitlement and the code, "
+        "one opaque app icon, "
         "and the strict compiler settings set in the xcconfig files only.",
     )
     return 0

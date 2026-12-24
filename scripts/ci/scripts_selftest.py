@@ -2508,6 +2508,20 @@ CASES = [
         expect(status="2", contains=("CHECK_ALL_WATCH_OS",), tests=0),
         env={"CHECK_ALL_WATCH_OS": " "},
     ),
+    # result_bundle runs inside "$(...)", where bash turns set -e off unless the
+    # call turns it on again. Without that, its failed mkdir was passed over and
+    # the test run started with a result path that could not be made.
+    # Only mkdir's name is looked for: Linux's message leaves out the path.
+    Case(
+        "a result directory that cannot be made stops the test step before any test runs",
+        ["scripts/watch-sim.sh", "--os", "26", "test"],
+        all_of(
+            expect(status="nonzero", contains=("mkdir: ",), tests=0),
+            lacks("Testing on "),
+        ),
+        runtimes=[WATCH_26],
+        env={"WATCH_SIM_DERIVED_DATA": "/dev/null/DerivedData"},
+    ),
     *unreadable_output_cases(),
 ]
 
