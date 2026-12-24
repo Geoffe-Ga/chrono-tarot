@@ -243,7 +243,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 
 ### 7.6 System surfaces
 
-- **FR-SYS-1.** A **Draw a card** App Intent draws, saves, and answers with the card's name and meaning without opening the app. It uses the same draw service as the interface and adds no artificial delay.
+- **FR-SYS-1.** A **Draw a card** App Intent draws, saves, and answers with the card's name and meaning without opening the app. It uses the same draw service as the interface and adds no artificial delay. It runs in the app's process without a scene, and an open Journal then lists the card while Draw stays as it was ([ADR-0029](adr/0029-the-draw-intent-runs-in-the-app-process-on-the-root-the-app-registers.md)). The card is named as VoiceOver names it (8.5). A card that could not be saved, a journal that could not be opened, or a deck that could not be loaded is said in the answer.
 - **FR-SYS-2.** A **Look up a card** App Intent takes a card and answers with its meaning. Card entities carry text only, never image data; watchOS 27 limits an app's entities to 10 MB in total.
 - **FR-SYS-3.** App Shortcuts expose both intents to Siri and the Shortcuts app with spoken phrases.
 - **FR-SYS-4.** Complications and a Smart Stack widget show the card of the day in the circular, corner, inline, and rectangular accessory families. The rectangular family also shows the moon-phase stamp. Tapping opens that card (ADR-0002).
@@ -732,6 +732,12 @@ Also open, for the owner: how an untitled card is named to VoiceOver (8.5, #153)
 - **Where.** Draw's reveal and card detail's heading, Reference's group rows, recent cards, search results and card detail's heading, and the Journal's rows and entry detail's heading. The Journal's notes, deletes and their confirmations name no card.
 - **Journal entries.** An entry saves the name the card showed, which for an untitled card is its numeral, and no position name, so the journal's schema is unchanged. The Journal finds the position's name in the entry's deck, which it already looks up for the rows' art, when the entry saved the name the deck shows for that card now. Until the deck is found, or if it cannot be, VoiceOver reads the name the entry saved, which for an untitled card is the numeral. Saving the position's name with each entry would close that gap, at the cost of a second journal schema.
 - **Search.** Unchanged: an untitled card is not found by its position's name (the untitled-cards default under Reference search above, #34).
+
+Also open, for the owner: what the "Draw a card" intent answers (7.6, #51). It shipped on these defaults, which the owner may revise:
+
+- **Saved.** "The Star, upright." and then the whole meaning for that way up, as the deck holds it; "reversed" for a reversed card.
+- **Not saved.** "Not saved to the journal." comes between the card and its meaning, so it is heard before a long meaning. When the journal cannot be opened, the line there is "Not saved, because your journal couldn't be opened. It hasn't been changed."
+- **No deck.** "The deck could not be opened, so no card was drawn. Try again."
 
 Draw's first page shipped on these defaults, which the owner may revise (#175). Before them, the orb on the 40 mm watch lay under the page indicator, so a tap on it turned no card (S2):
 
