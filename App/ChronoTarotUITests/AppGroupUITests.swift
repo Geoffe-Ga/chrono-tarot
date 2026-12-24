@@ -36,8 +36,8 @@ final class AppGroupUITests: XCTestCase {
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
     let newest = app.staticTexts.matching(identifier: "journal.entry").firstMatch
     XCTAssertTrue(newest.waitForExistence(timeout: Self.timeout), "the Journal should list the draw after a relaunch")
-    let list = app.collectionViews["journal.page"]
-    XCTAssertTrue(list.waitUntilHittable(timeout: Self.timeout), "the app should open on the Journal")
+    let row = app.collectionViews["journal.page"].cells.element(boundBy: 0)
+    XCTAssertTrue(row.waitUntilHittable(timeout: Self.timeout), "the app should open on the Journal")
     XCTAssertEqual(newest.label, cardLabel, "the newest entry should be the card drawn before the relaunch")
     keepScreenshot(of: app, named: "Journal, after a relaunch")
   }

@@ -31,6 +31,10 @@ extension XCUIElement {
   /// Waits until the element is on screen and hittable, and returns whether
   /// it was in time. `exists` can be true for a neighbouring page, so a test
   /// checks with this that the app opened on the page it asked for (#89).
+  ///
+  /// Ask it of a control or a row, never of a list or a page: watchOS 27
+  /// reports a list on screen as not hittable, so the wait always runs out,
+  /// while watchOS 26 reports it as hittable (#217).
   func waitUntilHittable(timeout: TimeInterval) -> Bool {
     let hittable = NSPredicate(format: "hittable == true")
     let expectation = XCTNSPredicateExpectation(predicate: hittable, object: self)
