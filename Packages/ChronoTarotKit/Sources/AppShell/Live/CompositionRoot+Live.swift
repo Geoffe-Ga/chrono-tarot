@@ -1,4 +1,5 @@
 import DeckLibrary
+import DeckStore
 import Foundation
 import Journal
 import os
@@ -51,6 +52,7 @@ public extension CompositionRoot {
     let root = CompositionRoot(
       generator: SystemRandomNumberGenerator(),
       deckSource: launch.deckSource,
+      entitlements: launch.entitlements,
       journal: launch.journal,
       settings: liveSettings(suite: settingsSuite),
       clock: ContinuousClock(),
@@ -61,9 +63,11 @@ public extension CompositionRoot {
       calendar: .autoupdatingCurrent,
     )
     // A Debug build launched by a UI test may turn Reduce Motion on below
-    // the root (QE-8); Release has no such hook.
+    // the root, and open on a page other than Draw (QE-8); Release has no
+    // such hooks.
     #if DEBUG
     root.reducesMotion = launch.reducesMotion
+    root.navigation.selectedArea = launch.opensOn
     #endif
     return root
   }
@@ -123,8 +127,9 @@ public extension CompositionRoot {
 // MARK: - LiveLaunch
 
 /// What the launch arguments may change in the app `live(arguments:)`
-/// builds: the deck source, the journal, the clock the card's turn waits
-/// on, and, in Debug, Reduce Motion. A Debug build launched by a UI test
+/// builds: the deck source, the decks the wearer owns, the journal, the
+/// clock the card's turn waits on, and, in Debug, Reduce Motion and the page
+/// it opens on. A Debug build launched by a UI test
 /// reads each from its hook (QE-8); Release has no hooks and builds the
 /// same parts whatever it is launched with.
 @MainActor
@@ -136,11 +141,14 @@ struct LiveLaunch {
   init(arguments: [String], journalOnDisk: @MainActor () -> any JournalStore) {
     #if DEBUG
     self.deckSource = DebugLaunchHooks.deckSource(Self.bundledDecks(), arguments: arguments)
+    self.entitlements = DebugLaunchHooks.entitlements(arguments: arguments)
     self.journal = DebugLaunchHooks.journal(arguments: arguments) ?? journalOnDisk()
     self.turnClock = DebugLaunchHooks.turnClock(ContinuousClock(), arguments: arguments)
     self.reducesMotion = DebugLaunchHooks.reducesMotion(arguments: arguments)
+    self.opensOn = DebugLaunchHooks.opensOn(arguments: arguments)
     #else
     self.deckSource = Self.bundledDecks()
+    self.entitlements = FreeDeckEntitlementProvider()
     self.journal = journalOnDisk()
     self.turnClock = ContinuousClock()
     #endif
@@ -151,6 +159,11 @@ struct LiveLaunch {
   /// The deck packs in the app bundle, which a Debug build may wrap so the
   /// first read fails.
   let deckSource: any DeckSource
+
+  /// Which decks the wearer has bought: none, in every Release build, until
+  /// StoreKit's provider arrives (#46). A Debug build's are a fake's, which
+  /// owns nothing either unless a hook says so.
+  let entitlements: any EntitlementProvider
 
   /// The journal on disk, which a Debug build may hold in memory instead,
   /// empty or holding the reversed-entry fixtures.
@@ -163,14 +176,17 @@ struct LiveLaunch {
   #if DEBUG
   /// Whether the root turns Reduce Motion on for every view below it.
   let reducesMotion: Bool
+
+  /// The page the app opens on.
+  let opensOn: Area
   #endif
 
   // MARK: Private
 
   /// The directories in the app bundle that hold deck packs, in the order the
   /// library reads them: the real packs first, so the first free one is the
-  /// default deck, then the development pack, which only Debug builds bundle
-  /// (docs/adr/0016).
+  /// default deck, then the development packs, which only Debug builds bundle
+  /// (docs/adr/0016, docs/adr/0030).
   private static let deckDirectories = ["Decks", "DevelopmentDecks"]
 
   /// The deck packs in the app bundle's deck directories; a directory the

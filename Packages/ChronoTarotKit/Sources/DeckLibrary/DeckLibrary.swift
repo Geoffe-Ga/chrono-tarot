@@ -1,5 +1,7 @@
+public import DeckStore
 public import Foundation
 import os
+public import Settings
 public import TarotCore
 
 /// The decks the app has, read once from a ``DeckSource`` and kept
@@ -22,12 +24,21 @@ public import TarotCore
 /// to the callers waiting: the first of them takes the load over in its own
 /// task, and the rest go on waiting for that. Only the cancelled caller gets
 /// the error. A load that succeeds is kept whoever was cancelled.
-public actor DeckLibrary: DeckBrowsing, DeckLookup {
+///
+/// Which deck is active is decided here and nowhere else, from what the
+/// wearer chose and what they own (docs/adr/0030). Neither is kept: both are
+/// asked for each time, so a choice, a purchase or a refund applies from the
+/// next request.
+public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
   // MARK: Lifecycle
 
-  /// A library over `source`. Nothing is read until a deck is asked for.
-  public init(source: any DeckSource) {
+  /// A library over `source`, which keeps the wearer's choice of deck in
+  /// `choices` and asks `entitlements` which decks they have bought. Nothing
+  /// is read until a deck is asked for.
+  public init(source: any DeckSource, choices: any ChoiceSettingsStore, entitlements: any EntitlementProvider) {
     self.source = source
+    self.choices = choices
+    self.entitlements = entitlements
   }
 
   // MARK: Public
@@ -39,12 +50,7 @@ public actor DeckLibrary: DeckBrowsing, DeckLookup {
   /// - Throws: ``DeckLibraryError/noFreeDeck`` if no pack is free, or why the
   ///   packs could not be loaded.
   public func defaultDeck() async throws(DeckLibraryError) -> ResolvedDeck {
-    let catalog = try await catalog()
-    guard let entry = catalog.entries.first(where: { $0.deck.manifest.access == .free }) else {
-      throw .noFreeDeck
-    }
-
-    return entry.deck
+    try await catalog().defaultEntry().deck
   }
 
   /// The deck with identifier `id`, such as `waite-smith-1909`.
@@ -70,14 +76,42 @@ public actor DeckLibrary: DeckBrowsing, DeckLookup {
     try await images(inDeck: id).url(image, at: position)
   }
 
-  /// The deck the app shows and draws from: the default deck until deck
-  /// selection arrives (#43). This is the one definition of "active", which
-  /// Draw and Reference both read (docs/adr/0021).
+  /// The deck the app shows and draws from: the one the wearer chose, while
+  /// the app has it and they own it, and the default deck otherwise
+  /// (FR-DECK-2, IAP-8). This is the one definition of "active", which Draw,
+  /// Reference and the intents all read (docs/adr/0021, docs/adr/0030).
+  ///
+  /// Falling back leaves the wearer's choice stored, so a deck that comes
+  /// back, such as one restored after a refund, is active again.
   ///
   /// - Throws: ``DeckLibraryError/noFreeDeck`` if no pack is free, or why the
   ///   packs could not be loaded.
   public func activeDeck() async throws(DeckLibraryError) -> ResolvedDeck {
-    try await defaultDeck()
+    try await activeEntry(in: catalog(), having: entitlements.ownedDecks()).deck
+  }
+
+  public func decks() async throws(DeckLibraryError) -> [CatalogDeck] {
+    let catalog = try await catalog()
+    let bought = await entitlements.ownedDecks()
+    let active = try await activeEntry(in: catalog, having: bought).deck.manifest.id
+    let decks = catalog.entries.map { entry in
+      CatalogDeck(
+        id: entry.deck.manifest.id,
+        name: entry.deck.manifest.name,
+        isOwned: entry.isOwned(having: bought),
+        isActive: entry.deck.manifest.id == active,
+      )
+    }
+    return decks.filter(\.isOwned) + decks.filter { !$0.isOwned }
+  }
+
+  public func choose(deck id: String) async throws(DeckLibraryError) {
+    let entry = try await catalog().entry(id: id)
+    guard await entry.isOwned(having: entitlements.ownedDecks()) else {
+      throw .deckNotOwned(id)
+    }
+
+    await choices.set(.activeDeck, to: id)
   }
 
   /// Where the images of the deck with identifier `id` are.
@@ -125,10 +159,31 @@ public actor DeckLibrary: DeckBrowsing, DeckLookup {
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "DeckLibrary")
 
   private let source: any DeckSource
+
+  /// Where the wearer's choice of deck is kept between launches.
+  private let choices: any ChoiceSettingsStore
+
+  /// Which decks the wearer has bought.
+  private let entitlements: any EntitlementProvider
+
   private var state = State.idle
 
   /// The callers waiting for the running load.
   private var waiting: [CheckedContinuation<Answer, Never>] = []
+
+  /// The deck of `catalog` in use by a wearer who has bought `bought`. A
+  /// choice that cannot be used is logged, never overwritten.
+  private func activeEntry(
+    in catalog: DeckCatalog,
+    having bought: Set<String>,
+  ) async throws(DeckLibraryError) -> DeckCatalog.Entry {
+    let chosen = await choices.value(of: .activeDeck)
+    let active = try catalog.activeEntry(chosen: chosen, having: bought)
+    if let chosen, active.deck.manifest.id != chosen {
+      Self.logger.notice("The chosen deck \(chosen, privacy: .public) is not owned or not here; using the free deck")
+    }
+    return active
+  }
 
   /// The loaded decks: from memory, from the load already running, or from a
   /// new load in this caller's task.

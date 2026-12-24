@@ -3,17 +3,19 @@ import Settings
 public import SwiftUI
 
 /// Settings (FR-SET-1): the reversals and quick reveal toggles, both off on
-/// a first launch. Draw presents it as a sheet from its gear; Restore
-/// Purchases (#47), About (#60) and the decks (#43) join it later.
+/// a first launch, and below them the decks, of which the wearer chooses the
+/// active one (FR-DECK-1, FR-DECK-2). Draw presents it as a sheet from its
+/// gear; Restore Purchases (#47) and About (#60) join it later.
 ///
 /// Every word comes from DecksFeature's String Catalog through
 /// `SettingsCopy` (NFR-7, docs/adr/0019).
 public struct SettingsView: View {
   // MARK: Lifecycle
 
-  /// Creates the view over its model.
-  public init(model: SettingsModel) {
+  /// Creates the view over the settings' model and the decks'.
+  public init(model: SettingsModel, decks: DecksModel) {
     self.model = model
+    self.decks = decks
   }
 
   // MARK: Public
@@ -33,8 +35,9 @@ public struct SettingsView: View {
           .font(Typography.heading)
           .accessibilityAddTraits(.isHeader)
       }
+      .disabled(!SettingsScreen(model: model).isEnabled)
+      DecksSection(model: decks)
     }
-    .disabled(!SettingsScreen(model: model).isEnabled)
     .accessibilityIdentifier("settings")
     // Loads what the store holds each time the screen appears, and writes
     // each change the wearer makes back as it is made, both in the view's
@@ -42,6 +45,11 @@ public struct SettingsView: View {
     // after each load, and then writes nothing: nothing has changed (#125).
     .task { await model.load() }
     .task(id: SettingsScreen(model: model)) { await model.save() }
+    // Reads the decks each time the screen appears, and writes a choice of
+    // deck as it is made, in tasks of their own, so neither waits for the
+    // settings.
+    .task { await decks.load() }
+    .task(id: decks.choicesAsked) { await decks.completeChoice() }
   }
 
   // MARK: Internal
@@ -59,4 +67,5 @@ public struct SettingsView: View {
   // MARK: Private
 
   private let model: SettingsModel
+  private let decks: DecksModel
 }

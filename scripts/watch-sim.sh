@@ -430,10 +430,6 @@ print("none" if not devices else f"id {ids[0]}" if len(ids) == 1 else f"fields {
   DESTINATION="platform=watchOS Simulator,id=${DEVICE_ID}"
 }
 
-# Boots the simulator if it is not booted, and returns once it has finished
-# booting, first-boot data migration included. simctl bootstatus waits for
-# the simulator's own boot-finished signal, not for a set time, so this waits
-# on a state, never on a sleep. It gives up after BOOT_TIMEOUT_S seconds.
 # Shuts the 40 mm simulator down as the script exits. A shutdown that fails
 # is reported and never changes the run's verdict: an EXIT trap that does not
 # call exit leaves the script's exit status as it was.
@@ -445,6 +441,10 @@ shut_down_small_screen() {
   fi
 }
 
+# Boots the simulator if it is not booted, and returns once it has finished
+# booting, first-boot data migration included. simctl bootstatus waits for
+# the simulator's own boot-finished signal, not for a set time, so this waits
+# on a state, never on a sleep. It gives up after BOOT_TIMEOUT_S seconds.
 boot_device() {
   local started="${SECONDS}" status=0
   # The 40 mm simulator is booted for one run, so from its boot on it is shut
@@ -795,6 +795,10 @@ step_clean() {
   rm -rf "${DERIVED_DATA}" "${PACKAGE_DERIVED_DATA}" "${ROOT}/.build/screenshots"
   echo "Removed ${DERIVED_DATA#"${ROOT}/"} and ${PACKAGE_DERIVED_DATA#"${ROOT}/"}"
   delete_simulators
+  # The 40 mm simulator a step before this one booted is gone, so nothing is
+  # left to shut down as the script exits. A later step that boots one sets the
+  # trap again (#185).
+  trap - EXIT
 }
 
 main() {

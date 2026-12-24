@@ -1,9 +1,12 @@
 #if DEBUG
 import DeckLibrary
 import DecksFeature
+import DeckStore
+import DrawFeature
 import Foundation
 import Journal
 import JournalFeature
+import ReferenceFeature
 import Settings
 import Testing
 import TestSupport
@@ -40,6 +43,7 @@ final class LiveLaunchTests {
     #expect(launch.deckSource is BundleDeckSource)
     #expect(launch.turnClock is ContinuousClock)
     #expect(!launch.reducesMotion)
+    #expect(launch.opensOn == .draw)
     #expect(launch.journal is SwiftDataJournalStore)
     #expect(try await launch.journal.entries().isEmpty)
   }
@@ -54,6 +58,27 @@ final class LiveLaunchTests {
   func `the hold argument holds the card's turn`() {
     let launch = Self.launch(Self.inMemory + [DebugLaunchHooks.holdReveal])
     #expect(launch.turnClock is HeldClock<ContinuousClock>)
+  }
+
+  /// And without it the wearer has bought nothing, as in every Release build
+  /// (docs/adr/0030).
+  @Test
+  func `the owning argument gives the wearer the premium test deck`() async {
+    #expect(await Self.launch(Self.inMemory).entitlements.ownedDecks().isEmpty)
+    let owning = Self.launch(Self.inMemory + [DebugLaunchHooks.ownPremiumTestDeck])
+    #expect(await owning.entitlements.ownedDecks() == ["premium-test"])
+  }
+
+  /// Release compiles the hooks out, so no host test can launch it. Its one
+  /// line is pinned here, FreeDeckEntitlementProvider owns nothing by its own
+  /// test, and the archive guard proves the fake is not in the binary.
+  @Test
+  func `a Release launch owns only the free deck`() throws {
+    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/AppShell/Live/CompositionRoot+Live.swift")
+    let release = try #require(lines.firstIndex(of: "#else"))
+    let end = try #require(lines[release...].firstIndex(of: "#endif"))
+    #expect(lines[release ..< end].contains("self.entitlements = FreeDeckEntitlementProvider()"))
+    #expect(lines.count { $0.contains("entitlements = ") } == 2, "one for Debug and one for Release")
   }
 
   @Test
@@ -90,6 +115,47 @@ final class LiveLaunchTests {
     await reversed.journal.load()
     // The Journal lists newest first, so the reversed entry leads.
     #expect(reversed.journal.entries == DebugLaunchHooks.reversedJournalFixtures.reversed())
+  }
+
+  /// The page the app opens on is the root's own from the start, before any
+  /// view is on screen, so the root view's first load is that page's.
+  @Test(arguments: [("reference", Area.reference), ("draw", .draw), ("journal", .journal)])
+  func `the open-on argument opens the root on the page it names`(name: String, area: Area) {
+    let arguments = Self.inMemory + [DebugLaunchHooks.openOn, name]
+    #expect(root(arguments).navigation.selectedArea == area)
+  }
+
+  @Test
+  func `a launch without the open-on argument, or with a page it does not know, opens on Draw`() {
+    #expect(root(Self.inMemory).navigation.selectedArea == .draw)
+    #expect(root(Self.inMemory + [DebugLaunchHooks.openOn, "settings"]).navigation.selectedArea == .draw)
+  }
+
+  /// Opening on a page is the state a swipe to it leaves: both load keys
+  /// are the same, and the loads the root view runs on them are keyed on
+  /// nothing else, so a UI test that opens on a page loads what one that
+  /// swiped there would (#217).
+  @Test(arguments: [("reference", Area.reference), ("journal", .journal)])
+  func `opening on a page runs the loads a swipe to it runs`(name: String, area: Area) async {
+    let prefilled = [Self.app, DebugLaunchHooks.reversedJournalEntry]
+    let opened = root(prefilled + [DebugLaunchHooks.openOn, name])
+    let swiped = root(prefilled)
+    await swiped.reloadJournal()
+    await swiped.pageChanged()
+    swiped.navigation.selectedArea = area
+    #expect(opened.pageKey == swiped.pageKey)
+    #expect(opened.journalReloadKey == swiped.journalReloadKey)
+
+    for root in [opened, swiped] {
+      await root.reloadJournal()
+      await root.pageChanged()
+    }
+    #expect(opened.journal.entries == DebugLaunchHooks.reversedJournalFixtures.reversed())
+    #expect(opened.journal.entries == swiped.journal.entries)
+    #expect(opened.reference.status == swiped.reference.status)
+    #expect((opened.reference.status == .loading) == (area != .reference), "only Reference's page reads the deck")
+    #expect(!opened.draw.isOnScreen)
+    #expect(!swiped.draw.isOnScreen)
   }
 
   /// The root keeps its settings in the suite it is handed, and the App

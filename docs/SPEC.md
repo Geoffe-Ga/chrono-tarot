@@ -137,7 +137,7 @@ Three areas sit side by side, as in Wrist Arcana. Draw is in the middle and is w
    card detail         note editor
 ```
 
-A gear on Draw opens **Decks and Settings** in a sheet. Until the decks arrive (#43), the sheet holds Settings only ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)).
+A gear on Draw opens **Decks and Settings** in a sheet: the switches first ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), then the decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 
 On watchOS 27, a paged `TabView` reports a new selection only after the swipe passes halfway; watchOS 26 reports it as soon as the swipe starts. Nothing may depend on when the selection changes during a swipe, so the same code is correct on both.
 
@@ -228,8 +228,8 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 
 ### 7.4 Decks and settings
 
-- **FR-DECK-1.** Decks lists every deck in the catalog: installed decks first, then decks available to buy.
-- **FR-DECK-2.** Selecting an owned deck makes it active. The choice persists and applies to Draw, Reference, intents, and widgets.
+- **FR-DECK-1.** Decks lists every deck in the catalog: the decks the wearer owns first, then the others, with the active one marked. It is part of the Settings screen. Until decks can be bought (#45, #46), a deck that is not owned says so and does nothing.
+- **FR-DECK-2.** Selecting an owned deck makes it active. The choice persists and applies to Draw, Reference, intents, and widgets. If the chosen deck is no longer owned or no longer in the app, the free deck is used and the choice stays stored, so the deck is active again if it returns. A card on show in Draw and every journal entry keep their own deck ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 - **FR-DECK-3.** A deck that is not owned shows its preview cards, description, price, and a buy button.
 - **FR-SET-1.** Settings: reversals (off by default), quick reveal (off by default), Restore Purchases, and About (version, attributions, the privacy statement, and the reflection-and-entertainment notice).
 
@@ -243,7 +243,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 
 ### 7.6 System surfaces
 
-- **FR-SYS-1.** A **Draw a card** App Intent draws, saves, and answers with the card's name and meaning without opening the app. It uses the same draw service as the interface and adds no artificial delay.
+- **FR-SYS-1.** A **Draw a card** App Intent draws, saves, and answers with the card's name and meaning without opening the app. It uses the same draw service as the interface and adds no artificial delay. It runs in the app's process without a scene, and an open Journal then lists the card while Draw stays as it was ([ADR-0029](adr/0029-the-draw-intent-runs-in-the-app-process-on-the-root-the-app-registers.md)). The card is named as VoiceOver names it (8.5). A card that could not be saved, a journal that could not be opened, or a deck that could not be loaded is said in the answer.
 - **FR-SYS-2.** A **Look up a card** App Intent takes a card and answers with its meaning. Card entities carry text only, never image data; watchOS 27 limits an app's entities to 10 MB in total.
 - **FR-SYS-3.** App Shortcuts expose both intents to Siri and the Shortcuts app with spoken phrases.
 - **FR-SYS-4.** Complications and a Smart Stack widget show the card of the day in the circular, corner, inline, and rectangular accessory families. The rectangular family also shows the moon-phase stamp. Tapping opens that card (ADR-0002).
@@ -360,7 +360,7 @@ The journal lists entries oldest first by `drawnAt`, and entries drawn at the sa
 The store cleans every note it saves with TarotCore's `NoteSanitizer`, so the 500-character rule of FR-JRN-4 holds for every caller, and a note that is empty once cleaned is no note. Beside `append`, the store sets a note on an entry it holds, deletes the entries with given ids or all of them, counts them, and reads only the entries with given ids ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)). Each write is one save, and a write that fails leaves the journal as it was.
 
 - **DATA-4.** The schema is a `VersionedSchema` with a `SchemaMigrationPlan` from version 1, and every later change ships with a migration and a migration test. Each released version leaves a store file it wrote among the tests' fixtures, which every later version must open; [docs/journal-migrations.md](journal-migrations.md) is the template.
-- **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper. Before #37 they were in the standard defaults ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)); on its first launch after #37 the app copies each setting and list from there into the App Group's defaults, once, and after that reads only the App Group's, unless the App Group's defaults cannot be opened, when it falls back to the standard defaults for that launch rather than lose the settings ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)).
+- **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper. Before #37 they were in the standard defaults ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)); on its first launch after #37 the app copies each setting, list and choice from there into the App Group's defaults, once, and after that reads only the App Group's, unless the App Group's defaults cannot be opened, when it falls back to the standard defaults for that launch rather than lose the settings ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)). The active deck is a deck's identifier, unset until the wearer chooses one ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 
 ## 9. Architecture
 
@@ -379,7 +379,7 @@ Packages/ChronoTarotKit/
 ├── Sources/<Module>/
 └── Tests/<Module>Tests/
 Decks/                          deck packs (8.3)
-DevelopmentDecks/               the placeholder pack Debug builds bundle (ADR-0016)
+DevelopmentDecks/               the placeholder packs Debug builds bundle (ADR-0016, ADR-0030)
 schemas/                        JSON Schemas for deck files (8.4)
 ```
 
@@ -388,16 +388,16 @@ schemas/                        JSON Schemas for deck files (8.4)
 | Module | Owns | May import |
 | --- | --- | --- |
 | `TarotCore` | Card positions, decks, orientation, the draw engine, manifest decoding and validation. Pure Swift | Foundation |
-| `DeckLibrary` | Finding deck packs, the catalog, the active deck, image lookup | `TarotCore` |
+| `DeckLibrary` | Finding deck packs, the catalog, the active deck, image lookup. It decides which deck is active, from the wearer's stored choice and what they own ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)) | `TarotCore`, `DeckStore`, `Settings` |
 | `Journal` | The SwiftData schema, migrations, and the journal store | `TarotCore`, SwiftData |
-| `DeckStore` | Products and entitlements | `TarotCore`, StoreKit |
-| `Settings` | The settings store: the small values kept between launches (DATA-5), such as reversals and quick reveal ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), and the lists beside them, such as recently viewed cards ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)) | Foundation |
+| `DeckStore` | Products and entitlements. Until #46 it holds `EntitlementProvider`, the provider that owns only the free deck, and the Debug-only fake | `TarotCore`, StoreKit |
+| `Settings` | The settings store: the small values kept between launches (DATA-5), such as reversals and quick reveal ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), and the lists beside them, such as recently viewed cards ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)), and the single choices, such as the active deck ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)) | Foundation |
 | `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets. It reads reversals from `Settings` on every draw | `TarotCore`, `DeckLibrary`, `Journal`, `Settings` |
 | `DesignSystem` | Tokens, glass components, the card view and its image decoder (DATA-3), motion, haptics | SwiftUI, ImageIO |
-| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)) and `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)). Draw presents the Journal's note editor, which AppShell hands in ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)) |
+| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)), `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)), and `DeckChoosing` for Decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)). Draw presents the Journal's note editor, which AppShell hands in ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)) |
 | `AppShell` | Root navigation, the composition root, `Live/` implementations, and the App Intents (`Intents/`) | everything |
 | `Widgets` | The widget extension's timeline, entries, views and configuration. The extension links it alone ([ADR-0028](adr/0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)) | `DesignSystem`, WidgetKit |
-| `TestSupport` | The doubles the test targets share, such as the seeded generator, the immediate and recording clocks, and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckLibrary`, `Journal` |
+| `TestSupport` | The doubles the test targets share, such as the seeded generator, the immediate and recording clocks, and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckStore`, `Settings`, `DeckLibrary`, `Journal` |
 
 - **ARCH-1.** Features never import each other. `AppShell` connects them.
 - **ARCH-2.** Features depend on protocols for services, never on SwiftData or StoreKit types.
@@ -418,7 +418,7 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `JournalStore` | SwiftData on disk, in the App Group | SwiftData in memory for the journal's own tests and the composition root; `InMemoryJournalStore` for the rest |
 | the time zone | the system's, read on every draw | a fixed zone |
 | `SettingsStore`, `ListSettingsStore` | the App Group's `UserDefaults` (ADR-0020, ADR-0022, ADR-0024) | `InMemorySettingsStore` |
-| `EntitlementProvider` | StoreKit | a fake |
+| `EntitlementProvider` | StoreKit; until #46, a provider that owns only the free deck | a fake, which Debug builds use too |
 
 ### 9.4 Concurrency and errors
 
@@ -441,7 +441,7 @@ Adding a deck to sell is a content change: a deck pack, a product in App Store C
 ### 10.2 Entitlements
 
 - **IAP-1.** Each premium deck is one non-consumable product (a default; see section 15). Its product identifier is in the deck's manifest.
-- **IAP-2.** `EntitlementProvider` answers one question: which deck identifiers does this wearer own? The live implementation reads `Transaction.currentEntitlements` and follows `Transaction.updates`.
+- **IAP-2.** `EntitlementProvider` answers one question: which deck identifiers does this wearer own? The live implementation reads `Transaction.currentEntitlements` and follows `Transaction.updates`. The provider also has a stream that says its answer may have changed, on which the app asks again ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 - **IAP-3.** Ownership is cached on the watch after each successful check, so an owned deck opens with no connection (*verify* StoreKit's offline behaviour on a device in Epic 6).
 - **IAP-4.** A refund or revocation locks the deck again. Journal entries drawn from it remain readable (FR-JRN-10). If the locked deck was active, the free deck becomes active and the wearer is told.
 - **IAP-5.** Restore Purchases is in Settings and on every locked deck.
@@ -464,7 +464,7 @@ The seam that keeps the other door open: decks are read through a `DeckSource`. 
 
 - **IAP-9.** A StoreKit configuration file in the repository defines every product, so purchase flows run in the simulator and in tests with no App Store Connect account.
 - **IAP-10.** StoreKit tests cover purchase, cancel, pending, failure, restore, and refund.
-- **IAP-11.** A premium test deck exercises the whole path in tests and in the sandbox. It is never part of a release build.
+- **IAP-11.** A premium test deck exercises the whole path in tests and in the sandbox. It is never part of a release build: it is generated, sits in `DevelopmentDecks/` beside the development pack, and the archive guard fails a Release that holds it, wherever it is put, or that names the fake entitlements ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 
 ### 10.5 Launch catalog
 
@@ -510,7 +510,7 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 
 - **QE-6.** Unit tests use Swift Testing. Suites are structs, names are sentences, and a missing value fails through `#require`, not a force unwrap.
 - **QE-7.** Tests are deterministic: seeded randomness, an instant clock, a fixed date and calendar, an in-memory store. No sleeps and no dependence on test order.
-- **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed: the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. Each UI test also pins every setting it does not test off with `-<key> NO`, and every list setting empty with `-<key> ()`, which `UserDefaults` reads ahead of anything stored, so no setting left on the simulator leaks into a run (ADR-0020, ADR-0022). Five more arguments exist in Debug builds only: `-ChronoTarotUITestFailFirstDeckLoad` makes the deck source fail its first read, so a UI test can drive the deck-failure screen and its Retry (FR-DRAW-8); `-ChronoTarotUITestHoldReveal` lets the orb's morph run and holds the card's turn until it is skipped, so a UI test can tap the card while it is still turning over (UX-1); `-ChronoTarotUITestInMemoryJournal` keeps the journal in memory for the launch, so a UI test counts only its own draws (ADR-0024); `-ChronoTarotUITestReversedJournalEntry` does the same and opens that journal already holding one card drawn upright and then reversed, fixed in every field, so a UI test checks how the Journal shows a reversed entry without a seed; and `-ChronoTarotUITestReduceMotion` turns Reduce Motion on below the app's root, through the environment every feature reads, so a UI test runs the cross-fades (UX-2) whatever the simulator's setting. A reversed card on Draw is never fixed for a UI test: one launched with reversals on checks, whichever way up the card comes, that Draw and the Journal show the "Reversed" caption exactly when it reads reversed and that the Journal reads it as Draw did, and the package's seeded tests prove a draw with reversals on does come up reversed. All five are compiled out of Release with `#if DEBUG`, and the archive guard fails a Release archive whose watch app contains any argument's text. The App Group's defaults read the pins ahead of what they store, as the standard defaults do. A UI test that fails intermittently is fixed or deleted, never retried.
+- **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed: the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. Each UI test also pins every setting it does not test off with `-<key> NO`, and every list setting empty, and the active deck unset, with `-<key> ()`, which `UserDefaults` reads ahead of anything stored, so no setting left on the simulator leaks into a run (ADR-0020, ADR-0022, ADR-0030). Seven more arguments exist in Debug builds only: `-ChronoTarotUITestFailFirstDeckLoad` makes the deck source fail its first read, so a UI test can drive the deck-failure screen and its Retry (FR-DRAW-8); `-ChronoTarotUITestHoldReveal` lets the orb's morph run and holds the card's turn until it is skipped, so a UI test can tap the card while it is still turning over (UX-1); `-ChronoTarotUITestInMemoryJournal` keeps the journal in memory for the launch, so a UI test counts only its own draws (ADR-0024); `-ChronoTarotUITestReversedJournalEntry` does the same and opens that journal already holding one card drawn upright and then reversed, fixed in every field, so a UI test checks how the Journal shows a reversed entry without a seed; `-ChronoTarotUITestReduceMotion` turns Reduce Motion on below the app's root, through the environment every feature reads, so a UI test runs the cross-fades (UX-2) whatever the simulator's setting; `-ChronoTarotUITestOpenOn`, followed by `reference`, `draw` or `journal`, opens the app on that page, so a UI test of a page does not depend on a swipe it does not test (#217); and `-ChronoTarotUITestOwnPremiumTestDeck` makes the wearer own the premium test deck, so a UI test can choose it with no purchase (IAP-11). A reversed card on Draw is never fixed for a UI test: one launched with reversals on checks, whichever way up the card comes, that Draw and the Journal show the "Reversed" caption exactly when it reads reversed and that the Journal reads it as Draw did, and the package's seeded tests prove a draw with reversals on does come up reversed. All seven are compiled out of Release with `#if DEBUG`, and the archive guard fails a Release archive whose watch app contains any argument's text. The App Group's defaults read the pins ahead of what they store, as the standard defaults do. A UI test that fails intermittently is fixed or deleted, never retried.
 - **QE-9.** Coverage thresholds are enforced per module in CI and are never lowered to merge. `scripts/test-package.sh` enforces them through `scripts/ci/coverage_gate.py`, which counts lines by source path (`Sources/<Module>/`). A module with a threshold that is missing from the report or has no executable lines fails, and so does a report with no file under `Sources`, which is what a path mismatch looks like. Every module `Package.swift` declares must have a threshold or be listed as unmeasured (`AppShell`, `DesignSystem`), and on macOS every thresholded module must be declared, so a new, renamed or removed module cannot go unmeasured. For now each feature module is measured as a whole, views included. How a feature module keeps its views out of the count is still open (#76).
 - **QE-10.** Mutation testing on `TarotCore` runs before each release, aiming for at least 80% of mutants killed. It is not a merge gate.
 
@@ -733,6 +733,12 @@ Also open, for the owner: how an untitled card is named to VoiceOver (8.5, #153)
 - **Journal entries.** An entry saves the name the card showed, which for an untitled card is its numeral, and no position name, so the journal's schema is unchanged. The Journal finds the position's name in the entry's deck, which it already looks up for the rows' art, when the entry saved the name the deck shows for that card now. Until the deck is found, or if it cannot be, VoiceOver reads the name the entry saved, which for an untitled card is the numeral. Saving the position's name with each entry would close that gap, at the cost of a second journal schema.
 - **Search.** Unchanged: an untitled card is not found by its position's name (the untitled-cards default under Reference search above, #34).
 
+Also open, for the owner: what the "Draw a card" intent answers (7.6, #51). It shipped on these defaults, which the owner may revise:
+
+- **Saved.** "The Star, upright." and then the whole meaning for that way up, as the deck holds it; "reversed" for a reversed card.
+- **Not saved.** "Not saved to the journal." comes between the card and its meaning, so it is heard before a long meaning. When the journal cannot be opened, the line there is "Not saved, because your journal couldn't be opened. It hasn't been changed."
+- **No deck.** "The deck could not be opened, so no card was drawn. Try again."
+
 Draw's first page shipped on these defaults, which the owner may revise (#175). Before them, the orb on the 40 mm watch lay under the page indicator, so a tap on it turned no card (S2):
 
 - **Layouts.** The stage under the gear measures the height the page gives it and takes the first of four layouts that fits: the deck's name and the prompt 8 pt apart and 8 pt above the orb; the same 4 pt apart; the deck's name alone 4 pt above the orb, the prompt giving way; and, where even that leaves the orb less than 44 pt, every word and a 44 pt orb in a scroll view. Each layout's height is measured on the page, never taken from the device.
@@ -741,6 +747,17 @@ Draw's first page shipped on these defaults, which the owner may revise (#175). 
 - **Prompt.** Where the prompt gives way, the orb's VoiceOver label, "Draw a card", still says what it does. The deck's name (FR-DRAW-1) and the not-saved line (FR-DRAW-4) never give way.
 - **Text size and the not-saved line.** At the largest accessibility sizes (AX5), or with the not-saved line on the smallest watches, the stage scrolls. It opens at the orb, at the foot of the stage and above the page indicator, so the orb is on screen and can be tapped from the start, and the words scroll into view above it.
 - **Tests.** A unit test measures Draw's words on each of the eight screens above, at the stage's width, and checks that the orb is at least 44 pt and lies inside the stage and above the page indicator, from frames measured on the simulators. CI runs every UI test, Double Tap's included, on the 46 mm and the 40 mm simulators.
+
+Also open, for the owner: the Decks list and the active deck (7.4, #43). They shipped on these defaults, which the owner may revise ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)):
+
+- **Where.** The decks are a section of Settings, "Decks", below the two switches.
+- **Order.** Owned decks first, then the others, each part in the order the app finds its packs. Choosing a deck does not move it.
+- **A deck that is not owned.** Its name with "Not owned" under it, and no button, price or hint that it could be bought, until #45 and #46.
+- **A choice that cannot be used.** The free deck is used and the choice stays stored, so the deck is active again if it is restored. Nothing tells the wearer yet; that is #47's (IAP-4).
+- **A card on show.** It keeps its deck's name, art and colours until it is put away. The draw control behind it already has the new deck's.
+- **Reference.** It stays on the page it was on, in the new deck's names and art.
+- **If the decks cannot be read.** "The decks could not be loaded. Open Settings again to retry." There is no Retry button, because opening Settings reads them again.
+- **Debug builds.** They list the premium test deck as not owned, as a wearer would first see a deck for sale. Only a UI test's launch argument makes it owned.
 
 ## 16. Suggested epics
 

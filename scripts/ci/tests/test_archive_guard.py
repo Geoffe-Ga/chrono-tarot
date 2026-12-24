@@ -38,15 +38,16 @@ NETWORKING = ("Network.framework", "WatchConnectivity.framework", "NSURLSession"
 NOT_EMBEDDED = "archive-guard: watch app not embedded in ChronoTarot.app/Watch/"
 MISSING_CONTAINER = "archive-guard: container ChronoTarot.app missing from archive"
 DEVELOPMENT_PACK = (
-    "archive-guard: the watch app holds DevelopmentDecks/, the placeholder pack only Debug builds may bundle "
+    "archive-guard: the watch app holds DevelopmentDecks/, the placeholder packs only Debug builds may bundle "
     "(docs/adr/0016)"
 )
 DEVELOPMENT_IN_DECKS = (
-    "archive-guard: Decks/ holds the development pack ({packs}); it is placeholder content, never a real deck "
+    "archive-guard: Decks/ holds a development pack ({packs}); it is placeholder content, never a real deck "
     "(docs/adr/0016)"
 )
-# The development pack the repository generates, which only Debug builds bundle.
-DEVELOPMENT_MANIFEST = ROOT / "DevelopmentDecks" / "development" / "deck.json"
+# The packs the repository generates, which only Debug builds bundle: the free
+# one and the premium one (docs/adr/0016, docs/adr/0030).
+DEVELOPMENT_PACKS = ("development", "premium-test")
 NO_REAL_DECK = (
     "archive-guard: the watch app holds no real deck pack in Decks/; a Release needs at least one (docs/adr/0016)"
 )
@@ -57,6 +58,19 @@ HOLD_REVEAL_HOOK = "-ChronoTarotUITestHoldReveal"
 IN_MEMORY_JOURNAL_HOOK = "-ChronoTarotUITestInMemoryJournal"
 REVERSED_JOURNAL_HOOK = "-ChronoTarotUITestReversedJournalEntry"
 REDUCE_MOTION_HOOK = "-ChronoTarotUITestReduceMotion"
+OPEN_ON_HOOK = "-ChronoTarotUITestOpenOn"
+OWN_PREMIUM_HOOK = "-ChronoTarotUITestOwnPremiumTestDeck"
+UI_TEST_HOOKS = (
+    UI_TEST_HOOK,
+    HOLD_REVEAL_HOOK,
+    IN_MEMORY_JOURNAL_HOOK,
+    REVERSED_JOURNAL_HOOK,
+    REDUCE_MOTION_HOOK,
+    OPEN_ON_HOOK,
+    OWN_PREMIUM_HOOK,
+)
+# The Debug-only type that says a deck is owned, written out for the same reason.
+FAKE_ENTITLEMENTS = "FakeEntitlementProvider"
 # 60 MB in decimal megabytes, written out here so the test does not take the
 # budget from the code it checks.
 SIXTY_MB = 60_000_000
@@ -432,39 +446,54 @@ def add_manifest(watch: Path, pack: str, manifest: dict[str, object]) -> Path:
     return directory
 
 
-def development_manifest() -> dict[str, object]:
-    """The development pack's deck.json, read from the repository."""
-    values = json.loads(DEVELOPMENT_MANIFEST.read_text(encoding="utf-8"))
-    expect(isinstance(values, dict), f"{DEVELOPMENT_MANIFEST} is not an object")
+def development_manifest(pack: str = "development") -> dict[str, object]:
+    """A development pack's deck.json, read from the repository."""
+    path = ROOT / "DevelopmentDecks" / pack / "deck.json"
+    values = json.loads(path.read_text(encoding="utf-8"))
+    expect(isinstance(values, dict), f"{path} is not an object")
     return dict(values)
 
 
-def test_the_development_pack_copied_into_decks_fails(tmp_path: Path) -> None:
-    """Copying the placeholder pack into Decks/ does not make it real: location is not the test (#100)."""
-    archive = make_archive(tmp_path)
-    add_manifest(watch_of(archive), "development", development_manifest())
-    problems = failures(archive)
-    expect(problems == [DEVELOPMENT_IN_DECKS.format(packs="['development']")], f"got {problems}")
-
-
-def test_a_pack_in_decks_with_the_development_id_fails(tmp_path: Path) -> None:
-    """The id alone gives it away, whatever its folder and provenance say."""
-    archive = make_archive(tmp_path)
-    add_manifest(watch_of(archive), "renamed", {"id": "development", "provenance": {"work": "A real deck"}})
-    problems = failures(archive)
-    expect(problems == [DEVELOPMENT_IN_DECKS.format(packs="['renamed']")], f"got {problems}")
-
-
-def test_a_pack_in_decks_with_the_development_provenance_fails(tmp_path: Path) -> None:
-    """A renamed copy still carries the development provenance, and any one field of it gives it away."""
-    provenance = archive_guard.development_provenance(DEVELOPMENT_MANIFEST)
-    for field_name in ("work", "source", "rights"):
-        archive = make_archive(tmp_path / field_name)
-        copied = {"work": "A real deck", "source": "A real scan", "rights": "Public domain"}
-        copied[field_name] = provenance[field_name]
-        add_manifest(watch_of(archive), "renamed", {"id": "renamed", "provenance": copied})
+def test_a_development_pack_copied_into_decks_fails(tmp_path: Path) -> None:
+    """Copying a placeholder pack into Decks/ does not make it real: location is not the test (#100, #43)."""
+    for pack in DEVELOPMENT_PACKS:
+        archive = make_archive(tmp_path / pack)
+        add_manifest(watch_of(archive), pack, development_manifest(pack))
         problems = failures(archive)
-        expect(problems == [DEVELOPMENT_IN_DECKS.format(packs="['renamed']")], f"{field_name}: got {problems}")
+        expect(problems == [DEVELOPMENT_IN_DECKS.format(packs=f"['{pack}']")], f"got {problems}")
+        armed = archive_guard.inspect(archive, bundle_id=BUNDLE_ID, require_real_deck=True).failures
+        expect(armed[-1] == NO_REAL_DECK, f"{pack} counted as a real deck: {armed}")
+
+
+def test_the_guard_knows_every_development_pack() -> None:
+    """The packs it recognises are the ones the repository holds."""
+    found = [pack["id"] for pack in archive_guard.development_packs()]
+    expect(found == list(DEVELOPMENT_PACKS), f"got {found}")
+
+
+def test_a_pack_in_decks_with_a_development_id_fails(tmp_path: Path) -> None:
+    """The id alone gives it away, whatever its folder and provenance say, for either generated pack."""
+    for pack in DEVELOPMENT_PACKS:
+        archive = make_archive(tmp_path / pack)
+        add_manifest(watch_of(archive), "renamed", {"id": pack, "provenance": {"work": "A real deck"}})
+        problems = failures(archive)
+        expect(problems == [DEVELOPMENT_IN_DECKS.format(packs="['renamed']")], f"{pack}: got {problems}")
+
+
+def test_a_pack_in_decks_with_a_development_provenance_fails(tmp_path: Path) -> None:
+    """A renamed copy still carries its provenance, and any one field of either pack's gives it away."""
+    for pack in DEVELOPMENT_PACKS:
+        provenance = development_manifest(pack)["provenance"]
+        if not isinstance(provenance, dict):
+            message = f"{pack} has no provenance"
+            raise TypeError(message)
+        for field_name in ("work", "source", "rights"):
+            archive = make_archive(tmp_path / pack / field_name)
+            copied = {"work": "A real deck", "source": "A real scan", "rights": "Public domain"}
+            copied[field_name] = provenance[field_name]
+            add_manifest(watch_of(archive), "renamed", {"id": "renamed", "provenance": copied})
+            problems = failures(archive)
+            expect(problems == [DEVELOPMENT_IN_DECKS.format(packs="['renamed']")], f"{pack} {field_name}: {problems}")
 
 
 def test_a_real_pack_in_decks_is_not_the_development_pack(tmp_path: Path) -> None:
@@ -491,13 +520,29 @@ def test_an_armed_guard_does_not_count_the_development_pack_as_a_real_deck(tmp_p
     expect(problems == [DEVELOPMENT_IN_DECKS.format(packs="['development']"), NO_REAL_DECK], f"got {problems}")
 
 
-def test_an_unreadable_development_manifest_fails_the_guard(tmp_path: Path) -> None:
-    """Without the development pack to compare against, the guard cannot judge Decks/, so it fails."""
+def test_development_packs_that_cannot_be_read_fail_the_guard(tmp_path: Path) -> None:
+    """Without every development pack to compare against, the guard cannot judge Decks/, so it fails."""
     archive = make_archive(tmp_path)
-    missing = tmp_path / "no-such-deck.json"
-    problems = archive_guard.inspect(archive, bundle_id=BUNDLE_ID, development_manifest=missing).failures
-    expect(len(problems) == 1, f"got {problems}")
-    expect(problems[0].startswith(f"archive-guard: cannot read the development pack {missing}"), f"got {problems}")
+    decks = tmp_path / "DevelopmentDecks"
+    problems = archive_guard.inspect(archive, bundle_id=BUNDLE_ID, development_decks=decks).failures
+    expect(
+        problems == [f"archive-guard: no development pack in {decks} to recognise a copy by (docs/adr/0016)"],
+        f"got {problems}",
+    )
+    whole = {"id": "whole", "provenance": {"work": "Generated"}}
+    for name, text in {
+        "not-json": "{",
+        "no-id": json.dumps({"provenance": whole["provenance"]}),
+        "no-provenance": json.dumps({"id": "x"}),
+    }.items():
+        folder = tmp_path / name
+        for pack, manifest in (("a-whole-one", json.dumps(whole)), ("broken", text)):
+            (folder / pack).mkdir(parents=True)
+            (folder / pack / "deck.json").write_text(manifest, encoding="utf-8")
+        problems = archive_guard.inspect(archive, bundle_id=BUNDLE_ID, development_decks=folder).failures
+        expect(len(problems) == 1, f"{name}: got {problems}")
+        broken = folder / "broken" / "deck.json"
+        expect(problems[0].startswith(f"archive-guard: cannot read the development pack {broken}"), f"got {problems}")
 
 
 def test_an_armed_guard_fails_an_archive_with_no_real_deck(tmp_path: Path) -> None:
@@ -748,11 +793,10 @@ def test_archive_mode_proves_the_guard_on_the_real_archive(tmp_path: Path) -> No
     expect(DEVELOPMENT_PACK in result.stdout, f"stdout: {result.stdout!r}")
     expect(NO_REAL_DECK in result.stdout, f"stdout: {result.stdout!r}")
     expect(DEVELOPMENT_IN_DECKS.format(packs="['development']") in result.stdout, f"stdout: {result.stdout!r}")
-    expect(f"Debug-only UI-test hook {UI_TEST_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
-    expect(f"Debug-only UI-test hook {HOLD_REVEAL_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
-    expect(f"Debug-only UI-test hook {IN_MEMORY_JOURNAL_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
-    expect(f"Debug-only UI-test hook {REVERSED_JOURNAL_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
-    expect(f"Debug-only UI-test hook {REDUCE_MOTION_HOOK}" in result.stdout, f"stdout: {result.stdout!r}")
+    expect(DEVELOPMENT_IN_DECKS.format(packs="['premium-test']") in result.stdout, f"stdout: {result.stdout!r}")
+    for hook in UI_TEST_HOOKS:
+        expect(f"Debug-only UI-test hook {hook}" in result.stdout, f"no {hook}: {result.stdout!r}")
+    expect(f"names the Debug-only {FAKE_ENTITLEMENTS}" in result.stdout, f"stdout: {result.stdout!r}")
 
 
 def test_archive_mode_fails_when_xcodebuild_fails(tmp_path: Path) -> None:
@@ -860,18 +904,62 @@ def test_a_watch_binary_holding_the_reduce_motion_hook_fails(tmp_path: Path) -> 
     expect(REDUCE_MOTION_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
 
 
+def test_a_watch_binary_holding_the_open_on_hook_fails(tmp_path: Path) -> None:
+    """A Release that still held the open-on hook would let a launch argument choose the page the app opens on."""
+    archive = make_archive(tmp_path)
+    binary = watch_of(archive) / "ChronoTarot Watch App"
+    with binary.open("ab") as stream:
+        stream.write(b"\0" + OPEN_ON_HOOK.encode() + b"\0")
+    problems = failures(archive)
+    expect(len(problems) == 1, f"got {problems}")
+    expect(OPEN_ON_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
+
+
 def test_each_hook_in_the_watch_app_is_reported(tmp_path: Path) -> None:
     """Every hook leaking gives one failure each, so none hides behind another."""
     archive = make_archive(tmp_path)
     binary = watch_of(archive) / "ChronoTarot Watch App"
     with binary.open("ab") as stream:
-        for hook in (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK, REVERSED_JOURNAL_HOOK, REDUCE_MOTION_HOOK):
+        for hook in UI_TEST_HOOKS:
             stream.write(b"\0" + hook.encode() + b"\0")
     problems = failures(archive)
     expect(len(problems) == len(archive_guard.UI_TEST_HOOKS), f"got {problems}")
     expect(UI_TEST_HOOK in problems[0] and HOLD_REVEAL_HOOK in problems[1], f"got {problems}")
     expect(IN_MEMORY_JOURNAL_HOOK in problems[2] and REVERSED_JOURNAL_HOOK in problems[3], f"got {problems}")
-    expect(REDUCE_MOTION_HOOK in problems[4], f"got {problems}")
+    expect(REDUCE_MOTION_HOOK in problems[4] and OPEN_ON_HOOK in problems[5], f"got {problems}")
+    expect(OWN_PREMIUM_HOOK in problems[6], f"got {problems}")
+
+
+def test_a_watch_binary_holding_the_owned_deck_hook_fails(tmp_path: Path) -> None:
+    """A Release that still held the owned-deck hook would let a launch argument unlock a deck (IAP-11)."""
+    archive = make_archive(tmp_path)
+    binary = watch_of(archive) / "ChronoTarot Watch App"
+    with binary.open("ab") as stream:
+        stream.write(b"\0" + OWN_PREMIUM_HOOK.encode() + b"\0")
+    problems = failures(archive)
+    expect(len(problems) == 1, f"got {problems}")
+    expect(OWN_PREMIUM_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
+
+
+def test_a_watch_binary_naming_the_fake_entitlements_fails(tmp_path: Path) -> None:
+    """A Release that compiled the fake in could own a deck nobody bought (docs/adr/0030)."""
+    archive = make_archive(tmp_path)
+    binary = watch_of(archive) / "ChronoTarot Watch App"
+    with binary.open("ab") as stream:
+        # As Swift mangles a type's name: its length, then the name.
+        stream.write(b"$s9DeckStore23" + FAKE_ENTITLEMENTS.encode() + b"C\0")
+    problems = failures(archive)
+    expect(len(problems) == 1, f"got {problems}")
+    expect(FAKE_ENTITLEMENTS in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
+
+
+def test_the_guard_searches_for_the_fake_the_package_defines() -> None:
+    """The guard's text is the Swift type's name, and its whole file is compiled only in Debug."""
+    expect(archive_guard.FAKE_ENTITLEMENTS == FAKE_ENTITLEMENTS, "the guard searches for another name")
+    source = archive_guard.FAKE_ENTITLEMENTS_SOURCE.read_text(encoding="utf-8")
+    expect(f"public actor {FAKE_ENTITLEMENTS}:" in source, "the fake has another name")
+    code = [line for line in source.splitlines() if line.strip()]
+    expect(code[0] == "#if DEBUG" and code[-1] == "#endif", "the fake's whole file must be inside #if DEBUG")
 
 
 def test_the_hook_is_found_in_any_file_of_the_watch_app(tmp_path: Path) -> None:
@@ -899,11 +987,7 @@ def test_a_watch_app_without_the_hook_passes_the_hook_check(tmp_path: Path) -> N
 
 def test_the_guard_searches_for_the_argument_the_app_defines() -> None:
     """The guard's text and the Swift hook's argument are the same, and the hook is compiled only in Debug."""
-    expect(
-        archive_guard.UI_TEST_HOOKS
-        == (UI_TEST_HOOK, HOLD_REVEAL_HOOK, IN_MEMORY_JOURNAL_HOOK, REVERSED_JOURNAL_HOOK, REDUCE_MOTION_HOOK),
-        "the guard searches for other arguments",
-    )
+    expect(archive_guard.UI_TEST_HOOKS == UI_TEST_HOOKS, "the guard searches for other arguments")
     source = archive_guard.HOOK_SOURCE.read_text(encoding="utf-8")
     for hook in archive_guard.UI_TEST_HOOKS:
         expect(f'"{hook}"' in source, f"{archive_guard.HOOK_SOURCE} no longer defines {hook}")

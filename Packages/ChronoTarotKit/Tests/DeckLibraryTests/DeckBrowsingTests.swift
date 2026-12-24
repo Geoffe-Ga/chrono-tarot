@@ -10,7 +10,7 @@ struct DeckBrowsingTests {
   // MARK: Internal
 
   @Test
-  func `the active deck is the default deck until deck selection exists`() async throws {
+  func `the active deck is the default deck until another is chosen`() async throws {
     let premium = try DeckLibraryTests.variant(
       of: "fixture-deck",
       id: "premium-deck",

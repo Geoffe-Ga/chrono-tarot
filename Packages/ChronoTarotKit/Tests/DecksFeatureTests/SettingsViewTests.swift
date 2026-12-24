@@ -10,9 +10,9 @@ struct SettingsViewTests {
   @Test
   func `the settings view lays out before and after loading`() async {
     let model = SettingsModel(store: InMemorySettingsStore(on: [.reversals]))
-    _ = SettingsView(model: model).body
+    _ = SettingsView(model: model, decks: DecksModel(library: ScriptedDeckChoosing())).body
     await model.load()
-    _ = SettingsView(model: model).body
+    _ = SettingsView(model: model, decks: DecksModel(library: ScriptedDeckChoosing())).body
     #expect(model.reversals)
   }
 
@@ -20,7 +20,7 @@ struct SettingsViewTests {
   func `each toggle shows its setting, and a flip is a change the model saves`() async {
     let store = InMemorySettingsStore(on: [.quickReveal])
     let model = SettingsModel(store: store)
-    let view = SettingsView(model: model)
+    let view = SettingsView(model: model, decks: DecksModel(library: ScriptedDeckChoosing()))
     await model.load()
     #expect(!view.toggle(.reversals).wrappedValue)
     #expect(view.toggle(.quickReveal).wrappedValue)
