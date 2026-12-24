@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-@testable import Journal
 
 /// How the journal's containers are opened (#209).
 ///
