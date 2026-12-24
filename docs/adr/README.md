@@ -19,13 +19,13 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0013](0013-test-watchos-26-on-the-macos-26-image.md) | Build the watchOS 26 leg on `xcode-27` and test it on `macos-26` | Accepted, amended by ADR-0017 and ADR-0023; the owner may reverse it |
 | [0014](0014-check-the-deck-accent-against-its-gradient-in-tarotcore.md) | Check a deck's accent against its gradient, at 3:1, in TarotCore | Accepted |
 | [0015](0015-encode-deck-images-with-pinned-pillow-heif.md) | Encode deck images with pinned Pillow and pillow-heif | Accepted; the owner may reverse it |
-| [0016](0016-bundle-a-development-pack-in-debug-builds-only.md) | Bundle a development pack in Debug builds only | Accepted |
+| [0016](0016-bundle-a-development-pack-in-debug-builds-only.md) | Bundle a development pack in Debug builds only | Accepted; extended to a second pack by ADR-0030 |
 | [0017](0017-build-the-watchos-26-unit-tests-with-xcode-26.md) | Build the watchOS 26 unit tests with Xcode 26 on `macos-26` | Accepted; amended by ADR-0023; the owner may reverse it |
 | [0018](0018-code-is-mit-and-card-text-is-cc-by-4.md) | The code is MIT, and the original card text is CC BY 4.0 | Accepted |
 | [0019](0019-each-package-module-has-its-own-string-catalog.md) | Each package module has its own String Catalog | Accepted |
 | [0020](0020-settings-live-in-their-own-module.md) | Settings live in their own module, in the standard defaults for now | Accepted; amended by ADR-0022 and ADR-0024 |
 | [0021](0021-reference-reads-decks-through-deck-browsing.md) | Reference reads decks through DeckLibrary's read-only DeckBrowsing protocol | Accepted |
-| [0022](0022-list-settings-sit-beside-the-bool-settings.md) | List settings sit beside the Bool settings, and Reference reads only them | Accepted; the owner may revise it |
+| [0022](0022-list-settings-sit-beside-the-bool-settings.md) | List settings sit beside the Bool settings, and Reference reads only them | Accepted; extended by ADR-0030; the owner may revise it |
 | [0023](0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md) | Split the watchOS 27 leg into build, test and strict-build jobs | Accepted; the owner may reverse it |
 | [0024](0024-the-journal-and-settings-live-in-the-app-group.md) | The journal is a versioned SwiftData store in the App Group, and the settings move there with a one-time copy | Accepted; the owner may revise it |
 | [0025](0025-journal-reads-decks-through-deck-lookup.md) | The Journal reads decks through DeckLibrary's read-only DeckLookup protocol | Accepted; the owner may revise it |
@@ -33,6 +33,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0027](0027-protect-the-journal-until-first-unlock-and-run-without-a-store-that-will-not-open.md) | The journal is protected until first unlock, and the app runs on without a store that will not open, leaving it untouched | Accepted; the owner may revise it |
 | [0028](0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md) | The widget extension is a thin target over a Widgets module, and the intents live in AppShell | Accepted; the owner may revise it |
 | [0029](0029-the-draw-intent-runs-in-the-app-process-on-the-root-the-app-registers.md) | The draw intent runs in the app's process, on the composition root the app registers as it starts | Accepted; the owner may revise it |
+| [0030](0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md) | The deck library decides the active deck, from a stored choice and an entitlement provider | Accepted; the owner may revise it |
 
 ADRs 0001 to 0008 were decided by the owner on 2026-12-02, on a decision sheet that laid out the options, trade-offs, costs, and risks for each. Its source is [`../decisions/2026-12-02-chronotarot-scope.json`](../decisions/2026-12-02-chronotarot-scope.json); `.claude/skills/decide/scripts/build.py` turns it back into the page.
 

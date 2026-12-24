@@ -1,4 +1,5 @@
 import CryptoKit
+import DeckStore
 import DrawFeature
 import Foundation
 import Journal
@@ -166,6 +167,7 @@ struct DegradedJournalTests {
     try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      entitlements: FreeDeckEntitlementProvider(),
       journal: journal,
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),

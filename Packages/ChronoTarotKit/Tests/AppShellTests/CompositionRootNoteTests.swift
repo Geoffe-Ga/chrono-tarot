@@ -1,3 +1,4 @@
+import DeckStore
 import DrawFeature
 import Foundation
 import Journal
@@ -150,6 +151,7 @@ struct CompositionRootNoteTests {
     return try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      entitlements: FreeDeckEntitlementProvider(),
       journal: journal,
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),

@@ -1,10 +1,12 @@
-"""The development pack: placeholder text and art for Debug builds only (docs/adr/0016).
+"""The development packs: placeholder text and art for Debug builds only (docs/adr/0016).
 
 ``scripts/development-deck`` writes ``DevelopmentDecks/``: a ``base-text.json``
-of placeholder text, and one pack, ``development``, whose card images and
-thumbnails ``build`` makes from flat colour scans generated here, one colour
-per position. Nothing is downloaded and nothing third-party is used, so the
-provenance record can say the whole pack is this repository's own work.
+of placeholder text, and two packs, whose card images and thumbnails ``build``
+makes from flat colour scans generated here, one colour per position:
+``development``, the free deck a Debug build opens on, and ``premium-test``,
+a premium deck that exercises the catalog and entitlements (IAP-11,
+docs/adr/0030). Nothing is downloaded and nothing third-party is used, so the
+provenance records can say each pack is this repository's own work.
 
 The app bundles ``DevelopmentDecks/`` in Debug builds only, and the archive
 guard fails a Release archive that holds it (scripts/ci/archive_guard.py).
@@ -16,6 +18,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -29,6 +32,7 @@ if TYPE_CHECKING:
 
 ROOT_NAME = "DevelopmentDecks"
 PACK_ID = "development"
+PREMIUM_ID = "premium-test"
 BASE_TEXT = "base-text.json"
 MANIFEST = "deck.json"
 # 11:19, the aspect ratio below, and larger than the card build makes, so
@@ -46,8 +50,46 @@ GROUP_COLOURS: dict[str, tuple[int, int, int]] = {
 SHADE_STEP = 4
 
 
+@dataclass(frozen=True)
+class Pack:
+    """What tells one development pack from another; everything else is the same in both."""
+
+    identifier: str
+    name: str
+    access: dict[str, str]
+    theme: dict[str, object]
+    preview_cards: tuple[str, ...]
+    # Which channel of a position's colour becomes red, green and blue, so a
+    # card of one pack never looks like the same card of the other.
+    channels: tuple[int, int, int]
+    purpose: str
+
+
+PACKS = (
+    Pack(
+        identifier=PACK_ID,
+        name="Development Deck",
+        access={"kind": "free"},
+        theme={"accent": "#C9A227", "gradient": ["#1B1030", "#2A1B5E", "#3B2A7A"]},
+        preview_cards=("major.00", "major.01", "major.02", "major.03"),
+        channels=(0, 1, 2),
+        purpose="Placeholder art and text for development builds of ChronoTarot.",
+    ),
+    Pack(
+        identifier=PREMIUM_ID,
+        name="Premium Test Deck",
+        # No such product is for sale: App Store Connect never lists it.
+        access={"kind": "premium", "productID": "com.creekmasons.ChronoTarot.deck.premium-test"},
+        theme={"accent": "#7FD1C7", "gradient": ["#0B1F1E", "#12302E", "#1B4542"]},
+        preview_cards=("major.04", "major.05", "cups.01", "swords.01"),
+        channels=(1, 2, 0),
+        purpose="Placeholder art and text for testing decks that are bought, in development builds of ChronoTarot.",
+    ),
+)
+
+
 def colour(position: str) -> tuple[int, int, int]:
-    """The flat colour of a position's placeholder card."""
+    """The flat colour of a position's placeholder card in the free pack."""
     group, number = position.split(".")
     lift = int(number) * SHADE_STEP
     red, green, blue = GROUP_COLOURS[group]
@@ -70,16 +112,23 @@ def base_text() -> dict[str, object]:
     return {"schemaVersion": 1, "cards": {position: _entry(position) for position in ALL}}
 
 
-def manifest() -> dict[str, object]:
-    """The development pack's ``deck.json``: free, so Debug builds open on it."""
+def pack_colour(pack: Pack, position: str) -> tuple[int, int, int]:
+    """The flat colour of a position's placeholder card in ``pack``."""
+    channels = colour(position)
+    red, green, blue = pack.channels
+    return (channels[red], channels[green], channels[blue])
+
+
+def manifest(pack: Pack) -> dict[str, object]:
+    """A development pack's ``deck.json``."""
     return {
         "schemaVersion": 1,
-        "id": PACK_ID,
-        "name": "Development Deck",
+        "id": pack.identifier,
+        "name": pack.name,
         "structure": "tarot78",
-        "access": {"kind": "free"},
+        "access": pack.access,
         "aspectRatio": list(ASPECT_RATIO),
-        "theme": {"accent": "#C9A227", "gradient": ["#1B1030", "#2A1B5E", "#3B2A7A"]},
+        "theme": pack.theme,
         "groups": {
             "major": "Major Arcana",
             "wands": "Wands",
@@ -87,10 +136,10 @@ def manifest() -> dict[str, object]:
             "swords": "Swords",
             "pentacles": "Pentacles",
         },
-        "previewCards": ["major.00", "major.01", "major.02", "major.03"],
+        "previewCards": list(pack.preview_cards),
         "provenance": {
             "work": (
-                "Placeholder art and text for development builds of ChronoTarot. It is not a tarot deck, "
+                f"{pack.purpose} It is not a tarot deck, "
                 "is bundled only in Debug builds, and is never sold (docs/adr/0016)."
             ),
             "source": (
@@ -107,22 +156,27 @@ def json_text(document: dict[str, object]) -> str:
     return json.dumps(document, indent=2, ensure_ascii=False) + "\n"
 
 
-def write_scans(directory: Path) -> None:
-    """One flat colour scan per position, ``<position>.png``, in ``directory``."""
+def write_scans(pack: Pack, directory: Path) -> None:
+    """One flat colour scan per position of ``pack``, ``<position>.png``, in ``directory``."""
     for position in ALL:
-        Image.new("RGB", SCAN_SIZE, colour(position)).save(directory / f"{position}.png")
+        Image.new("RGB", SCAN_SIZE, pack_colour(pack, position)).save(directory / f"{position}.png")
 
 
-def generate(root: Path) -> budget.BudgetReport:
-    """Write the base text and the pack under ``root``; return the pack's size report.
+def generate(root: Path) -> dict[str, budget.BudgetReport]:
+    """Write the base text and every pack under ``root``; return each pack's size report, by identifier.
 
     Raises:
         build.BuildError: the images could not be built within budget.
     """
-    pack = root / PACK_ID
-    pack.mkdir(parents=True, exist_ok=True)
+    root.mkdir(parents=True, exist_ok=True)
     (root / BASE_TEXT).write_text(json_text(base_text()), encoding="utf-8")
-    (pack / MANIFEST).write_text(json_text(manifest()), encoding="utf-8")
+    return {pack.identifier: _generate_pack(root, pack) for pack in PACKS}
+
+
+def _generate_pack(root: Path, pack: Pack) -> budget.BudgetReport:
+    directory = root / pack.identifier
+    directory.mkdir(exist_ok=True)
+    (directory / MANIFEST).write_text(json_text(manifest(pack)), encoding="utf-8")
     with tempfile.TemporaryDirectory() as scans:
-        write_scans(Path(scans))
-        return build.build_pack(Path(scans), pack)
+        write_scans(pack, Path(scans))
+        return build.build_pack(Path(scans), directory)

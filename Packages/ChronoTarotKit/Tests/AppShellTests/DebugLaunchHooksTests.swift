@@ -1,5 +1,6 @@
 #if DEBUG
 import DeckLibrary
+import DeckStore
 import DesignSystem
 import Foundation
 import Journal
@@ -39,6 +40,7 @@ struct DebugLaunchHooksTests {
     #expect(DebugLaunchHooks.reversedJournalEntry.utf8.count > 15)
     #expect(DebugLaunchHooks.reduceMotion.utf8.count > 15)
     #expect(DebugLaunchHooks.openOn.utf8.count > 15)
+    #expect(DebugLaunchHooks.ownPremiumTestDeck.utf8.count > 15)
   }
 
   @Test(arguments: [("reference", Area.reference), ("draw", .draw), ("journal", .journal)])
@@ -53,6 +55,15 @@ struct DebugLaunchHooksTests {
   @Test(arguments: [[], ["journal"], [DebugLaunchHooks.openOn], [DebugLaunchHooks.openOn, "Journal"]])
   func `an absent or unknown page opens the app on Draw`(arguments: [String]) {
     #expect(DebugLaunchHooks.opensOn(arguments: ["ChronoTarot"] + arguments) == .draw)
+  }
+
+  /// A Debug build lists the premium test deck as not owned unless a UI test
+  /// asks to own it (IAP-11).
+  @Test
+  func `the wearer owns the premium test deck only with its argument`() async {
+    #expect(await DebugLaunchHooks.entitlements(arguments: ["ChronoTarot"]).ownedDecks().isEmpty)
+    let owning = DebugLaunchHooks.entitlements(arguments: ["ChronoTarot", DebugLaunchHooks.ownPremiumTestDeck])
+    #expect(await owning.ownedDecks() == ["premium-test"])
   }
 
   @Test

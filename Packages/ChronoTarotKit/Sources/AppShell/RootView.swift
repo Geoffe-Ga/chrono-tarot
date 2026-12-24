@@ -16,6 +16,7 @@ public struct RootView: View {
     self.reference = root.reference
     self.journal = root.journal
     self.settings = root.settings
+    self.decks = root.decks
   }
 
   // MARK: Public
@@ -38,13 +39,17 @@ public struct RootView: View {
     // decks are read only while the Journal is on screen, which
     // `CompositionRoot.reloadJournal()` decides, and tests.
     .task(id: root.journalReloadKey) { await root.reloadJournal() }
-    // At launch, on every change of page and on each Retry of Reference:
+    // At launch, on every change of page, on each Retry of Reference and
+    // when the active deck changes, which Draw and Reference are then told:
     // Draw's gradient freezes while another page is on screen (re: #134), and
     // Reference loads its deck only while its page is on screen, never for a
     // neighbouring page the paged view built early. Both are decided in
     // `CompositionRoot.pageChanged()`, which is tested; this is its only
     // caller.
     .task(id: root.pageKey) { await root.pageChanged() }
+    // For as long as the app runs, a purchase, a restore or a refund updates
+    // the decks (docs/adr/0030).
+    .task { await root.followEntitlements() }
     // A Debug build launched by a UI test with
     // `-ChronoTarotUITestReduceMotion` turns Reduce Motion on for every page,
     // through the environment the features read (QE-8, UX-2). The
@@ -63,6 +68,7 @@ public struct RootView: View {
   private let reference: ReferenceModel
   private let journal: JournalModel
   private let settings: SettingsModel
+  private let decks: DecksModel
 
   @ViewBuilder
   private func page(for area: Area) -> some View {
@@ -75,7 +81,7 @@ public struct RootView: View {
       // detail; the screens are DecksFeature's and JournalFeature's, so they
       // are handed in here (ARCH-1, docs/adr/0026).
       DrawView(model: draw) {
-        SettingsView(model: settings)
+        SettingsView(model: settings, decks: decks)
       } noteEditor: { target, saved in
         NoteEditorScreen(model: root.noteEditor(for: target, saved: saved))
       }

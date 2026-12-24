@@ -4,25 +4,26 @@
 The UI tests launch the app with ``XCUIApplication.settingsOff``, a list of
 ``-<key> <value>`` launch arguments that ``UserDefaults`` reads ahead of
 anything stored, so no setting left over from an earlier run leaks into a test
-(QE-8, docs/adr/0020). The keys are the raw values of two enums in
+(QE-8, docs/adr/0020). The keys are the raw values of three enums in
 ChronoTarotKit: ``Setting``, whose switches are each pinned off with ``NO``,
-and ``SettingList``, whose lists are each pinned empty with ``()``
-(docs/adr/0022). The UI-test target cannot import the package's ``Settings``
-module, so nothing in Swift ties the lists together: a renamed or new case
-would quietly stop being pinned. This check reads the three files and compares
-them.
+``SettingList``, whose lists are each pinned empty with ``()``
+(docs/adr/0022), and ``SettingChoice``, whose choices are each pinned unset
+with ``()`` too, because an array is not a string (docs/adr/0030). The UI-test
+target cannot import the package's ``Settings`` module, so nothing in
+Swift ties the lists together: a renamed or new case would quietly stop being
+pinned. This check reads the four files and compares them.
 
-It passes only when the set of both enums' raw values equals the set of pinned
-keys, no key belongs to both enums, every ``Setting`` pin is ``NO``, and every
-``SettingList`` pin is ``()``. It fails closed: a file it cannot find, an enum
+It passes only when the set of the enums' raw values equals the set of pinned
+keys, no key belongs to two enums, every ``Setting`` pin is ``NO``, and every
+``SettingList`` and ``SettingChoice`` pin is ``()``. It fails closed: a file it cannot find, an enum
 that is not String-backed, no cases, a case or raw value it cannot read (a
 case line that starts with an attribute or a modifier included), no
 ``settingsOff``, an array that is empty, odd-length or holds anything but
 string literals, or a key without its leading ``-``, each fails with a message
 that names what it could not read.
 
-A setting of a third kind (#43's active deck) needs a pin value of its own, and
-fails here until that work extends the pin.
+A setting of a fourth kind needs an entry in ``KINDS``, with the pin value that
+reads as its unset state.
 
 Usage: scripts/ci/settings_pins.py [--root PATH]
 """
@@ -38,6 +39,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SETTING = Path("Packages/ChronoTarotKit/Sources/Settings/Setting.swift")
 SETTING_LIST = Path("Packages/ChronoTarotKit/Sources/Settings/SettingList.swift")
+SETTING_CHOICE = Path("Packages/ChronoTarotKit/Sources/Settings/SettingChoice.swift")
 PINS = Path("App/ChronoTarotUITests/XCUIApplication+Settings.swift")
 OFF = "NO"
 EMPTY = "()"
@@ -68,7 +70,8 @@ class Kind:
 
 SWITCHES = Kind("Setting", SETTING, OFF)
 LISTS = Kind("SettingList", SETTING_LIST, EMPTY)
-KINDS = (SWITCHES, LISTS)
+CHOICES = Kind("SettingChoice", SETTING_CHOICE, EMPTY)
+KINDS = (SWITCHES, LISTS, CHOICES)
 
 
 class PinError(Exception):
@@ -151,7 +154,7 @@ def pinned(text: str) -> list[tuple[str, str]]:
 
 
 def compare(keys: dict[Kind, list[str]], pins: list[tuple[str, str]]) -> list[str]:
-    """Every way the pins fail to pin each setting off and each list empty; empty when they match."""
+    """Every way the pins fail to pin each setting off, each list empty and each choice unset; empty when they match."""
     problems: list[str] = []
     owner: dict[str, Kind] = {}
     for kind, names in keys.items():
@@ -166,7 +169,7 @@ def compare(keys: dict[Kind, list[str]], pins: list[tuple[str, str]]) -> list[st
         if key not in pinned_keys
     ]
     problems += [
-        f"the pin `-{key}` names no `Setting` or `SettingList` case; "
+        f"the pin `-{key}` names no `Setting`, `SettingList` or `SettingChoice` case; "
         f"rename it to the case's raw value ({', '.join(owner)})"
         for key, _ in pins
         if key not in owner
@@ -204,10 +207,11 @@ def main(argv: list[str] | None = None) -> int:
         for problem in problems:
             print(f"{PREFIX} {problem}", file=sys.stderr)
         return 1
-    switches, lists = keys[SWITCHES], keys[LISTS]
+    switches, lists, choices = keys[SWITCHES], keys[LISTS], keys[CHOICES]
     print(
-        f"{PREFIX} the UI tests pin all {len(switches)} settings off ({', '.join(switches)}) "
-        f"and all {len(lists)} lists empty ({', '.join(lists)})",
+        f"{PREFIX} the UI tests pin all {len(switches)} settings off ({', '.join(switches)}), "
+        f"all {len(lists)} lists empty ({', '.join(lists)}) "
+        f"and all {len(choices)} choices unset ({', '.join(choices)})",
     )
     return 0
 

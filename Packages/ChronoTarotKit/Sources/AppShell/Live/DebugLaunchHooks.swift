@@ -1,5 +1,6 @@
 #if DEBUG
 import DeckLibrary
+import DeckStore
 import Foundation
 import Journal
 import TarotCore
@@ -52,6 +53,16 @@ enum DebugLaunchHooks {
   /// The archive guard searches for this exact text.
   static let openOn = "-ChronoTarotUITestOpenOn"
 
+  /// Makes the wearer own the premium test deck for the launch, so a UI test
+  /// can choose it with no purchase (IAP-11, docs/adr/0030). Without it a
+  /// Debug build lists that deck as not owned. The archive guard searches for
+  /// this exact text.
+  static let ownPremiumTestDeck = "-ChronoTarotUITestOwnPremiumTestDeck"
+
+  /// The identifier of the generated premium deck Debug builds bundle
+  /// (DevelopmentDecks/premium-test).
+  static let premiumTestDeck = "premium-test"
+
   /// The entries `reversedJournalEntry` opens the journal with: The Fool from
   /// the development pack, drawn upright and, a minute later, reversed, so
   /// the reversed entry is the newer. Every field is fixed, with nothing from
@@ -90,6 +101,12 @@ enum DebugLaunchHooks {
       store = UnavailableJournalStore()
     }
     return prefilled ? PrefilledJournalStore(wrapping: store, entries: reversedJournalFixtures) : store
+  }
+
+  /// The decks the wearer owns besides the free one: the premium test deck
+  /// when the app was launched with `ownPremiumTestDeck`, and none otherwise.
+  static func entitlements(arguments: [String]) -> FakeEntitlementProvider {
+    FakeEntitlementProvider(owned: arguments.contains(ownPremiumTestDeck) ? [premiumTestDeck] : [])
   }
 
   /// Whether the app was launched with `reduceMotion`, so the root turns

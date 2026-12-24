@@ -1,6 +1,54 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "decks.choose.hint" : {
+      "comment" : "VoiceOver's hint on a deck the wearer owns: what choosing it does. Draw and Reference are the names of two areas of the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw and Reference will use this deck"
+          }
+        }
+      }
+    },
+    "decks.failed" : {
+      "comment" : "Shown in place of the list of decks when it could not be read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The decks could not be loaded. Open Settings again to retry."
+          }
+        }
+      }
+    },
+    "decks.notOwned" : {
+      "comment" : "Under a deck's name in the list of decks: the wearer does not own this deck, so it cannot be used.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not owned"
+          }
+        }
+      }
+    },
+    "decks.title" : {
+      "comment" : "The heading of the list of card decks on the Settings screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decks"
+          }
+        }
+      }
+    },
     "settings.quickReveal" : {
       "comment" : "The toggle that shows a drawn card at once, without the animation of turning it over.",
       "extractionState" : "manual",

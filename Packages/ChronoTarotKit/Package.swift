@@ -30,12 +30,14 @@ let features = ["DrawFeature", "ReferenceFeature", "JournalFeature", "DecksFeatu
 /// and keeps the cards last viewed through Settings' `ListSettingsStore`
 /// alone, never its switches (docs/adr/0022). Journal shows each entry's
 /// thumbnail through DeckLibrary's read-only `DeckLookup`, which finds a deck
-/// by id and has no draw and no active deck (docs/adr/0025).
+/// by id and has no draw and no active deck (docs/adr/0025). Decks lists the
+/// catalog and chooses the active deck through DeckLibrary's `DeckChoosing`,
+/// which has no draw and no journal (docs/adr/0030).
 let services: [String: [String]] = [
   "DrawFeature": ["DrawService", "Settings"],
   "ReferenceFeature": ["DeckLibrary", "Settings"],
   "JournalFeature": ["Journal", "DeckLibrary"],
-  "DecksFeature": ["Settings"],
+  "DecksFeature": ["Settings", "DeckLibrary"],
 ]
 
 /// The domain and service modules AppShell composes, besides the design
@@ -44,7 +46,9 @@ let shellServices = ["TarotCore", "DeckLibrary", "Journal", "DeckStore", "Settin
 
 let modules: [(name: String, dependencies: [String])] = [
   ("TarotCore", []),
-  ("DeckLibrary", ["TarotCore"]),
+  // The library decides which deck is active from what the wearer chose
+  // (Settings) and what they own (DeckStore), docs/adr/0030.
+  ("DeckLibrary", ["TarotCore", "DeckStore", "Settings"]),
   ("Journal", ["TarotCore"]),
   ("DeckStore", ["TarotCore"]),
   ("Settings", []),
@@ -60,7 +64,7 @@ let modules: [(name: String, dependencies: [String])] = [
   // fails, and the fixture and counting deck sources (docs/SPEC.md 9.3). No product and no other module depends on
   // it, so it never reaches the app (RNG-1). Only the test targets in
   // `testSupported` link it (docs/adr/0012).
-  ("TestSupport", ["TarotCore", "DeckLibrary", "Journal"]),
+  ("TestSupport", ["TarotCore", "DeckStore", "Settings", "DeckLibrary", "Journal"]),
 ]
 
 /// The modules whose test targets link TestSupport.

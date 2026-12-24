@@ -1,4 +1,5 @@
 #if DEBUG
+import DeckStore
 import Foundation
 import Journal
 import Settings
@@ -32,6 +33,7 @@ struct ReduceMotionLaunchTests {
     let root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      entitlements: FreeDeckEntitlementProvider(),
       journal: InMemoryJournalStore(),
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),

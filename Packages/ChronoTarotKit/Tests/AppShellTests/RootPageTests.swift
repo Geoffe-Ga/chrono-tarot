@@ -1,4 +1,5 @@
 import DeckLibrary
+import DeckStore
 import DrawFeature
 import Foundation
 import Journal
@@ -27,6 +28,33 @@ struct RootPageTests {
     #expect(root.reference.status == .ready)
     #expect(root.draw.deckStatus == .ready(name: "Fixture Deck"))
     #expect(await source.loads == 1)
+  }
+
+  @Test
+  func `the app opens on Draw with nothing drawn`() throws {
+    let root = try Self.root(deckSource: FixtureDeckSource.fixtures("fixture-deck"))
+    #expect(root.navigation.selectedArea == .draw)
+    #expect(root.draw.revealed == nil)
+  }
+
+  /// The root tells Draw whether its page is on screen, so its gradient
+  /// rests while another page shows (re: #134). The root view calls
+  /// `pageChanged()` at launch and on every change of page.
+  @Test
+  func `the Draw area is told it is on screen only while its page is selected`() async throws {
+    let root = try Self.root(deckSource: FixtureDeckSource.fixtures("fixture-deck"))
+    for area in [Area.journal, .draw, .reference, .draw] {
+      root.navigation.selectedArea = area
+      await root.pageChanged()
+      #expect(root.draw.isOnScreen == (area == .draw), "on \(area)")
+    }
+  }
+
+  @Test
+  func `a source with no deck leaves Draw in its failed state`() async {
+    let root = Self.root(deckSource: FixtureDeckSource(packs: []))
+    await root.draw.loadDeck()
+    #expect(root.draw.deckStatus == .failed)
   }
 
   @Test
@@ -104,7 +132,7 @@ struct RootPageTests {
     root.reference.requestRetry()
     keys.append(root.pageKey)
     #expect(Set(keys).count == keys.count, "each change must run the page reactions again")
-    #expect(root.pageKey == PageChange(area: .reference, referenceAttempt: 1))
+    #expect(root.pageKey == PageChange(area: .reference, referenceAttempt: 1, activeDeckID: nil))
   }
 
   /// The page reactions are decided in `pageChanged()`, which the tests
@@ -142,6 +170,7 @@ struct RootPageTests {
     CompositionRoot(
       generator: SeededGenerator(seed: 7),
       deckSource: deckSource,
+      entitlements: FreeDeckEntitlementProvider(),
       journal: journal,
       settings: InMemorySettingsStore(),
       clock: ImmediateClock(),

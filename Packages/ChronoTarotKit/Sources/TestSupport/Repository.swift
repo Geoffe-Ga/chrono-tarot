@@ -21,7 +21,7 @@ public enum Repository {
     root.appending(path: "Packages/ChronoTarotKit/Tests/TarotCoreTests/Fixtures", directoryHint: .isDirectory)
   }
 
-  /// The development pack's root, which Debug builds of the app bundle
+  /// The development packs' root, which Debug builds of the app bundle
   /// (docs/adr/0016).
   public static var developmentDecks: URL {
     root.appending(path: "DevelopmentDecks", directoryHint: .isDirectory)
