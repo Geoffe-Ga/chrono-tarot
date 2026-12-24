@@ -42,7 +42,7 @@ The app is a thin watchOS target over one local Swift package, `Packages/ChronoT
 - **Always On.** The background stops drifting, a reveal under way completes at once, and the card on show stays on show.
 - **Saving.** Each draw is saved before its reveal finishes. The Journal page lists saved draws, newest first, and reloads when a draw is saved. The journal store the app runs on keeps entries in memory, for the life of the process.
 - **Settings.** The gear opens Settings, whose reversals and quick reveal switches are kept between launches.
-- **Decks.** Deck packs are read from the app bundle. Debug builds bundle a development deck.
+- **Decks.** Deck packs are read from the app bundle. Debug builds bundle a development deck, and a second one that stands in for a deck to buy.
 
 ## Documentation
 

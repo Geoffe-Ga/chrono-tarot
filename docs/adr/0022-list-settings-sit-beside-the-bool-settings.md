@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted; the owner may revise it |
+| **Status** | Accepted; the owner may revise it; extended with a third kind by [ADR-0030](0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md) |
 | **Date** | 2026-12-12 |
 | **Decided by** | The implementer of #35, recorded for the owner |
 
