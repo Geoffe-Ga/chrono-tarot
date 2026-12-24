@@ -52,6 +52,10 @@ let modules: [(name: String, dependencies: [String])] = [
   ("DesignSystem", []),
 ] + features.map { ($0, ["TarotCore", "DesignSystem"] + services[$0, default: []]) } + [
   ("AppShell", ["DesignSystem"] + shellServices + features),
+  // The widget extension's timeline and views (docs/SPEC.md 7.6, FR-SYS-4).
+  // The extension links this module alone, never AppShell, so it carries no
+  // feature, no deck and no draw (docs/adr/0027).
+  ("Widgets", ["DesignSystem"]),
   // Test doubles the test targets share: the seeded generator, a journal that
   // fails, and the fixture and counting deck sources (docs/SPEC.md 9.3). No product and no other module depends on
   // it, so it never reaches the app (RNG-1). Only the test targets in
@@ -62,17 +66,20 @@ let modules: [(name: String, dependencies: [String])] = [
 /// The modules whose test targets link TestSupport.
 let testSupported: Set = [
   "DeckLibrary", "DrawService", "DesignSystem", "DrawFeature", "ReferenceFeature", "JournalFeature", "DecksFeature",
-  "AppShell",
+  "AppShell", "Widgets",
 ]
 
-/// The modules that ship resources. Each feature with words on screen has its
-/// own String Catalog, read through `Bundle.module`, so its words live beside
-/// its code (NFR-7, docs/adr/0019).
+/// The modules that ship resources. Each module with words to show or speak
+/// (each feature, AppShell's intents, and the widget) has its own String
+/// Catalog, read through `Bundle.module`, so its words live beside its code
+/// (NFR-7, docs/adr/0019).
 let sourceResources: [String: [Resource]] = [
   "DrawFeature": [.process("Localizable.xcstrings")],
   "ReferenceFeature": [.process("Localizable.xcstrings")],
   "JournalFeature": [.process("Localizable.xcstrings")],
   "DecksFeature": [.process("Localizable.xcstrings")],
+  "AppShell": [.process("Localizable.xcstrings")],
+  "Widgets": [.process("Localizable.xcstrings")],
 ]
 
 /// The test targets that read fixture files through `Bundle.module`. TarotCore's
@@ -97,7 +104,11 @@ let portable: Set = ["TarotCore"]
 
 #if canImport(SwiftUI)
 let declared = modules
-let products: [Product] = [.library(name: "AppShell", targets: ["AppShell"])]
+/// AppShell for the watch app, and Widgets for the widget extension.
+let products: [Product] = [
+  .library(name: "AppShell", targets: ["AppShell"]),
+  .library(name: "Widgets", targets: ["Widgets"]),
+]
 #else
 let declared = modules.filter { portable.contains($0.name) }
 let products: [Product] = []
