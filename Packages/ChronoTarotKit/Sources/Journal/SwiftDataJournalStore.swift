@@ -11,8 +11,13 @@ public import SwiftData
 /// (ARCH-2).
 ///
 /// It never deletes or resets a store it cannot open or read (NFR-9). A
-/// store that cannot be opened is reported as ``JournalError/unavailable``
-/// and its file is left as it is.
+/// store that cannot be opened is reported as ``JournalError/unopenable``
+/// and its file is left as it is, byte for byte.
+///
+/// A store on disk is protected by the system's data protection (NFR-8):
+/// its directory and every file of it are encrypted while the watch is
+/// locked after a restart, until the wearer first unlocks it
+/// (docs/adr/0027).
 @ModelActor
 public actor SwiftDataJournalStore: JournalStore {
   // MARK: Lifecycle
@@ -20,10 +25,18 @@ public actor SwiftDataJournalStore: JournalStore {
   /// A store over `configuration`, opened through the migration plan, so a
   /// store written by an older schema is carried to the newest (DATA-4).
   ///
-  /// - Throws: ``JournalError/unavailable`` if SwiftData cannot open it.
+  /// - Throws: ``JournalError/unopenable`` if SwiftData cannot open it.
   init(opening configuration: ModelConfiguration) throws(JournalError) {
-    let container = try Self.reporting("The journal could not be opened") {
-      try ModelContainer(for: Self.schema, migrationPlan: JournalMigrationPlan.self, configurations: [configuration])
+    let container: ModelContainer
+    do {
+      container = try ModelContainer(
+        for: Self.schema,
+        migrationPlan: JournalMigrationPlan.self,
+        configurations: [configuration],
+      )
+    } catch {
+      Self.logger.error("The journal could not be opened: \(error)")
+      throw .unopenable
     }
     self.init(modelContainer: container)
   }
@@ -37,7 +50,7 @@ public actor SwiftDataJournalStore: JournalStore {
   /// and so do UI tests, through a Debug-only launch argument (QE-8). Each
   /// one is empty and shares nothing with any other.
   ///
-  /// - Throws: ``JournalError/unavailable`` if SwiftData cannot make it.
+  /// - Throws: ``JournalError/unopenable`` if SwiftData cannot make it.
   public static func inMemory() throws(JournalError) -> SwiftDataJournalStore {
     try SwiftDataJournalStore(opening: ModelConfiguration(
       schema: schema,
@@ -52,20 +65,17 @@ public actor SwiftDataJournalStore: JournalStore {
   /// Application Support directory, so the widget and intents can read the
   /// same store (docs/SPEC.md 5).
   ///
-  /// - Throws: ``JournalError/unavailable`` if the directory cannot be made
-  ///   or the store cannot be opened. The file is left as it is.
+  /// The directory is given ``fileProtection`` before the store is opened,
+  /// so every file SQLite makes in it starts protected, and each file of the
+  /// store is given it again once the store has opened (NFR-8). A store
+  /// that cannot be opened is never touched: not its bytes, and not its
+  /// protection.
+  ///
+  /// - Throws: ``JournalError/unopenable`` if the directory cannot be made
+  ///   or protected, the store cannot be opened, or its files cannot be
+  ///   protected. The file is left as it is.
   public static func onDisk(in directory: URL) throws(JournalError) -> SwiftDataJournalStore {
-    do {
-      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    } catch {
-      logger.error("The journal's directory could not be made: \(error)")
-      throw .unavailable
-    }
-    return try SwiftDataJournalStore(opening: ModelConfiguration(
-      schema: schema,
-      url: directory.appending(path: fileName, directoryHint: .notDirectory),
-      cloudKitDatabase: .none,
-    ))
+    try onDisk(in: directory, protect: giveProtection)
   }
 
   public func append(_ entry: JournalEntry) throws(JournalError) {
@@ -157,6 +167,13 @@ public actor SwiftDataJournalStore: JournalStore {
 
   // MARK: Internal
 
+  /// The data protection a store on disk is given (NFR-8): encrypted from
+  /// a restart until the wearer first unlocks the watch, and readable from
+  /// then on, so the widget and intents that share the App Group can read
+  /// the journal while the watch is locked on the wrist (docs/SPEC.md 5,
+  /// docs/adr/0027).
+  static let fileProtection = FileProtectionType.completeUntilFirstUserAuthentication
+
   /// The schema the store opens with: the newest in the migration plan.
   static var schema: Schema {
     Schema(versionedSchema: JournalSchema.self)
@@ -165,6 +182,39 @@ public actor SwiftDataJournalStore: JournalStore {
   /// How many rows the store has mapped into entries since it was opened.
   /// Tests read it to prove a page maps only its own rows (FR-JRN-2).
   private(set) var rowsMapped = 0
+
+  /// ``onDisk(in:)``, with `protect` giving a file or directory a data
+  /// protection class. The app's `protect` is the file system's; tests pass
+  /// one that records what it is asked, or throws, because no simulator and
+  /// not every Mac records the class a file is given (docs/adr/0027).
+  static func onDisk(
+    in directory: URL,
+    protect: (URL, FileProtectionType) throws -> Void,
+  ) throws(JournalError) -> SwiftDataJournalStore {
+    do {
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      try protect(directory, fileProtection)
+    } catch {
+      logger.error("The journal's directory could not be made or protected: \(error)")
+      throw .unopenable
+    }
+    let store = try SwiftDataJournalStore(opening: ModelConfiguration(
+      schema: schema,
+      url: directory.appending(path: fileName, directoryHint: .notDirectory),
+      cloudKitDatabase: .none,
+    ))
+    do {
+      for file in storeFiles(in: directory)
+        where FileManager.default.fileExists(atPath: file.path(percentEncoded: false))
+      {
+        try protect(file, fileProtection)
+      }
+    } catch {
+      logger.error("The journal's files could not be protected: \(error)")
+      throw .unopenable
+    }
+    return store
+  }
 
   /// The fetch for one page: the reverse of ``entries()``'s order, with
   /// SQLite skipping `offset` rows and stopping after `limit`, so only the
@@ -185,9 +235,27 @@ public actor SwiftDataJournalStore: JournalStore {
     return FetchDescriptor<JournalSchema.Entry>(predicate: #Predicate { wanted.contains($0.id) })
   }
 
+  /// The files a store in `directory` is kept in: the store itself, and
+  /// SQLite's write-ahead log and its index, which hold entries too until
+  /// they are written into the store.
+  static func storeFiles(in directory: URL) -> [URL] {
+    ["", "-wal", "-shm"].map { suffix in
+      directory.appending(path: fileName + suffix, directoryHint: .notDirectory)
+    }
+  }
+
   // MARK: Private
 
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "Journal")
+
+  /// Gives the file or directory at `url` the data protection class
+  /// `protection`, through the file system (NFR-8).
+  private static func giveProtection(to url: URL, _ protection: FileProtectionType) throws {
+    try FileManager.default.setAttributes(
+      [.protectionKey: protection],
+      ofItemAtPath: url.path(percentEncoded: false),
+    )
+  }
 
   /// What `work` returns. If it throws, the error is logged after `failure`
   /// and reported as ``JournalError/unavailable`` (ARCH-9, ARCH-10). The

@@ -359,7 +359,7 @@ The journal lists entries oldest first by `drawnAt`, and entries drawn at the sa
 
 The store cleans every note it saves with TarotCore's `NoteSanitizer`, so the 500-character rule of FR-JRN-4 holds for every caller, and a note that is empty once cleaned is no note. Beside `append`, the store sets a note on an entry it holds, deletes the entries with given ids or all of them, counts them, and reads only the entries with given ids ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)). Each write is one save, and a write that fails leaves the journal as it was.
 
-- **DATA-4.** The schema is a `VersionedSchema` with a `SchemaMigrationPlan` from version 1, and every later change ships with a migration and a migration test.
+- **DATA-4.** The schema is a `VersionedSchema` with a `SchemaMigrationPlan` from version 1, and every later change ships with a migration and a migration test. Each released version leaves a store file it wrote among the tests' fixtures, which every later version must open; [docs/journal-migrations.md](journal-migrations.md) is the template.
 - **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper. Before #37 they were in the standard defaults ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)); on its first launch after #37 the app copies each setting and list from there into the App Group's defaults, once, and after that reads only the App Group's, unless the App Group's defaults cannot be opened, when it falls back to the standard defaults for that launch rather than lose the settings ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)).
 
 ## 9. Architecture
@@ -539,8 +539,8 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 - **NFR-5.** No data leaves the watch. No analytics, crash-reporting, or advertising code.
 - **NFR-6.** A privacy manifest declares no tracking, no collected data, and the reasons for any required-reason API.
 - **NFR-7.** Every user-facing string is in a String Catalog. Each package module has its own, read through `Bundle.module` ([ADR-0019](adr/0019-each-package-module-has-its-own-string-catalog.md)). Dates, numbers, and plurals are formatted for the locale.
-- **NFR-8.** The journal store uses data protection, and notes are hidden in Always On and in the app switcher.
-- **NFR-9.** The app never deletes or resets the journal by itself. If the store cannot be opened, the app says so, keeps the file, and still offers Reference and unsaved draws.
+- **NFR-8.** The journal store uses data protection, and notes are hidden in Always On and in the app switcher. The store's directory and files are protected until the wearer first unlocks the watch after a restart, so the widget and intents can read it while the watch is locked on the wrist ([ADR-0027](adr/0027-protect-the-journal-until-first-unlock-and-run-without-a-store-that-will-not-open.md)).
+- **NFR-9.** The app never deletes or resets the journal by itself. If the store cannot be opened, the app says so, keeps the file, and still offers Reference and unsaved draws. The Journal then says "Your journal couldn't be opened. It hasn't been changed.", and the next launch tries the same file again ([ADR-0027](adr/0027-protect-the-journal-until-first-unlock-and-run-without-a-store-that-will-not-open.md)).
 
 ### 12.6 Definition of done
 

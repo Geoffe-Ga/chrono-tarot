@@ -70,10 +70,27 @@ public extension CompositionRoot {
 
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "AppShell")
 
-  /// The journal in the App Group container, or one that is unavailable.
+  /// The journal in the App Group container, or one that cannot be opened.
   private static func appGroupJournal() -> any JournalStore {
-    guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) else {
+    let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+    if container == nil {
       logger.error("The App Group container \(appGroup, privacy: .public) is not available to this build")
+    }
+    return journal(inContainer: container)
+  }
+
+  /// The journal in `container`'s Application Support directory, or, when
+  /// there is no container or the store in it cannot be opened, a journal
+  /// that says so on every use (NFR-9).
+  ///
+  /// The app then runs without its journal: Draw and Reference work, each
+  /// draw is shown and said not to be saved, and the Journal says the
+  /// journal could not be opened and has not been changed. Nothing here
+  /// deletes, resets or rewrites the store, so the next launch tries the
+  /// same file again. Tests open a container of their own through
+  /// `live(arguments:journalOnDisk:)`.
+  internal static func journal(inContainer container: URL?) -> any JournalStore {
+    guard let container else {
       return UnavailableJournalStore()
     }
 
@@ -81,7 +98,7 @@ public extension CompositionRoot {
     do {
       return try SwiftDataJournalStore.onDisk(in: directory)
     } catch {
-      // The store logged why; the error is the one every use will report.
+      // The store logged why; every use of the journal reports it.
       return UnavailableJournalStore()
     }
   }

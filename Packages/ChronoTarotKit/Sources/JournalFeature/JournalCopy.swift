@@ -23,6 +23,10 @@ enum JournalCopy: String, CaseIterable {
   /// Shown when the journal cannot be read (ARCH-9).
   case loadFailed = "journal.loadFailed"
 
+  /// Shown when the journal could not be opened at all: it says so, and
+  /// that the journal has not been changed (NFR-9).
+  case unopenable = "journal.unopenable"
+
   /// Shown at the end of the Journal when a page of older draws cannot be
   /// read (ARCH-9).
   case pageFailed = "journal.pageFailed"

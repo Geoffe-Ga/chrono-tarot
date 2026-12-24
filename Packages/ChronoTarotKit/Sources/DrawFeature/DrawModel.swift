@@ -60,6 +60,12 @@ public final class DrawModel {
   /// to the Journal still shows up there (docs/SPEC.md 6.1).
   public private(set) var savedDraws = 0
 
+  /// How many draws the journal failed to save since launch: raised once
+  /// for each card shown that did not reach the journal. The view plays the
+  /// system's failure haptic each time it rises, as the not-saved line
+  /// appears (UX-5, FR-DRAW-4).
+  public private(set) var unsavedDraws = 0
+
   /// Whether a draw has been asked for and has not finished.
   public private(set) var isDrawing = false
 
@@ -240,6 +246,7 @@ public final class DrawModel {
       // Announced as the card starts to turn, the moment the not-saved line
       // appears over it (FR-DRAW-4).
       if !draw.saved {
+        unsavedDraws += 1
         announce(.notSaved)
       }
     } catch {

@@ -67,6 +67,34 @@ struct CompositionRootNoteTests {
     #expect(editor.draft == "Edited in the Journal.")
   }
 
+  /// The editor Draw presents writes through the root's one store, so a
+  /// note that store refuses is reported there as the Journal's editor
+  /// reports it (FR-JRN-9): the line, the announcement and the failure
+  /// haptic, with nothing handed back to Draw and no Journal reload.
+  @Test(arguments: [true, false])
+  func `a note from Draw's detail that the journal refuses says so, and Draw keeps what it showed`(
+    saving: Bool,
+  ) async throws {
+    let root = try Self.root(journal: FailingJournalStore())
+    let before = root.journalReloadKey
+    var handedBack: [String?] = []
+    let editor = root.noteEditor(for: NoteTarget(entryID: SequentialIDs.id(1), note: "Kept.")) { note in
+      handedBack.append(note)
+    }
+    editor.draft = "A change the journal will refuse."
+    if saving {
+      editor.requestSave()
+    } else {
+      editor.requestDelete()
+    }
+    await editor.completeRequest()
+    #expect(editor.failure == .unavailable)
+    #expect(editor.failureFeedback == 1)
+    #expect(handedBack.isEmpty, "Draw is handed no note, so it keeps the one it showed")
+    #expect(root.draw.savedNotes == 0, "no success haptic")
+    #expect(root.journalReloadKey == before)
+  }
+
   // MARK: Private
 
   /// A root over the fixture deck, seeded with 7, with a journal in memory.

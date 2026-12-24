@@ -154,6 +154,7 @@ public extension JournalModel {
     } catch {
       deleteFailure = error
       failedWrite = write
+      writeFailures += 1
       return
     }
     deleteFailure = nil
