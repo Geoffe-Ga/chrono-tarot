@@ -3,8 +3,6 @@ import SwiftData
 import Testing
 @testable import Journal
 
-// MARK: - JournalFileProtectionTests
-
 /// Data protection on the store (NFR-8, docs/adr/0027): the directory the
 /// store is opened in is protected before the store is, and every file of
 /// the store after it opens, each with the store's class; a store that
@@ -136,5 +134,3 @@ struct JournalFileProtectionTests {
     try context.save()
   }
 }
-
-// MARK: - ProtectionCall
