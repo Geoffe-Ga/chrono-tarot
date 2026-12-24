@@ -100,7 +100,7 @@ final class ReferenceS1UITests: XCTestCase {
     let majors = app.buttons["reference.group.major"]
     XCTAssertTrue(majors.waitForExistence(timeout: Self.timeout), "Reference should list the deck's groups")
     XCTAssertTrue(waitUntilHittable(majors), "the app should open on Reference")
-    app.spendFirstTouch(atHeight: XCUIApplication.statusBarHeight)
+    app.spendFirstTouch()
     XCTAssertTrue(majors.isHittable, "the first-touch tap should leave Reference's groups on screen")
     return app
   }
