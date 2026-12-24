@@ -145,6 +145,22 @@ struct DrawCardIntentTests {
     #expect(try await Set(journal.entries().map(\.id)) == [SequentialIDs.id(1), SequentialIDs.id(2)])
   }
 
+  /// Guards the tests themselves: the intents of two tests that overlap must
+  /// not share the draws set on them, or either could save to the other's
+  /// journal.
+  @Test
+  func `an intent under test draws through its own root, whatever another is set to`() async throws {
+    let root = try Self.root(journal: InMemoryJournalStore())
+    let other = try Self.root(journal: InMemoryJournalStore())
+    let intent = Self.intent(on: root)
+    let later = Self.intent(on: other)
+    _ = await intent.perform()
+    #expect(root.intents.savedDraws == 1)
+    #expect(other.intents.savedDraws == 0)
+    _ = await later.perform()
+    #expect(other.intents.savedDraws == 1)
+  }
+
   /// Run by App Intents' own perform flow, an intent finds the root's draws,
   /// and so its one journal store, in the manager they are registered with.
   @Test
@@ -173,12 +189,20 @@ struct DrawCardIntentTests {
 
   // MARK: Private
 
+  /// The intent, set to draw through `root`. App Intents keeps what is set in
+  /// the intent's dependency manager, so each intent here has one of its own:
+  /// on the shared one, tests running at once would draw through each
+  /// other's roots.
+  private static func intent(on root: CompositionRoot) -> DrawCardIntent {
+    let intent = DrawCardIntent(manager: AppDependencyManager())
+    intent.draws = root.intents
+    return intent
+  }
+
   /// Runs the intent on `root`'s draws, and returns its result as text,
   /// which holds the dialog's key and values.
   private static func run(on root: CompositionRoot) async -> String {
-    let intent = DrawCardIntent()
-    intent.draws = root.intents
-    return await String(describing: intent.perform())
+    await String(describing: intent(on: root).perform())
   }
 
   /// A root over the fixture deck.

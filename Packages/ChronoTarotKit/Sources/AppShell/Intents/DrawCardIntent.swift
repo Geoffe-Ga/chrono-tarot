@@ -13,7 +13,15 @@ public struct DrawCardIntent: AppIntent {
 
   /// An intent to run; the system makes one each time it is asked for.
   public init() {
-    // It takes no parameters, and the system fills in `draws`.
+    self.init(manager: .shared)
+  }
+
+  /// An intent whose dependencies are kept in `manager`: the shared one in the
+  /// app, and one of its own in each test. A dependency set by hand is kept
+  /// in the manager, not in the intent, so tests that ran at once on the
+  /// shared one would draw through each other's roots.
+  init(manager: AppDependencyManager) {
+    _draws = Dependency(manager: manager)
   }
 
   // MARK: Public

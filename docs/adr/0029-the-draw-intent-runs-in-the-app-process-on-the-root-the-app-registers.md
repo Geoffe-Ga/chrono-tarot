@@ -46,6 +46,6 @@ A test on the watch legs reads `supportedModes`.
 
 - The app's root is a constant made in `init()`, no longer a `@State` whose initial value is evaluated where SwiftUI chooses.
 - An intent that starts the app also opens the journal and the settings, as any launch does. The decks load on the first draw.
-- App Intents fills in a dependency only in its own perform flow, which a test can start only for an intent that returns a value. So one test runs a test intent through that flow, to prove the registration, and the others set the dependency on `DrawCardIntent` themselves. A test pins the app's initializer from its source.
+- App Intents fills in a dependency only in its own perform flow, which a test can start only for an intent that returns a value. So one test runs a test intent through that flow, to prove the registration, and the others set the dependency on `DrawCardIntent` themselves. App Intents keeps a dependency set by hand in the manager, not in the intent, so each test gives its intent a manager of its own. A test pins the app's initializer from its source.
 - Later intents (#52, #56) use the same registration. If one ever runs in the widget extension, this decision has to be made again for that process.
 - Siri itself, and a watch locked on the wrist, need a device to check.
