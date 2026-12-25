@@ -32,6 +32,11 @@ actor GatedReadJournalStore: JournalStore {
     holdingGate != nil
   }
 
+  /// Whether a read of either kind, or a delete, is being held.
+  var isReading: Bool {
+    isHeld || isHoldingHeld
+  }
+
   func append(_ entry: JournalEntry) {
     saved.append(entry)
   }

@@ -2,6 +2,7 @@ import DeckStore
 import DrawFeature
 import Foundation
 import Journal
+import JournalFeature
 import Settings
 import Testing
 import TestSupport
@@ -48,6 +49,37 @@ struct DailyCardRootTests {
     await root.pageChanged()
     #expect(root.draw.dailyStatus == .invitation)
     #expect(await journal.saves == 1)
+  }
+
+  /// Today's card can be put away and shown again while a note saved from it
+  /// is still on its way. The editor opened on it since stays open (re:
+  /// #235), and the note shows on the card and in the Journal.
+  @Test
+  func `a late note on today's card leaves the editor opened since on it open`() async throws {
+    let root = try Self.root(journal: SteeredJournalStore())
+    await root.pageChanged()
+    root.draw.requestCardOfTheDay()
+    await root.draw.completeRequestedDraw()
+    await root.draw.finishReveal()
+    root.draw.showInfo()
+    root.draw.editNote()
+    let first = try #require(root.draw.noteEditor)
+    let editor = root.noteEditor(for: first) { root.draw.noteSaved($0, from: first) }
+    editor.draft = "Saved late."
+    editor.requestSave()
+    root.draw.returnToDrawControl()
+    root.draw.requestCardOfTheDay()
+    await root.draw.completeRequestedDraw()
+    root.draw.showInfo()
+    root.draw.editNote()
+    let second = try #require(root.draw.noteEditor)
+    #expect(second.entryID == first.entryID, "the same card, not another draw")
+    await editor.completeRequest()
+    #expect(root.draw.noteEditor == second)
+    #expect(root.draw.revealedNote == "Saved late.")
+    #expect(root.draw.savedNotes == 1)
+    await root.reloadJournal()
+    #expect(root.journal.entries.map(\.note) == ["Saved late."])
   }
 
   /// Midnight passes with Draw on screen: the invitation is back, and no

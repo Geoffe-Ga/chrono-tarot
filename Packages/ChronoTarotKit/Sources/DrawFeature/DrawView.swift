@@ -256,7 +256,7 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
   /// The note editor for `target`, which tells the model what it saved.
   private func noteSheet(for target: NoteTarget) -> NoteContent {
     noteEditor(target) { note in
-      model.noteSaved(note, forEntry: target.entryID)
+      model.noteSaved(note, from: target)
     }
   }
 

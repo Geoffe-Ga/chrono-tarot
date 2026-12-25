@@ -19,8 +19,7 @@ struct DrawNoteTests {
     #expect(entryID == SequentialIDs.id(1), "the entry the draw was saved as")
     #expect(model.canEditNote)
     model.editNote()
-    #expect(model.noteEditor == NoteTarget(entryID: entryID, note: nil))
-    #expect(model.noteEditor?.id == entryID)
+    #expect(model.noteEditor == NoteTarget(number: 1, entryID: entryID, note: nil))
     #expect(DrawScreen(model: model).doubleTap == nil, "Double Tap does nothing while the editor is up (UX-3)")
   }
 
@@ -48,16 +47,35 @@ struct DrawNoteTests {
   @Test
   func `a saved note shows on detail, closes the editor, reopens with the note, and is counted`() async throws {
     let model = try await Self.detailShown()
-    let entryID = try #require(model.revealedEntryID)
     model.editNote()
-    model.noteSaved("Asked about the move.", forEntry: entryID)
+    try model.noteSaved("Asked about the move.", from: #require(model.noteEditor))
     #expect(model.revealedNote == "Asked about the move.")
     #expect(model.noteEditor == nil)
     #expect(model.savedNotes == 1)
     model.editNote()
     #expect(model.noteEditor?.note == "Asked about the move.", "Edit Note starts from the saved note")
-    model.noteSaved(nil, forEntry: entryID)
+    try model.noteSaved(nil, from: #require(model.noteEditor))
     #expect(model.revealedNote == nil, "a deleted note leaves detail")
+    #expect(model.savedNotes == 2)
+  }
+
+  /// A save that lands after its editor was swiped away closes no editor
+  /// opened on the card since, so its draft is not lost (re: #235). The note
+  /// saved still shows, and counts once.
+  @Test
+  func `a save that lands late leaves an editor opened since on the same card open`() async throws {
+    let model = try await Self.detailShown()
+    model.editNote()
+    let first = try #require(model.noteEditor)
+    model.noteEditor = nil
+    model.editNote()
+    let second = try #require(model.noteEditor)
+    model.noteSaved("Saved late.", from: first)
+    #expect(model.noteEditor == second)
+    #expect(model.revealedNote == "Saved late.")
+    #expect(model.savedNotes == 1)
+    model.noteSaved("Its own.", from: second)
+    #expect(model.noteEditor == nil, "its own save closes it")
     #expect(model.savedNotes == 2)
   }
 
@@ -69,7 +87,7 @@ struct DrawNoteTests {
     await model.draw()
     await model.finishReveal()
     #expect(model.revealedEntryID != first)
-    model.noteSaved("Late.", forEntry: first)
+    model.noteSaved("Late.", from: Self.editor(on: first))
     #expect(model.revealedNote == nil)
     #expect(model.savedNotes == 1, "the Journal still reloads, so the note shows there")
   }
@@ -78,7 +96,6 @@ struct DrawNoteTests {
   func `the editor goes with detail, by Done, by the system or by a new card, and a new card has no note`(
   ) async throws {
     let model = try await Self.detailShown()
-    let entryID = try #require(model.revealedEntryID)
     model.editNote()
     model.dismissDetail()
     #expect(model.noteEditor == nil, "Done")
@@ -90,7 +107,7 @@ struct DrawNoteTests {
 
     model.showInfo()
     model.editNote()
-    model.noteSaved("Kept.", forEntry: entryID)
+    try model.noteSaved("Kept.", from: #require(model.noteEditor))
     model.editNote()
     await model.draw()
     #expect(model.noteEditor == nil, "a new card")
@@ -131,7 +148,7 @@ struct DrawNoteTests {
   func `a note read back from the journal shows on the card on show, and nowhere else`() async throws {
     let model = try await Self.detailShown()
     let entryID = try #require(model.revealedEntryID)
-    model.noteSaved("Written in Draw.", forEntry: entryID)
+    model.noteSaved("Written in Draw.", from: Self.editor(on: entryID))
     model.noteRead("Edited in the Journal.", forEntry: entryID)
     #expect(model.revealedNote == "Edited in the Journal.")
     model.editNote()
@@ -151,6 +168,11 @@ struct DrawNoteTests {
     await model.finishReveal()
     model.showInfo()
     return model
+  }
+
+  /// An editor opened on `entryID` that is no longer up.
+  private static func editor(on entryID: UUID) -> NoteTarget {
+    NoteTarget(number: 0, entryID: entryID, note: nil)
   }
 
   /// Card detail of `card` with `note`, whose actions do nothing.
