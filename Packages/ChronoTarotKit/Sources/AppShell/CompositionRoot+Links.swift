@@ -57,7 +57,9 @@ public extension CompositionRoot {
 
   /// Opens the entry `id` in the Journal, or Draw if there is none. The
   /// wearer may have started a note while the journal was being read, so it
-  /// looks again before it puts anything away.
+  /// looks again before it puts anything away. A read whose task was
+  /// cancelled, as the next link does, changes nothing: that link was tapped
+  /// later, and may have been followed already.
   private func showCard(_ id: UUID) async {
     let found: Result<JournalEntry?, JournalError>
     do {
@@ -65,7 +67,7 @@ public extension CompositionRoot {
     } catch {
       found = .failure(error)
     }
-    guard !isWritingNote else {
+    guard !Task.isCancelled, !isWritingNote else {
       return
     }
 
