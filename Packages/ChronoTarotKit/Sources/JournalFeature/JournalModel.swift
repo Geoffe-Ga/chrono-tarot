@@ -136,9 +136,13 @@ public final class JournalModel {
   }
 
   /// Opens `entry`'s detail, unless it is already the page on top.
+  ///
+  /// `entry` may come from a read made outside this model, for a widget's
+  /// link. A note saved here since the last load began is newer than that
+  /// read may be, so it is kept, as it is against the model's own reads.
   public func open(_ entry: JournalEntry) {
     let route = JournalRoute.entry(entry.id)
-    opened[entry.id] = entry
+    opened[entry.id] = keepingSavedNotes([entry]).first
     guard path.last != route else {
       return
     }

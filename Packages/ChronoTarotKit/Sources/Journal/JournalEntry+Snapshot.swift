@@ -40,3 +40,15 @@ public extension JournalEntry {
     return card.name == cardTitle ? card.spokenName : cardTitle
   }
 }
+
+public extension [JournalEntry] {
+  /// Today's card at `now`, for a wearer in `calendar`'s zone, among these
+  /// entries, which are oldest first; `nil` if none is (FR-DAY-1,
+  /// docs/adr/0032). Draw's service and the widget both choose with it.
+  ///
+  /// It is the newest, because after a flight west two dates' cards can both
+  /// be today's, and the newest is the one the wearer last saw.
+  func cardOfTheDay(at now: Date, in calendar: Calendar) -> JournalEntry? {
+    last { $0.kind == .daily && $0.dailyPeriod(in: calendar).contains(now) }
+  }
+}
