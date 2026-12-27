@@ -1,6 +1,7 @@
 import DeckLibrary
 import Foundation
 import TarotCore
+import TestSupport
 
 /// A deck lookup that holds its answer to `deck(id:)` until the test
 /// releases it, then answers from a library, so a test can close or replace
@@ -16,11 +17,11 @@ actor GatedDeckLookup: DeckLookup {
 
   /// Whether a request for a deck is being held.
   var isHeld: Bool {
-    gate != nil
+    gate.isHeld
   }
 
   func deck(id: String) async throws(DeckLibraryError) -> ResolvedDeck {
-    await withCheckedContinuation { gate = $0 }
+    await gate.hold()
     return try await library.deck(id: id)
   }
 
@@ -38,12 +39,11 @@ actor GatedDeckLookup: DeckLookup {
 
   /// Lets the held request answer.
   func release() {
-    gate?.resume()
-    gate = nil
+    gate.release()
   }
 
   // MARK: Private
 
   private let library: DeckLibrary
-  private var gate: CheckedContinuation<Void, Never>?
+  private let gate = Gate()
 }

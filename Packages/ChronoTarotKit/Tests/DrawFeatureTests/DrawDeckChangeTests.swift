@@ -1,9 +1,11 @@
 import Testing
+import TestSupport
 @testable import DrawFeature
 
 /// What Draw does when the active deck changes (FR-DECK-2, docs/adr/0030):
 /// the draw control follows the new deck, and the card on show does not.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct DrawDeckChangeTests {
   // MARK: Internal
 
@@ -48,9 +50,7 @@ struct DrawDeckChangeTests {
     let model = Self.model(over: service)
     await service.holdNext()
     async let stale: Void = model.loadDeck()
-    while await !service.isHeld {
-      await Task.yield()
-    }
+    try await waitUntil("the service holds the call") { await service.isHeld }
     await service.use(1)
     model.activeDeckChanged()
     await model.loadDeck()
@@ -66,9 +66,7 @@ struct DrawDeckChangeTests {
     let model = Self.model(over: service)
     await service.holdNext()
     async let drawing: Void = model.draw()
-    while await !service.isHeld {
-      await Task.yield()
-    }
+    try await waitUntil("the service holds the call") { await service.isHeld }
     await service.use(1)
     model.activeDeckChanged()
     await model.loadDeck()

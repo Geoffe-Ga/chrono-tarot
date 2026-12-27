@@ -39,7 +39,7 @@ actor SwitchingDrawService: CardDrawing, DailyCardDrawing {
 
   /// Whether an answer is being held.
   var isHeld: Bool {
-    gate != nil
+    gate.isHeld
   }
 
   func activeDeck() async -> ResolvedDeck {
@@ -97,8 +97,7 @@ actor SwitchingDrawService: CardDrawing, DailyCardDrawing {
 
   /// Lets the held answer go.
   func release() {
-    gate?.resume()
-    gate = nil
+    gate.release()
   }
 
   // MARK: Private
@@ -106,7 +105,7 @@ actor SwitchingDrawService: CardDrawing, DailyCardDrawing {
   private let decks: [ResolvedDeck]
   private var active = 0
   private var holdsNext = false
-  private var gate: CheckedContinuation<Void, Never>?
+  private let gate = Gate()
 
   private func waitIfHeld() async {
     guard holdsNext else {
@@ -114,6 +113,6 @@ actor SwitchingDrawService: CardDrawing, DailyCardDrawing {
     }
 
     holdsNext = false
-    await withCheckedContinuation { gate = $0 }
+    await gate.hold()
   }
 }

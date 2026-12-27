@@ -1,5 +1,6 @@
 import Journal
 import Testing
+import TestSupport
 @testable import JournalFeature
 
 /// Deletes and the Journal's other state: a load already started cannot
@@ -7,21 +8,20 @@ import Testing
 /// #41, PR #189 review), stopping choosing drops its confirmation, and one
 /// delete runs at a time, with the next waiting its turn.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct JournalDeleteOrderTests {
   /// A load that began before a delete and answers after it must not bring
   /// the deleted rows back.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a load started before a delete cannot bring the deleted rows back`() async throws {
     let entries = JournalModels.entries(3)
     let store = await JournalModels.gated(holding: entries)
     let model = try JournalModels.model(store)
     await model.load()
     await store.holdNextRead(answering: entries)
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await !store.isHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the call") { await store.isHeld }
       model.delete(entries[2])
       await model.completeWrite()
       await store.release()
@@ -96,7 +96,7 @@ struct JournalDeleteOrderTests {
 
   /// A delete asked for while the reload after another still runs is not
   /// lost either (re: #199).
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a delete asked for during another's reload runs after it`() async throws {
     let entries = JournalModels.entries(3)
     let store = await JournalModels.gated(holding: entries)
@@ -104,11 +104,9 @@ struct JournalDeleteOrderTests {
     await model.load()
     await store.holdNextRead(answering: [entries[1], entries[2]])
     model.delete(entries[0])
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.completeWrite() }
-      while await !store.isHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the call") { await store.isHeld }
       model.delete(entries[1])
       await store.release()
     }
@@ -142,7 +140,7 @@ struct JournalDeleteOrderTests {
   /// A delete that failed is over, so asking for it again while the reload
   /// after an earlier delete still runs is a retry, not a repeat: it runs,
   /// and once it has worked its failure is no longer reported.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a failed delete asked for again during the reload runs again`() async throws {
     let entries = JournalModels.entries(3)
     let store = await JournalModels.gated(holding: entries)
@@ -152,11 +150,9 @@ struct JournalDeleteOrderTests {
     await store.failWrite(after: 1)
     model.delete(entries[0])
     model.delete(entries[1])
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.completeWrite() }
-      while await !store.isHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the call") { await store.isHeld }
       #expect(model.deleteFailed(for: entries[1].id))
       model.delete(entries[1])
       model.delete(entries[1])
@@ -170,7 +166,7 @@ struct JournalDeleteOrderTests {
 
   /// A delete asked for again while the store is still deleting it is a
   /// repeat, and runs once.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a delete asked for again while it runs runs once`() async throws {
     let entries = JournalModels.entries(2)
     let store = await JournalModels.gated(holding: entries)
@@ -178,11 +174,9 @@ struct JournalDeleteOrderTests {
     await model.load()
     await store.holdNextDelete()
     model.delete(entries[0])
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.completeWrite() }
-      while await !store.isHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the call") { await store.isHeld }
       model.delete(entries[0])
       await store.release()
     }
@@ -192,7 +186,7 @@ struct JournalDeleteOrderTests {
 
   /// Delete All is disabled for as long as a write or its reload runs, so a
   /// tap on it is never taken and then dropped.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `delete all is disabled until another delete's reload ends`() async throws {
     let entries = JournalModels.entries(2)
     let store = await JournalModels.gated(holding: entries)
@@ -200,11 +194,9 @@ struct JournalDeleteOrderTests {
     await model.load()
     await store.holdNextRead(answering: [entries[1]])
     model.delete(entries[0])
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.completeWrite() }
-      while await !store.isHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the call") { await store.isHeld }
       #expect(!model.canDeleteAll)
       await store.release()
     }

@@ -29,17 +29,29 @@ public final class JournalModel {
   /// Creates a model that lists the draws in `store`, finds their
   /// thumbnails in `decks`, and dates them through `calendar`. Its note
   /// editors tell a VoiceOver user what went wrong through `announce`,
-  /// which posts to VoiceOver unless a test records it instead.
+  /// which posts to VoiceOver unless a test records it instead. Each entry
+  /// whose note is saved here is handed to `onNoteSaved`, so that another
+  /// area showing the same card can show the note too, and `onDeleted` is
+  /// called after each delete the store has done, so that another area can
+  /// tell that what it read before may be gone.
   public init(
     store: any JournalStore,
     decks: any DeckLookup,
     calendar: Calendar,
     announce: @escaping @MainActor (NoteAnnouncement) -> Void = { $0.post() },
+    onNoteSaved: @escaping @MainActor (JournalEntry) -> Void = { _ in
+      // No other area shows the entry.
+    },
+    onDeleted: @escaping @MainActor () -> Void = {
+      // No other area shows an entry.
+    },
   ) {
     self.store = store
     self.decks = decks
     self.calendar = calendar
     self.announce = announce
+    self.onNoteSaved = onNoteSaved
+    self.onDeleted = onDeleted
   }
 
   // MARK: Public
@@ -137,12 +149,14 @@ public final class JournalModel {
 
   /// Opens `entry`'s detail, unless it is already the page on top.
   ///
-  /// `entry` may come from a read made outside this model, for a widget's
-  /// link. A note saved here since the last load began is newer than that
-  /// read may be, so it is kept, as it is against the model's own reads.
+  /// It is shown as given. One read outside this model, for a widget's link,
+  /// must hold every note saved until now, on Draw or here: the composition
+  /// root reads it again if a note was saved meanwhile. The notes kept here
+  /// against this model's own reads may be older than one since saved on Draw
+  /// (re: #242).
   public func open(_ entry: JournalEntry) {
     let route = JournalRoute.entry(entry.id)
-    opened[entry.id] = keepingSavedNotes([entry]).first
+    opened[entry.id] = entry
     guard path.last != route else {
       return
     }
@@ -259,6 +273,12 @@ public final class JournalModel {
 
   /// How the note editors announce a failure.
   let announce: @MainActor (NoteAnnouncement) -> Void
+
+  /// Hands on each entry whose note was saved here.
+  let onNoteSaved: @MainActor (JournalEntry) -> Void
+
+  /// Says that the store has deleted entries.
+  let onDeleted: @MainActor () -> Void
 
   /// The art found for each detail on the path, by entry id.
   var detailArt: [UUID: JournalEntryArt] = [:]

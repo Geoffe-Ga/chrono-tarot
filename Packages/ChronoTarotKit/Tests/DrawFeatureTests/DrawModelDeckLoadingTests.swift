@@ -1,12 +1,14 @@
 import TarotCore
 import Testing
 import TestSupport
+@testable import DeckLibrary
 @testable import DrawFeature
 
 /// How the Draw model loads its deck after a failure (FR-DRAW-8, #100): a
 /// tap never retries, entering Draw again does, and a cancelled load is not
 /// a failure.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct DrawModelDeckLoadingTests {
   @Test
   func `a deck that failed to load cannot be drawn from, and a tap does not reload it`() async {
@@ -37,16 +39,14 @@ struct DrawModelDeckLoadingTests {
   }
 
   @Test
-  func `a load cancelled while the deck is fetched is not a failure`() async {
+  func `a load cancelled while the deck is fetched is not a failure`() async throws {
     let source = ScriptedDeckSource(.waitingForCancellation)
     let model = DrawModels.over(source)
     do {
       // Leaving this scope cancels the load, as SwiftUI cancels the view's
       // `.task` when Draw disappears mid-load.
       async let _: Void = model.loadDeck()
-      while await source.reads < 1 {
-        await Task.yield()
-      }
+      try await waitUntil("the deck has been read") { await source.reads >= 1 }
     }
     #expect(model.deckStatus == .loading, "a cancelled load should leave the deck loading, not failed")
     #expect(model.canDraw)
@@ -127,17 +127,15 @@ struct DrawModelDeckLoadingTests {
   }
 
   @Test
-  func `a Retry cancelled because Draw disappeared stays failed and can be tried again`() async {
+  func `a Retry cancelled because Draw disappeared stays failed and can be tried again`() async throws {
     let source = ScriptedDeckSource(.failingOnceThenWaitingForCancellation)
     let log = AnnouncementLog()
     let model = DrawModels.over(source, log: log)
     await model.loadDeck()
     model.requestRetry()
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.loadDeck() }
-      while await source.reads < 2 {
-        await Task.yield()
-      }
+      try await waitUntil("the deck has been read twice") { await source.reads >= 2 }
       // As SwiftUI cancels the view's task when Draw disappears mid-Retry.
       group.cancelAll()
     }
@@ -147,36 +145,29 @@ struct DrawModelDeckLoadingTests {
   }
 
   @Test
-  func `a Retry tapped while a reappearance load runs stays disabled until the Retry itself ends`() async {
+  func `a Retry tapped while a reappearance load runs stays disabled until the Retry itself ends`() async throws {
     let source = ScriptedDeckSource(.failingOnceThenWaitingForCancellation)
-    let model = DrawModels.over(source)
+    let library = DeckLibrary(source: source)
+    let model = DrawModels.serving(DrawModels.service(over: library))
     await model.loadDeck()
     #expect(model.deckStatus == .failed)
-    await withTaskGroup(of: Void.self) { retry in
-      // The reappearance load runs in a group of its own, so it alone can be
-      // cancelled, as SwiftUI cancels it when Retry changes the task's id.
-      await withTaskGroup(of: Void.self) { reappearance in
-        reappearance.addTask { await model.loadDeck() }
-        while await source.reads < 2 {
-          await Task.yield()
-        }
-        model.requestRetry()
-        #expect(model.isRetrying)
-        retry.addTask { await model.loadDeck() }
-        for _ in 0 ..< 50 {
-          await Task.yield()
-        }
-        reappearance.cancelAll()
-      }
-      // The reappearance load has ended; the Retry is now reading the deck.
-      while await source.reads < 3 {
-        await Task.yield()
-      }
-      #expect(model.isRetrying, "the Retry is still loading, so Retry must stay disabled")
-      model.requestRetry()
-      #expect(model.deckLoadAttempt == 1, "a second tap while the Retry runs should be ignored")
-      retry.cancelAll()
-    }
+    // Each load is a call of its own, so it alone can be cancelled, as SwiftUI
+    // cancels the reappearance load when Retry changes the task's id.
+    let reappearance = Call { await model.loadDeck() }
+    try await waitUntil("the deck has been read twice") { await source.reads >= 2 }
+    model.requestRetry()
+    #expect(model.isRetrying)
+    let retry = Call { await model.loadDeck() }
+    try await waitUntil("the Retry waits for the load running") { await library.waitingCount == 1 }
+    reappearance.cancel()
+    try await reappearance.value("the reappearance load ends")
+    // The reappearance load has ended; the Retry is now reading the deck.
+    try await waitUntil("the deck has been read three times") { await source.reads >= 3 }
+    #expect(model.isRetrying, "the Retry is still loading, so Retry must stay disabled")
+    model.requestRetry()
+    #expect(model.deckLoadAttempt == 1, "a second tap while the Retry runs should be ignored")
+    retry.cancel()
+    try await retry.value("the Retry ends")
     #expect(!model.isRetrying, "the Retry ended, cancelled, so Retry is enabled again")
   }
 }

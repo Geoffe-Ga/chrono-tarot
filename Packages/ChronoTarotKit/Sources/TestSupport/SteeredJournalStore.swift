@@ -33,12 +33,13 @@ public actor SteeredJournalStore: JournalStore {
   /// Lets every held save go, and holds no more.
   public func release() {
     isHolding = false
+    gate.release()
   }
 
   public func append(_ entry: JournalEntry) async throws(JournalError) {
     saves += 1
-    while isHolding, !Task.isCancelled {
-      await Task.yield()
+    if isHolding {
+      await gate.hold()
     }
     guard !refusesSaves else {
       throw .unavailable
@@ -89,4 +90,5 @@ public actor SteeredJournalStore: JournalStore {
   private var saved: [JournalEntry]
   private var refusesSaves = false
   private var isHolding = false
+  private let gate = Gate()
 }

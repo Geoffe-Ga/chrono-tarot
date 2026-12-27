@@ -75,7 +75,7 @@ public final class CompositionRoot {
       now: now,
     )
     self.navigation = RootModel()
-    self.draw = DrawModel(
+    let drawing = DrawModel(
       service: service,
       settings: settings,
       clock: clock,
@@ -83,8 +83,15 @@ public final class CompositionRoot {
       calendar: calendar,
       turnClock: turnClock,
     )
+    self.draw = drawing
     self.reference = ReferenceModel(library: library, recents: settings)
-    self.journal = JournalModel(store: store, decks: library, calendar: calendar)
+    self.journal = JournalModel(
+      store: store,
+      decks: library,
+      calendar: calendar,
+      onNoteSaved: { drawing.noteSavedInJournal($0.note, forEntry: $0.id) },
+      onDeleted: drawing.entriesDeletedInJournal,
+    )
     self.settings = SettingsModel(store: settings)
     self.decks = DecksModel(library: library)
     self.entitlements = entitlements
@@ -132,13 +139,14 @@ public final class CompositionRoot {
   }
 
   /// What the page reactions run on: the page on screen, Reference's
-  /// Retries and the active deck. The root view keys one task on it, which calls
-  /// ``pageChanged()`` (ARCH-8).
+  /// Retries, the active deck and the deletes in the Journal. The root view
+  /// keys one task on it, which calls ``pageChanged()`` (ARCH-8).
   public var pageKey: PageChange {
     PageChange(
       area: navigation.selectedArea,
       referenceAttempt: reference.loadAttempt,
       activeDeckID: decks.activeDeckID,
+      journalDeletes: draw.journalDeletes,
     )
   }
 
@@ -252,8 +260,8 @@ public final class CompositionRoot {
   }
 
   /// Everything a change of page does, in one place the root view calls at
-  /// launch, on every change of page, on each Retry of Reference, and when
-  /// the active deck changes:
+  /// launch, on every change of page, on each Retry of Reference, when the
+  /// active deck changes, and when a delete in the Journal lands:
   ///
   /// - Draw and Reference are told of a new active deck, once, so both show
   ///   it (FR-DECK-2). The first time the Decks list is read counts as one:
@@ -264,9 +272,10 @@ public final class CompositionRoot {
   /// - Coming back on screen, Draw reads the note of the card it shows as
   ///   the journal holds it, so a note edited in the Journal meanwhile shows
   ///   there, and Draw's editor opens on it (re: PR #198 review).
-  /// - Coming on screen, Draw asks the journal whether today has a card, so
-  ///   a card of the day deleted in the Journal is invited again. It never
-  ///   draws one (FR-DAY-3, docs/adr/0032).
+  /// - Coming on screen, or on screen when a delete lands, Draw asks the
+  ///   journal whether today has a card, so a card of the day deleted in the
+  ///   Journal is invited again. It never draws one (FR-DAY-3,
+  ///   docs/adr/0032).
   /// - Reference loads its deck if, and only if, its page is on screen. A
   ///   page the wearer has not opened never reads the deck, so a failure
   ///   meant for Draw's first read, such as the UI tests' failing deck
@@ -312,6 +321,13 @@ public final class CompositionRoot {
   var reducesMotion = false
   #endif
 
+  /// How many notes have been saved since launch, from Draw and in the
+  /// Journal. A read of an entry during which it rose may have answered with
+  /// the note as it was before.
+  var noteSaves: Int {
+    draw.savedNotes + journal.noteSaves
+  }
+
   // MARK: Private
 
   /// Says when the wearer's local day may have become another one.
@@ -327,22 +343,23 @@ public final class CompositionRoot {
   private var toldDeckID: String?
 
   /// Reads the note of the card Draw shows, if it was saved, and hands it
-  /// to Draw. A save from Draw's own editor that lands during the read is
-  /// newer than what the read answers, so the read then changes nothing
-  /// (re: #199). Nor does a read whose task was cancelled, as a change of
-  /// page does: the note may have been edited in the Journal since, and a
-  /// newer read shown it (re: #233). A read that fails leaves Draw showing
-  /// what it last knew; the editor reads the note again as it opens, and its
-  /// save reports any failure (FR-JRN-9).
+  /// to Draw. A save that lands during the read, from Draw's own editor or
+  /// the Journal's, is newer than what the read answers and was handed to
+  /// Draw as it landed, so the read then changes nothing (re: #199, #240).
+  /// Nor does a read whose task was cancelled, as a change of page does: the
+  /// note may have been edited in the Journal since, and a newer read shown
+  /// it (re: #233). A read that fails leaves Draw showing what it last knew;
+  /// the editor reads the note again as it opens, and its save reports any
+  /// failure (FR-JRN-9).
   private func readDrawnNote() async {
     guard let id = draw.revealedEntryID else {
       return
     }
 
-    let savesBefore = draw.savedNotes
+    let savesBefore = noteSaves
     do {
       let held = try await journalStore.holding([id])
-      guard !Task.isCancelled, draw.savedNotes == savesBefore else {
+      guard !Task.isCancelled, noteSaves == savesBefore else {
         return
       }
 

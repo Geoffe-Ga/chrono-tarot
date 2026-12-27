@@ -61,12 +61,7 @@ public extension CompositionRoot {
   /// cancelled, as the next link does, changes nothing: that link was tapped
   /// later, and may have been followed already.
   private func showCard(_ id: UUID) async {
-    let found: Result<JournalEntry?, JournalError>
-    do {
-      found = try await .success(journalStore.holding([id]).first)
-    } catch {
-      found = .failure(error)
-    }
+    let found = await entry(id)
     guard !Task.isCancelled, !isWritingNote else {
       return
     }
@@ -85,6 +80,26 @@ public extension CompositionRoot {
     case .failure:
       showDrawControl()
       draw.noteDailyUnreadable()
+    }
+  }
+
+  /// The entry `id` as the journal holds it, `nil` if it holds none, or why
+  /// it could not be read. A note saved while it was being read, on Draw or
+  /// in the Journal, may be missing from the answer, and an entry deleted
+  /// meanwhile may still be in it, so it is then read again (re: #240, #242).
+  private func entry(_ id: UUID) async -> Result<JournalEntry?, JournalError> {
+    while true {
+      let savesBefore = noteSaves
+      let deletesBefore = draw.journalDeletes
+      let found: Result<JournalEntry?, JournalError>
+      do {
+        found = try await .success(journalStore.holding([id]).first)
+      } catch {
+        found = .failure(error)
+      }
+      if noteSaves == savesBefore, draw.journalDeletes == deletesBefore {
+        return found
+      }
     }
   }
 

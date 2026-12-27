@@ -44,6 +44,13 @@ public extension DrawModel {
     request(dailyStatus == .invitation ? .drawDaily : .showDaily)
   }
 
+  /// Entries were deleted in the Journal, and today's card may be one of
+  /// them, so a read of it still running gives way to a new one (re: #242).
+  /// The card on show stays until the wearer puts it away.
+  func entriesDeletedInJournal() {
+    journalDeletes += 1
+  }
+
   /// Says that the journal could not answer for today's card, on screen, to
   /// VoiceOver and as a haptic (FR-JRN-9). Nothing was drawn.
   func noteDailyUnreadable() {
@@ -57,12 +64,24 @@ public extension DrawModel {
 extension DrawModel {
   /// Answers a tap on the invitation: draws today's card and reveals it as
   /// any draw is (UX-1), or, if today turns out to have one already, shows
-  /// that one.
+  /// that one, unless it was deleted before it could be shown: the control
+  /// then invites again, and this tap draws no other. If entries were deleted
+  /// while a card was drawn, that card is shown, and the journal is asked
+  /// whether today still has it (re: #242).
   func completeDailyDraw(quickly: Bool) async {
     let changes = deckChanges
+    let deletesBefore = journalDeletes
     do {
       let card = try await service.drawCardOfTheDay(now: now(), calendar: calendar)
+      guard card.isNew || journalDeletes == deletesBefore else {
+        await completeDailyShow()
+        return
+      }
+
       show(card, quickly: quickly, deckUnchanged: changes == deckChanges)
+      if journalDeletes != deletesBefore {
+        await refreshCardOfTheDay()
+      }
     } catch {
       switch error {
       case .deckUnavailable: noteDeckFailure()
@@ -74,10 +93,18 @@ extension DrawModel {
   /// Answers a tap on the control when it offered no draw: shows today's
   /// card, asked for again now, so a card whose day has ended or that was
   /// deleted is never shown as today's. If there is none the control invites
-  /// from now on, and only a tap on that invitation draws (FR-DAY-3).
+  /// from now on, and only a tap on that invitation draws (FR-DAY-3). A card
+  /// read while entries were deleted in the Journal may be gone, so it is
+  /// asked for again (re: #242).
   func completeDailyShow() async {
+    let deletesBefore = journalDeletes
     do {
-      guard let card = try await service.cardOfTheDay(now: now(), calendar: calendar) else {
+      let today = try await service.cardOfTheDay(now: now(), calendar: calendar)
+      guard journalDeletes == deletesBefore else {
+        await completeDailyShow()
+        return
+      }
+      guard let card = today else {
         noteDaily(.invitation)
         return
       }

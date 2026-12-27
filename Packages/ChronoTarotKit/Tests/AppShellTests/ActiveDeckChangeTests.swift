@@ -18,6 +18,7 @@ import TestSupport
 /// (FR-DECK-2, docs/adr/0030). Every root here is over the two packs a Debug
 /// build bundles, read from the repository.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct ActiveDeckChangeTests {
   // MARK: Internal
 
@@ -110,20 +111,16 @@ struct ActiveDeckChangeTests {
   /// area is back on the free deck with no relaunch (IAP-4; telling the
   /// wearer is #47's).
   @Test
-  func `losing the active deck while the app runs brings back the free deck`() async {
+  func `losing the active deck while the app runs brings back the free deck`() async throws {
     let entitlements = FakeEntitlementProvider(owned: [Self.premium])
     let settings = InMemorySettingsStore(choices: [.activeDeck: Self.premium])
     let root = Self.root(entitlements: entitlements, settings: settings)
     await root.decks.load()
     #expect(root.decks.activeDeckID == Self.premium)
     async let following: Void = root.followEntitlements()
-    while await entitlements.listenerCount < 1 {
-      await Task.yield()
-    }
+    try await waitUntil("the app follows the entitlements") { await entitlements.listenerCount >= 1 }
     await entitlements.setOwned([])
-    while root.decks.activeDeckID == Self.premium {
-      await Task.yield()
-    }
+    try await waitUntil("the deck lost is no longer active") { root.decks.activeDeckID != Self.premium }
     await entitlements.finish()
     await following
     #expect(root.decks.activeDeckID == "development")

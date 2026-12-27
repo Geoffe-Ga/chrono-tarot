@@ -149,6 +149,12 @@ public final class DrawModel {
   /// Journal, so the note shows there too (docs/SPEC.md 6.1).
   public internal(set) var savedNotes = 0
 
+  /// How many times entries have been deleted in the Journal since launch, as
+  /// AppShell reports it. AppShell asks the journal about today again each
+  /// time it rises, and a read of today's card that it rose during is made
+  /// again (re: #242).
+  public internal(set) var journalDeletes = 0
+
   /// The colours on screen: the active deck's at the draw control, and while
   /// a card is on show those of the deck it was drawn from, so a change of
   /// deck changes nothing about it (docs/adr/0030). The accent tints the draw
@@ -309,9 +315,10 @@ public final class DrawModel {
   /// opening, so a save closes only the editor that asked for it.
   @ObservationIgnored var editorsOpened = 0
 
-  /// The notes saved since the last request began to run, by entry id, `nil`
-  /// for one deleted. Showing today's card reads its note again, and that
-  /// read may answer with the note as it was before (re: #233).
+  /// The notes saved, from Draw or in the Journal, since the last request
+  /// began to run, by entry id, `nil` for one deleted. Showing today's card
+  /// reads its note again, and that read may answer with the note as it was
+  /// before (re: #233, #240).
   @ObservationIgnored var notesSaved: [UUID: String?] = [:]
 
   /// How many Retries were asked for, and changes of deck reported. The
