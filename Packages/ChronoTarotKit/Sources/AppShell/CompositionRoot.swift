@@ -23,7 +23,8 @@ public import Settings
 /// the journal (FR-REF-7, docs/adr/0021), and the Journal gets it only as a
 /// lookup of decks by id, for its rows' thumbnails (docs/adr/0025). The
 /// Decks list gets it as the catalog and the choice of the active deck
-/// (docs/adr/0030). So
+/// (docs/adr/0030), and the provider of
+/// entitlements only as what sells them (docs/adr/0035). So
 /// is the one settings store: the Settings screen writes it, and the draw
 /// service and Draw read it on every draw. Reference gets it only as a store
 /// of lists, for the cards last viewed, so it can never read a switch such
@@ -89,7 +90,7 @@ public final class CompositionRoot {
       drawing.noteSavedInJournal(entry.note, forEntry: entry.id)
     })
     self.settings = SettingsModel(store: settings)
-    self.decks = DecksModel(library: library)
+    self.decks = DecksModel(library: library, store: entitlements)
     self.entitlements = entitlements
     self.intents = IntentDraws(service: service)
     self.lookups = IntentLookups(decks: library)
@@ -123,7 +124,8 @@ public final class CompositionRoot {
   public let decks: DecksModel
 
   /// What the Journal reloads on: the page on screen, the draws saved from
-  /// Draw and by an intent, and the notes saved from Draw. The root view keys
+  /// Draw and by an intent, the notes saved from Draw, and the decks the
+  /// wearer owns. The root view keys
   /// the Journal's load task on it (ARCH-8).
   public var journalReloadKey: JournalReload {
     JournalReload(
@@ -131,17 +133,19 @@ public final class CompositionRoot {
       saves: draw.savedDraws,
       intentSaves: intents.savedDraws,
       notes: draw.savedNotes,
+      ownedDeckIDs: decks.ownedDeckIDs,
     )
   }
 
   /// What the page reactions run on: the page on screen, Reference's
-  /// Retries and the active deck. The root view keys one task on it, which calls
+  /// Retries, the active deck and the decks owned. The root view keys one task on it, which calls
   /// ``pageChanged()`` (ARCH-8).
   public var pageKey: PageChange {
     PageChange(
       area: navigation.selectedArea,
       referenceAttempt: reference.loadAttempt,
       activeDeckID: decks.activeDeckID,
+      ownedDeckIDs: decks.ownedDeckIDs,
     )
   }
 
@@ -270,7 +274,8 @@ public final class CompositionRoot {
   /// - Coming on screen, Draw asks the journal whether today has a card, so
   ///   a card of the day deleted in the Journal is invited again. It never
   ///   draws one (FR-DAY-3, docs/adr/0032).
-  /// - Reference loads its deck if, and only if, its page is on screen. A
+  /// - Reference loads its deck, and the previews of the decks the wearer
+  ///   does not own (docs/adr/0035), if, and only if, its page is on screen. A
   ///   page the wearer has not opened never reads the deck, so a failure
   ///   meant for Draw's first read, such as the UI tests' failing deck
   ///   source (QE-8), is never used up by Reference.

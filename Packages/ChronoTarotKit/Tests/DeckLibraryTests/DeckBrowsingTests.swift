@@ -26,8 +26,8 @@ struct DeckBrowsingTests {
   func `a deck's images find a thumbnail under thumbs and a card under cards`() async throws {
     let library = try DeckLibrary(source: FixtureDeckSource.fixtures("fixture-deck"))
     let images = try await library.images(inDeck: "fixture-deck")
-    let card = images.url(.card, at: Self.fool)
-    let thumbnail = images.url(.thumbnail, at: Self.fool)
+    let card = try #require(images.url(.card, at: Self.fool))
+    let thumbnail = try #require(images.url(.thumbnail, at: Self.fool))
     #expect(card.pathComponents.suffix(3) == ["fixture-deck", "cards", "major.00.heic"])
     #expect(thumbnail.pathComponents.suffix(3) == ["fixture-deck", "thumbs", "major.00.heic"])
     #expect(try await card == library.imageURL(.card, at: Self.fool, inDeck: "fixture-deck"))

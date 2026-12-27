@@ -18,13 +18,18 @@ public extension JournalModel {
   }
 
   /// The thumbnail of `entry`'s card in its deck (NFR-3), or `nil` if the
-  /// deck could not be found or the entry is not loaded.
+  /// deck could not be found, the entry is not loaded, or the wearer no
+  /// longer owns the deck and the card is not one of its preview cards
+  /// (IAP-8, docs/adr/0035).
   func thumbnail(for entry: JournalEntry) -> JournalThumbnail? {
-    guard case let .found(images, deck) = art[entry.deckID] else {
+    guard
+      case let .found(images, deck) = art[entry.deckID],
+      let url = images.url(.thumbnail, at: entry.position)
+    else {
       return nil
     }
 
-    return JournalThumbnail(url: images.url(.thumbnail, at: entry.position), aspectRatio: deck.artRatio)
+    return JournalThumbnail(url: url, aspectRatio: deck.artRatio)
   }
 
   /// The proportions of the placeholder `entry`'s detail shows: its deck's

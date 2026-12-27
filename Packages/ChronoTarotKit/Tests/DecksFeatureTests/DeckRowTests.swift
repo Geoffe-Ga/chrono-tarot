@@ -71,6 +71,8 @@ struct DeckRowTests {
   private static func row(_ deck: CatalogDeck) -> some View {
     DeckRow(deck: deck) {
       // A layout test chooses nothing.
+    } open: {
+      // And opens nothing.
     }
     .buttonStyle(.plain)
   }

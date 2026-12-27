@@ -31,7 +31,7 @@ public enum DeckLibraryError: Error, Hashable, Sendable {
   case deckNotFound(String)
 
   /// The wearer does not own the deck with this identifier, so it cannot be
-  /// made active (IAP-8).
+  /// made active, and its art beyond the preview cards is not shown (IAP-8).
   case deckNotOwned(String)
 
   /// No pack is free, so there is no deck to open on (IAP-12).

@@ -96,6 +96,8 @@ struct ReferenceCopyTests {
     .noResults: "No cards match",
     .searchResultLabel: "%1$@, %2$@",
     .recentsHeader: "Recent",
+    .lockedHeader: "Decks You Don't Own",
+    .previewCount: "%lld preview cards",
   ]
 
   /// What ReferenceFeature's catalog holds.

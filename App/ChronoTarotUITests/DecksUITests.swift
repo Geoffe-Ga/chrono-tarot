@@ -30,32 +30,9 @@ final class DecksUITests: XCTestCase {
     app.terminate()
   }
 
-  /// Without the argument the wearer has bought nothing, as in every Release
-  /// build: the premium deck is listed, says so, and is no button (IAP-8).
-  @MainActor
-  func testADeckNotOwnedIsListedAndCannotBeChosen() {
-    let app = XCUIApplication()
-    app.launchArguments = XCUIApplication.settingsOff
-    app.launch()
-    openDecks(app)
-    let locked = app.staticTexts[Self.premiumDeck].firstMatch
-    reach(locked, in: app)
-    XCTAssertTrue(locked.label.contains(Self.premiumName), "the row should name the deck: \(locked.label)")
-    XCTAssertTrue(locked.label.contains("Not owned"), "the row should say it is not owned: \(locked.label)")
-    XCTAssertFalse(app.buttons[Self.premiumDeck].exists, "a deck that is not owned should be no button")
-    XCTAssertTrue(app.buttons[Self.freeDeck].firstMatch.isSelected, "the free deck should be active")
-    keepScreenshot(of: app, named: "Settings, a deck not owned")
-  }
-
   // MARK: Private
 
   private static let timeout: TimeInterval = 10
-
-  /// How long a row may take to appear before the test scrolls for it.
-  private static let settle: TimeInterval = 2
-
-  /// More swipes than the whole of Settings is screens long.
-  private static let swipesToReach = 6
 
   /// The rows' identifiers, and the premium deck's name, from the manifests
   /// under DevelopmentDecks/.
@@ -89,7 +66,7 @@ final class DecksUITests: XCTestCase {
   @MainActor
   private func choose(_ deck: String, in app: XCUIApplication) {
     let row = app.buttons[deck].firstMatch
-    reach(row, in: app)
+    app.reach(row)
     if !row.isSelected {
       row.tap()
     }
@@ -103,23 +80,6 @@ final class DecksUITests: XCTestCase {
     XCTAssertTrue(deck.waitForExistence(timeout: Self.timeout), "Draw should name its deck")
     let named = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", name), object: deck)
     XCTAssertEqual(XCTWaiter.wait(for: [named], timeout: Self.timeout), .completed, "Draw should show \(name)")
-  }
-
-  /// Scrolls until the row `element` is on screen and hittable, and no
-  /// further: a watch list builds its rows as they come near, so it may not
-  /// exist before. Each swipe is a gesture the simulator may drop (#217), so
-  /// one is made only while the row is not there, and a dropped one is made
-  /// again.
-  @MainActor
-  private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-    var swipes = 0
-    var isReached = element.waitUntilHittable(timeout: Self.settle)
-    while !isReached, swipes < Self.swipesToReach {
-      app.swipeUp(velocity: .slow)
-      swipes += 1
-      isReached = element.waitUntilHittable(timeout: Self.settle)
-    }
-    XCTAssertTrue(isReached, "\(element) should come on screen")
   }
 
   /// Keeps a screenshot in the test results, pass or fail.

@@ -20,7 +20,7 @@ struct DecksSection: View {
           .accessibilityIdentifier("decks.failed")
       }
       ForEach(model.decks) { deck in
-        DeckRow(deck: deck) { model.requestChoice(of: deck.id) }
+        DeckRow(deck: deck) { model.requestChoice(of: deck.id) } open: { model.open(deck.id) }
       }
     } header: {
       SettingsCopy.decksTitle

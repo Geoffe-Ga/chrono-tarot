@@ -4,7 +4,8 @@ public import SwiftUI
 
 /// Settings (FR-SET-1): the reversals and quick reveal toggles, both off on
 /// a first launch, and below them the decks, of which the wearer chooses the
-/// active one (FR-DECK-1, FR-DECK-2). Draw presents it as a sheet from its
+/// active one (FR-DECK-1, FR-DECK-2). A deck they do not own opens a page of
+/// its own (FR-DECK-3). Draw presents it as a sheet from its
 /// gear; Restore Purchases (#47) and About (#60) join it later.
 ///
 /// Every word comes from DecksFeature's String Catalog through
@@ -21,6 +22,47 @@ public struct SettingsView: View {
   // MARK: Public
 
   public var body: some View {
+    NavigationStack {
+      settings.navigationDestination(item: $decks.openedDeckID) { _ in DeckPageView(model: decks) }
+    }
+    // On the stack rather than the list, so they run on while a deck's page
+    // covers it.
+    //
+    // Loads what the store holds each time the screen appears, and writes
+    // each change the wearer makes back as it is made, both in the view's
+    // tasks (ARCH-8). The save task also runs as the screen appears and
+    // after each load, and then writes nothing: nothing has changed (#125).
+    .task { await model.load() }
+    .task(id: SettingsScreen(model: model)) { await model.save() }
+    // Reads the decks each time the screen appears, and writes a choice of
+    // deck as it is made, in tasks of their own, so neither waits for the
+    // settings.
+    .task { await decks.load() }
+    .task(id: decks.choicesAsked) { await decks.completeChoice() }
+    .task(id: decks.purchasesAsked) { await decks.completePurchase() }
+    .onAppear { decks.closePage() }
+  }
+
+  // MARK: Internal
+
+  /// The toggle for `setting`: it shows the model's value, and a flip goes
+  /// through `SettingsModel.change(_:to:)`, so the model knows to save it.
+  func toggle(_ setting: Setting) -> Binding<Bool> {
+    Binding { [model] in
+      model.isOn(setting)
+    } set: { [model] isOn in
+      model.change(setting, to: isOn)
+    }
+  }
+
+  // MARK: Private
+
+  @Bindable private var decks: DecksModel
+
+  private let model: SettingsModel
+
+  /// The switches, and the decks below them.
+  private var settings: some View {
     List {
       Section {
         Toggle(isOn: toggle(.reversals)) { SettingsCopy.reversals.text.font(Typography.body) }
@@ -39,33 +81,5 @@ public struct SettingsView: View {
       DecksSection(model: decks)
     }
     .accessibilityIdentifier("settings")
-    // Loads what the store holds each time the screen appears, and writes
-    // each change the wearer makes back as it is made, both in the view's
-    // tasks (ARCH-8). The save task also runs as the screen appears and
-    // after each load, and then writes nothing: nothing has changed (#125).
-    .task { await model.load() }
-    .task(id: SettingsScreen(model: model)) { await model.save() }
-    // Reads the decks each time the screen appears, and writes a choice of
-    // deck as it is made, in tasks of their own, so neither waits for the
-    // settings.
-    .task { await decks.load() }
-    .task(id: decks.choicesAsked) { await decks.completeChoice() }
   }
-
-  // MARK: Internal
-
-  /// The toggle for `setting`: it shows the model's value, and a flip goes
-  /// through `SettingsModel.change(_:to:)`, so the model knows to save it.
-  func toggle(_ setting: Setting) -> Binding<Bool> {
-    Binding { [model] in
-      model.isOn(setting)
-    } set: { [model] isOn in
-      model.change(setting, to: isOn)
-    }
-  }
-
-  // MARK: Private
-
-  private let model: SettingsModel
-  private let decks: DecksModel
 }

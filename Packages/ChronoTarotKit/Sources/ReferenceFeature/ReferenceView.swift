@@ -61,8 +61,10 @@ public struct ReferenceView: View {
       ReferenceGroupList(
         recents: model.recentRows,
         groups: model.groups,
+        lockedDecks: model.lockedDeckRows,
         openCard: { model.open($0) },
         openGroup: { model.open($0) },
+        openLockedDeck: { model.open(lockedDeck: $0) },
       )
     }
   }
@@ -72,16 +74,21 @@ public struct ReferenceView: View {
   func destination(for route: ReferenceRoute) -> some View {
     switch route {
     case let .group(group):
-      ReferenceCardList(
-        rows: model.rows(in: group),
-        focus: $model.focusedCard,
-        stepFeedback: model.stepFeedback,
-      ) { model.open($0) }
+      cardList(model.rows(in: group)) { model.open($0) }
         .navigationTitle(Text(verbatim: model.groupName(group) ?? ""))
 
     case let .card(position):
       if let detail = detailView(for: position) {
         detail
+      }
+
+    case let .lockedDeck(id):
+      cardList(model.rows(inLockedDeck: id)) { model.open($0, inLockedDeck: id) }
+        .navigationTitle(Text(verbatim: model.name(ofLockedDeck: id) ?? ""))
+
+    case let .previewCard(position, deck: id):
+      if let detail = model.detail(for: position, inLockedDeck: id) {
+        ReferenceCardDetailView(detail: detail) { model.flip(route) }
       }
     }
   }
@@ -99,4 +106,17 @@ public struct ReferenceView: View {
   /// Whether the screen is dimmed in Always On, which the page tells the
   /// model as it changes, so no Crown detent plays then (UX-6).
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+
+  /// A list of cards the Crown steps through, each opened by `open`.
+  private func cardList(
+    _ rows: [ReferenceCardRow],
+    open: @escaping @MainActor (CardPosition) -> Void,
+  ) -> ReferenceCardList {
+    ReferenceCardList(
+      rows: rows,
+      focus: $model.focusedCard,
+      stepFeedback: model.stepFeedback,
+      open: open,
+    )
+  }
 }

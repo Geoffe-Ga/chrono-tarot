@@ -23,4 +23,14 @@ public struct FreeDeckEntitlementProvider: EntitlementProvider {
   public func changes() -> AsyncStream<Void> {
     AsyncStream { $0.finish() }
   }
+
+  /// No price: nothing is for sale.
+  public func price(of _: DeckProduct) -> String? {
+    nil
+  }
+
+  /// Nothing is for sale, so nothing is bought.
+  public func buy(_: DeckProduct) -> PurchaseOutcome {
+    .failed
+  }
 }

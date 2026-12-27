@@ -8,7 +8,10 @@
 ///
 /// It cannot fail: a provider that cannot check answers with the best it
 /// knows (IAP-3).
-public protocol EntitlementProvider: Sendable {
+///
+/// A provider also sells the decks (``DeckSelling``), since a purchase
+/// changes its answer.
+public protocol EntitlementProvider: DeckSelling {
   /// The identifiers of the decks this wearer has bought.
   func ownedDecks() async -> Set<String>
 

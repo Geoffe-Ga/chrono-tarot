@@ -1,5 +1,8 @@
+import DeckLibrary
 public import Foundation
 public import TarotCore
+
+// MARK: - ReferenceCardRow
 
 /// A card as a group's list shows it (FR-REF-2): its name beside its
 /// thumbnail. A row is only ever given the thumbnail, never the full image,
@@ -33,5 +36,24 @@ public struct ReferenceCardRow: Hashable, Sendable, Identifiable {
   /// The row's identifier for UI tests: `reference.card.<position>`.
   var identifier: String {
     "reference.card.\(position.rawValue)"
+  }
+}
+
+extension ReferenceCardRow {
+  /// `card` as a row shows it, with its thumbnail from `images`, or `nil` if
+  /// they name none because the wearer may not see it (IAP-8). Every row is
+  /// made here, so a card whose art is withheld is on no list.
+  init?(card: ResolvedCard, images: DeckImages, aspectRatio: AspectRatio) {
+    guard let thumbnailURL = images.url(.thumbnail, at: card.position) else {
+      return nil
+    }
+
+    self.init(
+      position: card.position,
+      name: card.name,
+      spokenName: card.spokenName,
+      thumbnailURL: thumbnailURL,
+      aspectRatio: aspectRatio.widthOverHeight,
+    )
   }
 }

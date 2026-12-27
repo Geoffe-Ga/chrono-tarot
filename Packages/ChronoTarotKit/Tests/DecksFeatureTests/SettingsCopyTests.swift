@@ -71,6 +71,16 @@ struct SettingsCopyTests {
     .deckNotOwned: "Not owned",
     .deckHint: "Draw and Reference will use this deck",
     .decksFailed: "The decks could not be loaded. Open Settings again to retry.",
+    .deckPreviewHint: "Shows its preview cards and price",
+    .buy: "Buy for %@",
+    .buyWithoutPrice: "Buy",
+    .buying: "Buying…",
+    .buyFailed: "The deck was not bought. Try again.",
+    .priceFinding: "Checking the price…",
+    .priceUnavailable: "The price could not be loaded. Open this deck again to retry.",
+    .deckOwned: "You own this deck",
+    .useDeck: "Use This Deck",
+    .deckInUse: "Draw and Reference use this deck",
   ]
 
   /// What DecksFeature's catalog holds.

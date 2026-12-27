@@ -37,6 +37,11 @@ actor ScriptedDeckChoosing: DeckChoosing {
     return answer
   }
 
+  /// No page of these decks is opened: ``DeckPageTests`` reads real packs.
+  func preview(ofDeck id: String) throws(DeckLibraryError) -> DeckPreview {
+    throw .deckNotFound(id)
+  }
+
   func choose(deck id: String) async throws(DeckLibraryError) {
     asked.append(id)
     await wait()

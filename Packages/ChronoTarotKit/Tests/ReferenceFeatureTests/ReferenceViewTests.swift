@@ -46,8 +46,10 @@ struct ReferenceViewTests {
     _ = ReferenceGroupList(
       recents: [],
       groups: model.groups,
+      lockedDecks: model.lockedDeckRows,
       openCard: { model.open($0) },
       openGroup: { model.open($0) },
+      openLockedDeck: { model.open(lockedDeck: $0) },
     ).body
     groupRow.activate()
     let row = try #require(model.rows(in: .wands).first)

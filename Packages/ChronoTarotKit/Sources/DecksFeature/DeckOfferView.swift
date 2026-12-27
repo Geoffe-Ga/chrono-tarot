@@ -1,0 +1,94 @@
+import DesignSystem
+import SwiftUI
+
+/// What a deck's page offers: the price on a Buy button while the deck is
+/// not owned, and once it is, the button that makes it the deck in use
+/// (FR-DECK-2, FR-DECK-3). Every state says itself in words (A11Y-4).
+struct DeckOfferView: View {
+  // MARK: Internal
+
+  /// What is offered.
+  let offer: DeckOffer
+
+  /// Whether the last purchase failed.
+  let showsPurchaseFailed: Bool
+
+  /// Buys the deck.
+  let buy: @MainActor () -> Void
+
+  /// Makes the deck active.
+  let use: @MainActor () -> Void
+
+  var body: some View {
+    switch offer {
+    case .findingPrice:
+      DeckPageLine(.priceFinding)
+      buyButton(SettingsCopy.buyWithoutPrice.string, isEnabled: false)
+
+    case .noPrice:
+      DeckPageLine(.priceUnavailable, color: Palette.warning)
+      buyButton(SettingsCopy.buyWithoutPrice.string, isEnabled: false)
+
+    case let .forSale(price):
+      if showsPurchaseFailed {
+        DeckPageLine(.buyFailed, color: Palette.warning)
+      }
+      buyButton(Self.buyTitle(price: price, format: SettingsCopy.buy.string), isEnabled: true)
+
+    case .buying:
+      buyButton(SettingsCopy.buying.string, isEnabled: false)
+
+    case .owned:
+      DeckPageLine(.deckOwned)
+      Button(action: use) { title(SettingsCopy.useDeck.string) }
+        .accessibilityHint(SettingsCopy.deckHint.text)
+        .accessibilityIdentifier("deck.use")
+
+    case .inUse:
+      DeckPageLine(.deckInUse)
+    }
+  }
+
+  /// The Buy button's title laid out by `format`, whose one placeholder
+  /// takes the price as the store wrote it.
+  static func buyTitle(price: String, format: String) -> String {
+    String(format: format, price)
+  }
+
+  // MARK: Private
+
+  private func buyButton(_ text: String, isEnabled: Bool) -> some View {
+    Button(action: buy) { title(text) }
+      .disabled(!isEnabled)
+      .accessibilityIdentifier("deck.buy")
+      // Glass buttons exist on watchOS 26, but not on the macOS that runs
+      // `swift test` (DS-2).
+      #if os(watchOS)
+      .buttonStyle(.glassProminent)
+      #endif
+  }
+
+  private func title(_ text: String) -> some View {
+    Text(verbatim: text)
+      .font(Typography.body)
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity)
+  }
+}
+
+#Preview("Every offer") {
+  ScrollView {
+    VStack {
+      ForEach(
+        [DeckOffer.findingPrice, .noPrice, .forSale(price: "0.00"), .buying, .owned, .inUse],
+        id: \.self,
+      ) { offer in
+        DeckOfferView(offer: offer, showsPurchaseFailed: true) {
+          // The preview buys nothing.
+        } use: {
+          // The preview changes no deck.
+        }
+      }
+    }
+  }
+}
