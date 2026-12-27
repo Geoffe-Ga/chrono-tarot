@@ -2,6 +2,16 @@
 
 What a person checks before each release, because no automated check can.
 
+## Purchases
+
+No automated test covers real StoreKit on watchOS 27, because Apple's test store does not work on its simulators ([#253](https://github.com/Geoffe-Ga/chrono-tarot/issues/253), [ADR-0036](adr/0036-storekit-tests-run-in-a-host-app-of-their-own.md)). There, a purchase that is finished and an approved Ask to Buy were the two tests that failed even with the best setup.
+
+On a real watch with watchOS 27, in the sandbox:
+
+- [ ] Buy a deck. It shows as owned.
+- [ ] Close the app and open it again. The deck is still owned.
+- [ ] Ask to buy a deck and approve the request. The deck becomes owned.
+
 ## Accessibility
 
 The UI tests run the system's accessibility audit on every screen they reach (A11Y-5, `AccessibilityAuditUITests`). On watchOS 26.2 the audit finds only two kinds of fault: a button with neither label nor value, and a button under about 20 points across. It found nothing when a control with a value and no label, low contrast, fixed-size text, clipped text, text hidden from VoiceOver, and wrong traits were planted (#57). It also misses whatever is off screen, and in a scrolling screen a control that lies wholly in the safe area at its foot. The checks below cover what it misses.

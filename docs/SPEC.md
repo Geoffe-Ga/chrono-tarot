@@ -110,10 +110,10 @@ Both expect the watch to work with no phone nearby and no signal.
 
 | Topic | Requirement |
 | --- | --- |
-| Operating system | watchOS 26.0 minimum, built with the watchOS 27 SDK. Every change is tested on both watchOS 26 and watchOS 27 (ADR-0001) |
+| Operating system | watchOS 26.0 minimum, built with the watchOS 27 SDK. Every change is tested on both watchOS 26 and watchOS 27 (ADR-0001), but for the tests of StoreKit itself, which run on watchOS 26 alone (IAP-10) |
 | Tools | Xcode 27, Swift 6 language mode. Xcode 27 includes Swift 6.4 ([Appendix B](#appendix-b-platform-facts-and-their-sources)). The package declares `swift-tools-version: 6.2`, so Xcode 26.3 also builds it |
 | UI | SwiftUI only. No WatchKit interface controllers; `WKExtension` and `WKExtensionDelegate` are deprecated in watchOS 27 |
-| App structure | One watch app target, one widget extension embedded in it, and the empty iOS container target the App Store requires for watch-only apps ([13.5](#135-distribution)). The extension links the package's `Widgets` module alone and shares the watch app's App Group ([ADR-0028](adr/0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)) |
+| App structure | One watch app target, one widget extension embedded in it, and the empty iOS container target the App Store requires for watch-only apps ([13.5](#135-distribution)). The extension links the package's `Widgets` module alone and shares the watch app's App Group ([ADR-0028](adr/0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)). That is what ships. The project also holds the test targets: the UI tests, and the StoreKit tests with the empty watch app they run in ([ADR-0036](adr/0036-storekit-tests-run-in-a-host-app-of-their-own.md)) |
 | Third-party code | None at runtime. Apple frameworks only |
 | Network | None from app code. StoreKit talks to Apple on the app's behalf |
 | Persistence | SwiftData for the journal, in an App Group container so the widget extension and intents can read it. The group is `group.com.creekmasons.ChronoTarot` (owner ruling on #37), and the store is `Journal.store` in the container's `Library/Application Support/` ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)) |
@@ -371,9 +371,12 @@ A thin app target over a local Swift package. The Xcode project is generated fro
 ```text
 App/
 ├── ChronoTarot.xcodeproj
-├── ChronoTarot Watch App/      @main, Info.plist, assets, StoreKit configuration
+├── ChronoTarot Watch App/      @main, Info.plist, assets
 ├── ChronoTarot Widgets/        widget extension
 ├── ChronoTarotUITests/         XCUITest smoke tests
+├── StoreKitTests/              tests of StoreKit itself (ADR-0036)
+├── StoreTestHost/              the empty watch app they run in, never shipped
+├── Products.storekit           the StoreKit configuration (IAP-9)
 └── (iOS container target: no sources)
 Packages/ChronoTarotKit/
 ├── Sources/<Module>/
@@ -462,8 +465,8 @@ The seam that keeps the other door open: decks are read through a `DeckSource`. 
 
 ### 10.4 Testing
 
-- **IAP-9.** A StoreKit configuration file in the repository defines every product, so purchase flows run in the simulator and in tests with no App Store Connect account.
-- **IAP-10.** StoreKit tests cover purchase, cancel, pending, failure, restore, and refund.
+- **IAP-9.** A StoreKit configuration file in the repository defines every product, so purchase flows run in the simulator and in tests with no App Store Connect account. The file is `App/Products.storekit`, and `scripts/xcodeproj/check.py` fails unless it sells exactly the products the premium packs' manifests name. It is a resource of the StoreKit tests alone, and the archive guard fails an archive that holds a `.storekit` file ([ADR-0036](adr/0036-storekit-tests-run-in-a-host-app-of-their-own.md)).
+- **IAP-10.** StoreKit tests cover purchase, cancel, pending, failure, restore, and refund. They run in `StoreTestHost`, an empty watch app, because StoreKit's test store does not work in the app itself, and on the watchOS 26 leg only, because it does not work on the watchOS 27 simulators. So no automated test covers real StoreKit on watchOS 27: a person buys a deck in the sandbox on a watch before each release ([release checklist](release-checklist.md), [ADR-0036](adr/0036-storekit-tests-run-in-a-host-app-of-their-own.md), [#253](https://github.com/Geoffe-Ga/chrono-tarot/issues/253)).
 - **IAP-11.** A premium test deck exercises the whole path in tests and in the sandbox. It is never part of a release build: it is generated, sits in `DevelopmentDecks/` beside the development pack, and the archive guard fails a Release that holds it, wherever it is put, or that names the fake entitlements ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 
 ### 10.5 Launch catalog
@@ -494,7 +497,7 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 - **QE-1.** Swift 6 language mode in every target: `SWIFT_VERSION = 6` for the app's targets and `swiftLanguageModes: [.v6]` for the package's.
 - **QE-2.** Warnings are errors, in Swift and in the asset and string catalogs. Swift has a setting for it (`SWIFT_TREAT_WARNINGS_AS_ERRORS`, and `.treatAllWarnings(as: .error)` in the package). The asset catalog and String Catalog compilers have none: Xcode 26.3's build specifications offer only switches that turn their warnings on or off. So `scripts/strict-build.sh` builds everything from clean and fails if the build reports a warning from any tool, catalogs included. On Xcode 26.3 a missing image in an asset catalog fails it this way. Malformed String Catalogs produced no warning to test against.
 - **QE-3.** The stricter upcoming features are on: explicit `any` for existentials, internal imports by default, and member import visibility. The settings are `SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY`, `SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT` and `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY` in the xcconfig, and `.enableUpcomingFeature` with `ExistentialAny`, `InternalImportsByDefault` and `MemberImportVisibility` in the package. Swift 6 mode does not turn them on by itself. #15 proved each one active with a violating line that failed the build, and `scripts/strict-build.sh` confirms the names on every CI run on Xcode 27: it fails unless every Swift module was compiled with the matching flags.
-- **QE-4.** Settings live in shared `.xcconfig` files and the package manifest, not in the project file.
+- **QE-4.** Settings live in shared `.xcconfig` files and the package manifest, not in the project file. One exception: the StoreKit tests pass one fixed Swift flag, because a header in Apple's StoreKitTest uses a type Apple has deprecated. `scripts/xcodeproj/check.py` allows that value on that target only ([ADR-0036](adr/0036-storekit-tests-run-in-a-host-app-of-their-own.md)).
 - **QE-5.** `swiftlint analyze` runs in the macOS job for unused imports and declarations, on the compiler log of `scripts/strict-build.sh`'s clean build, and fails unless it analyzed every Swift file.
 
 ### 12.3 Tests
@@ -507,6 +510,7 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 | Test support | `TestSupport`: the doubles the test targets share, such as the seeded generator ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `swift test` on macOS | 100% |
 | Views | previews compile; no logic to cover | build | not measured |
 | App | launch, one draw, one lookup, one journal edit, one purchase | XCUITest on the watch simulator | not measured |
+| StoreKit | what StoreKit itself does in the cases purchases rely on | `StoreKitTests`, hosted in `StoreTestHost` on the watchOS 26 simulator only ([ADR-0036](adr/0036-storekit-tests-run-in-a-host-app-of-their-own.md)) | not measured |
 
 - **QE-6.** Unit tests use Swift Testing. Suites are structs, names are sentences, and a missing value fails through `#require`, not a force unwrap.
 - **QE-7.** Tests are deterministic: seeded randomness, an instant clock, a fixed date and calendar, an in-memory store. No sleeps and no dependence on test order. A test waits for another task only through `TestSupport`'s `waitUntil`, `Gate` and `Call`, in a suite with a time limit, so a wait that is never met fails its test instead of hanging the run (#228); `WaitingRuleTests` checks both.
@@ -524,8 +528,8 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 | Build for testing (watchOS 27) | `xcode-27`, Xcode 27.2 pinned | `xcodebuild build-for-testing` of the watch app and its UI test with the watchOS 27 SDK for any watchOS simulator; hands the test products to the next job ([ADR-0023](adr/0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md)) |
 | Test (watchOS 27) | `xcode-27`, Xcode 27.2 pinned | builds every package test target with Xcode 27.2 from the package's own scheme and runs them, then runs the UI tests from those products with `xcodebuild test-without-building`, on a watchOS 27 simulator ("Apple Watch Series 12 (46mm)") ([ADR-0023](adr/0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md)) |
 | Build for testing (watchOS 26) | `xcode-27`, Xcode 27.2 pinned | `xcodebuild build-for-testing` of the watch app and its UI test with the watchOS 27 SDK for any watchOS simulator; hands the test products to the next job ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md)) |
-| Test (watchOS 26) | `macos-26` (preinstalled watchOS 26 simulators), Xcode 26.6 pinned | builds every package test target with Xcode 26.6 and the watchOS 26 SDK from the package's own scheme and runs them, then runs the UI test from those products with `xcodebuild test-without-building`, on a watchOS 26 simulator ("Apple Watch Series 11 (46mm)", runtime 26.2 (23S303), preinstalled on the image and pinned in `scripts/tools/versions.env`; no fallback to another 26.x) ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), [ADR-0017](adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md)) |
-| Archive guard | `xcode-27` | archives the container scheme unsigned and checks that the watch app is embedded, embeds the widget extension, names no networking framework or class, and is under the size budget |
+| Test (watchOS 26) | `macos-26` (preinstalled watchOS 26 simulators), Xcode 26.6 pinned | builds every package test target with Xcode 26.6 and the watchOS 26 SDK from the package's own scheme and runs them, builds and runs the StoreKit tests, then runs the UI test from those products with `xcodebuild test-without-building`, on a watchOS 26 simulator ("Apple Watch Series 11 (46mm)", runtime 26.2 (23S303), preinstalled on the image and pinned in `scripts/tools/versions.env`; no fallback to another 26.x) ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), [ADR-0017](adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md)) |
+| Archive guard | `xcode-27` | archives the container scheme unsigned and checks that the watch app is embedded, embeds the widget extension, names no networking framework or class, holds no `.storekit` file, and is under the size budget |
 
 - **QE-11.** No job retries, sleeps, or continues on error.
 - **QE-12.** The runner label and simulator names were confirmed against GitHub's runner-images README and the `xcode-27` image readme (image 20261123.0387.2) when #14 added the macOS jobs. That image ships watchOS 27 simulators only, and a watchOS 26 runtime downloaded onto it was ejected mid-test by the image (#88), so the watchOS 26 leg is built there and tested on `macos-26`, whose watchOS 26 simulators are preinstalled ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), superseding [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md)). Xcode 26.6 there cannot load Swift Testing bundles Xcode 27.2 built (run 47188078760), so the package's unit tests for watchOS 26 are built on `macos-26` with Xcode 26.6 and the watchOS 26 SDK; package code must therefore compile with both toolchains ([ADR-0017](adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md)).

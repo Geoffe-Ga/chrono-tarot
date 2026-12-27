@@ -3,7 +3,7 @@
 # watch test jobs and scripts/check-all.sh both run this, so a leg that passes
 # here passes there.
 #
-# Usage: scripts/test-watch.sh <26|27> [--without-building | --package-tests]
+# Usage: scripts/test-watch.sh <26|27> [--without-building | --package-tests | --store-tests]
 #
 # With no option it builds the watch scheme and runs all its tests, the UI
 # tests and every ChronoTarotKit test target, with the selected Xcode.
@@ -21,6 +21,12 @@
 # Testing bundles Xcode 27.2 builds do not load under Xcode 26.6
 # (docs/adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md). CI's
 # watchOS 27 leg runs them this way with Xcode 27.2.
+#
+# --store-tests builds and runs the StoreKit tests, which need a host app of
+# their own and are in no other run (docs/adr/0036). Like the package tests they
+# are Swift Testing tests, so Xcode 26 builds them. It takes watchOS 26 only:
+# Apple's test store does not work on the watchOS 27 simulators, so on 27
+# scripts/watch-sim.sh refuses, with the reason (#253).
 #
 # It prints the selected Xcode and the installed simulator runtimes first, so a
 # CI log shows which toolchain and runtime the result belongs to. It fails, and
@@ -40,17 +46,17 @@ usage() {
 }
 
 if [[ $# -lt 1 || $# -gt 2 ]] || [[ $1 != "26" && $1 != "27" ]] ||
-  [[ $# -eq 2 && $2 != "--without-building" && $2 != "--package-tests" ]]; then
+  [[ $# -eq 2 && ! $2 =~ ^--(without-building|package-tests|store-tests)$ ]]; then
   usage >&2
   exit 2
 fi
 
-step="test"
-if [[ $# -eq 2 && $2 == "--without-building" ]]; then
-  step="test-without-building"
-elif [[ $# -eq 2 ]]; then
-  step="package-tests"
-fi
+case "${2:-}" in
+  --without-building) step="test-without-building" ;;
+  --package-tests) step="package-tests" ;;
+  --store-tests) step="store-tests" ;;
+  *) step="test" ;;
+esac
 
 echo "==> Xcode"
 xcodebuild -version
@@ -59,6 +65,7 @@ xcrun simctl list runtimes
 case "${step}" in
   test) echo "==> Build and test on watchOS $1" ;;
   test-without-building) echo "==> Test the built products on watchOS $1" ;;
+  store-tests) echo "==> Build and run the StoreKit tests on watchOS $1" ;;
   *) echo "==> Build and run the package tests on watchOS $1" ;;
 esac
 exec "${ROOT}/scripts/watch-sim.sh" --os "$1" "${step}"
