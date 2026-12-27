@@ -54,8 +54,9 @@ chrono-tarot/
 │   ├── ChronoTarotUITests/       # XCUITest smoke tests on the watch simulator
 │   ├── StoreKitTests/            # tests of StoreKit itself, run in StoreTestHost (ADR-0036)
 │   ├── StoreTestHost/            # an empty watch app for those tests; never shipped, never add code to it
-│   └── Products.storekit         # the products StoreKit's test store sells: the premium packs'
-│                                 # (the ChronoTarot iOS container target has no sources: keep it empty)
+│   └── Products.storekit         # the products StoreKit's test store sells: one for each premium pack
+│                                 # Note: the ChronoTarot iOS container target has no folder here, because it
+│                                 # has no sources. Keep it empty.
 ├── Packages/ChronoTarotKit/      # the Swift package: one module per area, each with its tests
 │   ├── Sources/                  # TarotCore, DeckLibrary, DeckStore, DrawService, Journal, DesignSystem,
 │   │                             # DrawFeature, ReferenceFeature, JournalFeature, DecksFeature,
