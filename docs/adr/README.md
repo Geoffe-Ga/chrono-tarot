@@ -7,7 +7,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0001](0001-support-watchos-26-and-27.md) | Support watchOS 26 and 27 | Accepted |
 | [0002](0002-card-of-the-day-with-moon-phase.md) | Version 1 adds a card of the day, with a moon-phase stamp on that card only | Accepted |
 | [0003](0003-independent-draws-upright-by-default.md) | Draws are independent, and upright unless reversals are turned on | Accepted |
-| [0004](0004-card-text-drafted-then-owner-edited.md) | Card text is drafted for the project and approved by the owner | Accepted; amended by 0038 |
+| [0004](0004-card-text-drafted-then-owner-edited.md) | Card text is drafted for the project and approved by the owner | Accepted; amended by ADR-0038 |
 | [0005](0005-remaster-the-base-deck-art.md) | The base deck's art is re-sourced from a 1909 printing and re-mastered | Accepted |
 | [0006](0006-bundle-decks-and-unlock-on-purchase.md) | Decks ship inside the app and are unlocked by purchase | Accepted |
 | [0007](0007-launch-with-public-domain-decks-only.md) | Launch with public-domain decks only | Accepted |
