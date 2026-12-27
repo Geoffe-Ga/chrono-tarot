@@ -156,8 +156,10 @@ struct ReferenceRecentsTests {
     _ = ReferenceGroupList(
       recents: model.recentRows,
       groups: model.groups,
+      lockedDecks: model.lockedDeckRows,
       openCard: { model.open($0) },
       openGroup: { model.open($0) },
+      openLockedDeck: { model.open(lockedDeck: $0) },
     ).body
     let row = try #require(model.recentRows.first)
     let view = ReferenceCardRowView(row: row, identifier: ReferenceRecentsSection.identifier(for: row)) { position in

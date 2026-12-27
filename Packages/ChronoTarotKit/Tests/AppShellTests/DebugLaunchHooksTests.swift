@@ -66,6 +66,15 @@ struct DebugLaunchHooksTests {
     #expect(await owning.ownedDecks() == ["premium-test"])
   }
 
+  /// So a Debug build shows a price on the test deck's page, which the app
+  /// got from a store, as it will from StoreKit (#46).
+  @Test
+  func `the premium test deck has a price in a Debug build`() async {
+    let store = DebugLaunchHooks.entitlements(arguments: ["ChronoTarot"])
+    let product = DeckProduct(deckID: DebugLaunchHooks.premiumTestDeck, productID: "any")
+    #expect(await store.price(of: product) == DebugLaunchHooks.premiumTestPrice)
+  }
+
   @Test
   func `without the in-memory argument the app opens its journal on disk`() {
     #expect(DebugLaunchHooks.journal(arguments: ["ChronoTarot", DebugLaunchHooks.holdReveal]) == nil)

@@ -1,5 +1,6 @@
 /// What the Decks list reads and changes in the deck library: the catalog,
-/// and which deck is active (FR-DECK-1, FR-DECK-2, docs/adr/0030).
+/// which deck is active (FR-DECK-1, FR-DECK-2, docs/adr/0030), and what a
+/// deck shows before it is bought (FR-DECK-3, docs/adr/0035).
 ///
 /// It has no draw and no journal. ``DeckLibrary`` conforms, and the
 /// composition root hands its one library to DecksFeature (ARCH-5), so a deck
@@ -11,6 +12,13 @@ public protocol DeckChoosing: Sendable {
   /// - Throws: ``DeckLibraryError/noFreeDeck`` if no pack is free, or why the
   ///   packs could not be loaded.
   func decks() async throws(DeckLibraryError) -> [CatalogDeck]
+
+  /// What the deck with identifier `id` shows anyone, owned or not: its
+  /// preview cards and no other.
+  ///
+  /// - Throws: ``DeckLibraryError/deckNotFound(_:)`` if no pack has it, or
+  ///   why the packs could not be loaded.
+  func preview(ofDeck id: String) async throws(DeckLibraryError) -> DeckPreview
 
   /// Makes the deck with identifier `id` the active one, from now on and
   /// after a relaunch.

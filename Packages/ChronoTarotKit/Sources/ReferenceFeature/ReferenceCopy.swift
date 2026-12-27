@@ -61,6 +61,13 @@ enum ReferenceCopy: String, CaseIterable {
   /// The heading over the cards last viewed, at the top of the first page.
   case recentsHeader = "reference.recents.header"
 
+  /// The heading over the decks the wearer does not own, below the groups.
+  case lockedHeader = "reference.locked.header"
+
+  /// How many preview cards such a deck shows: a plural whose placeholder
+  /// takes the count.
+  case previewCount = "reference.locked.count"
+
   // MARK: Internal
 
   /// The bundle that holds ReferenceFeature's String Catalog.

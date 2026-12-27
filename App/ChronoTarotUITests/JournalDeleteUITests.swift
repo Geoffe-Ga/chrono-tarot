@@ -42,9 +42,6 @@ final class JournalDeleteUITests: XCTestCase {
 
   private static let timeout: TimeInterval = 10
 
-  /// How many swipes up a control below the fold may take to reach.
-  private static let swipesToReach = 6
-
   /// What VoiceOver reads for the reversed pre-filled entry, as
   /// `DebugLaunchHooks.reversedJournalFixtures` names it.
   private static let reversedLabel = "The Fool, Reversed, Development Deck"
@@ -74,13 +71,13 @@ final class JournalDeleteUITests: XCTestCase {
   @MainActor
   private func openAndCancelTheEditor(in app: XCUIApplication, returningTo title: XCUIElement) {
     let noteAction = app.buttons["journal.detail.noteAction"]
-    reach(noteAction, in: app)
+    app.reach(noteAction)
     noteAction.tap()
     let field = app.descendants(matching: .any)["note.field"]
     XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "Add Note should open the note editor")
     keepScreenshot(of: app, named: "Note editor")
     let cancel = app.buttons["note.cancel"]
-    reach(cancel, in: app)
+    app.reach(cancel)
     cancel.tap()
     XCTAssertTrue(field.waitForNonExistence(timeout: Self.timeout), "Cancel should close the editor")
     XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "Cancel should return to the entry's detail")
@@ -91,7 +88,7 @@ final class JournalDeleteUITests: XCTestCase {
   @MainActor
   private func deleteFromDetail(in app: XCUIApplication, closing title: XCUIElement) {
     let delete = app.buttons["journal.detail.delete"]
-    reach(delete, in: app)
+    app.reach(delete)
     delete.tap()
     // watchOS shows the dialog as a system sheet, which drops its buttons'
     // identifiers, so its Delete is found by its English title. Detail's own
@@ -103,19 +100,6 @@ final class JournalDeleteUITests: XCTestCase {
     let empty = app.descendants(matching: .any)["journal.empty"]
     XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout), "the last delete should leave the empty state")
     keepScreenshot(of: app, named: "Journal, empty after deleting")
-  }
-
-  /// Scrolls up until `element` is on screen and hittable, failing if it
-  /// never is.
-  @MainActor
-  private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-    XCTAssertTrue(element.waitForExistence(timeout: Self.timeout), "\(element) should exist")
-    var swipes = 0
-    while !element.isHittable, swipes < Self.swipesToReach {
-      app.swipeUp()
-      swipes += 1
-    }
-    XCTAssertTrue(element.isHittable, "\(element) should come on screen")
   }
 
   /// Keeps a screenshot in the test results, pass or fail.

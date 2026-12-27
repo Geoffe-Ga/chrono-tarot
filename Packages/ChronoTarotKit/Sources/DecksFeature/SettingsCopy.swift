@@ -31,6 +31,36 @@ enum SettingsCopy: String, CaseIterable {
   /// What VoiceOver adds to say what choosing an owned deck does.
   case deckHint = "decks.choose.hint"
 
+  /// What VoiceOver adds to say what opening a deck that is not owned does.
+  case deckPreviewHint = "decks.preview.hint"
+
+  /// The Buy button's title: a format whose placeholder takes the price.
+  case buy = "decks.buy"
+
+  /// The Buy button's title while there is no price to name.
+  case buyWithoutPrice = "decks.buy.noPrice"
+
+  /// The Buy button's title while a purchase is under way.
+  case buying = "decks.buying"
+
+  /// What a deck's page says after a purchase that failed (IAP-6).
+  case buyFailed = "decks.buy.failed"
+
+  /// What a deck's page says until its price is known.
+  case priceFinding = "decks.price.finding"
+
+  /// What a deck's page says when its price cannot be had.
+  case priceUnavailable = "decks.price.unavailable"
+
+  /// What a deck's page says once the wearer owns it.
+  case deckOwned = "decks.owned"
+
+  /// The button that makes a deck just bought the active one.
+  case useDeck = "decks.use"
+
+  /// What a deck's page says while the deck is active.
+  case deckInUse = "decks.inUse"
+
   /// What shows when the decks cannot be read (ARCH-9).
   case decksFailed = "decks.failed"
 
@@ -39,6 +69,11 @@ enum SettingsCopy: String, CaseIterable {
   /// The bundle that holds DecksFeature's String Catalog.
   static var bundle: Bundle {
     .module
+  }
+
+  /// The line in the wearer's language.
+  var string: String {
+    Self.bundle.localizedString(forKey: rawValue, value: nil, table: nil)
   }
 
   /// The line as a view, looked up in DecksFeature's catalog.

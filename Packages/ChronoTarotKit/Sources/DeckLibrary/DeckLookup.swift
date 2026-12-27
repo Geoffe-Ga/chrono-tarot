@@ -20,7 +20,8 @@ public protocol DeckLookup: Sendable {
   func deck(id: String) async throws(DeckLibraryError) -> ResolvedDeck
 
   /// Where the images of the deck with identifier `id` are, so a list can
-  /// find every row's thumbnail with one trip to the library per deck.
+  /// find every row's thumbnail with one trip to the library per deck: its
+  /// preview cards' alone if the wearer does not own it now (IAP-8).
   ///
   /// - Throws: ``DeckLibraryError/deckNotFound(_:)`` if no pack has the
   ///   deck, or why the packs could not be loaded.
@@ -29,8 +30,10 @@ public protocol DeckLookup: Sendable {
   /// The file of one card's image or thumbnail in the deck with identifier
   /// `id`.
   ///
-  /// - Throws: ``DeckLibraryError/deckNotFound(_:)`` if no pack has the
-  ///   deck, or why the packs could not be loaded.
+  /// - Throws: ``DeckLibraryError/deckNotOwned(_:)`` if the wearer does not
+  ///   own the deck now and the card is not one of its preview cards (IAP-8),
+  ///   ``DeckLibraryError/deckNotFound(_:)`` if no pack has the deck, or why
+  ///   the packs could not be loaded.
   func imageURL(
     _ image: CardImage,
     at position: CardPosition,

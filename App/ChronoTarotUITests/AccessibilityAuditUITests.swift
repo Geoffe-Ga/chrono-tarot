@@ -1,8 +1,9 @@
 import XCTest
 
 /// Every screen the UI tests reach passes the system's accessibility audit
-/// (A11Y-5): Draw, Settings and its decks, a revealed card, its detail, the
-/// note editor, Reference, the Journal, and the deck-failure screen.
+/// (A11Y-5): Draw, Settings, its decks and the page of one not owned, a
+/// revealed card, its detail, the note editor, Reference, the Journal, and the
+/// deck-failure screen.
 ///
 /// The audit runs whole, with no issue handler, so every issue it finds fails
 /// the test and none is filtered out. The activity it fails in names the
@@ -30,8 +31,14 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     app.buttons["draw.settings"].firstMatch.tap()
     try audit(app, "Settings", showing: app.switches["settings.reversals"].firstMatch)
-    reach(app.staticTexts["decks.premium-test"].firstMatch, in: app)
+    let lockedDeck = app.buttons["decks.premium-test"].firstMatch
+    app.reach(lockedDeck, whole: true)
     try audit(app, "Settings, Decks")
+    lockedDeck.tap()
+    try audit(app, "A deck not owned", showing: app.staticTexts["deck.name"])
+    app.reach(app.buttons["deck.buy"].firstMatch, whole: true)
+    try audit(app, "A deck not owned, its foot")
+    app.buttons["BackButton"].firstMatch.tap()
     app.buttons["Close"].firstMatch.tap()
 
     XCTAssertTrue(drawButton.waitUntilHittable(timeout: Self.timeout), "Close should return to Draw")
@@ -42,11 +49,11 @@ final class AccessibilityAuditUITests: XCTestCase {
     info.tap()
     try audit(app, "Card detail", showing: app.staticTexts["draw.detail.title"])
     let note = app.buttons["draw.detail.note"]
-    reach(note, in: app)
+    app.reach(note, whole: true)
     try audit(app, "Card detail, its foot")
     note.tap()
     try audit(app, "Note editor", showing: app.descendants(matching: .any)["note.field"])
-    reach(app.buttons["note.cancel"], in: app)
+    app.reach(app.buttons["note.cancel"], whole: true)
     try audit(app, "Note editor, its foot")
   }
 
@@ -73,14 +80,14 @@ final class AccessibilityAuditUITests: XCTestCase {
     XCTAssertTrue(newest.waitUntilHittable(timeout: Self.timeout), "the app should open on the Journal")
     app.spendFirstTouch()
     try audit(app, "Journal")
-    reach(app.buttons["journal.select"].firstMatch, in: app)
+    app.reach(app.buttons["journal.select"].firstMatch, whole: true)
     try audit(app, "Journal, its foot")
     // The scroll may leave the newest row under the clock, so this opens the
     // one below it.
     rows.element(boundBy: 1).tap()
     try audit(app, "Journal, an entry", showing: app.staticTexts["journal.detail.title"])
     let delete = app.buttons["journal.detail.delete"]
-    reach(delete, in: app)
+    app.reach(delete, whole: true)
     try audit(app, "Journal, an entry's foot")
     delete.tap()
     // The dialog drops identifiers, so its Delete is found by its title.
@@ -96,12 +103,6 @@ final class AccessibilityAuditUITests: XCTestCase {
   // MARK: Private
 
   private static let timeout: TimeInterval = 10
-
-  /// How long a control may take to come on screen before the test scrolls.
-  private static let settle: TimeInterval = 2
-
-  /// More swipes than any screen here is long.
-  private static let swipesToReach = 6
 
   /// Launches the app with `arguments` and every setting pinned off (QE-8).
   @MainActor
@@ -127,28 +128,5 @@ final class AccessibilityAuditUITests: XCTestCase {
       activity.add(attachment)
       try app.performAccessibilityAudit()
     }
-  }
-
-  /// Scrolls until `element` is whole on screen, and no further. A control is
-  /// at least a tap target tall, so one that is whole on screen reaches above
-  /// the safe area at the foot, and the audit sees it (#57).
-  @MainActor
-  private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-    var swipes = 0
-    var isReached = isWholeOnScreen(element, in: app)
-    while !isReached, swipes < Self.swipesToReach {
-      app.swipeUp(velocity: .slow)
-      swipes += 1
-      isReached = isWholeOnScreen(element, in: app)
-    }
-    XCTAssertTrue(isReached, "\(element) should come on screen, whole")
-  }
-
-  /// Whether `element` comes on screen with none of it below the screen's
-  /// foot.
-  @MainActor
-  private func isWholeOnScreen(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-    element.waitUntilHittable(timeout: Self.settle)
-      && element.frame.maxY <= app.frame.maxY
   }
 }

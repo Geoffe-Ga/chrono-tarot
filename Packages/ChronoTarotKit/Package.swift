@@ -32,12 +32,14 @@ let features = ["DrawFeature", "ReferenceFeature", "JournalFeature", "DecksFeatu
 /// thumbnail through DeckLibrary's read-only `DeckLookup`, which finds a deck
 /// by id and has no draw and no active deck (docs/adr/0025). Decks lists the
 /// catalog and chooses the active deck through DeckLibrary's `DeckChoosing`,
-/// which has no draw and no journal (docs/adr/0030).
+/// which has no draw and no journal (docs/adr/0030), and buys one through
+/// DeckStore's `DeckSelling`, which does not say what is owned
+/// (docs/adr/0035).
 let services: [String: [String]] = [
   "DrawFeature": ["DrawService", "Settings"],
   "ReferenceFeature": ["DeckLibrary", "Settings"],
   "JournalFeature": ["Journal", "DeckLibrary"],
-  "DecksFeature": ["Settings", "DeckLibrary"],
+  "DecksFeature": ["Settings", "DeckLibrary", "DeckStore"],
 ]
 
 /// The domain and service modules AppShell composes, besides the design

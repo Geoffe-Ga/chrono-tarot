@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted; the owner may revise it |
+| **Status** | Accepted; the owner may revise it. Extended by ADR-0035, which withholds a locked deck's art |
 | **Date** | 2026-12-24 |
 | **Decided by** | The implementer of #43, recorded for the owner |
 

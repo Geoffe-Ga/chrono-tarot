@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted; the owner may revise it |
+| **Status** | Accepted; the owner may revise it. Extended by ADR-0035, which adds the decks the wearer does not own |
 | **Date** | 2026-12-11 |
 | **Decided by** | The implementer of #32, recorded for the owner |
 

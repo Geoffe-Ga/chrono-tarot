@@ -23,11 +23,10 @@ final class ReferenceUITests: XCTestCase {
 
     app.swipeRight()
     // `exists` can be true for a neighbouring page, so reaching Reference is
-    // checked with `isHittable` (#89).
+    // checked with `waitUntilHittable` (#89).
     let majors = app.buttons["reference.group.major"]
     XCTAssertTrue(majors.waitForExistence(timeout: Self.timeout), "Reference should list the deck's groups")
-    let onReference = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: majors)
-    wait(for: [onReference], timeout: Self.timeout)
+    XCTAssertTrue(majors.waitUntilHittable(timeout: Self.timeout), "the swipe should reach Reference")
     keepScreenshot(of: app, named: "Reference, groups")
 
     majors.tap()

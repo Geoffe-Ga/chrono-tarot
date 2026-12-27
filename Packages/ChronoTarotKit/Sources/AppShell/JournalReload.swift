@@ -20,4 +20,8 @@ public struct JournalReload: Hashable, Sendable {
 
   /// How many notes have been saved from Draw since launch (FR-DRAW-6).
   public let notes: Int
+
+  /// The decks the wearer owns, as the Decks list last read them, so rows of
+  /// a deck lost to a refund give up its art (IAP-8, docs/adr/0035).
+  public let ownedDeckIDs: Set<String>
 }

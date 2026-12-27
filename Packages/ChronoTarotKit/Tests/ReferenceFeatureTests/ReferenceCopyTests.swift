@@ -26,13 +26,15 @@ struct ReferenceCopyTests {
   }
 
   @Test
-  func `a group's count is a plural, one card or many`() throws {
-    let plural = try #require(try Self.catalog().plurals[ReferenceCopy.groupCount.rawValue])
-    #expect(plural == ["one": "%lld card", "other": "%lld cards"])
+  func `the counts are plurals, one card or many`() throws {
+    #expect(try Self.catalog().plurals == [
+      ReferenceCopy.groupCount.rawValue: ["one": "%lld card", "other": "%lld cards"],
+      ReferenceCopy.previewCount.rawValue: ["one": "%lld preview card", "other": "%lld preview cards"],
+    ])
   }
 
   /// Xcode compiles the catalog into the module's bundle, so on the watch
-  /// legs each line must resolve to its English, and the count to its
+  /// legs each line must resolve to its English, and each count to its
   /// plural. The SwiftPM command line that runs the host tests copies the
   /// catalog in uncompiled, so there the bundle must hold the catalog itself,
   /// unchanged.
@@ -40,11 +42,13 @@ struct ReferenceCopyTests {
   func `the module's bundle carries the catalog, compiled or as written`() throws {
     let source = try Data(contentsOf: Self.catalogURL)
     if ReferenceCopy.bundle.url(forResource: "Localizable", withExtension: "strings") != nil {
-      for line in ReferenceCopy.allCases where line != .groupCount {
+      for line in ReferenceCopy.allCases where ![.groupCount, .previewCount].contains(line) {
         #expect(line.string == Self.drafted[line], "\(line.rawValue) should resolve from the compiled catalog")
       }
       #expect(ReferenceGroup(group: .major, name: "Majors", count: 1).countLine == "1 card")
       #expect(ReferenceGroup(group: .cups, name: "Cups", count: 14).countLine == "14 cards")
+      #expect(ReferenceLockedDeck(id: "marseille", name: "Marseille", count: 1).countLine == "1 preview card")
+      #expect(ReferenceLockedDeck(id: "marseille", name: "Marseille", count: 4).countLine == "4 preview cards")
     } else {
       let shipped = try #require(
         ReferenceCopy.bundle.url(forResource: "Localizable", withExtension: "xcstrings"),
@@ -96,6 +100,8 @@ struct ReferenceCopyTests {
     .noResults: "No cards match",
     .searchResultLabel: "%1$@, %2$@",
     .recentsHeader: "Recent",
+    .lockedHeader: "Decks You Don't Own",
+    .previewCount: "%lld preview cards",
   ]
 
   /// What ReferenceFeature's catalog holds.

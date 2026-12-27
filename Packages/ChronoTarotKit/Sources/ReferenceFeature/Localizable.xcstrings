@@ -121,6 +121,42 @@
         }
       }
     },
+    "reference.locked.count" : {
+      "comment" : "Under the name of a deck the wearer does not own, in the Reference area: how many of its cards can be looked at. %lld is the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld preview card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld preview cards"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "reference.locked.header" : {
+      "comment" : "The heading in the Reference area over the decks the wearer does not own, below the groups of the deck in use. It is shown only when there is at least one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decks You Don't Own"
+          }
+        }
+      }
+    },
     "reference.recents.header" : {
       "comment" : "The heading over the cards the wearer viewed last, at the top of the Reference area's list of the deck's groups. It is shown only when there is at least one.",
       "extractionState" : "manual",

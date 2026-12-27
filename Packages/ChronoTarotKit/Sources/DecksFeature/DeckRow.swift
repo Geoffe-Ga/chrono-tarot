@@ -6,7 +6,8 @@ import SwiftUI
 /// a line that says so when the wearer does not own it (FR-DECK-1, IAP-8).
 ///
 /// An owned deck is a button that makes it active. One that is not owned is
-/// plain text, because there is nothing it does yet. Nothing depends on
+/// a button that opens its page, with its preview cards and price
+/// (FR-DECK-3), and a chevron says it leads on. Nothing depends on
 /// colour: the active deck has its mark, which VoiceOver reads as selected,
 /// and the other has its words (A11Y-4). The name wraps rather than
 /// truncates, at every text size (A11Y-2).
@@ -19,6 +20,9 @@ struct DeckRow: View {
   /// Makes the deck active.
   let choose: () -> Void
 
+  /// Opens the page of a deck that is not owned.
+  let open: () -> Void
+
   var body: some View {
     if deck.isOwned {
       Button(action: choose) { label }
@@ -26,8 +30,8 @@ struct DeckRow: View {
         .accessibilityHint(deck.isActive ? Text(verbatim: "") : SettingsCopy.deckHint.text)
         .accessibilityIdentifier("decks.\(deck.id)")
     } else {
-      label
-        .accessibilityElement(children: .combine)
+      Button(action: open) { label }
+        .accessibilityHint(SettingsCopy.deckPreviewHint.text)
         .accessibilityIdentifier("decks.\(deck.id)")
     }
   }
@@ -50,11 +54,16 @@ struct DeckRow: View {
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, alignment: .leading)
       if deck.isActive {
-        Image(systemName: "checkmark")
-          .font(Typography.body)
-          .foregroundStyle(Palette.primaryText)
-          .accessibilityHidden(true)
+        mark("checkmark").foregroundStyle(Palette.primaryText)
+      } else if !deck.isOwned {
+        mark("chevron.forward").foregroundStyle(Palette.secondaryText)
       }
     }
+  }
+
+  private func mark(_ symbol: String) -> some View {
+    Image(systemName: symbol)
+      .font(Typography.body)
+      .accessibilityHidden(true)
   }
 }

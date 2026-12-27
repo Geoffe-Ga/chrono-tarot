@@ -269,7 +269,7 @@ public final class JournalModel {
   let store: any JournalStore
 
   /// The art of each deck the loaded entries come from, by deck id.
-  private(set) var art: [String: DeckArt] = [:]
+  var art: [String: DeckArt] = [:]
 
   /// How the note editors announce a failure.
   let announce: @MainActor (NoteAnnouncement) -> Void
