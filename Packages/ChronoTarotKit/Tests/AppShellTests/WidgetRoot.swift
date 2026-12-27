@@ -1,3 +1,4 @@
+import DeckLibrary
 import DeckStore
 import DrawFeature
 import Foundation
@@ -6,25 +7,31 @@ import Settings
 import TestSupport
 @testable import AppShell
 
-/// A composition root for the widget's tests, at noon GMT on 24 December
-/// 2026, and how many times it has asked for the widget to be reloaded.
+/// A composition root for the widget's and the control's tests, at noon GMT on
+/// 24 December 2026, and how many times it has asked for the widget to be
+/// reloaded.
 @MainActor
 struct WidgetRoot {
   // MARK: Lifecycle
 
-  init(journal: any JournalStore, dayChanges: @escaping CompositionRoot.FollowDays = { _ in
-    // The day never turns.
-  }) throws {
+  init(
+    journal: any JournalStore,
+    decks: (any DeckSource)? = nil,
+    settings: InMemorySettingsStore = InMemorySettingsStore(),
+    dayChanges: @escaping CompositionRoot.FollowDays = { _ in
+      // The day never turns.
+    },
+  ) throws {
     let counted = ReloadCounter()
     self.counter = counted
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = .gmt
     self.root = try CompositionRoot(
       generator: SeededGenerator(seed: 7),
-      deckSource: FixtureDeckSource.fixtures("fixture-deck"),
+      deckSource: decks ?? FixtureDeckSource.fixtures("fixture-deck"),
       entitlements: FreeDeckEntitlementProvider(),
       journal: journal,
-      settings: InMemorySettingsStore(),
+      settings: settings,
       clock: ImmediateClock(),
       turnClock: ImmediateClock(),
       makeID: SequentialIDs().next,

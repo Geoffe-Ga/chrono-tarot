@@ -50,19 +50,16 @@ public extension CompositionRoot {
 
   private static let linkLogger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "AppShell")
 
-  /// Whether a note is being written, over Draw's card or in the Journal.
-  private var isWritingNote: Bool {
-    draw.noteEditor != nil || journal.noteEditor != nil
-  }
-
   /// Opens the entry `id` in the Journal, or Draw if there is none. The
   /// wearer may have started a note while the journal was being read, so it
   /// looks again before it puts anything away. A read whose task was
   /// cancelled, as the next link does, changes nothing: that link was tapped
-  /// later, and may have been followed already.
+  /// later, and may have been followed already. Nor does a read overtaken by a
+  /// press of the draw control, which cancels no task (docs/adr/0034).
   private func showCard(_ id: UUID) async {
+    let overtakenBefore = navigation.linksOvertaken
     let found = await entry(id)
-    guard !Task.isCancelled, !isWritingNote else {
+    guard !Task.isCancelled, navigation.linksOvertaken == overtakenBefore, !isWritingNote else {
       return
     }
 
@@ -85,18 +82,19 @@ public extension CompositionRoot {
 
   /// The entry `id` as the journal holds it, `nil` if it holds none, or why
   /// it could not be read. A note saved while it was being read, on Draw or
-  /// in the Journal, may be missing from the answer, so it is then read again
-  /// (re: #240).
+  /// in the Journal, may be missing from the answer, and an entry deleted
+  /// meanwhile may still be in it, so it is then read again (re: #240, #242).
   private func entry(_ id: UUID) async -> Result<JournalEntry?, JournalError> {
     while true {
       let savesBefore = noteSaves
+      let deletesBefore = draw.journalDeletes
       let found: Result<JournalEntry?, JournalError>
       do {
         found = try await .success(journalStore.holding([id]).first)
       } catch {
         found = .failure(error)
       }
-      if noteSaves == savesBefore {
+      if noteSaves == savesBefore, draw.journalDeletes == deletesBefore {
         return found
       }
     }
@@ -105,5 +103,12 @@ public extension CompositionRoot {
   private func showDrawControl() {
     navigation.selectedArea = .draw
     draw.showDrawControl()
+  }
+}
+
+extension CompositionRoot {
+  /// Whether a note is being written, over Draw's card or in the Journal.
+  var isWritingNote: Bool {
+    draw.noteEditor != nil || journal.noteEditor != nil
   }
 }

@@ -6,7 +6,9 @@
 /// swiping away cancels a load still running. The Retry part runs it on each
 /// Retry of Reference. Once Reference's deck is read, a load reads only the
 /// previews of the decks not owned. The deck part runs it when the active
-/// deck changes (FR-DECK-2), and the owned part when what is owned does.
+/// deck changes (FR-DECK-2), and the owned part when what is owned does. The
+/// deletes part runs it when a delete in the Journal lands, which may be after
+/// the wearer came back to Draw, so Draw asks again whether today has a card.
 public struct PageChange: Hashable, Sendable {
   /// The area on screen.
   public let area: Area
@@ -21,4 +23,7 @@ public struct PageChange: Hashable, Sendable {
   /// Reference drops the preview of a deck once it is theirs
   /// (docs/adr/0035).
   public let ownedDeckIDs: Set<String>
+
+  /// How many times entries have been deleted in the Journal.
+  public let journalDeletes: Int
 }

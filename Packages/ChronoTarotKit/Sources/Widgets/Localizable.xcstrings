@@ -1,6 +1,54 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "control.draw.name" : {
+      "comment" : "The name of the control for Control Center, the Smart Stack and the Action button. Pressing it opens the app and draws a card. A verb phrase.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw a card"
+          }
+        }
+      }
+    },
+    "control.draw.summary" : {
+      "comment" : "The control's description where the wearer chooses controls.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens ChronoTarot and draws a card."
+          }
+        }
+      }
+    },
+    "control.draw.target" : {
+      "comment" : "What the system calls the kind of thing the control opens: an area of the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Area"
+          }
+        }
+      }
+    },
+    "control.draw.target.draw" : {
+      "comment" : "The area of the app the control opens, where cards are drawn. The same word as the area's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw"
+          }
+        }
+      }
+    },
     "widget.cardOfTheDay.draw" : {
       "comment" : "The invitation to draw today's card in the smallest, round widget, under a moon symbol. A verb.",
       "extractionState" : "manual",

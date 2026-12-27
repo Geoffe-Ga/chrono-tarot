@@ -9,6 +9,7 @@ public import Journal
 public import JournalFeature
 public import ReferenceFeature
 public import Settings
+import Widgets
 
 /// Builds every long-lived object once and hands each to what needs it (ARCH-5).
 ///
@@ -86,9 +87,13 @@ public final class CompositionRoot {
     )
     self.draw = drawing
     self.reference = ReferenceModel(library: library, recents: settings)
-    self.journal = JournalModel(store: store, decks: library, calendar: calendar, onNoteSaved: { entry in
-      drawing.noteSavedInJournal(entry.note, forEntry: entry.id)
-    })
+    self.journal = JournalModel(
+      store: store,
+      decks: library,
+      calendar: calendar,
+      onNoteSaved: { drawing.noteSavedInJournal($0.note, forEntry: $0.id) },
+      onDeleted: drawing.entriesDeletedInJournal,
+    )
     self.settings = SettingsModel(store: settings)
     self.decks = DecksModel(library: library, store: entitlements)
     self.entitlements = entitlements
@@ -138,14 +143,16 @@ public final class CompositionRoot {
   }
 
   /// What the page reactions run on: the page on screen, Reference's
-  /// Retries, the active deck and the decks owned. The root view keys one task on it, which calls
-  /// ``pageChanged()`` (ARCH-8).
+  /// Retries, the active deck, the decks owned and the deletes in the Journal.
+  /// The root view keys one task on it, which calls ``pageChanged()``
+  /// (ARCH-8).
   public var pageKey: PageChange {
     PageChange(
       area: navigation.selectedArea,
       referenceAttempt: reference.loadAttempt,
       activeDeckID: decks.activeDeckID,
       ownedDeckIDs: decks.ownedDeckIDs,
+      journalDeletes: draw.journalDeletes,
     )
   }
 
@@ -162,16 +169,21 @@ public final class CompositionRoot {
     return ShortcutsRefresh(deckRead: deckRead, activeDeckID: decks.activeDeckID)
   }
 
-  /// Registers this root's draws and lookups with `manager`, where the App
-  /// Intents find them. The app calls it once, as it starts and before any
-  /// scene, because the system may run an intent as soon as the app has
-  /// launched. So an intent reads the root's one deck library and draws into
-  /// its one journal store, and never opens a second (docs/adr/0029).
+  /// Registers this root's draws and lookups, and what a press of the draw
+  /// control asks, with `manager`, where the App Intents find them. The app
+  /// calls it once, as it starts and before any scene, because the system may
+  /// run an intent as soon as the app has launched. So an intent reads the
+  /// root's one deck library and draws into its one journal store, and never
+  /// opens a second (docs/adr/0029).
   public func registerIntents(with manager: AppDependencyManager) {
     let draws = intents
     let found = lookups
     manager.add(dependency: draws)
     manager.add(dependency: found)
+    // A press of the draw control runs in this process too, and asks Draw
+    // for its ordinary draw (docs/adr/0034).
+    let requests = DrawControlRequests { self.drawFromControl() }
+    manager.add(dependency: requests)
   }
 
   /// Runs `update`, which tells the system that the cards a phrase can name
@@ -266,8 +278,9 @@ public final class CompositionRoot {
   }
 
   /// Everything a change of page does, in one place the root view calls at
-  /// launch, on every change of page, on each Retry of Reference, and when
-  /// the active deck changes:
+  /// launch, on every change of page, on each Retry of Reference, when the
+  /// active deck or what the wearer owns changes, and when a delete in the
+  /// Journal lands:
   ///
   /// - Draw and Reference are told of a new active deck, once, so both show
   ///   it (FR-DECK-2). The first time the Decks list is read counts as one:
@@ -278,9 +291,10 @@ public final class CompositionRoot {
   /// - Coming back on screen, Draw reads the note of the card it shows as
   ///   the journal holds it, so a note edited in the Journal meanwhile shows
   ///   there, and Draw's editor opens on it (re: PR #198 review).
-  /// - Coming on screen, Draw asks the journal whether today has a card, so
-  ///   a card of the day deleted in the Journal is invited again. It never
-  ///   draws one (FR-DAY-3, docs/adr/0032).
+  /// - Coming on screen, or on screen when a delete lands, Draw asks the
+  ///   journal whether today has a card, so a card of the day deleted in the
+  ///   Journal is invited again. It never draws one (FR-DAY-3,
+  ///   docs/adr/0032).
   /// - Reference loads its deck, and the previews of the decks the wearer
   ///   does not own (docs/adr/0035), if, and only if, its page is on screen. A
   ///   page the wearer has not opened never reads the deck, so a failure

@@ -149,6 +149,12 @@ public final class DrawModel {
   /// Journal, so the note shows there too (docs/SPEC.md 6.1).
   public internal(set) var savedNotes = 0
 
+  /// How many times entries have been deleted in the Journal since launch, as
+  /// AppShell reports it. AppShell asks the journal about today again each
+  /// time it rises, and a read of today's card that it rose during is made
+  /// again (re: #242).
+  public internal(set) var journalDeletes = 0
+
   /// The colours on screen: the active deck's at the draw control, and while
   /// a card is on show those of the deck it was drawn from, so a change of
   /// deck changes nothing about it (docs/adr/0030). The accent tints the draw
