@@ -267,7 +267,7 @@ The identifier names a position, not the number printed on a card. A deck gives 
 
 ### 8.2 Card content
 
-For each position: title, upright meaning, reversed meaning, three to six keywords for each orientation, and a one-line summary for small surfaces. The text is drafted for this project and then edited and approved, card by card, by the owner before it ships (ADR-0004).
+For each position: title, upright meaning, reversed meaning, three to six keywords for each orientation, and a one-line summary for small surfaces. The text is drafted for this project (ADR-0004). The owner approved the Major Arcana's; later text ships without the owner's review, once a reviewer who did not draft it has checked it ([ADR-0038](adr/0038-later-card-text-ships-without-the-owners-review.md)).
 
 Content lives in two layers. A **base text** covers all 78 positions. A deck's manifest may override any field for any card. A deck with no overrides inherits everything, so a new art-only deck needs no writing. The base text is one JSON file, `{ "schemaVersion": 1, "cards": { "major.00": { … }, … } }`, whose entries each hold `title`, `upright`, `reversed`, `uprightKeywords`, `reversedKeywords`, and `summary`, the names a deck override uses. The Tarot de Marseille overrides a good deal: French titles, its own numbering, and the meanings of its pip and court cards, which that tradition reads differently (ADR-0007).
 
@@ -614,7 +614,7 @@ The eight scoping decisions were made by the owner on 2026-12-02 and are recorde
 | [ADR-0001](adr/0001-support-watchos-26-and-27.md) | Support watchOS 26 and 27 | 5, 6, 12.4 |
 | [ADR-0002](adr/0002-card-of-the-day-with-moon-phase.md) | Version 1 adds a card of the day, with a moon-phase stamp on that card only | 7.5, 7.6, 16 |
 | [ADR-0003](adr/0003-independent-draws-upright-by-default.md) | Draws are independent, and upright unless reversals are turned on | 7.1, 7.4, 11 |
-| [ADR-0004](adr/0004-card-text-drafted-then-owner-edited.md) | Card text is drafted for the project and approved by the owner | 8.2, 8.5 |
+| [ADR-0004](adr/0004-card-text-drafted-then-owner-edited.md) | Card text is drafted for the project and approved by the owner (amended by ADR-0038) | 8.2, 8.5 |
 | [ADR-0005](adr/0005-remaster-the-base-deck-art.md) | The base deck's art is re-sourced from a 1909 printing and re-mastered | 8.3, 14 |
 | [ADR-0006](adr/0006-bundle-decks-and-unlock-on-purchase.md) | Decks ship inside the app and are unlocked by purchase | 8.3, 10.3 |
 | [ADR-0007](adr/0007-launch-with-public-domain-decks-only.md) | Launch with public-domain decks only: Waite–Smith free, Tarot de Marseille for sale, Thoth left out | 8, 10.5, 13, 14 |

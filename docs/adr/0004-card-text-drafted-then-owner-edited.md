@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted |
+| **Status** | Accepted; amended by [ADR-0038](0038-later-card-text-ships-without-the-owners-review.md): card text drafted after the Major Arcana ships without the owner's review |
 | **Date** | 2026-12-02 |
 | **Decided by** | The owner, on the scoping sheet (`d6-card-text`) |
 

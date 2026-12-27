@@ -7,7 +7,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0001](0001-support-watchos-26-and-27.md) | Support watchOS 26 and 27 | Accepted |
 | [0002](0002-card-of-the-day-with-moon-phase.md) | Version 1 adds a card of the day, with a moon-phase stamp on that card only | Accepted |
 | [0003](0003-independent-draws-upright-by-default.md) | Draws are independent, and upright unless reversals are turned on | Accepted |
-| [0004](0004-card-text-drafted-then-owner-edited.md) | Card text is drafted for the project and approved by the owner | Accepted |
+| [0004](0004-card-text-drafted-then-owner-edited.md) | Card text is drafted for the project and approved by the owner | Accepted; amended by 0038 |
 | [0005](0005-remaster-the-base-deck-art.md) | The base deck's art is re-sourced from a 1909 printing and re-mastered | Accepted |
 | [0006](0006-bundle-decks-and-unlock-on-purchase.md) | Decks ship inside the app and are unlocked by purchase | Accepted |
 | [0007](0007-launch-with-public-domain-decks-only.md) | Launch with public-domain decks only | Accepted |
@@ -40,6 +40,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0034](0034-the-draw-control-opens-the-app-and-asks-draw-to-draw.md) | The draw control opens the app and asks Draw for its ordinary draw | Accepted; the owner may revise it |
 | [0035](0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md) | The deck library hands out a locked deck's preview cards alone, and Decks sells through DeckSelling | Accepted; the owner may revise it |
 | [0036](0036-storekit-tests-run-in-a-host-app-of-their-own.md) | The StoreKit tests run in a host app of their own | Accepted; the owner has not ruled on it and may reverse it |
+| [0038](0038-later-card-text-ships-without-the-owners-review.md) | Later card text ships without the owner's review | Accepted |
 
 ADRs 0001 to 0008 were decided by the owner on 2026-12-02, on a decision sheet that laid out the options, trade-offs, costs, and risks for each. Its source is [`../decisions/2026-12-02-chronotarot-scope.json`](../decisions/2026-12-02-chronotarot-scope.json); `.claude/skills/decide/scripts/build.py` turns it back into the page.
 

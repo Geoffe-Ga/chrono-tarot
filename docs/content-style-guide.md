@@ -1,10 +1,10 @@
 # Card text style guide
 
-**Status:** proposed. The owner approves this guide, and the length limits in it, in the same pull request as the Major Arcana text (#23).
+**Status:** accepted. The owner approved this guide, with its length limits and the Major Arcana text, on 2026-12-27 (#106).
 
-This guide is for anyone writing or editing ChronoTarot's card text: the base text in `Decks/base-text.json` (docs/SPEC.md 8.2) and any deck's text overrides, such as the Tarot de Marseille's (ADR-0007). ADR-0004 asks for it: card text is drafted to this guide, then the owner edits and approves it, card by card.
+This guide is for anyone writing or editing ChronoTarot's card text: the base text in `Decks/base-text.json` (docs/SPEC.md 8.2) and any deck's text overrides, such as the Tarot de Marseille's (ADR-0007). ADR-0004 asks for it. Card text is drafted to this guide, then checked by a reviewer who did not draft it ([ADR-0038](adr/0038-later-card-text-ships-without-the-owners-review.md)).
 
-The rules a test can measure are checked by `Packages/ChronoTarotKit/Tests/TarotCoreTests/DecksBaseTextTests.swift`. The rest are for the writer and the owner's review.
+The rules a test can measure are checked by `Packages/ChronoTarotKit/Tests/TarotCoreTests/DecksBaseTextTests.swift`. The rest are for the writer and the reviewer.
 
 ## Voice
 
@@ -27,7 +27,7 @@ The app is a reference and a ritual, not an oracle (SPEC 6.6). The text says wha
 
 ## Fields and length limits
 
-The spec sets no numbers, so the limits below are **proposals for the owner to approve**. They are counted in characters, meaning user-perceived characters (grapheme clusters), with spaces. On the smallest supported watch, body text fits roughly 18 to 22 characters to a line, so a 280-character meaning is about 13 to 16 lines: two turns of the Digital Crown.
+The spec sets no numbers, so this guide does. The limits below are counted in characters, meaning user-perceived characters (grapheme clusters), with spaces. On the smallest supported watch, body text fits roughly 18 to 22 characters to a line, so a 280-character meaning is about 13 to 16 lines: two turns of the Digital Crown.
 
 | Field | Limit | Form |
 | --- | --- | --- |
@@ -82,14 +82,17 @@ Owner ruling, 2026-12-04 (#23):
 - **Paraphrase in the project’s own words. Never quote.** No sentence or keyword list is copied from a source, including a public-domain one. ADR-0004 defers using Waite’s wording, and it stays deferred.
 - **Never reuse Wrist Arcana’s text** (ADR-0004, CLAUDE.md non-negotiable 4).
 - **No "Rider".** Text and names never use "Rider" or "Rider-Waite"; the deck is Waite–Smith (ADR-0007).
-- **Name the sources.** Each group’s pull request names, card by card, the public-domain source the draft leaned on, so the owner can check the tradition (ADR-0004). Where a draft follows a theme the cited source does not give, the note says so.
+- **Name the sources.** Each group’s pull request names, card by card, the public-domain source the draft leaned on, so the reviewer can check the tradition (ADR-0038). Where a draft follows a theme the cited source does not give, the note says so.
 - **Check for copying.** Before review, compare the draft with the sources it names and confirm that it shares no run of five or more consecutive words with them.
 
 Card text is licensed CC BY 4.0, as recorded separately (#105).
 
-## Review and approval
+## Review
 
-1. The text for one group (the Major Arcana, or one suit) arrives in one pull request, drafted to this guide.
-2. The pull request lists every card with an unticked checkbox and its source note.
-3. The owner edits as he sees fit, ticks each card he approves, and merges the pull request himself. Automation never merges it. The merged pull request is the record of approval. Nothing about approval is stored in the data.
-4. No card ships until it is approved. The app reads `Decks/base-text.json` only once all 78 positions are there (#24, #25).
+The owner approved the Major Arcana text. Later text does not wait for the owner ([ADR-0038](adr/0038-later-card-text-ships-without-the-owners-review.md)).
+
+1. The text for one group (one suit, or one deck's overrides) arrives in one pull request, drafted to this guide.
+2. The pull request lists every card with its source note.
+3. A reviewer who did not draft the text checks each card against its sources and this guide. The pull request says what the review changed.
+4. The pull request merges once that review and every check pass.
+5. The app reads `Decks/base-text.json` only once all 78 positions are there (#24, #25).
