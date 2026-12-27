@@ -11,6 +11,7 @@ import Widgets
 /// (re: #242): the read may answer with the entry as it was before the
 /// delete, which must not bring it back. Today then has no card, and Draw
 /// invites (docs/SPEC.md 7.5, docs/adr/0032).
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct JournalDeleteOnDrawTests {
   // MARK: Internal
@@ -25,13 +26,13 @@ struct JournalDeleteOnDrawTests {
   /// The wearer asks for today's card, swipes to the Journal while it is
   /// still being read, deletes it there, and comes back, all before that
   /// read answers.
-  @Test(.timeLimit(.minutes(1)), arguments: Deletion.allCases)
+  @Test(arguments: Deletion.allCases)
   func `today's card, read since before it was deleted in the Journal, is not shown`(
     deletion: Deletion,
   ) async throws {
     let journal = ScriptedJournalStore()
     let root = try await Self.rootWithTodaysCard(in: journal)
-    await Self.whileTodaysCardIsRead(by: root, from: journal) {
+    try await Self.whileTodaysCardIsRead(by: root, from: journal) {
       await Self.delete(Self.today, by: deletion, in: root)
     }
     #expect(await journal.count() == 0, "deleted, and nothing drawn in its place")
@@ -43,13 +44,13 @@ struct JournalDeleteOnDrawTests {
 
   /// Two cards can count as today's, such as after a flight west, and the
   /// newest is shown. With that one deleted, the other is today's.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `today's card deleted while it was read gives way to an older one that is still today's`() async throws {
     let journal = ScriptedJournalStore()
     let older = Self.daily(2, hoursAgo: 2)
     try await journal.append(older)
     let root = try await Self.rootWithTodaysCard(in: journal)
-    await Self.whileTodaysCardIsRead(by: root, from: journal) {
+    try await Self.whileTodaysCardIsRead(by: root, from: journal) {
       await Self.delete(Self.today, by: .swipe, in: root)
     }
     #expect(root.draw.phase == .revealed)
@@ -57,13 +58,13 @@ struct JournalDeleteOnDrawTests {
   }
 
   /// Only the deleted entry goes.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `today's card still shows after another entry was deleted while it was read`() async throws {
     let journal = ScriptedJournalStore()
     let other = JournalEntry.fixture(id: SequentialIDs.id(99), drawnAt: WidgetRoot.noon.addingTimeInterval(-60))
     try await journal.append(other)
     let root = try await Self.rootWithTodaysCard(in: journal)
-    await Self.whileTodaysCardIsRead(by: root, from: journal) {
+    try await Self.whileTodaysCardIsRead(by: root, from: journal) {
       await Self.delete(other, by: .swipe, in: root)
     }
     #expect(await journal.entries().map(\.id) == [Self.today.id])
@@ -92,7 +93,7 @@ struct JournalDeleteOnDrawTests {
 
   /// The widget's card is deleted in the Journal while the link to it is
   /// read: as for one deleted before, Draw opens with the invitation.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a widget link's card deleted while it was read opens Draw's invitation, not its detail`() async throws {
     let journal = ScriptedJournalStore()
     let root = try await Self.rootWithTodaysCard(in: journal)
@@ -100,11 +101,9 @@ struct JournalDeleteOnDrawTests {
     await root.reloadJournal()
     await journal.holdNextHolding()
     try root.open(#require(CardOfTheDayLink.card(Self.today.id).url))
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await root.followLink() }
-      while await !journal.isHoldingHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the check") { await journal.isHoldingHeld }
       await Self.delete(Self.today, by: .swipe, in: root)
       await journal.releaseHolding()
     }
@@ -138,14 +137,12 @@ struct JournalDeleteOnDrawTests {
     by root: CompositionRoot,
     from journal: ScriptedJournalStore,
     _ change: () async -> Void,
-  ) async {
+  ) async throws {
     await journal.holdNextDailyRead()
     root.draw.requestCardOfTheDay()
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await root.draw.completeRequestedDraw() }
-      while await !journal.isDailyReadHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the read of today's card") { await journal.isDailyReadHeld }
       root.navigation.selectedArea = .journal
       await root.pageChanged()
       await root.reloadJournal()
