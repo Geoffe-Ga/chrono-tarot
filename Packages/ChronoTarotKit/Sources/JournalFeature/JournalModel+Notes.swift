@@ -40,6 +40,7 @@ public extension JournalModel {
       noteEditor = nil
     }
     noteSaves += 1
+    onNoteSaved(entry)
   }
 
   /// `read`, what the last read begun answered, with each entry whose note

@@ -76,7 +76,7 @@ public final class CompositionRoot {
       now: now,
     )
     self.navigation = RootModel()
-    self.draw = DrawModel(
+    let drawing = DrawModel(
       service: service,
       settings: settings,
       clock: clock,
@@ -84,8 +84,11 @@ public final class CompositionRoot {
       calendar: calendar,
       turnClock: turnClock,
     )
+    self.draw = drawing
     self.reference = ReferenceModel(library: library, recents: settings)
-    self.journal = JournalModel(store: store, decks: library, calendar: calendar)
+    self.journal = JournalModel(store: store, decks: library, calendar: calendar, onNoteSaved: { entry in
+      drawing.noteSavedInJournal(entry.note, forEntry: entry.id)
+    })
     self.settings = SettingsModel(store: settings)
     self.decks = DecksModel(library: library)
     self.entitlements = entitlements
@@ -318,6 +321,13 @@ public final class CompositionRoot {
   var reducesMotion = false
   #endif
 
+  /// How many notes have been saved since launch, from Draw and in the
+  /// Journal. A read of an entry during which it rose may have answered with
+  /// the note as it was before.
+  var noteSaves: Int {
+    draw.savedNotes + journal.noteSaves
+  }
+
   // MARK: Private
 
   /// Says when the wearer's local day may have become another one.
@@ -333,22 +343,23 @@ public final class CompositionRoot {
   private var toldDeckID: String?
 
   /// Reads the note of the card Draw shows, if it was saved, and hands it
-  /// to Draw. A save from Draw's own editor that lands during the read is
-  /// newer than what the read answers, so the read then changes nothing
-  /// (re: #199). Nor does a read whose task was cancelled, as a change of
-  /// page does: the note may have been edited in the Journal since, and a
-  /// newer read shown it (re: #233). A read that fails leaves Draw showing
-  /// what it last knew; the editor reads the note again as it opens, and its
-  /// save reports any failure (FR-JRN-9).
+  /// to Draw. A save that lands during the read, from Draw's own editor or
+  /// the Journal's, is newer than what the read answers and was handed to
+  /// Draw as it landed, so the read then changes nothing (re: #199, #240).
+  /// Nor does a read whose task was cancelled, as a change of page does: the
+  /// note may have been edited in the Journal since, and a newer read shown
+  /// it (re: #233). A read that fails leaves Draw showing what it last knew;
+  /// the editor reads the note again as it opens, and its save reports any
+  /// failure (FR-JRN-9).
   private func readDrawnNote() async {
     guard let id = draw.revealedEntryID else {
       return
     }
 
-    let savesBefore = draw.savedNotes
+    let savesBefore = noteSaves
     do {
       let held = try await journalStore.holding([id])
-      guard !Task.isCancelled, draw.savedNotes == savesBefore else {
+      guard !Task.isCancelled, noteSaves == savesBefore else {
         return
       }
 

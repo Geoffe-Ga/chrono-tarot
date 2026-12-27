@@ -60,15 +60,7 @@ struct WidgetLinkOvertakenTests {
   func `a note saved while a link's read is held shows in the detail it opens`() async throws {
     let journal = ScriptedJournalStore()
     let card = Self.card(1)
-    try await journal.append(card)
-    for number in 1 ... JournalModel.pageSize {
-      try await journal.append(.fixture(
-        id: SequentialIDs.id(UInt64(number)),
-        drawnAt: WidgetRoot.noon.addingTimeInterval(Double(number)),
-      ))
-    }
-    let app = try WidgetRoot(journal: journal)
-    let root = app.root
+    let root = try await Self.rootPastPage(card, in: journal)
     let link = try Self.url(of: card.id)
     root.open(link)
     await root.followLink()
@@ -96,7 +88,87 @@ struct WidgetLinkOvertakenTests {
     #expect(root.journal.noteEditor?.stored == "Saved during the read.")
   }
 
+  /// The Journal is read again between the save and the link's answer, as it
+  /// is when the wearer swipes away and back, and then holds the note itself
+  /// (re: #240).
+  @Test(.timeLimit(.minutes(1)))
+  func `a note saved and read again while a link's read is held shows in the detail it opens`() async throws {
+    let journal = ScriptedJournalStore()
+    let card = Self.card(1)
+    let root = try await Self.rootPastPage(card, in: journal)
+    let link = try Self.url(of: card.id)
+    root.open(link)
+    await root.followLink()
+    await journal.holdNextHolding()
+    root.open(link)
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await root.followLink() }
+      while await !journal.isHoldingHeld, !Task.isCancelled {
+        await Task.yield()
+      }
+      root.journal.editNote(card.id)
+      root.journal.noteEditor?.draft = "Saved during the read."
+      root.journal.noteEditor?.requestSave()
+      await root.journal.noteEditor?.completeRequest()
+      await root.reloadJournal()
+      await journal.releaseHolding()
+    }
+    root.journal.editNote(card.id)
+    #expect(root.journal.noteEditor?.stored == "Saved during the read.")
+  }
+
+  /// The card is on show on Draw, and its note is saved there while the link
+  /// to it is read. The Journal has not heard of that save (re: #240).
+  @Test(.timeLimit(.minutes(1)))
+  func `a note saved on Draw while a link's read is held shows in the detail it opens`() async throws {
+    let journal = ScriptedJournalStore()
+    let card = Self.card(1)
+    let root = try await Self.rootPastPage(card, in: journal)
+    await root.pageChanged()
+    root.draw.requestCardOfTheDay()
+    await root.draw.completeRequestedDraw()
+    try #require(root.draw.revealedEntryID == card.id)
+    root.draw.showInfo()
+    let link = try Self.url(of: card.id)
+    await journal.holdNextHolding()
+    root.open(link)
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await root.followLink() }
+      while await !journal.isHoldingHeld, !Task.isCancelled {
+        await Task.yield()
+      }
+      root.draw.editNote()
+      if let target = root.draw.noteEditor {
+        let editor = root.noteEditor(for: target) { root.draw.noteSaved($0, from: target) }
+        editor.draft = "Saved on Draw."
+        editor.requestSave()
+        await editor.completeRequest()
+      }
+      #expect(root.draw.savedNotes == 1)
+      await journal.releaseHolding()
+    }
+    #expect(root.navigation.selectedArea == .journal)
+    #expect(root.journal.path == [.entry(card.id)])
+    root.journal.editNote(card.id)
+    #expect(root.journal.noteEditor?.stored == "Saved on Draw.")
+  }
+
   // MARK: Private
+
+  /// A root over `journal`, which holds `card` and a page of newer draws.
+  private static func rootPastPage(
+    _ card: JournalEntry,
+    in journal: ScriptedJournalStore,
+  ) async throws -> CompositionRoot {
+    try await journal.append(card)
+    for number in 1 ... JournalModel.pageSize {
+      try await journal.append(.fixture(
+        id: SequentialIDs.id(UInt64(number)),
+        drawnAt: WidgetRoot.noon.addingTimeInterval(Double(number)),
+      ))
+    }
+    return try WidgetRoot(journal: journal).root
+  }
 
   private static func card(_ number: UInt8) -> JournalEntry {
     .fixture(

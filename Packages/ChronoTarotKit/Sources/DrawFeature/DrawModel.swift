@@ -309,9 +309,10 @@ public final class DrawModel {
   /// opening, so a save closes only the editor that asked for it.
   @ObservationIgnored var editorsOpened = 0
 
-  /// The notes saved since the last request began to run, by entry id, `nil`
-  /// for one deleted. Showing today's card reads its note again, and that
-  /// read may answer with the note as it was before (re: #233).
+  /// The notes saved, from Draw or in the Journal, since the last request
+  /// began to run, by entry id, `nil` for one deleted. Showing today's card
+  /// reads its note again, and that read may answer with the note as it was
+  /// before (re: #233, #240).
   @ObservationIgnored var notesSaved: [UUID: String?] = [:]
 
   /// How many Retries were asked for, and changes of deck reported. The
