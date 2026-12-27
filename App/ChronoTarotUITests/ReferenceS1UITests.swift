@@ -38,10 +38,10 @@ final class ReferenceS1UITests: XCTestCase {
       "the Major Arcana should list their first card",
     )
     let worstCard = app.buttons["reference.card.\(Self.worstCase)"]
-    XCTAssertFalse(worstCard.exists && worstCard.isHittable, "\(Self.worstCase) should start out of reach")
+    XCTAssertFalse(worstCard.isHittableOnScreen, "\(Self.worstCase) should start out of reach")
     counter.turnCrown(by: Self.crownToTheEnd)
     XCTAssertTrue(
-      waitUntilHittable(worstCard),
+      worstCard.waitUntilHittable(timeout: Self.timeout),
       "one turn of the Crown should bring \(Self.worstCase) within reach",
     )
     keepScreenshot(of: app, named: "S1, after the Crown")
@@ -96,10 +96,10 @@ final class ReferenceS1UITests: XCTestCase {
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
     // `exists` can be true for a neighbouring page, so reaching Reference is
-    // checked with `isHittable` (#89).
+    // checked with `waitUntilHittable` (#89).
     let majors = app.buttons["reference.group.major"]
     XCTAssertTrue(majors.waitForExistence(timeout: Self.timeout), "Reference should list the deck's groups")
-    XCTAssertTrue(waitUntilHittable(majors), "the app should open on Reference")
+    XCTAssertTrue(majors.waitUntilHittable(timeout: Self.timeout), "the app should open on Reference")
     app.spendFirstTouch()
     XCTAssertTrue(majors.isHittable, "the first-touch tap should leave Reference's groups on screen")
     return app
@@ -110,9 +110,9 @@ final class ReferenceS1UITests: XCTestCase {
   @MainActor
   private func showsTheCardViewed(in app: XCUIApplication) {
     let groups = app.buttons["reference.group.major"]
-    for _ in 0 ..< 2 where !groups.isHittable {
+    for _ in 0 ..< 2 where !groups.isHittableOnScreen {
       app.navigationBars.buttons.firstMatch.tap()
-      _ = waitUntilHittable(groups)
+      _ = groups.waitUntilHittable(timeout: Self.timeout)
     }
     let recent = app.buttons["reference.recent.\(Self.worstCase)"]
     XCTAssertTrue(recent.waitForExistence(timeout: Self.timeout), "the card viewed should be listed as recent")
@@ -130,13 +130,6 @@ final class ReferenceS1UITests: XCTestCase {
     let frame = element.frame
     let screen = app.frame
     return frame.minY >= screen.minY && frame.minY + Self.firstLine <= screen.maxY && frame.height > 0
-  }
-
-  /// Waits until `element` is hittable, and answers whether it became so.
-  @MainActor
-  private func waitUntilHittable(_ element: XCUIElement) -> Bool {
-    let hittable = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: element)
-    return XCTWaiter().wait(for: [hittable], timeout: Self.timeout) == .completed
   }
 
   /// Keeps `text` in the test results, pass or fail: the frames S1 measured,
