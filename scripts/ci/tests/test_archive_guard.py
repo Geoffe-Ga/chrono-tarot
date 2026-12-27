@@ -990,6 +990,7 @@ def test_a_watch_binary_holding_the_owned_deck_hook_fails(tmp_path: Path) -> Non
         stream.write(b"\0" + OWN_PREMIUM_HOOK.encode() + b"\0")
     problems = failures(archive)
     expect(len(problems) == 1, f"got {problems}")
+    expect(OWN_PREMIUM_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
 
 
 def test_a_watch_binary_holding_the_storekit_hook_fails(tmp_path: Path) -> None:

@@ -13,7 +13,7 @@ Issue #46 puts StoreKit 2 behind `EntitlementProvider` (ADR-0030) and `DeckSelli
 - **A cancelled task is told that nothing is owned.** `Transaction.currentEntitlements`, read in a cancelled task, ended with no transaction although a deck was owned. SwiftUI cancels a view's task when the view closes, so this happens in ordinary use.
 - **A purchase survives cancellation.** `purchase()` in a cancelled task went through, and so did `finish()`.
 - **`Transaction.updates` listens only once its iterator is made.** An approval that came earlier never reached the running process.
-- **A purchase the app made and did not finish is listed, and never sent again.** `Transaction.unfinished` had it, but `Transaction.updates` did not send it, in the same process or in a new one: not when it was the first thing asked, nor when its iterator was made before the test session was opened. Apple's documentation says the updates bring it at launch. Whether the real App Store does was not tried.
+- **A purchase the app made and did not finish is listed, and never sent again.** `Transaction.unfinished` had it, but `Transaction.updates` did not send it, in the same process or in a new one: not when it was the first thing asked, nor when its iterator was made before the test session was opened. [Apple's page for the updates](https://developer.apple.com/documentation/storekit/transaction/updates) says that they bring unfinished transactions once, at launch, and that `Transaction.unfinished` gives them at any time. Whether the real App Store does was not tried.
 - **A declined request is never reported.** An Ask to Buy request that is declined sends nothing.
 
 StoreKit does not work under `swift test` on the Mac: every call throws `StoreKitError.unknown`.

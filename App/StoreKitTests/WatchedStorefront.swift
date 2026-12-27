@@ -74,8 +74,9 @@ struct WatchedStorefront: DeckStorefront {
 
 private extension StoreKitStorefront {
   /// `followUpdates`, saying first that it has begun. Both run on this actor,
-  /// which lets nobody else in until the first update is waited for. By then
-  /// StoreKit listens.
+  /// which lets nobody else in until something is waited for. The first wait
+  /// is the read of the unfinished transactions, and the updates' iterator is
+  /// made before it, so by then StoreKit listens.
   func followUpdates(begun: @Sendable () -> Void, handle: @Sendable (StoreTransaction) async -> Void) async {
     begun()
     await followUpdates(handle)
