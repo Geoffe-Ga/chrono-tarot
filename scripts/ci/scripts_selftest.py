@@ -100,6 +100,8 @@ XCTESTRUN = "ChronoTarot Watch App_watchsimulator27.2-arm64.xctestrun"
 # test target (#73). scripts/xcodeproj/check.py holds the scheme to this list.
 PACKAGE_TEST_TARGETS = sorted(path.name for path in (ROOT / "Packages" / "ChronoTarotKit" / "Tests").iterdir())
 SCHEME_TARGETS = ["ChronoTarotUITests", *PACKAGE_TEST_TARGETS]
+# The one test target of the StoreKit tests' own scheme (docs/adr/0036).
+STORE_TARGETS = ["StoreKitTests"]
 # The watchOS 26 package tests build with Xcode 26 on macos-26 (ADR-0017).
 XCODE_26 = {"xcode_version": "Xcode 26.6"}
 PACKAGE_SCHEME_DESTINATION = "generic/platform=watchOS Simulator"
@@ -1024,6 +1026,29 @@ def built_package_tests_then_ran_them(device_id: str) -> Callable[[Result], list
         if calls.index(builds_[0]) > calls.index(runs[0]) if builds_ else False:
             problems.append("ran the package tests before building them")
         return problems + tested_on(f"platform=watchOS Simulator,id={device_id}")(result)
+
+    return check
+
+
+def ran_store_tests(device_id: str) -> Callable[[Result], list[str]]:
+    """Check the StoreKit test path (docs/adr/0036).
+
+    One xcodebuild test of the StoreKitTests scheme, on this simulator, after
+    its boot, with its result bundle where CI keeps the package tests'.
+    """
+
+    def check(result: Result) -> list[str]:
+        runs = [args for args in result.state["xcodebuild"] if args != ["-version"]]
+        if len(runs) != 1 or runs[0][:1] != ["test"] or "StoreKitTests" not in runs[0]:
+            return [f"ran {runs}, expected one xcodebuild test of the StoreKitTests scheme"]
+        derived_data = Path(runs[0][runs[0].index("-derivedDataPath") + 1]).name
+        problems = [] if derived_data == "PackageDerivedData" else [f"built into {derived_data}"]
+        return (
+            problems
+            + ran_targets(STORE_TARGETS)(result)
+            + booted_before_test(device_id)(result)
+            + tested_on(f"platform=watchOS Simulator,id={device_id}")(result)
+        )
 
     return check
 
@@ -2482,6 +2507,69 @@ CASES = [
         extra_state={"double_tap_tests": 3, "double_tap_suite": "DoubleTapUITestsX"},
         xctestruns=[XCTESTRUN],
     ),
+    # The StoreKit tests run in a host app of their own, built with each leg's
+    # own Xcode, as the package tests are (docs/adr/0036, ADR-0017).
+    Case(
+        "the watchOS 26 StoreKit tests build with Xcode 26 and run from their own scheme",
+        ["scripts/test-watch.sh", "26", "--store-tests"],
+        all_of(
+            expect(status="zero", contains=("Xcode 26.6", "ran at least one test: 1 test target, 5 tests"), tests=1),
+            ran_store_tests(created_id(1)),
+            bundle_named("PackageDerivedData/Logs/Test/watchos26-store-tests.xcresult"),
+            created_on(sim(MAIN, 26), SERIES_11["identifier"], WATCH_26),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={**XCODE_26, "executed_tests": {"StoreKitTests": 5}},
+    ),
+    Case(
+        "the watchOS 27 StoreKit tests build with Xcode 27 and run from their own scheme",
+        ["scripts/test-watch.sh", "27", "--store-tests"],
+        all_of(
+            expect(status="zero", contains=("Xcode 27.2",), tests=1),
+            ran_store_tests(created_id(1)),
+            bundle_named("PackageDerivedData/Logs/Test/watchos27-store-tests.xcresult"),
+        ),
+        runtimes=[WATCH_27_2],
+    ),
+    Case(
+        "a failing StoreKit test fails the script",
+        ["scripts/test-watch.sh", "26", "--store-tests"],
+        expect(status="65", contains=("recorded an issue in StoreKitTests", "TEST FAILED"), tests=1),
+        runtimes=[WATCH_26],
+        extra_state={**XCODE_26, "failing_target": "StoreKitTests"},
+    ),
+    Case(
+        "StoreKit tests that run no tests fail the script",
+        ["scripts/test-watch.sh", "26", "--store-tests"],
+        expect(status="nonzero", contains=("StoreKitTests ran no tests",), tests=1),
+        runtimes=[WATCH_26],
+        extra_state={**XCODE_26, "executed_tests": {"StoreKitTests": 0}},
+    ),
+    Case(
+        "StoreKit tests that were every one disabled fail the script",
+        ["scripts/test-watch.sh", "26", "--store-tests"],
+        expect(status="nonzero", contains=("StoreKitTests ran no tests",), tests=1),
+        runtimes=[WATCH_26],
+        extra_state={**XCODE_26, "executed_tests": {"StoreKitTests": 0}, "skipped_tests": {"StoreKitTests": 5}},
+    ),
+    Case(
+        "the watchOS 26 StoreKit tests refuse to build with an Xcode other than 26",
+        ["scripts/test-watch.sh", "26", "--store-tests"],
+        all_of(
+            expect(status="nonzero", contains=("StoreKit tests build with Xcode 26", "Xcode 27.2"), tests=0),
+            lambda result: [f"built {builds(result)}"] if builds(result) else [],
+        ),
+        runtimes=[WATCH_26],
+        extra_state={"xcode_version": "Xcode 27.2"},
+    ),
+    Case(
+        "the StoreKit tests refuse the 40 mm screen, which is for the UI tests",
+        ["scripts/watch-sim.sh", "--os", "26", "store-tests"],
+        all_of(expect(status="nonzero", contains=("store-tests runs on the 46 mm screen",), tests=0), ran_no_simctl),
+        runtimes=[WATCH_26],
+        extra_state=XCODE_26,
+        env={"WATCH_SIM_SCREEN": "40mm"},
+    ),
     # Listed is not executed: a target whose tests were all removed or disabled
     # is still named in the .xctestrun file and passes with none run (#102).
     Case(
@@ -2752,6 +2840,7 @@ REQUIRED_JOBS = {
         "runs-on: xcode-27\n",
         "run: scripts/test-watch.sh 27 --without-building\n",
         "run: scripts/test-watch.sh 27 --package-tests\n",
+        "run: scripts/test-watch.sh 27 --store-tests\n",
     ],
     "build-for-testing-watchos-26": [
         "name: Build for testing (watchOS 26)",
@@ -2764,6 +2853,7 @@ REQUIRED_JOBS = {
         "runs-on: macos-26\n",
         "run: scripts/test-watch.sh 26 --without-building\n",
         "run: scripts/test-watch.sh 26 --package-tests\n",
+        "run: scripts/test-watch.sh 26 --store-tests\n",
     ],
     "archive-guard": ["name: Archive guard", "runs-on: xcode-27", "run: scripts/archive-guard.sh\n"],
 }
@@ -2895,6 +2985,17 @@ def check_gate_small_screen() -> list[str]:
     return []
 
 
+def check_gate_store_tests() -> list[str]:
+    """Check that check-all.sh runs the StoreKit tests on every leg it runs, as CI does (docs/adr/0036)."""
+    lines = [line.strip() for line in CHECK_ALL.read_text(encoding="utf-8").splitlines()]
+    leg = '"${ROOT}/scripts/test-watch.sh" "${leg}"'
+    call = f"{leg} --store-tests"
+    # Right after the leg's own tests, so no branch on the leg can hold it.
+    if call not in lines or lines[lines.index(call) - 2] != leg:
+        return [f"check-all.sh must run {call!r}, with its step line, right after {leg!r}"]
+    return []
+
+
 CHECK_ALL = ROOT / "scripts" / "check-all.sh"
 
 
@@ -2955,6 +3056,7 @@ def main() -> int:
     problems += check_workflow()
     problems += check_gate_ending()
     problems += check_gate_small_screen()
+    problems += check_gate_store_tests()
     if problems:
         print(f"CI script self-test failed ({len(problems)}):", file=sys.stderr)
         for problem in problems:

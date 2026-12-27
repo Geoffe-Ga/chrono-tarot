@@ -135,7 +135,7 @@ def log_problems(files: list[Path], modules: Path) -> list[str]:
         started = compiled.get(str(file))
         if started is None:
             problems.append(
-                f"{file} is not in the compiler log: either no target of the watch scheme compiles it, "
+                f"{file} is not in the compiler log: no target of the watch or StoreKitTests scheme compiles it, "
                 "or .build/changed lost its record of an earlier build (delete .build/changed and run again)"
             )
         elif file.stat().st_mtime_ns > started:

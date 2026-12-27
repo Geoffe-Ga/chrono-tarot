@@ -2,9 +2,10 @@
 """Prove that scripts/xcodeproj/check.py catches what it claims to catch.
 
 Each case copies the committed project, the App/Config xcconfig files, the app
-icon and the Swift file that names the App Group into a scratch directory,
-breaks one invariant, and runs the checker. A case passes only if the checker
-reports a failure containing that case's message. The untouched copy must pass,
+icon, the StoreKit products, the premium packs' manifests and the Swift file
+that names the App Group into a scratch directory, breaks one invariant, and
+runs the checker. A case passes only if the checker reports a failure
+containing that case's message. The untouched copy must pass,
 so the checker is shown to tell the two apart.
 
 Every edit has to change the file: an edit whose text is not there fails the
@@ -34,6 +35,10 @@ if TYPE_CHECKING:
 PBXPROJ = Path(check.PROJECT_NAME) / "project.pbxproj"
 SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.SCHEME_NAME}.xcscheme"
 CONTAINER_SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.CONTAINER_SCHEME_NAME}.xcscheme"
+STORE_SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.STORE_TESTS_NAME}.xcscheme"
+PRODUCTS = Path(check.STORE_PRODUCTS)
+# The premium test pack's manifest, from the scratch App directory.
+PREMIUM_MANIFEST = Path("..") / "DevelopmentDecks" / "premium-test" / "deck.json"
 # The Swift file that names the App Group, from the scratch App directory.
 GROUP_CODE = Path("..") / check.GROUP_SOURCE
 # The app icon's image and the list that names it, from the scratch App directory.
@@ -180,6 +185,62 @@ def link_framework_in_widgets(app_dir: Path) -> None:
     add_to_widgets(app_dir)
 
 
+def object_id(app_dir: Path, name: str, isa: str) -> str:
+    """The ID of the one object XcodeGen comments with ``name`` that is of class ``isa``."""
+    text = (app_dir / PBXPROJ).read_text(encoding="utf-8")
+    found = re.findall(rf"(?m)^\t\t([0-9A-F]{{24}}) /\* {re.escape(name)} \*/ = \{{\s*isa = {isa};", text)
+    if len(found) != 1:
+        message = f"{PBXPROJ}: {len(found)} {isa} objects called {name!r}, expected one"
+        raise SelfTestError(message)
+    return str(found[0])
+
+
+def copy_into_watch_app(product: str) -> Callable[[Path], None]:
+    """Return an edit that adds a file of the project to the watch app's PlugIns, beside the widget extension."""
+
+    def edit(app_dir: Path) -> None:
+        reference = object_id(app_dir, product, "PBXFileReference")
+        replace(
+            PBXPROJ,
+            "\tobjects = {\n",
+            f"\tobjects = {{\n\t\t{EXTRA_ID} /* Extra */ = {{isa = PBXBuildFile; fileRef = {reference}; }};\n",
+        )(app_dir)
+        substitute(
+            PBXPROJ,
+            r"(?m)^(\t+[0-9A-F]{24} /\* ChronoTarot Widgets\.appex in [^*]* \*/,\n)",
+            rf"\g<1>\t\t\t\t{EXTRA_ID} /* Extra */,\n",
+        )(app_dir)
+
+    return edit
+
+
+def depend_on_store_host(app_dir: Path) -> None:
+    """Make the watch app depend on the StoreKit tests' host, which building the app would then build."""
+    host = object_id(app_dir, check.STORE_HOST_NAME, "PBXNativeTarget")
+    widgets = object_id(app_dir, "ChronoTarot Widgets", "PBXNativeTarget")
+    replace(PBXPROJ, f"target = {widgets} ", f"target = {host} ")(app_dir)
+
+
+def name_in_scheme(scheme: Path, target: str) -> Callable[[Path], None]:
+    """Return an edit that makes the first target a scheme names ``target``."""
+
+    def edit(app_dir: Path) -> None:
+        path = app_dir / scheme
+        identifier = object_id(app_dir, target, "PBXNativeTarget")
+        text = path.read_text(encoding="utf-8")
+        changed = re.sub(r'BlueprintIdentifier = "[0-9A-F]+"', f'BlueprintIdentifier = "{identifier}"', text, count=1)
+        if changed == text:
+            message = f"{scheme}: names no target"
+            raise SelfTestError(message)
+        path.write_text(changed, encoding="utf-8")
+
+    return edit
+
+
+# The one flag the project may pass to the Swift compiler, as the project file spells it.
+STORE_FLAGS = f'OTHER_SWIFT_FLAGS = "{check.STORE_SWIFT_FLAGS}";'
+
+
 def turn_off(setting: str) -> Case:
     """A case where Compiler.xcconfig turns one strict setting off."""
     value = check.STRICT_SETTINGS[setting]
@@ -199,7 +260,7 @@ CASES = [
     ),
     Case(
         "the UI tests are unit tests",
-        replace(PBXPROJ, f'"{check.UI_TEST_TYPE}"', '"com.apple.product-type.bundle.unit-test"'),
+        replace(PBXPROJ, f'"{check.UI_TEST_TYPE}"', f'"{check.UNIT_TEST_TYPE}"'),
         f"expected one target of type {check.UI_TEST_TYPE}, found 0",
     ),
     # The widget extension (docs/adr/0028, #50).
@@ -574,6 +635,150 @@ CASES = [
         ),
         "target 'ChronoTarot Watch App' (Debug) has an xcconfig of its own",
     ),
+    # The StoreKit tests and their host (docs/adr/0036, #46).
+    Case(
+        "the project has a target more",
+        substitute(
+            PBXPROJ,
+            r"(?s)(\t\t)[0-9A-F]{24}( /\* StoreKitTests \*/ = \{\s*isa = PBXNativeTarget;.*?\n\t\t\};\n)",
+            rf"\g<0>\g<1>{EXTRA_ID}\g<2>",
+        ),
+        f"expected exactly {check.EXPECTED_TARGET_COUNT} targets, found {check.EXPECTED_TARGET_COUNT + 1}",
+    ),
+    Case(
+        "the StoreKit tests' host is called something else",
+        replace(PBXPROJ, f"name = {check.STORE_HOST_NAME};", "name = Elsewhere;"),
+        f"expected one watch app called {check.STORE_HOST_NAME!r}, found 0",
+    ),
+    Case(
+        "the StoreKit tests are UI tests",
+        replace(PBXPROJ, f'"{check.UNIT_TEST_TYPE}"', f'"{check.UI_TEST_TYPE}"'),
+        f"expected one target of type {check.UNIT_TEST_TYPE}, found 0",
+    ),
+    Case(
+        "the StoreKit tests' host has an identifier StoreKit takes for a companion's",
+        replace(PBXPROJ, '"$(CHRONOTAROT_BUNDLE_ID).storetests";', '"$(CHRONOTAROT_BUNDLE_ID).store.watchkitapp";'),
+        f"target {check.STORE_HOST_NAME!r} (Debug): PRODUCT_BUNDLE_IDENTIFIER is "
+        "'$(CHRONOTAROT_BUNDLE_ID).store.watchkitapp', expected '$(CHRONOTAROT_BUNDLE_ID).storetests'",
+    ),
+    Case(
+        "the StoreKit tests are not hosted",
+        substitute(PBXPROJ, r"\t*TEST_HOST = .*;\n", ""),
+        f"target {check.STORE_TESTS_NAME!r} (Debug): TEST_HOST is ''",
+    ),
+    Case(
+        "the watch app embeds the StoreKit tests' host",
+        copy_into_watch_app(f"{check.STORE_HOST_NAME}.app"),
+        f"target 'ChronoTarot Watch App' holds {check.STORE_HOST_NAME}.app",
+    ),
+    Case(
+        "the watch app embeds the StoreKit tests",
+        copy_into_watch_app(f"{check.STORE_TESTS_NAME}.xctest"),
+        f"target 'ChronoTarot Watch App' holds {check.STORE_TESTS_NAME}.xctest",
+    ),
+    Case(
+        "the watch app holds the StoreKit products",
+        copy_into_watch_app(check.STORE_PRODUCTS),
+        f"target 'ChronoTarot Watch App' holds {check.STORE_PRODUCTS}",
+    ),
+    Case(
+        "the watch app depends on the StoreKit tests' host",
+        depend_on_store_host,
+        f"target 'ChronoTarot Watch App' depends on {check.STORE_HOST_NAME!r}",
+    ),
+    Case(
+        "the app's scheme builds the StoreKit tests' host",
+        name_in_scheme(SCHEME, check.STORE_HOST_NAME),
+        f"the scheme {check.SCHEME_NAME!r} names {check.STORE_HOST_NAME!r}",
+    ),
+    Case(
+        "the container's scheme builds the StoreKit tests",
+        name_in_scheme(CONTAINER_SCHEME, check.STORE_TESTS_NAME),
+        f"the scheme {check.CONTAINER_SCHEME_NAME!r} names {check.STORE_TESTS_NAME!r}",
+    ),
+    Case(
+        "the StoreKit tests' scheme is missing",
+        delete(STORE_SCHEME),
+        f"shared scheme '{check.STORE_TESTS_NAME}.xcscheme' not found",
+    ),
+    Case(
+        "the StoreKit tests' scheme skips them",
+        substitute(STORE_SCHEME, SKIPPABLE.format(name=check.STORE_TESTS_NAME), r'\1"YES"\2'),
+        f"the scheme {check.STORE_TESTS_NAME!r} runs [], expected [{check.STORE_TESTS_NAME!r}]",
+    ),
+    Case(
+        "the StoreKit tests' scheme archives their host",
+        replace(STORE_SCHEME, 'buildForArchiving = "NO"', 'buildForArchiving = "YES"'),
+        f"the scheme {check.STORE_TESTS_NAME!r} builds for archiving",
+    ),
+    Case(
+        "the StoreKit tests' scheme builds the watch app",
+        name_in_scheme(STORE_SCHEME, "ChronoTarot Watch App"),
+        f"the scheme {check.STORE_TESTS_NAME!r} names targets besides its own",
+    ),
+    # The one flag, on the one target, with the one value (docs/adr/0036).
+    Case(
+        "the StoreKit tests pass another Swift flag",
+        replace(PBXPROJ, STORE_FLAGS, 'OTHER_SWIFT_FLAGS = "-suppress-warnings";'),
+        f"target {check.STORE_TESTS_NAME!r} (Debug) sets OTHER_SWIFT_FLAGS to '-suppress-warnings'",
+    ),
+    Case(
+        "the StoreKit tests pass a flag more",
+        replace(PBXPROJ, STORE_FLAGS, f'OTHER_SWIFT_FLAGS = "{check.STORE_SWIFT_FLAGS} -suppress-warnings";'),
+        f"target {check.STORE_TESTS_NAME!r} (Debug) sets OTHER_SWIFT_FLAGS to "
+        f"'{check.STORE_SWIFT_FLAGS} -suppress-warnings'",
+    ),
+    Case(
+        "the StoreKit tests pass a list of Swift flags",
+        replace(PBXPROJ, STORE_FLAGS, f'OTHER_SWIFT_FLAGS = ("{check.STORE_SWIFT_FLAGS}", "-suppress-warnings",);'),
+        f"target {check.STORE_TESTS_NAME!r} (Debug) sets OTHER_SWIFT_FLAGS to [",
+    ),
+    Case(
+        "the StoreKit tests pass a Swift flag for the simulator alone",
+        replace(
+            PBXPROJ,
+            STORE_FLAGS,
+            f'{STORE_FLAGS}\n\t\t\t\t"OTHER_SWIFT_FLAGS[sdk=watchsimulator*]" = "-suppress-warnings";',
+        ),
+        f"target {check.STORE_TESTS_NAME!r} (Debug) sets OTHER_SWIFT_FLAGS[sdk=watchsimulator*]",
+    ),
+    Case(
+        "the StoreKit tests' host passes the flag too",
+        replace(
+            PBXPROJ,
+            'PRODUCT_BUNDLE_IDENTIFIER = "$(CHRONOTAROT_BUNDLE_ID).storetests";',
+            f'PRODUCT_BUNDLE_IDENTIFIER = "$(CHRONOTAROT_BUNDLE_ID).storetests";\n\t\t\t\t{STORE_FLAGS}',
+        ),
+        f"target {check.STORE_HOST_NAME!r} (Debug) sets OTHER_SWIFT_FLAGS in the project file",
+    ),
+    Case(
+        "the watch app passes the StoreKit tests' flag",
+        replace(PBXPROJ, "ENABLE_PREVIEWS = YES;", f"ENABLE_PREVIEWS = YES;\n\t\t\t\t{STORE_FLAGS}"),
+        "target 'ChronoTarot Watch App' (Debug) sets OTHER_SWIFT_FLAGS in the project file",
+    ),
+    # The products StoreKit's test store sells are the premium packs' (IAP-1, IAP-9).
+    Case(
+        "a premium pack's product is not in the StoreKit products",
+        replace(PREMIUM_MANIFEST, ".deck.premium-test", ".deck.renamed"),
+        f"{check.STORE_PRODUCTS} does not sell com.creekmasons.ChronoTarot.deck.renamed",
+    ),
+    Case(
+        "the StoreKit products sell a deck no pack names",
+        replace(PRODUCTS, ".deck.premium-test", ".deck.unknown"),
+        f"{check.STORE_PRODUCTS} sells com.creekmasons.ChronoTarot.deck.unknown, which no premium pack names",
+    ),
+    Case(
+        "the StoreKit products sell a deck as a consumable",
+        replace(PRODUCTS, '"NonConsumable"', '"Consumable"'),
+        "is a 'Consumable', expected 'NonConsumable'",
+    ),
+    Case("the StoreKit products are gone", delete(PRODUCTS), f"cannot read {check.STORE_PRODUCTS}"),
+    Case(
+        "the StoreKit products are not JSON",
+        replace(PRODUCTS, '"products" : [', '"products" : '),
+        f"cannot read {check.STORE_PRODUCTS}",
+    ),
+    Case("no pack is premium", delete(PREMIUM_MANIFEST), "no premium pack found to compare"),
     Case("the app icon is gone", delete(ICON), "the app icon AppIcon.png not found"),
     Case("the app icon set is gone", delete(ICON_CONTENTS), "AppIcon.appiconset/Contents.json not found"),
     Case(
@@ -611,13 +816,18 @@ CASES = [
 
 
 def copy_app(source: Path, destination: Path) -> Path:
-    """Copy the project, the xcconfig files, the app icon and the Swift file naming the App Group into scratch."""
+    """Copy what the checker reads into scratch: the project, and the files beside it that it compares."""
     app_dir = destination / "App"
     shutil.copytree(
         source / check.PROJECT_NAME, app_dir / check.PROJECT_NAME, ignore=shutil.ignore_patterns("xcuserdata")
     )
     shutil.copytree(source / check.CONFIG_DIR, app_dir / check.CONFIG_DIR)
     shutil.copytree(source / check.ICON_SET, app_dir / check.ICON_SET)
+    shutil.copy2(source / check.STORE_PRODUCTS, app_dir / check.STORE_PRODUCTS)
+    for manifest in check.pack_manifests(source.parent):
+        copied = destination / manifest.relative_to(source.parent)
+        copied.parent.mkdir(parents=True)
+        shutil.copy2(manifest, copied)
     group_code = destination / check.GROUP_SOURCE
     group_code.parent.mkdir(parents=True)
     shutil.copy2(source.parent / check.GROUP_SOURCE, group_code)

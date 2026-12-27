@@ -423,6 +423,24 @@ def test_the_command_fails_when_the_build_fails(tmp_path: Path) -> None:
     checkout.fails("A.swift:1:1: error: no", "the watch build failed")
 
 
+def test_a_file_only_the_storekit_tests_scheme_compiles_is_analyzed(tmp_path: Path) -> None:
+    """The watch scheme never builds the StoreKit tests, so their own scheme is built too (docs/adr/0036)."""
+    checkout = Checkout(new_repository(tmp_path))
+    script = (checkout.fake / "build").read_text(encoding="utf-8")
+    write(checkout.fake / "build", f'if [[ "$*" == *"-scheme StoreKitTests"* ]]; then\n{script}\nfi\n')
+    checkout.passes()
+
+
+def test_a_failed_build_of_the_storekit_tests_fails_the_command(tmp_path: Path) -> None:
+    """The second build counts as the first does, and what the first compiled is remembered."""
+    checkout = Checkout(new_repository(tmp_path))
+    script = (checkout.fake / "build").read_text(encoding="utf-8")
+    write(checkout.fake / "build", f'if [[ "$*" == *"-scheme StoreKitTests"* ]]; then exit 65; fi\n{script}')
+    checkout.fails("the store build failed")
+    checkout.builds_nothing()
+    checkout.passes()
+
+
 def test_a_second_run_with_nothing_to_build_still_analyzes(tmp_path: Path) -> None:
     """The commands of an earlier build are kept, so a run after a warm build passes on them."""
     checkout = Checkout(new_repository(tmp_path))

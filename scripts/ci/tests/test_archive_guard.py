@@ -636,6 +636,36 @@ def test_the_script_refuses_to_run_unarmed_once_real_packs_exist(tmp_path: Path)
     expect(code == 1, f"exit {code}")
 
 
+# --- StoreKit's test products (docs/adr/0036) -----------------------------------------------
+
+
+def test_a_storekit_file_anywhere_in_the_archive_fails(tmp_path: Path) -> None:
+    """The products of the test store are for tests alone, so no part of an archive may hold them."""
+    app = f"Products/Applications/ChronoTarot.app/Watch/{WATCH_APP}"
+    for number, path in enumerate(
+        (
+            f"{app}/Products.storekit",
+            f"{app}/PlugIns/{WIDGETS_APPEX}/Products.storekit",
+            f"{app}/Resources/PRODUCTS.STOREKIT",
+            "Products/Applications/StoreTestHost.app/Products.storekit",
+        ),
+    ):
+        archive = make_archive(tmp_path / str(number))
+        (archive / path).parent.mkdir(parents=True, exist_ok=True)
+        (archive / path).write_text("{}", encoding="utf-8")
+        problems = failures(archive)
+        expect(
+            problems
+            == [
+                (
+                    f"archive-guard: the archive holds StoreKit test products ({[path]}); "
+                    "they are for the StoreKit tests alone (docs/adr/0036)"
+                )
+            ],
+            f"{path}: got {problems}",
+        )
+
+
 # --- The size budget (NFR-4, S7) ------------------------------------------------------------
 
 
