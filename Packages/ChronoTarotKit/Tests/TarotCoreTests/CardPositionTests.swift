@@ -27,6 +27,11 @@ struct CardPositionTests {
     "",
     "major.0a",
     ".01",
+    // Swift reads "+1" as the integer 1, and splitting can drop empty parts.
+    "major.+1",
+    "major..01",
+    ".major.01",
+    "major.01.",
   ])
   func `a malformed or out-of-range identifier names no position`(identifier: String) {
     #expect(CardPosition(rawValue: identifier) == nil)
