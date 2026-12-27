@@ -32,6 +32,16 @@ extension XCUIApplication {
   /// Whether `element` comes on screen, and with `whole`, with none of it
   /// below the screen's foot.
   private func hasReached(_ element: XCUIElement, whole: Bool) -> Bool {
-    element.waitUntilHittable(timeout: Self.settle) && (!whole || element.frame.maxY <= frame.maxY)
+    guard element.waitUntilHittable(timeout: Self.settle) else {
+      return false
+    }
+    guard whole else {
+      return true
+    }
+    guard let foot = element.frameIfPresent?.maxY else {
+      return false
+    }
+
+    return foot <= frame.maxY
   }
 }
