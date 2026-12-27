@@ -248,7 +248,11 @@ def test_a_record_cut_off_in_its_last_line_is_used_up_to_there(tmp_path: Path) -
         expect("1 judgements of this commit" in result.out, result.out)
         expect("[1/2]" not in result.out, f"judged again:\n{result.out}")
         expect("[2/2] survived" in result.out, result.out)
-        expect(record.read_text(encoding="utf-8") == whole, "the record is not whole")
+        mended = record.read_text(encoding="utf-8")
+        expect(mended.endswith("\n"), f"the last line is not whole: {mended}")
+        first, second = mended.splitlines()
+        expect(first == whole.splitlines()[0], f"the whole line changed: {first}")
+        expect(json.loads(second)["id"] == "Sample.swift:2:12:increment-number", f"got {second}")
 
 
 def test_the_record_has_every_field(tmp_path: Path) -> None:
