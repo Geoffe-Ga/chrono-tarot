@@ -1,4 +1,5 @@
 import Settings
+import TestSupport
 
 /// A store whose reads and writes can be held until the test lets each one
 /// return, so a test can overlap two loads, or a change and a save, in an
@@ -37,13 +38,13 @@ final class HeldSettingsStore: SettingsStore {
       return value
     }
 
-    await hold()
+    await gate.hold()
     return value
   }
 
   func set(_ setting: Setting, to isOn: Bool) async {
     if holdsWrites {
-      await hold()
+      await gate.hold()
     }
     guard !Task.isCancelled else {
       return
@@ -58,30 +59,16 @@ final class HeldSettingsStore: SettingsStore {
 
   /// Returns once `count` calls are held, which is how a test knows a load
   /// or a save has reached the store.
-  func untilHolding(_ count: Int) async {
-    while held.count < count {
-      await withCheckedContinuation { waiter = $0 }
-    }
+  func untilHolding(_ count: Int) async throws {
+    try await waitUntil("the store holds \(count) of the calls") { gate.heldCount >= count }
   }
 
   /// Lets the call that has been held longest return.
   func releaseOldest() {
-    held.removeFirst().resume()
+    gate.releaseOldest()
   }
 
   // MARK: Private
 
-  /// The held calls, oldest first.
-  private var held: [CheckedContinuation<Void, Never>] = []
-
-  /// The test, waiting in `untilHolding(_:)` for another call to be held.
-  private var waiter: CheckedContinuation<Void, Never>?
-
-  private func hold() async {
-    await withCheckedContinuation { continuation in
-      held.append(continuation)
-      waiter?.resume()
-      waiter = nil
-    }
-  }
+  private let gate = Gate()
 }

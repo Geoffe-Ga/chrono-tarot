@@ -19,25 +19,22 @@ actor GatedClock: Clock {
 
   /// Whether the first sleep is being held.
   var isHeld: Bool {
-    gate != nil
+    gate.isHeld
   }
 
   func sleep(until _: TestInstant, tolerance _: Duration?) async {
     sleeps += 1
-    if sleeps == 1, !released {
-      await withCheckedContinuation { gate = $0 }
+    if sleeps == 1 {
+      await gate.hold()
     }
   }
 
   /// Lets the first sleep end.
   func release() {
-    released = true
-    gate?.resume()
-    gate = nil
+    gate.open()
   }
 
   // MARK: Private
 
-  private var released = false
-  private var gate: CheckedContinuation<Void, Never>?
+  private let gate = Gate()
 }

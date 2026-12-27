@@ -1,10 +1,12 @@
 import DeckLibrary
 import Testing
+import TestSupport
 @testable import DecksFeature
 
 /// The Decks list's model (FR-DECK-1, FR-DECK-2, IAP-8): it lists what the
 /// library says, asks only for an owned deck, and shows what became active.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct DecksModelTests {
   // MARK: Internal
 
@@ -48,15 +50,13 @@ struct DecksModelTests {
   /// The view's task is cancelled and started again by each tap, so two
   /// calls overlap: the first must finish both choices, in order.
   @Test
-  func `of two fast taps the last one stays active`() async {
+  func `of two fast taps the last one stays active`() async throws {
     let library = ScriptedDeckChoosing(owned: ["free", "bought", "locked"])
     let model = await Self.loaded(library)
     await library.hold()
     model.requestChoice(of: "bought")
     async let first: Void = model.completeChoice()
-    while await library.heldCount < 1 {
-      await Task.yield()
-    }
+    try await waitUntil("a request is held") { await library.heldCount >= 1 }
     model.requestChoice(of: "locked")
     await model.completeChoice()
     #expect(await library.asked == ["bought"], "the second waits for the first")
@@ -91,20 +91,16 @@ struct DecksModelTests {
   }
 
   @Test(arguments: [false, true])
-  func `an older load that answers last changes nothing`(failing: Bool) async {
+  func `an older load that answers last changes nothing`(failing: Bool) async throws {
     let library = ScriptedDeckChoosing(failing: failing)
     let model = DecksModel(library: library)
     await library.hold()
     async let older: Void = model.load()
-    while await library.heldCount < 1 {
-      await Task.yield()
-    }
+    try await waitUntil("a request is held") { await library.heldCount >= 1 }
     await library.setFailing(false)
     await library.setOwned(["free"])
     async let newer: Void = model.load()
-    while await library.heldCount < 2 {
-      await Task.yield()
-    }
+    try await waitUntil("two requests are held") { await library.heldCount >= 2 }
     await library.releaseNewest()
     await newer
     await library.releaseOldest()
@@ -114,17 +110,15 @@ struct DecksModelTests {
   }
 
   @Test
-  func `a load cancelled as the sheet closes is not a failure`() async {
+  func `a load cancelled as the sheet closes is not a failure`() async throws {
     let library = ScriptedDeckChoosing(failing: true)
     let model = DecksModel(library: library)
     await library.hold()
-    let load = Task { await model.load() }
-    while await library.heldCount < 1 {
-      await Task.yield()
-    }
+    let load = Call { await model.load() }
+    try await waitUntil("a request is held") { await library.heldCount >= 1 }
     load.cancel()
     await library.releaseOldest()
-    await load.value
+    try await load.value("the cancelled load ends")
     #expect(model.status == .loading)
   }
 

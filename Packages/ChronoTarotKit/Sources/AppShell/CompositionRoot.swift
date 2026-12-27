@@ -86,9 +86,13 @@ public final class CompositionRoot {
     )
     self.draw = drawing
     self.reference = ReferenceModel(library: library, recents: settings)
-    self.journal = JournalModel(store: store, decks: library, calendar: calendar, onNoteSaved: { entry in
-      drawing.noteSavedInJournal(entry.note, forEntry: entry.id)
-    })
+    self.journal = JournalModel(
+      store: store,
+      decks: library,
+      calendar: calendar,
+      onNoteSaved: { drawing.noteSavedInJournal($0.note, forEntry: $0.id) },
+      onDeleted: drawing.entriesDeletedInJournal,
+    )
     self.settings = SettingsModel(store: settings)
     self.decks = DecksModel(library: library)
     self.entitlements = entitlements
@@ -136,13 +140,14 @@ public final class CompositionRoot {
   }
 
   /// What the page reactions run on: the page on screen, Reference's
-  /// Retries and the active deck. The root view keys one task on it, which calls
-  /// ``pageChanged()`` (ARCH-8).
+  /// Retries, the active deck and the deletes in the Journal. The root view
+  /// keys one task on it, which calls ``pageChanged()`` (ARCH-8).
   public var pageKey: PageChange {
     PageChange(
       area: navigation.selectedArea,
       referenceAttempt: reference.loadAttempt,
       activeDeckID: decks.activeDeckID,
+      journalDeletes: draw.journalDeletes,
     )
   }
 
@@ -261,8 +266,8 @@ public final class CompositionRoot {
   }
 
   /// Everything a change of page does, in one place the root view calls at
-  /// launch, on every change of page, on each Retry of Reference, and when
-  /// the active deck changes:
+  /// launch, on every change of page, on each Retry of Reference, when the
+  /// active deck changes, and when a delete in the Journal lands:
   ///
   /// - Draw and Reference are told of a new active deck, once, so both show
   ///   it (FR-DECK-2). The first time the Decks list is read counts as one:
@@ -273,9 +278,10 @@ public final class CompositionRoot {
   /// - Coming back on screen, Draw reads the note of the card it shows as
   ///   the journal holds it, so a note edited in the Journal meanwhile shows
   ///   there, and Draw's editor opens on it (re: PR #198 review).
-  /// - Coming on screen, Draw asks the journal whether today has a card, so
-  ///   a card of the day deleted in the Journal is invited again. It never
-  ///   draws one (FR-DAY-3, docs/adr/0032).
+  /// - Coming on screen, or on screen when a delete lands, Draw asks the
+  ///   journal whether today has a card, so a card of the day deleted in the
+  ///   Journal is invited again. It never draws one (FR-DAY-3,
+  ///   docs/adr/0032).
   /// - Reference loads its deck if, and only if, its page is on screen. A
   ///   page the wearer has not opened never reads the deck, so a failure
   ///   meant for Draw's first read, such as the UI tests' failing deck

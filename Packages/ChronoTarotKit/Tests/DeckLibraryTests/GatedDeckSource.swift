@@ -1,4 +1,5 @@
 import DeckLibrary
+import TestSupport
 
 // MARK: - GatedDeckSource
 
@@ -18,25 +19,22 @@ actor GatedDeckSource: DeckSource {
 
   /// Whether any read is being held.
   var isHeld: Bool {
-    !gates.isEmpty
+    gate.isHeld
   }
 
   func packs() async throws(DeckLibraryError) -> [DeckPack] {
     calls += 1
-    await withCheckedContinuation { gates.append($0) }
+    await gate.hold()
     return try outcome.get()
   }
 
   /// Lets every held read answer.
   func release() {
-    for gate in gates {
-      gate.resume()
-    }
-    gates = []
+    gate.release()
   }
 
   // MARK: Private
 
   private let outcome: Result<[DeckPack], DeckLibraryError>
-  private var gates: [CheckedContinuation<Void, Never>] = []
+  private let gate = Gate()
 }

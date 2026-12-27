@@ -12,6 +12,7 @@ import TestSupport
 /// over for ``Motion/reveal``. A tap skips both, quick reveal skips both, and
 /// the morph is waited out on the injected clock like the reveal.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct DrawMorphTests {
   @Test
   func `a draw starts with the orb morphing into the card's outline`() async throws {
@@ -55,13 +56,7 @@ struct DrawMorphTests {
     let model = try DrawModels.fixture(clock: clock)
     await model.draw()
     async let waiting: Void = model.finishReveal()
-    // Bounded, so a model that never waits fails here rather than hanging.
-    for _ in 0 ..< 10000 {
-      if await clock.isHeld {
-        break
-      }
-      await Task.yield()
-    }
+    try await waitUntil("the morph is waited out on the clock") { await clock.isHeld }
     let held = await clock.isHeld
     model.tapCard()
     await clock.release()

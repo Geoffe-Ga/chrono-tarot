@@ -7,6 +7,7 @@ ChronoTarot's lint setup starts from WavelengthWatch's and tightens it. This pag
 ```bash
 scripts/bootstrap.sh          # once per clone: virtualenv, git hooks, pinned tools
 scripts/check-all.sh          # every check, exactly as CI runs it
+scripts/strict-build.sh --changed  # before the gate: unused imports in the changed Swift files
 scripts/lint-swift.sh --fix   # format Swift and apply the lint fixes that are safe
 ```
 
@@ -140,6 +141,30 @@ On Xcode 26, `swiftlint analyze` prints `CardFrame.swift:39:58: error: value of 
 The strict build fails on any other `error:` line in analyze's output and names it (#165). The known line is the one entry in `KNOWN_ANALYZE_ERRORS` in `scripts/ci/strict_build.py`, keyed to its file, line and column, and message, so a new error in `CardFrame.swift`, or the same message anywhere else, still fails. The entry goes when the `compiler(>=6.4)` guard does. If the call moves, the step fails and names its new position. The "buffer" lines hold no `error:` and need no entry.
 
 `swiftlint analyze` can crash SourceKit (a segfault, exit 139) on a test file that holds a `@Test` suite and a second declaration, such as a probe type beside the suite. It happened with a `@MainActor` suite and a probe store in `SettingsModelTests.swift` (re: #141). Give each test double a file of its own, as `ProbeSettingsStore.swift` and `HeldSettingsStore.swift` have. It also crashed every time on a test double that called `#require` in an actor's `init` (`SwitchingDrawService.swift`, #43), and stopped when a plain `guard` that throws took its place. The last `Collecting` line in `.build/strict/analyze.txt` names the file.
+
+### Before the gate: the changed files only
+
+`unused_import` is an analyzer rule, so the gate reports it only in the strict build, after the package tests. `scripts/strict-build.sh --changed` runs the analyzer rules on the Swift files that differ from the merge base with `origin/main`: committed, staged, unstaged and new ones, not deleted ones (#231). Run it before the gate. It is a quick look and replaces nothing: the gate and CI still run the whole strict build.
+
+Measured on 2026-12-24 on a 10-core Mac with 16 GB, Xcode 26.3, no gate running, one run each:
+
+| Run | Time |
+| --- | --- |
+| Cold: no `.build/changed`, 1 changed file | 60 s |
+| Warm: nothing to build | 5 s |
+| Warm: 1 test file edited | 6 s |
+| Warm: a public type added to TarotCore, which every module above it recompiles for | 38 s |
+| Warm: 20 test files edited | 48 s |
+
+A gate run on the same day reached the full step's `swiftlint analyze` 4 min 21 s after it started, and that took another 2 min 9 s. Other builds shared the Mac for part of it.
+
+What it does differently from the full step, and why:
+
+- **It makes its own compiler log.** The full step's `build.log` cannot be used again: it names file lists inside the DerivedData that step deletes, and SwiftLint then analyzes 0 files and exits 0. So it builds the watch scheme, with the full step's command, into `.build/changed` and keeps the DerivedData there, about 1.5 GB. Delete `.build/changed` to have the space back. The watch scheme alone compiles every Swift file. An incremental build logs only the modules it compiled, so `scripts/ci/changed_files.py` keeps each module's last commands.
+- **It leaves out `unused_declaration`.** That rule looks for uses in the files it is given, so on a few files it reports declarations the others use. `capture_variable` runs, but knows only the variables declared in the changed files. The full step can therefore still fail after a clean run here.
+- **It fails when it analyzed nothing.** SwiftLint exits 0 when it has no compiler command for a file. So the command fails when no Swift file changed, when a changed file is in no compiler command or changed after the build that last compiled it began, when SwiftLint crashed or printed no summary, and when it analyzed fewer files than changed. Its output goes through the full step's check, so the known `CardFrame.swift` line passes and any other `error:` line fails.
+
+`scripts/ci/tests/test_changed_files.py` tests all of this, the shell script included.
 
 The strict build runs in `scripts/check-all.sh` on a Mac and in CI's "Strict build (watchOS 27)" job, where it runs on Xcode 27.
 

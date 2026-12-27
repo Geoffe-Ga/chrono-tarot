@@ -6,6 +6,7 @@ import TestSupport
 @testable import JournalFeature
 
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct JournalModelTests {
   // MARK: Internal
 
@@ -78,16 +79,14 @@ struct JournalModelTests {
     #expect(model.entries == [Self.fool])
   }
 
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a load that a newer load overtook does not overwrite the newer list`() async throws {
     let store = GatedReadJournalStore()
     let model = try JournalModels.model(store)
     await store.holdNextRead(answering: [])
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await !store.isHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the call") { await store.isHeld }
       await store.append(Self.fool)
       await model.load()
       #expect(model.entries == [Self.fool])
@@ -97,18 +96,16 @@ struct JournalModelTests {
     #expect(!model.loadFailed)
   }
 
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a load whose task was cancelled changes nothing`() async throws {
     let store = GatedReadJournalStore()
     await store.append(Self.fool)
     let model = try JournalModels.model(store)
     await model.load()
     await store.holdNextRead(answering: [])
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await !store.isHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the call") { await store.isHeld }
       // As SwiftUI cancels the Journal's load task when its key changes.
       group.cancelAll()
       await store.release()

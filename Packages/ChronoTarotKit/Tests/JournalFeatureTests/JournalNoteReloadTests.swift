@@ -1,6 +1,7 @@
 import Foundation
 import Journal
 import Testing
+import TestSupport
 @testable import JournalFeature
 
 /// A note saved in the Journal's editor while a read of the journal is under
@@ -8,6 +9,7 @@ import Testing
 /// as it was before the save. What else the read brings, such as a draw
 /// saved meanwhile, still shows, and no page is skipped or repeated.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct JournalNoteReloadTests {
   // MARK: Internal
 
@@ -28,7 +30,7 @@ struct JournalNoteReloadTests {
     }
   }
 
-  @Test(.timeLimit(.minutes(1)), arguments: Reload.allCases)
+  @Test(arguments: Reload.allCases)
   func `a reload that read before a note was saved keeps the note, and brings in a new draw`(
     reload: Reload,
   ) async throws {
@@ -41,17 +43,17 @@ struct JournalNoteReloadTests {
     let drawn = JournalModels.newer(1)
     await store.append(drawn)
     await store.holdNextRead(answering: saved + [drawn])
-    await Self.save(on: noted, in: model, of: store) { await reload.run(model) }
+    try await Self.save(on: noted, in: model, of: store) { await reload.run(model) }
     #expect(model.entries.first == drawn, "the draw the reload read shows")
     #expect(model.entries.first { $0.id == noted.id }?.note == Self.note)
     #expect(model.days.flatMap(\.entries) == model.entries)
     #expect(model.detail(for: noted.id, locale: Self.posix)?.note == Self.note)
-    await Self.expectEveryPage(of: model, matches: store)
+    try await Self.expectEveryPage(of: model, matches: store)
   }
 
   /// A detail can be open on an entry a reload's window stopped short of,
   /// which the next page then brings back into the list.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a next page read before a note was saved lists the saved note`() async throws {
     let saved = JournalModels.entries(120)
     let store = await JournalModels.gated(holding: saved)
@@ -60,15 +62,15 @@ struct JournalNoteReloadTests {
     #expect(!model.entries.contains(noted), "the window stops short of the entry")
     let answer = await store.entries()
     await store.holdNextRead(answering: answer)
-    await Self.save(on: noted, in: model, of: store) { await model.loadMore() }
+    try await Self.save(on: noted, in: model, of: store) { await model.loadMore() }
     #expect(model.entries.first { $0.id == noted.id }?.note == Self.note)
     #expect(model.detail(for: noted.id, locale: Self.posix)?.note == Self.note)
-    await Self.expectEveryPage(of: model, matches: store)
+    try await Self.expectEveryPage(of: model, matches: store)
   }
 
   /// The reload reads again, by itself, the entry of an open detail its page
   /// does not hold. Off screen that entry is still listed, so both show it.
-  @Test(.timeLimit(.minutes(1)), arguments: Reload.allCases)
+  @Test(arguments: Reload.allCases)
   func `a detail past the page, read again before a note was saved, keeps the note`(
     reload: Reload,
   ) async throws {
@@ -86,16 +88,16 @@ struct JournalNoteReloadTests {
     }
     let answer = await store.entries()
     await store.holdNextHolding(answering: answer)
-    await Self.save(on: noted, in: model, of: store) { await reload.run(model) }
+    try await Self.save(on: noted, in: model, of: store) { await reload.run(model) }
     #expect(model.path == [.entry(noted.id)])
     #expect(model.detail(for: noted.id, locale: Self.posix)?.note == Self.note)
     #expect(model.opened[noted.id]?.note == Self.note)
-    await Self.expectEveryPage(of: model, matches: store)
+    try await Self.expectEveryPage(of: model, matches: store)
   }
 
   /// The page has answered, but the reload shows it only once its decks are
   /// found, and the note can be saved between the two.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a note saved while a reload finds its decks stays saved`() async throws {
     let saved = JournalModels.entries(3)
     let store = try await JournalModels.store(holding: saved)
@@ -103,11 +105,9 @@ struct JournalNoteReloadTests {
     let model = try JournalModel(store: store, decks: decks, calendar: JournalModels.london())
     await model.load(findingArt: false)
     model.open(saved[1])
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await !decks.isHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the deck lookup is held") { await decks.isHeld }
       await Self.save(on: saved[1], in: model)
       await decks.release()
     }
@@ -152,12 +152,10 @@ struct JournalNoteReloadTests {
     in model: JournalModel,
     of store: GatedReadJournalStore,
     during read: @escaping @MainActor @Sendable () async -> Void,
-  ) async {
-    await withTaskGroup(of: Void.self) { group in
+  ) async throws {
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await read() }
-      while await !store.isReading, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the read") { await store.isReading }
       await save(on: entry, in: model)
       await store.release()
       await store.releaseHolding()
@@ -180,10 +178,8 @@ struct JournalNoteReloadTests {
 
   /// Scrolls `model` to its end, and expects every entry of `store` once, in
   /// order, as saved.
-  private static func expectEveryPage(of model: JournalModel, matches store: GatedReadJournalStore) async {
-    while model.hasMore, !Task.isCancelled {
-      await model.loadMore()
-    }
+  private static func expectEveryPage(of model: JournalModel, matches store: GatedReadJournalStore) async throws {
+    try await JournalModels.loadRemainingPages(of: model)
     #expect(await model.entries == JournalModels.newestFirst(store.entries()))
   }
 }
