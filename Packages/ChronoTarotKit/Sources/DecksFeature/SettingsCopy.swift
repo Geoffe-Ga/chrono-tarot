@@ -46,6 +46,15 @@ enum SettingsCopy: String, CaseIterable {
   /// What a deck's page says after a purchase that failed (IAP-6).
   case buyFailed = "decks.buy.failed"
 
+  /// What it says after one that could not reach the App Store (IAP-6).
+  case buyOffline = "decks.buy.offline"
+
+  /// What it says after one whose signature does not hold.
+  case buyUnverified = "decks.buy.unverified"
+
+  /// What a deck's page says while its purchase waits for approval (IAP-6).
+  case waitingForApproval = "decks.waiting"
+
   /// What a deck's page says until its price is known.
   case priceFinding = "decks.price.finding"
 

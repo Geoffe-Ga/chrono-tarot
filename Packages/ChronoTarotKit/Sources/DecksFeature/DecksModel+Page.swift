@@ -24,9 +24,10 @@ public extension DecksModel {
     return .ready(preview, offer(of: deck))
   }
 
-  /// Whether the open deck's last purchase failed, and the page says so.
-  var showsPurchaseFailed: Bool {
-    openedDeckID != nil && failedPurchase == openedDeckID
+  /// What went wrong with the open deck's last purchase, which the page
+  /// says, or `nil` if nothing did.
+  var purchaseProblem: PurchaseProblem? {
+    lastProblem?.deckID == openedDeckID ? lastProblem?.problem : nil
   }
 
   /// The wearer taps a deck they do not own: its page opens. An owned deck
@@ -37,9 +38,11 @@ public extension DecksModel {
     }
   }
 
-  /// Settings opens on its list, whatever page it was closed on.
-  func closePage() {
+  /// Settings opens on its list, whatever page it was closed on. A deck that
+  /// was waiting for approval can be asked for again (``waitingDeckIDs``).
+  func openOnList() {
     openedDeckID = nil
+    waitingDeckIDs = []
   }
 
   /// Reads the open deck's preview, and then asks the store for its price.
@@ -83,7 +86,7 @@ public extension DecksModel {
       return
     }
 
-    failedPurchase = nil
+    lastProblem = nil
     buying = product
     purchasesAsked += 1
   }
@@ -92,6 +95,9 @@ public extension DecksModel {
   /// the list again, so what is offered next is what the library says is
   /// owned, never what the store answered. Closing the page or the sheet
   /// does not undo a purchase under way.
+  ///
+  /// How it ended is noted once the list has been read, so the haptic plays
+  /// as the page changes (UX-5).
   func completePurchase() async {
     guard let product = buying, !isPurchasing else {
       return
@@ -100,11 +106,9 @@ public extension DecksModel {
     isPurchasing = true
     defer { isPurchasing = false }
     let outcome = await store.buy(product)
-    if outcome == .failed {
-      failedPurchase = product.deckID
-    }
     await load()
     buying = nil
+    note(outcome, of: product.deckID)
   }
 
   // MARK: Private
@@ -121,11 +125,30 @@ public extension DecksModel {
     guard buying == nil else {
       return .buying
     }
+    guard !waitingDeckIDs.contains(deck.id) else {
+      return .waitingForApproval
+    }
 
     return switch price {
     case .finding: .findingPrice
     case .unavailable: .noPrice
     case let .known(price): .forSale(price: price)
+    }
+  }
+
+  /// Notes how the purchase of the deck `id` ended, for the page to say and
+  /// the view to play. A problem is counted only while the page that says it
+  /// is open, since a haptic never carries meaning alone (UX-5).
+  private func note(_ outcome: PurchaseOutcome, of id: String) {
+    if outcome == .bought {
+      purchasesMade += 1
+    }
+    if outcome == .pending {
+      waitingDeckIDs.insert(id)
+    }
+    if let problem = PurchaseProblem(outcome), openedDeckID == id {
+      lastProblem = (id, problem)
+      purchaseFailures += 1
     }
   }
 

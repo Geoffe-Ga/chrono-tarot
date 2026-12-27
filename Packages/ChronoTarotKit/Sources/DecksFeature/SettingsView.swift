@@ -40,7 +40,11 @@ public struct SettingsView: View {
     .task { await decks.load() }
     .task(id: decks.choicesAsked) { await decks.completeChoice() }
     .task(id: decks.purchasesAsked) { await decks.completePurchase() }
-    .onAppear { decks.closePage() }
+    .onAppear { decks.openOnList() }
+    // A purchase plays the system's success or failure as the page says how
+    // it ended (UX-5). One cancelled, or waiting for approval, plays nothing.
+    .sensoryFeedback(Haptics.saved, trigger: decks.purchasesMade)
+    .sensoryFeedback(Haptics.failed, trigger: decks.purchaseFailures)
   }
 
   // MARK: Internal

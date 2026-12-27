@@ -41,22 +41,27 @@ struct DeckPageViewTests {
   }
 
   @Test(arguments: [
-    DeckOffer.findingPrice, .noPrice, .forSale(price: "1 234 567,89 CHF"), .buying, .owned, .inUse,
+    DeckOffer.findingPrice, .noPrice, .forSale(price: "1 234 567,89 CHF"), .buying, .waitingForApproval, .owned, .inUse,
   ])
   func `each offer wraps within the narrowest page and is never cut off`(offer: DeckOffer) throws {
-    let view = VStack { Self.offer(offer, failed: false) }
+    let view = VStack { Self.offer(offer, problem: nil) }
     let size = try #require(Rendered.size(of: view, width: Self.narrowest))
     #expect(size.width <= Self.narrowest)
     let squeezed = try #require(Rendered.size(of: view, width: Self.narrowest, height: 10))
     #expect(squeezed.height == size.height)
   }
 
-  @Test
-  func `only a purchase that failed adds the line that says so`() throws {
+  @Test(arguments: [PurchaseProblem.failed, .offline, .unverified])
+  func `only a purchase with a problem adds the line that says so, which is never cut off`(
+    problem: PurchaseProblem,
+  ) throws {
     let sale = DeckOffer.forSale(price: "2,99 €")
-    let plain = try #require(Rendered.size(of: VStack { Self.offer(sale, failed: false) }, width: 300))
-    let failed = try #require(Rendered.size(of: VStack { Self.offer(sale, failed: true) }, width: 300))
-    #expect(failed.height > plain.height)
+    let plain = try #require(Rendered.size(of: VStack { Self.offer(sale, problem: nil) }, width: 300))
+    let said = VStack { Self.offer(sale, problem: problem) }
+    #expect(try #require(Rendered.size(of: said, width: 300)).height > plain.height)
+    let narrow = try #require(Rendered.size(of: said, width: Self.narrowest))
+    let squeezed = try #require(Rendered.size(of: said, width: Self.narrowest, height: 10))
+    #expect(squeezed.height == narrow.height)
   }
 
   @Test
@@ -69,8 +74,8 @@ struct DeckPageViewTests {
   /// The width a 40 mm watch leaves a page's content, rounded down.
   private static let narrowest = 140.0
 
-  private static func offer(_ offer: DeckOffer, failed: Bool) -> some View {
-    DeckOfferView(offer: offer, showsPurchaseFailed: failed) {
+  private static func offer(_ offer: DeckOffer, problem: PurchaseProblem?) -> some View {
+    DeckOfferView(offer: offer, problem: problem) {
       // A layout test buys nothing.
     } use: {
       // And changes no deck.

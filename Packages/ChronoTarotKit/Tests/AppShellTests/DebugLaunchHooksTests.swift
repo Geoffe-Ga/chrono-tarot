@@ -61,9 +61,9 @@ struct DebugLaunchHooksTests {
   /// asks to own it (IAP-11).
   @Test
   func `the wearer owns the premium test deck only with its argument`() async {
-    #expect(await DebugLaunchHooks.entitlements(arguments: ["ChronoTarot"]).ownedDecks().isEmpty)
+    #expect(await DebugLaunchHooks.entitlements(arguments: ["ChronoTarot"]).ownedDecks(among: []) == .known([]))
     let owning = DebugLaunchHooks.entitlements(arguments: ["ChronoTarot", DebugLaunchHooks.ownPremiumTestDeck])
-    #expect(await owning.ownedDecks() == ["premium-test"])
+    #expect(await owning.ownedDecks(among: []) == .known(["premium-test"]))
   }
 
   /// So a Debug build shows a price on the test deck's page, which the app

@@ -10,8 +10,8 @@ struct DeckOfferView: View {
   /// What is offered.
   let offer: DeckOffer
 
-  /// Whether the last purchase failed.
-  let showsPurchaseFailed: Bool
+  /// What went wrong with the last purchase, if anything did.
+  let problem: PurchaseProblem?
 
   /// Buys the deck.
   let buy: @MainActor () -> Void
@@ -30,13 +30,16 @@ struct DeckOfferView: View {
       buyButton(SettingsCopy.buyWithoutPrice.string, isEnabled: false)
 
     case let .forSale(price):
-      if showsPurchaseFailed {
-        DeckPageLine(.buyFailed, color: Palette.warning)
+      if let problem {
+        DeckPageLine(problem.copy, color: Palette.warning)
       }
       buyButton(Self.buyTitle(price: price, format: SettingsCopy.buy.string), isEnabled: true)
 
     case .buying:
       buyButton(SettingsCopy.buying.string, isEnabled: false)
+
+    case .waitingForApproval:
+      DeckPageLine(.waitingForApproval)
 
     case .owned:
       DeckPageLine(.deckOwned)
@@ -82,10 +85,10 @@ struct DeckOfferView: View {
   ScrollView {
     VStack {
       ForEach(
-        [DeckOffer.findingPrice, .noPrice, .forSale(price: "0.00"), .buying, .owned, .inUse],
+        [DeckOffer.findingPrice, .noPrice, .forSale(price: "0.00"), .buying, .waitingForApproval, .owned, .inUse],
         id: \.self,
       ) { offer in
-        DeckOfferView(offer: offer, showsPurchaseFailed: true) {
+        DeckOfferView(offer: offer, problem: .failed) {
           // The preview buys nothing.
         } use: {
           // The preview changes no deck.
