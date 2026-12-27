@@ -8,6 +8,7 @@ import TestSupport
 /// during the turn skips it, and only the revealed card opens detail. Done
 /// returns to the revealed card; a swipe returns to the draw control.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct DrawRevealTests {
   @Test
   func `before any draw the phase is idle, and a tap or the info button does nothing`() throws {
@@ -171,9 +172,7 @@ struct DrawRevealTests {
     let journal = GatedJournalStore()
     let model = try DrawModels.fixture(journal: journal)
     async let drawing: Void = model.draw()
-    while await !journal.isHeld {
-      await Task.yield()
-    }
+    try await waitUntil("the journal holds the save") { await journal.isHeld }
     #expect(model.phase == .idle, "the reveal must not start while the save is still running (FR-DRAW-4)")
     #expect(model.revealedCard == nil)
     await journal.release()

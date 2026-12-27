@@ -4,6 +4,7 @@ import Foundation
 import Journal
 import JournalFeature
 import Settings
+import Synchronization
 import Testing
 import TestSupport
 @testable import AppShell
@@ -12,6 +13,7 @@ import TestSupport
 /// root asks the journal about today's card at launch, on a change of page
 /// and when the day may have turned, and only ever reads.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct DailyCardRootTests {
   // MARK: Internal
 
@@ -148,32 +150,26 @@ struct DailyCardRootTests {
 
   /// Each of the system's notifications calls back, and nothing more does
   /// once the task is cancelled.
-  @Test(.timeLimit(.minutes(1)), arguments: DayChanges.names)
+  @Test(arguments: DayChanges.names)
   func `a new day, a new zone and a clock set each call back until the task is cancelled`(
     name: Notification.Name,
-  ) async {
+  ) async throws {
     let center = NotificationCenter()
-    let (calls, call) = AsyncStream.makeStream(of: Void.self)
-    await withTaskGroup { group in
-      group.addTask {
-        await DayChanges.follow(on: center) { call.yield() }
-        call.finish()
-      }
-      // Posted until heard: following starts at a moment the test cannot
-      // see, and a notification posted before it is not kept.
-      group.addTask {
-        while !Task.isCancelled {
-          center.post(name: name, object: nil)
-          await Task.yield()
-        }
-      }
-      var heard = calls.makeAsyncIterator()
-      #expect(await heard.next() != nil)
-      group.cancelAll()
-      while await heard.next() != nil {
-        // Drains what was heard before the cancel; the stream then ends.
-      }
+    let heard = Mutex(0)
+    let following = Call {
+      await DayChanges.follow(on: center) { heard.withLock { $0 += 1 } }
     }
+    // Posted until heard: following starts at a moment the test cannot see,
+    // and a notification posted before it is not kept.
+    try await waitUntil("a notification calls back") {
+      center.post(name: name, object: nil)
+      return heard.withLock { $0 > 0 }
+    }
+    following.cancel()
+    try await following.value("following ends")
+    let calls = heard.withLock { $0 }
+    center.post(name: name, object: nil)
+    #expect(heard.withLock { $0 } == calls)
   }
 
   @Test

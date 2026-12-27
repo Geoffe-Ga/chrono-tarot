@@ -9,6 +9,7 @@ import TestSupport
 /// The card of the day on Draw (docs/SPEC.md 7.5, docs/adr/0032): invited,
 /// drawn only when the wearer taps the invitation, then shown with its stamp.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct DrawDailyTests {
   // MARK: Internal
 
@@ -112,7 +113,8 @@ struct DrawDailyTests {
     #expect(model.dailyStatus == .invitation)
     #expect(await journal.saves == 1, "nothing was drawn")
     model.requestCardOfTheDay()
-    await model.completeRequestedDraw()
+    // A turn the first draw never freed would hold this one for ever.
+    try await Call { await model.completeRequestedDraw() }.value("the new day's card is drawn")
     #expect(await journal.saves == 2, "the invitation draws the new day's card")
   }
 
@@ -190,15 +192,13 @@ struct DrawDailyTests {
 
   /// A read asked for before the card was drawn answers after it: "none
   /// today" is by then false.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a read overtaken by the draw does not bring the invitation back`() async throws {
     let service = try await HeldDailyService(deck: FixtureDeckSource.deck("fixture-deck"))
     let model = DrawModels.serving(service)
     model.dailyStatus = .invitation
     async let read: Void = model.refreshCardOfTheDay()
-    while await !service.isHeld, !Task.isCancelled {
-      await Task.yield()
-    }
+    try await waitUntil("the service holds the call") { await service.isHeld }
     model.requestCardOfTheDay()
     await model.completeRequestedDraw()
     #expect(model.dailyStatus == .drawn(.fullMoon))

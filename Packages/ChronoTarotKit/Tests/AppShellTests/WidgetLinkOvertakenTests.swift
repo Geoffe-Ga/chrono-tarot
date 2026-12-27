@@ -9,6 +9,7 @@ import Widgets
 
 /// A widget's link whose read of the journal answers late, after something
 /// newer happened: it must not undo that (FR-SYS-4, docs/adr/0033).
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct WidgetLinkOvertakenTests {
   // MARK: Internal
@@ -23,7 +24,7 @@ struct WidgetLinkOvertakenTests {
 
   /// As SwiftUI does with a task keyed on the links taken, the second tap
   /// cancels the first link's task, whose read is still in the journal.
-  @Test(.timeLimit(.minutes(1)), arguments: LateAnswer.allCases)
+  @Test(arguments: LateAnswer.allCases)
   func `a link overtaken by the next changes nothing when its read answers`(late: LateAnswer) async throws {
     let journal = ScriptedJournalStore()
     let first = Self.card(1)
@@ -32,22 +33,19 @@ struct WidgetLinkOvertakenTests {
     try await journal.append(second)
     let app = try WidgetRoot(journal: journal)
     let root = app.root
-    // Read before anything is held, so nothing between may throw.
     let firstURL = try Self.url(of: late == .noCard ? SequentialIDs.id(99) : first.id)
     let secondURL = try Self.url(of: second.id)
-    await journal.holdNextHolding(failing: late == .failure)
+    await journal.holdNextHolding(failing: late == .failure, pastCancellation: true)
     root.open(firstURL)
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask { await root.followLink() }
-      while await !journal.isHoldingHeld, !Task.isCancelled {
-        await Task.yield()
-      }
-      group.cancelAll()
-      root.open(secondURL)
-      await root.followLink()
-      #expect(root.journal.path == [.entry(second.id)], "the second link is followed")
-      await journal.releaseHolding()
-    }
+    let overtaken = Call { await root.followLink() }
+    try await waitUntil("the journal holds the check") { await journal.isHoldingHeld }
+    overtaken.cancel()
+    root.open(secondURL)
+    await root.followLink()
+    #expect(root.journal.path == [.entry(second.id)], "the second link is followed")
+    #expect(await journal.isHoldingHeld, "the first link's read has still to answer")
+    await journal.releaseHolding()
+    try await overtaken.value("the first link's read ends")
     #expect(root.navigation.selectedArea == .journal)
     #expect(root.journal.path == [.entry(second.id)], "the later tap wins")
     #expect(!root.draw.showsDailyUnreadable)
@@ -56,7 +54,7 @@ struct WidgetLinkOvertakenTests {
   /// The card's detail is open past the page the Journal has loaded, where
   /// only the detail holds its entry, and the wearer taps the widget again as
   /// its note is being saved.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a note saved while a link's read is held shows in the detail it opens`() async throws {
     let journal = ScriptedJournalStore()
     let card = Self.card(1)
@@ -69,11 +67,9 @@ struct WidgetLinkOvertakenTests {
     try #require(root.journal.path == [.entry(card.id)])
     await journal.holdNextHolding()
     root.open(link)
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await root.followLink() }
-      while await !journal.isHoldingHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the check") { await journal.isHoldingHeld }
       root.journal.editNote(card.id)
       root.journal.noteEditor?.draft = "Saved during the read."
       root.journal.noteEditor?.requestSave()
@@ -91,7 +87,7 @@ struct WidgetLinkOvertakenTests {
   /// The Journal is read again between the save and the link's answer, as it
   /// is when the wearer swipes away and back, and then holds the note itself
   /// (re: #240).
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a note saved and read again while a link's read is held shows in the detail it opens`() async throws {
     let journal = ScriptedJournalStore()
     let card = Self.card(1)
@@ -101,11 +97,9 @@ struct WidgetLinkOvertakenTests {
     await root.followLink()
     await journal.holdNextHolding()
     root.open(link)
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await root.followLink() }
-      while await !journal.isHoldingHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the check") { await journal.isHoldingHeld }
       root.journal.editNote(card.id)
       root.journal.noteEditor?.draft = "Saved during the read."
       root.journal.noteEditor?.requestSave()
@@ -119,7 +113,7 @@ struct WidgetLinkOvertakenTests {
 
   /// The card is on show on Draw, and its note is saved there while the link
   /// to it is read. The Journal has not heard of that save (re: #240).
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a note saved on Draw while a link's read is held shows in the detail it opens`() async throws {
     let journal = ScriptedJournalStore()
     let card = Self.card(1)
@@ -132,11 +126,9 @@ struct WidgetLinkOvertakenTests {
     let link = try Self.url(of: card.id)
     await journal.holdNextHolding()
     root.open(link)
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await root.followLink() }
-      while await !journal.isHoldingHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the check") { await journal.isHoldingHeld }
       root.draw.editNote()
       if let target = root.draw.noteEditor {
         let editor = root.noteEditor(for: target) { root.draw.noteSaved($0, from: target) }

@@ -9,6 +9,7 @@ import TestSupport
 /// one opened from a stale copy starts from the stored note and its Save
 /// never overwrites the other's edit with the old text.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct NoteEditorRefreshTests {
   // MARK: Internal
 
@@ -34,17 +35,15 @@ struct NoteEditorRefreshTests {
     #expect(editor.stored == "Edited in the Journal.", "Delete Note still knows the note exists")
   }
 
-  @Test(.timeLimit(.minutes(1)))
-  func `a draft typed while the stored note is being read is kept`() async {
+  @Test
+  func `a draft typed while the stored note is being read is kept`() async throws {
     let store = await JournalModels.gated(holding: [Self.entry])
     let edited = JournalEntry.fixture(id: Self.entry.id, note: "Edited in the Journal.")
     await store.holdNextHolding(answering: [edited])
     let editor = Self.editor(store, note: "Written in Draw.")
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await editor.loadStored() }
-      while await !store.isHoldingHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the check") { await store.isHoldingHeld }
       editor.draft = "Typed during the read."
       await store.releaseHolding()
     }
@@ -52,16 +51,14 @@ struct NoteEditorRefreshTests {
     #expect(editor.stored == "Edited in the Journal.")
   }
 
-  @Test(.timeLimit(.minutes(1)))
-  func `a save that lands while the stored note is being read is not undone by the read`() async {
+  @Test
+  func `a save that lands while the stored note is being read is not undone by the read`() async throws {
     let store = await JournalModels.gated(holding: [Self.entry])
     await store.holdNextHolding(answering: [Self.entry])
     let editor = Self.editor(store, note: "Written in Draw.")
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await editor.loadStored() }
-      while await !store.isHoldingHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the check") { await store.isHoldingHeld }
       editor.draft = "Saved during the read."
       editor.requestSave()
       await editor.completeRequest()

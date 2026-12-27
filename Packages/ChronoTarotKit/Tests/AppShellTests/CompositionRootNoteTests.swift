@@ -13,6 +13,7 @@ import TestSupport
 /// where the Journal lists it, Draw shows it, and the Journal reloads
 /// (ARCH-1, docs/adr/0026).
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct CompositionRootNoteTests {
   // MARK: Internal
 
@@ -70,7 +71,7 @@ struct CompositionRootNoteTests {
 
   /// A read of the note that began before a save from Draw's own editor and
   /// answers after it must not put the old note back (re: #199).
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a note read that lands after a save from Draw leaves the saved note on show`() async throws {
     let store = ScriptedJournalStore()
     let root = try Self.root(journal: store)
@@ -78,11 +79,9 @@ struct CompositionRootNoteTests {
     await root.draw.finishReveal()
     let entryID = try #require(root.draw.revealedEntryID)
     await store.holdNextHolding()
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await root.pageChanged() }
-      while await !store.isHoldingHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the check") { await store.isHoldingHeld }
       let target = NoteTarget(number: 1, entryID: entryID, note: nil)
       let editor = root.noteEditor(for: target) { note in
         root.draw.noteSaved(note, from: target)
@@ -98,32 +97,30 @@ struct CompositionRootNoteTests {
   /// A read begun on an earlier visit to Draw, and answered after the note
   /// was edited in the Journal and Draw came back, must not put the old note
   /// back (re: #233). The view's task cancels it when the page changes.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a note read left over from an earlier visit to Draw changes nothing`() async throws {
     let store = ScriptedJournalStore()
     let root = try Self.root(journal: store)
     await root.draw.draw()
     await root.draw.finishReveal()
     let entryID = try #require(root.draw.revealedEntryID)
-    await store.holdNextHolding()
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask { await root.pageChanged() }
-      while await !store.isHoldingHeld, !Task.isCancelled {
-        await Task.yield()
-      }
-      group.cancelAll()
-      root.navigation.selectedArea = .journal
-      await root.pageChanged()
-      await root.journal.load()
-      root.journal.editNote(entryID)
-      root.journal.noteEditor?.draft = "Edited in the Journal."
-      root.journal.noteEditor?.requestSave()
-      await root.journal.noteEditor?.completeRequest()
-      root.navigation.selectedArea = .draw
-      await root.pageChanged()
-      #expect(root.draw.revealedNote == "Edited in the Journal.")
-      await store.releaseHolding()
-    }
+    await store.holdNextHolding(pastCancellation: true)
+    let leftOver = Call { await root.pageChanged() }
+    try await waitUntil("the journal holds the check") { await store.isHoldingHeld }
+    leftOver.cancel()
+    root.navigation.selectedArea = .journal
+    await root.pageChanged()
+    await root.journal.load()
+    root.journal.editNote(entryID)
+    root.journal.noteEditor?.draft = "Edited in the Journal."
+    root.journal.noteEditor?.requestSave()
+    await root.journal.noteEditor?.completeRequest()
+    root.navigation.selectedArea = .draw
+    await root.pageChanged()
+    #expect(root.draw.revealedNote == "Edited in the Journal.")
+    #expect(await store.isHoldingHeld, "the read left over has still to answer")
+    await store.releaseHolding()
+    try await leftOver.value("the read left over ends")
     #expect(root.draw.revealedNote == "Edited in the Journal.")
   }
 

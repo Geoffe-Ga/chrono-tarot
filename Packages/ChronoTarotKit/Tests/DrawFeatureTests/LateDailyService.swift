@@ -2,13 +2,11 @@ import DrawService
 import Foundation
 import Journal
 import TarotCore
+import TestSupport
 
 /// The real draw service, whose next answer about today's card can be held
 /// after the journal was read, as a slow deck lookup would hold it, so a
 /// test can save a note, or delete the card, between the two.
-///
-/// The held answer also ends when its task is cancelled, so a test over its
-/// time limit leaves nothing waiting.
 actor LateDailyService: CardDrawing, DailyCardDrawing {
   // MARK: Lifecycle
 
@@ -19,7 +17,9 @@ actor LateDailyService: CardDrawing, DailyCardDrawing {
   // MARK: Internal
 
   /// Whether an answer is being held.
-  private(set) var isHeld = false
+  var isHeld: Bool {
+    gate.isHeld
+  }
 
   /// Holds the next answer about today's card, whether asked for or drawn.
   func holdNextAnswer() {
@@ -28,7 +28,7 @@ actor LateDailyService: CardDrawing, DailyCardDrawing {
 
   /// Lets the held answer go.
   func release() {
-    isHeld = false
+    gate.release()
   }
 
   func activeDeck() async throws(DrawServiceError) -> ResolvedDeck {
@@ -54,6 +54,7 @@ actor LateDailyService: CardDrawing, DailyCardDrawing {
   // MARK: Private
 
   private let service: LibraryDrawService
+  private let gate = Gate()
   private var holdsNext = false
 
   private func holdIfAsked() async {
@@ -62,9 +63,6 @@ actor LateDailyService: CardDrawing, DailyCardDrawing {
     }
 
     holdsNext = false
-    isHeld = true
-    while isHeld, !Task.isCancelled {
-      await Task.yield()
-    }
+    await gate.hold()
   }
 }
