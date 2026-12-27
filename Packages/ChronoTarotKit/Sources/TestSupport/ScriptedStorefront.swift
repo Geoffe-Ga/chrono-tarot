@@ -46,6 +46,14 @@ public actor ScriptedStorefront: DeckStorefront {
   /// Every product whose transaction was finished, in order.
   public private(set) var finished: [String] = []
 
+  /// How many times this store has been asked what is owned.
+  public private(set) var readCount = 0
+
+  /// Whether the finishing of a transaction is being held.
+  public var isFinishHeld: Bool {
+    finishGate.isHeld
+  }
+
   /// Whether a purchase is being held.
   public var isPurchaseHeld: Bool {
     purchaseGate.isHeld
@@ -81,6 +89,24 @@ public actor ScriptedStorefront: DeckStorefront {
   public func releasePurchases() {
     isHoldingPurchases = false
     purchaseGate.release()
+  }
+
+  /// Holds the finishing of each transaction from now on, even once its task
+  /// is cancelled, as if StoreKit never answered.
+  public func holdFinishes() {
+    isHoldingFinishes = true
+  }
+
+  /// Holds the finishing of no more transactions, and goes on holding those
+  /// it holds.
+  public func stopHoldingFinishes() {
+    isHoldingFinishes = false
+  }
+
+  /// Lets the transactions held be finished, and holds no more.
+  public func releaseFinishes() {
+    isHoldingFinishes = false
+    finishGate.release()
   }
 
   /// Holds each read of what is owned from now on. A held read answers with
@@ -178,6 +204,7 @@ public actor ScriptedStorefront: DeckStorefront {
   }
 
   public func entitlements() async -> [StoreTransaction] {
+    readCount += 1
     let read = owned.map { transaction($0) } + worthless
     if isHoldingReads {
       await readGate.hold()
@@ -197,6 +224,7 @@ public actor ScriptedStorefront: DeckStorefront {
 
   private let purchaseGate = Gate()
   private let readGate = Gate()
+  private let finishGate = Gate()
   private let prices: [String: String]
   private var owned: [String]
   private var worthless: [StoreTransaction] = []
@@ -204,6 +232,7 @@ public actor ScriptedStorefront: DeckStorefront {
   private var priceError: (any Error)?
   private var isHoldingPurchases = false
   private var isHoldingReads = false
+  private var isHoldingFinishes = false
   private var followers: [Int: @Sendable (StoreTransaction) async -> Void] = [:]
   private var nextFollower = 0
 
@@ -222,7 +251,10 @@ public actor ScriptedStorefront: DeckStorefront {
     )
   }
 
-  private func noteFinished(_ productID: String) {
+  private func noteFinished(_ productID: String) async {
+    if isHoldingFinishes {
+      await finishGate.hold(pastCancellation: true)
+    }
     finished.append(productID)
   }
 }

@@ -38,7 +38,7 @@ struct StoreKitEntitlementProviderTests {
   }
 
   @Test
-  func `a deck bought is owned, finished once, and told to every listener`() async {
+  func `a deck bought is owned, and told to every listener`() async {
     let store = ScriptedStorefront()
     let provider = StoreKitEntitlementProvider(storefront: store)
     var first = await provider.changes().makeAsyncIterator()
@@ -46,7 +46,6 @@ struct StoreKitEntitlementProviderTests {
     #expect(await provider.buy(Self.product) == .bought)
     #expect(await first.next() != nil)
     #expect(await second.next() != nil)
-    #expect(await store.finished == [Self.product.productID])
     #expect(await provider.ownedDecks(among: Self.products) == .known(["premium"]))
   }
 
@@ -61,28 +60,29 @@ struct StoreKitEntitlementProviderTests {
   func `a purchase that does not go through says how it ended, unlocks nothing and finishes nothing`(
     ending: ScriptedStorefront.Ending,
     outcome: PurchaseOutcome,
-  ) async {
+  ) async throws {
     let store = ScriptedStorefront()
     await store.endPurchases(ending)
     let provider = StoreKitEntitlementProvider(storefront: store)
     #expect(await provider.buy(Self.product) == outcome)
-    #expect(await store.finished.isEmpty)
     #expect(await provider.ownedDecks(among: Self.products) == .known([]))
+    let listening = Call { await provider.listen() }
+    #expect(try await Self.finishedInAll(by: listening, store).isEmpty)
   }
 
   /// An approval, or a purchase on another device. One of a product this
   /// version does not sell is finished too: the store goes on listing it, so
   /// a version that sells it finds it owned.
   @Test(arguments: [product.productID, "com.example.not-in-this-version"])
-  func `a purchase that arrives on its own is finished, and then told`(productID: String) async throws {
+  func `a purchase that arrives on its own is told and finished`(productID: String) async throws {
     let store = ScriptedStorefront()
     let provider = StoreKitEntitlementProvider(storefront: store)
     var changes = await provider.changes().makeAsyncIterator()
     let listening = Call { await provider.listen() }
     try await waitUntil("the provider listens") { await store.followerCount == 1 }
     await store.deliver(productID)
-    #expect(await store.finished == [productID])
     #expect(await changes.next() != nil)
+    try await waitUntil("it is finished") { await store.finished == [productID] }
     let owned: Set = productID == Self.product.productID ? ["premium"] : []
     #expect(await provider.ownedDecks(among: Self.products) == .known(owned))
     listening.cancel()
@@ -100,8 +100,8 @@ struct StoreKitEntitlementProviderTests {
     let listening = Call { await provider.listen() }
     try await waitUntil("the provider listens") { await store.followerCount == 1 }
     await store.deliver(Self.product.productID, isRevoked: true)
-    #expect(await store.finished == [Self.product.productID])
     #expect(await changes.next() != nil)
+    try await waitUntil("it is finished") { await store.finished == [Self.product.productID] }
     #expect(try await store.cutShort { await provider.ownedDecks(among: Self.products) } == .known([]))
     #expect(await provider.ownedDecks(among: Self.products) == .known([]))
     listening.cancel()
@@ -119,9 +119,8 @@ struct StoreKitEntitlementProviderTests {
     let listening = Call { await provider.listen() }
     try await waitUntil("the provider listens") { await store.followerCount == 1 }
     await store.deliver(Self.product.productID, isVerified: isVerified, isNonConsumable: isNonConsumable)
-    #expect(await store.finished.isEmpty)
     #expect(await provider.ownedDecks(among: Self.products) == .known([]))
-    listening.cancel()
+    #expect(try await Self.finishedInAll(by: listening, store).isEmpty)
   }
 
   // MARK: Private
@@ -129,4 +128,21 @@ struct StoreKitEntitlementProviderTests {
   private static let product = DeckProduct(deckID: "premium", productID: "com.example.premium")
   private static let other = DeckProduct(deckID: "other", productID: "com.example.other")
   private static let products = [product, other]
+
+  /// Every product `store` was asked to finish, once `listening` has dealt
+  /// with all that came before and has ended. Transactions are finished in
+  /// their own time, so a look before then would prove nothing: a last one is
+  /// delivered, which is left out of the answer, and waited for.
+  private static func finishedInAll(
+    by listening: Call<Void>,
+    _ store: ScriptedStorefront,
+  ) async throws -> [String] {
+    let last = "com.example.last"
+    try await waitUntil("the provider listens") { await store.followerCount == 1 }
+    await store.deliver(last)
+    try await waitUntil("the last is finished") { await store.finished.contains(last) }
+    listening.cancel()
+    try await listening.value("the provider has stopped listening")
+    return await store.finished.filter { $0 != last }
+  }
 }

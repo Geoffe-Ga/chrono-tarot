@@ -8,12 +8,17 @@ import os
 /// - One whose signature does not hold unlocks nothing and is left
 ///   unfinished, so the store hands it over again at the next launch, when it
 ///   may hold.
-/// - A verified purchase that is kept for good is recorded, finished, and
-///   told to every listener, whatever its product: a deck, a deck this
+/// - A verified purchase that is kept for good is recorded, told to every
+///   listener, and then finished, whatever its product: a deck, a deck this
 ///   version does not have, or one taken back. Finishing it loses nothing,
 ///   because the store goes on listing it among the wearer's purchases.
 /// - Any other verified purchase, such as a consumable, is left unfinished:
 ///   once finished, the store forgets it. The app sells none.
+///
+/// Nothing waits for a transaction to be finished, neither the wearer nor the
+/// next transaction, since the store may never answer (#253). ``listen()``
+/// finishes them, each beside the others. One not finished when the app goes
+/// is handed over again at the next launch, and dealt with as if new.
 public actor StoreKitEntitlementProvider: EntitlementProvider {
   // MARK: Lifecycle
 
@@ -28,9 +33,10 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
   ///
   /// StoreKit answers a cancelled task as if nothing had been bought. So an
   /// answer read in one is not believed: the last whole one stands, or
-  /// ``DeckOwnership/unknown`` if there is none, and the listeners are told
-  /// to ask again. An answer that a purchase or a refund overtook is asked
-  /// for again here.
+  /// ``DeckOwnership/unknown`` if there is none. Only then are the listeners
+  /// told to ask again: nothing would, and once one has, there is a whole
+  /// answer and no more to tell. An answer that a purchase or a refund
+  /// overtook is asked for again here.
   public func ownedDecks(among products: [DeckProduct]) async -> DeckOwnership {
     var asked: Int
     var found: Set<String>
@@ -38,7 +44,9 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
       asked = changesMade
       found = await Set(storefront.entitlements().filter(\.grantsDeck).map(\.productID))
       guard !Task.isCancelled else {
-        tellListeners()
+        if !isBoughtKnown {
+          tellListeners()
+        }
         return ownership(among: products)
       }
     } while asked != changesMade
@@ -60,8 +68,20 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
   }
 
   public func listen() async {
-    await storefront.followUpdates { transaction in
-      await self.settle(transaction)
+    let (toFinish, finisher) = AsyncStream.makeStream(of: StoreTransaction.self)
+    finishers.append(finisher)
+    for transaction in unfinished {
+      finisher.yield(transaction)
+    }
+    unfinished = []
+    await withDiscardingTaskGroup { [storefront] group in
+      group.addTask {
+        await storefront.followUpdates { await self.settle($0) }
+        finisher.finish()
+      }
+      for await transaction in toFinish {
+        group.addTask { await transaction.finish() }
+      }
     }
   }
 
@@ -78,7 +98,7 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
     do {
       switch try await storefront.purchase(productID: product.productID) {
       case let .bought(transaction):
-        await settle(transaction)
+        settle(transaction)
         guard transaction.isVerified else {
           return .unverified
         }
@@ -119,6 +139,12 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
 
   private var listeners: [AsyncStream<Void>.Continuation] = []
 
+  /// Where each ``listen()`` takes the transactions to finish.
+  private var finishers: [AsyncStream<StoreTransaction>.Continuation] = []
+
+  /// The transactions to finish once something listens.
+  private var unfinished: [StoreTransaction] = []
+
   /// Which of `products` are bought, as last known.
   private func ownership(among products: [DeckProduct]) -> DeckOwnership {
     guard isBoughtKnown else {
@@ -129,7 +155,7 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
   }
 
   /// Applies the rules above to `transaction`.
-  private func settle(_ transaction: StoreTransaction) async {
+  private func settle(_ transaction: StoreTransaction) {
     guard transaction.isVerified, transaction.isNonConsumable else {
       Self.logger.error("Left unfinished, and unlocked nothing: \(transaction.productID, privacy: .public)")
       return
@@ -141,8 +167,20 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
       bought.insert(transaction.productID)
     }
     changesMade += 1
-    await transaction.finish()
     tellListeners()
+    finish(transaction)
+  }
+
+  /// Has the latest ``listen()`` still running finish `transaction`, or the
+  /// next one if none is.
+  private func finish(_ transaction: StoreTransaction) {
+    while let finisher = finishers.last {
+      if case .enqueued = finisher.yield(transaction) {
+        return
+      }
+      finishers.removeLast()
+    }
+    unfinished.append(transaction)
   }
 
   /// Tells every listener to ask again, and forgets those that have gone.

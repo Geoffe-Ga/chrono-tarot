@@ -19,13 +19,16 @@ struct OwnershipCheckTests {
   }
 
   @Test
-  func `a later check cut short is given the last whole answer, and listeners are told to ask again`() async throws {
+  func `a later check cut short is given the last whole answer, and nobody is told to ask again`() async throws {
     let store = ScriptedStorefront(owned: [Self.product.productID])
     let provider = StoreKitEntitlementProvider(storefront: store)
     #expect(await provider.ownedDecks(among: [Self.product]) == .known(["premium"]))
-    var changes = await provider.changes().makeAsyncIterator()
+    let changes = await provider.changes()
     #expect(try await store.cutShort { await provider.ownedDecks(among: [Self.product]) } == .known(["premium"]))
-    #expect(await changes.next() != nil)
+    // What was told is held in the stream, so it is heard even now.
+    let hearing = Call { await changes.contains { true } }
+    hearing.cancel()
+    #expect(try await hearing.value("the stream is read") == false)
   }
 
   @Test
@@ -44,7 +47,6 @@ struct OwnershipCheckTests {
     let (outcome, owned) = try await purchase.value("the purchase ends")
     #expect(outcome == .bought)
     #expect(owned == .known(["premium"]))
-    #expect(await store.finished == [Self.product.productID])
   }
 
   /// One product bought is not the whole answer, so it is not given as one.

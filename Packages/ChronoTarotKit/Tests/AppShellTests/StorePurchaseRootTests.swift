@@ -1,9 +1,5 @@
-import DeckLibrary
 import DecksFeature
-import DeckStore
 import DrawFeature
-import Foundation
-import Journal
 import Settings
 import Testing
 import TestSupport
@@ -15,24 +11,22 @@ import TestSupport
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct StorePurchaseRootTests {
-  // MARK: Internal
-
   /// Ask to Buy (IAP-6): the approval comes later, from the store alone.
   @Test
   func `a deck waiting for approval is offered for use once it is approved, with nothing tapped`() async throws {
-    let store = Self.store()
+    let store = StoreRoots.store()
     await store.endPurchases(.pending)
-    let root = Self.root(store)
-    let following = try await Self.follow(root, store)
-    await Self.openPage(in: root)
+    let root = StoreRoots.root(store)
+    let following = try await StoreRoots.follow(root, store)
+    await StoreRoots.openPage(in: root)
     root.decks.requestPurchase()
     await root.decks.completePurchase()
-    #expect(Self.offer(in: root) == .waitingForApproval)
+    #expect(StoreRoots.offer(in: root) == .waitingForApproval)
     #expect(root.decks.ownedDeckIDs == ["development"])
-    await store.deliver(Self.productID)
-    try await waitUntil("the deck is owned") { root.decks.ownedDeckIDs.contains(Self.premium) }
-    #expect(Self.offer(in: root) == .owned)
-    #expect(await store.finished == [Self.productID])
+    await store.deliver(StoreRoots.productID)
+    try await waitUntil("the deck is owned") { root.decks.ownedDeckIDs.contains(StoreRoots.premium) }
+    #expect(StoreRoots.offer(in: root) == .owned)
+    try await waitUntil("it is finished") { await store.finished == [StoreRoots.productID] }
     following.cancel()
     try await following.value("the root has stopped following")
     #expect(await store.followerCount == 0)
@@ -42,10 +36,10 @@ struct StorePurchaseRootTests {
   /// cancels the task that is buying (FR-SYS-5).
   @Test
   func `a press of the draw control during a purchase loses neither the draw nor the deck`() async throws {
-    let store = Self.store()
-    let root = Self.root(store)
-    let following = try await Self.follow(root, store)
-    await Self.openPage(in: root)
+    let store = StoreRoots.store()
+    let root = StoreRoots.root(store)
+    let following = try await StoreRoots.follow(root, store)
+    await StoreRoots.openPage(in: root)
     await store.holdPurchases()
     root.decks.requestPurchase()
     let buying = Call { await root.decks.completePurchase() }
@@ -56,79 +50,48 @@ struct StorePurchaseRootTests {
     #expect(root.draw.savedDraws == 1)
     await store.releasePurchases()
     try await buying.value("the purchase ends")
-    try await waitUntil("the deck is owned") { root.decks.ownedDeckIDs.contains(Self.premium) }
-    #expect(await store.finished == [Self.productID])
-    #expect(await store.purchases == [Self.productID])
+    try await waitUntil("the deck is owned") { root.decks.ownedDeckIDs.contains(StoreRoots.premium) }
+    try await waitUntil("it is finished") { await store.finished == [StoreRoots.productID] }
+    #expect(await store.purchases == [StoreRoots.productID])
+    following.cancel()
+  }
+
+  /// The store may never answer that a transaction is finished (#253). The
+  /// wearer has paid, so their page does not wait for it.
+  @Test
+  func `a deck bought is offered for use while the store is still finishing its purchase`() async throws {
+    let store = StoreRoots.store()
+    let root = StoreRoots.root(store)
+    let following = try await StoreRoots.follow(root, store)
+    await StoreRoots.openPage(in: root)
+    await store.holdFinishes()
+    root.decks.requestPurchase()
+    #expect(StoreRoots.offer(in: root) == .buying)
+    let buying = Call { await root.decks.completePurchase() }
+    try await buying.value("the purchase ends")
+    #expect(StoreRoots.offer(in: root) == .owned)
+    #expect(root.decks.purchasesMade == 1)
+    try await waitUntil("the store is asked to finish it") { await store.isFinishHeld }
+    #expect(await store.finished.isEmpty)
+    await store.releaseFinishes()
     following.cancel()
   }
 
   /// The wearer's own deck, not the free one, whichever task asked first.
   @Test
   func `a first check cut short at launch still opens on the deck the wearer chose`() async throws {
-    let store = Self.store(owned: [Self.productID])
-    let settings = InMemorySettingsStore(choices: [.activeDeck: Self.premium])
-    let root = Self.root(store, settings: settings)
+    let store = StoreRoots.store(owned: [StoreRoots.productID])
+    let settings = InMemorySettingsStore(choices: [.activeDeck: StoreRoots.premium])
+    let root = StoreRoots.root(store, settings: settings)
     try await store.cutShort { await root.draw.loadDeck() }
     #expect(root.draw.deckStatus == .loading, "neither the free deck nor a failure")
-    let following = try await Self.follow(root, store)
+    let following = try await StoreRoots.follow(root, store)
     try await waitUntil("the decks are read again") { root.decks.activeDeckID != nil }
-    #expect(root.decks.activeDeckID == Self.premium)
+    #expect(root.decks.activeDeckID == StoreRoots.premium)
     await root.pageChanged()
     await root.draw.loadDeck()
     #expect(root.draw.deckStatus == .ready(name: "Premium Test Deck"))
-    #expect(await settings.value(of: .activeDeck) == Self.premium)
+    #expect(await settings.value(of: .activeDeck) == StoreRoots.premium)
     following.cancel()
-  }
-
-  // MARK: Private
-
-  private static let premium = "premium-test"
-  private static let productID = "com.creekmasons.ChronoTarot.deck.premium-test"
-
-  private static func store(owned: [String] = []) -> ScriptedStorefront {
-    ScriptedStorefront(owned: owned, prices: [productID: "2,99 €"])
-  }
-
-  /// Runs what the root view runs for as long as the app is open, once it is
-  /// listening to the store.
-  private static func follow(_ root: CompositionRoot, _ store: ScriptedStorefront) async throws -> Call<Void> {
-    let following = Call { await root.followEntitlements() }
-    try await waitUntil("the app listens to the store") { await store.followerCount == 1 }
-    return following
-  }
-
-  private static func openPage(in root: CompositionRoot) async {
-    await root.decks.load()
-    root.decks.open(premium)
-    await root.decks.loadPage()
-  }
-
-  private static func offer(in root: CompositionRoot) -> DeckOffer? {
-    guard case let .ready(_, offer) = root.decks.page else {
-      return nil
-    }
-
-    return offer
-  }
-
-  private static func root(
-    _ store: ScriptedStorefront,
-    settings: InMemorySettingsStore = InMemorySettingsStore(),
-  ) -> CompositionRoot {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = .gmt
-    return CompositionRoot(
-      generator: SeededGenerator(seed: 7),
-      deckSource: BundleDeckSource(roots: [Repository.developmentDecks]),
-      entitlements: StoreKitEntitlementProvider(storefront: store),
-      journal: InMemoryJournalStore(),
-      settings: settings,
-      clock: ImmediateClock(),
-      turnClock: ImmediateClock(),
-      makeID: SequentialIDs().next,
-      timeZone: { .gmt },
-      now: { Date(timeIntervalSince1970: 0) },
-      calendar: calendar,
-    )
   }
 }
