@@ -1,20 +1,20 @@
-import XCTest
+import XCUIAutomation
 
-/// Whether an element can be tapped, asked so that one off screen or gone
-/// answers false.
+/// Whether an element can be tapped, asked so that a wait that runs out
+/// answers false and does not fail the test.
 ///
-/// XCUITest's own `isHittable` can fail the test instead. It reads an
-/// element's frame and its activation point at two moments, and falls back on
-/// the visible part of the frame when the point is missing or lies outside it.
-/// An element off screen has no visible part, so XCUITest then fails the test,
-/// "Activation point invalid and no suggested hit points based on element
-/// frame", where it usually answers false. A Buy button below the fold failed
-/// CI that way (#45). An element on screen always has a visible part. So these
-/// look at the frame first, and ask `isHittable` only of an element that is on
-/// screen.
+/// XCUITest's own `isHittable` fails the test when it cannot read where the
+/// element is: "Activation point invalid and no suggested hit points based on
+/// element frame". An `XCTWaiter` can cause that. When its time runs out while
+/// its predicate is asking, it interrupts every read the question still has to
+/// make, so XCUITest gets no frame, although the element is at rest in the
+/// middle of the screen (#254). The runner's log then says "Interrupted by
+/// waiter". A waiter asks about once a second, so one given a whole number of
+/// seconds asks for the last time just as its time runs out, and a slow
+/// simulator is still answering when it does. So these waits use no waiter,
+/// and nothing interrupts a question.
 ///
-/// One small window is left: an element that leaves the screen after its frame
-/// is read and before `isHittable` answers can still fail the test.
+/// Never ask `isHittable` in a predicate that a waiter evaluates.
 ///
 /// Ask them of a control or a row, never of a list or a page: watchOS 27
 /// reports a list on screen as not hittable, while watchOS 26 reports it as
@@ -25,8 +25,12 @@ extension XCUIElement {
   /// `exists` can be true for a neighbouring page, whose centre is off screen
   /// (#89), and an element that something covers is not hittable.
   ///
+  /// The frame comes first because `isHittable` alone is true of a row that
+  /// shows only an edge at the screen's foot. It also means an element that
+  /// scrolls or pages away is not asked about once its centre has left.
+  ///
   /// Every wait and scroll uses this. A bare `isHittable` is only for an
-  /// element the test has already found on screen.
+  /// element the test has already found on screen, outside any waiter.
   var isHittableOnScreen: Bool {
     guard let frame = frameIfPresent, !frame.isEmpty else {
       return false
@@ -64,12 +68,18 @@ extension XCUIElement {
     wait(untilHittable: false, timeout: timeout)
   }
 
+  /// Asks until the answer is `expected` or the time is up. The clock is read
+  /// only between questions, so the last one is answered in full, and its
+  /// answer counts. Each question waits for the app to reply, so this does not
+  /// spin.
   private func wait(untilHittable expected: Bool, timeout: TimeInterval) -> Bool {
-    // XCTest evaluates the predicate on the main thread, where it waits.
-    let predicate = NSPredicate { _, _ in
-      MainActor.assumeIsolated { self.isHittableOnScreen == expected }
-    }
-    let expectation = XCTNSPredicateExpectation(predicate: predicate, object: self)
-    return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
+    let clock = ContinuousClock()
+    let deadline = clock.now + .seconds(timeout)
+    repeat {
+      if isHittableOnScreen == expected {
+        return true
+      }
+    } while clock.now < deadline
+    return false
   }
 }
