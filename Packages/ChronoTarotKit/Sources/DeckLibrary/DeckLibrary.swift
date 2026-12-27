@@ -186,7 +186,9 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
 
   private var state = State.idle
 
-  /// The callers waiting for the running load.
+  /// The callers waiting for the running load. A caller cancelled while it
+  /// waits is still answered with the load's outcome: there is no other error
+  /// to give it, and every load ends. Tests bound the wait instead (#228).
   private var waiting: [CheckedContinuation<Answer, Never>] = []
 
   /// The deck of `catalog` in use by a wearer who has bought `bought`. A

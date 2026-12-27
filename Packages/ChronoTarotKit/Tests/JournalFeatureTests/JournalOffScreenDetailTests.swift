@@ -1,12 +1,14 @@
 import Foundation
 import Journal
 import Testing
+import TestSupport
 @testable import JournalFeature
 
 /// An open entry detail and note editor stay in step with the store through
 /// the refresh of the newest page the Journal makes off screen, even for an
 /// entry past that page (re: #182).
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct JournalOffScreenDetailTests {
   // MARK: Internal
 
@@ -67,7 +69,7 @@ struct JournalOffScreenDetailTests {
 
   /// A detail opened while the refresh checks another was not part of the
   /// check, so an answer without it says nothing about it.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a detail opened during the check of another stays`() async throws {
     let store = await JournalModels.gated(holding: JournalModels.entries(120))
     let model = try JournalModels.model(store)
@@ -76,11 +78,9 @@ struct JournalOffScreenDetailTests {
     let second = model.entries[90]
     model.open(first)
     await store.holdNextHolding(answering: [first])
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.loadNewest() }
-      while await !store.isHoldingHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the check") { await store.isHoldingHeld }
       model.open(second)
       await store.releaseHolding()
     }

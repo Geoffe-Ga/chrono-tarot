@@ -3,6 +3,7 @@ import Testing
 
 /// The two providers (IAP-2, IAP-7, IAP-11, docs/adr/0030): the one Release
 /// runs on owns nothing to buy, for ever, and the fake owns what it is told.
+@Suite(.timeLimit(.minutes(1)))
 struct EntitlementProviderTests {
   // MARK: Internal
 

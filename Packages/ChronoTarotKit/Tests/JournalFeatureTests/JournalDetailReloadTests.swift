@@ -10,6 +10,7 @@ import TestSupport
 /// popped once the store no longer holds it (AC 10). Opening detail reads
 /// no page of the journal.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct JournalDetailReloadTests {
   // MARK: Internal
 
@@ -80,7 +81,7 @@ struct JournalDetailReloadTests {
   /// nothing: its answer predates an entry the newer reload showed and the
   /// wearer opened. A reload that never makes the check would leave the test
   /// waiting for it, so the time limit cancels the wait and fails the test.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a reload overtaken while it checks the store leaves the path alone`() async throws {
     let store = GatedReadJournalStore()
     await store.append(Self.fool)
@@ -92,11 +93,9 @@ struct JournalDetailReloadTests {
     // The first reload's check answers from before the newer entry.
     await store.holdNextHolding(answering: [Self.fool])
     let newer = JournalEntry.fixture(id: SequentialIDs.id(50), drawnAt: Date(timeIntervalSince1970: 1_900_000_000))
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await !store.isHoldingHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the check") { await store.isHoldingHeld }
       await store.append(newer)
       await model.load()
       #expect(model.path.isEmpty, "the newer reload pops the gone entry's detail")

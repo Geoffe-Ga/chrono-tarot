@@ -8,8 +8,9 @@ import TestSupport
 /// answer with the note as it was before a save that landed meanwhile (re:
 /// #233).
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct DrawDailyNoteTests {
-  @Test(.timeLimit(.minutes(1)), arguments: ["Saved late.", nil])
+  @Test(arguments: ["Saved late.", nil])
   func `today's card shown again keeps a note saved while it was read`(note: String?) async throws {
     let journal = InMemoryJournalStore()
     let service = try LateDailyService(
@@ -26,11 +27,9 @@ struct DrawDailyNoteTests {
     model.returnToDrawControl()
     await service.holdNextAnswer()
     model.requestCardOfTheDay()
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.completeRequestedDraw() }
-      while await !service.isHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the service holds the call") { await service.isHeld }
       model.noteSaved(note, from: editor)
       await service.release()
     }

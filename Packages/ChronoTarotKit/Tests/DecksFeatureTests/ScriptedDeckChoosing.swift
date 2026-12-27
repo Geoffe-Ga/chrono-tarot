@@ -1,4 +1,5 @@
 import DeckLibrary
+import TestSupport
 
 /// A catalog of three decks a test changes as it goes: which are owned, which
 /// is active, whether it can be read, and whether its next answers are held.
@@ -20,7 +21,7 @@ actor ScriptedDeckChoosing: DeckChoosing {
 
   /// How many answers are being held.
   var heldCount: Int {
-    held.count
+    gate.heldCount
   }
 
   func decks() async throws(DeckLibraryError) -> [CatalogDeck] {
@@ -68,13 +69,13 @@ actor ScriptedDeckChoosing: DeckChoosing {
   /// Answers the oldest held request, and stops holding new ones.
   func releaseOldest() {
     isHolding = false
-    held.removeFirst().resume()
+    gate.releaseOldest()
   }
 
   /// Answers the newest held request, and stops holding new ones.
   func releaseNewest() {
     isHolding = false
-    held.removeLast().resume()
+    gate.releaseNewest()
   }
 
   // MARK: Private
@@ -82,11 +83,11 @@ actor ScriptedDeckChoosing: DeckChoosing {
   private var owned: Set<String>
   private var isFailing: Bool
   private var isHolding = false
-  private var held: [CheckedContinuation<Void, Never>] = []
+  private let gate = Gate()
 
   private func wait() async {
     if isHolding {
-      await withCheckedContinuation { held.append($0) }
+      await gate.hold()
     }
   }
 }

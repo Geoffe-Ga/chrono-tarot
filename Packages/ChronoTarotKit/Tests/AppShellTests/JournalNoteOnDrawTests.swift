@@ -9,6 +9,7 @@ import TestSupport
 /// A note saved in the Journal while Draw reads the same card (re: #240):
 /// Draw's read may answer with the note as it was before the save, and must
 /// not put it on show.
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct JournalNoteOnDrawTests {
   // MARK: Internal
@@ -16,7 +17,7 @@ struct JournalNoteOnDrawTests {
   /// The wearer asks for today's card, swipes to the Journal while it is
   /// still being read, edits or deletes its note there, and comes back, all
   /// before that read answers.
-  @Test(.timeLimit(.minutes(1)), arguments: ["Edited in the Journal.", nil])
+  @Test(arguments: ["Edited in the Journal.", nil])
   func `today's card, read since before its note was saved in the Journal, shows the saved note`(
     note: String?,
   ) async throws {
@@ -25,11 +26,9 @@ struct JournalNoteOnDrawTests {
     root.draw.returnToDrawControl()
     await shown.journal.holdNextDailyRead()
     root.draw.requestCardOfTheDay()
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await root.draw.completeRequestedDraw() }
-      while await !shown.journal.isDailyReadHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the read of today's card") { await shown.journal.isDailyReadHeld }
       root.navigation.selectedArea = .journal
       await root.pageChanged()
       await root.reloadJournal()
@@ -60,17 +59,15 @@ struct JournalNoteOnDrawTests {
   }
 
   /// The same, landing while Draw, back on screen, reads its card's note.
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a Journal save that lands while Draw reads the note is not undone by that read`() async throws {
     let shown = try await Self.todaysCardOnShow()
     let root = shown.root
     let editor = await Self.leaveSaving("Saved late.", on: shown.entryID, in: root)
     await shown.journal.holdNextHolding()
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await root.pageChanged() }
-      while await !shown.journal.isHoldingHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the check") { await shown.journal.isHoldingHeld }
       await editor?.completeRequest()
       await shown.journal.releaseHolding()
     }
