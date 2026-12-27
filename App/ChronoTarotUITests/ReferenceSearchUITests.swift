@@ -12,12 +12,9 @@ final class ReferenceSearchUITests: XCTestCase {
 
   @MainActor
   func testSearchFindsACardByItsNumeral() {
-    XCTAssertTrue(
-      XCUIApplication.startTextInputService(timeout: Self.timeout),
-      "the system's keyboard process should start",
-    )
     let app = XCUIApplication()
     app.launchArguments = XCUIApplication.openOn(.reference) + XCUIApplication.settingsOff
+    app.launchArguments += XCUIApplication.patientTextInput
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
     // `exists` can be true for a neighbouring page, so reaching Reference is
@@ -41,7 +38,10 @@ final class ReferenceSearchUITests: XCTestCase {
     wait(for: [fieldShown], timeout: Self.timeout)
     field.tap()
     let input = Self.textInput(of: app)
-    XCTAssertTrue(input.waitForExistence(timeout: Self.timeout), "tapping the search field should open the text input")
+    XCTAssertTrue(
+      input.waitForExistence(timeout: XCUIApplication.textInputTimeout),
+      "tapping the search field should open the text input",
+    )
     // The system's text input opens over the app, full-screen and modal, and
     // hands the query to the field only when Search commits it.
     app.typeText("XVI")
