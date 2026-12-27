@@ -43,8 +43,11 @@ struct WaitingRuleTests {
   }
 
   /// Whether `line` waits, makes a call to wait for, or has a double hold.
+  /// A stub's `hold(entries)` only sets what it contains, so `hold` counts as
+  /// a wait only as ``Gate`` spells it.
   private static func waits(_ line: String) -> Bool {
-    line.contains(/\b(waitUntil\(|Call ?[({])/) || line.contains(/\.(hold|holdSaves|holdNext\w*|untilHolding)\(/)
+    line.contains(/\b(waitUntil\(|Call ?[({])/)
+      || line.contains(/\.(hold\((\)|pastCancellation)|(holdSaves|holdNext\w*|untilHolding)\()/)
   }
 
   /// Every Swift file of the package's tests and of TestSupport.
