@@ -37,6 +37,36 @@ struct DrawControlLinkTests {
     #expect(!root.draw.showsDailyUnreadable)
   }
 
+  /// The widget's card is being deleted in the Journal, so the link reads it
+  /// again, and Draw asks about today again (re: #242). Neither disturbs the
+  /// card the press drew.
+  @Test
+  func `a press overtakes a link read again after a delete, and its card stays on show`() async throws {
+    let journal = ScriptedJournalStore()
+    try await journal.append(Self.today)
+    let root = try WidgetRoot(journal: journal).root
+    root.navigation.selectedArea = .journal
+    await root.reloadJournal()
+    try root.open(Self.url(of: Self.today.id))
+    await journal.holdNextHolding()
+    async let following: Void = root.followLink()
+    try await waitUntil("the journal holds the check") { await journal.isHoldingHeld }
+    root.journal.delete(Self.today)
+    root.drawFromControl()
+    await root.draw.completeRequestedDraw()
+    await root.draw.finishReveal()
+    let drawn = root.draw.revealedEntryID
+    await root.journal.completeWrite()
+    await root.pageChanged()
+    await journal.releaseHolding()
+    await following
+    #expect(root.draw.journalDeletes == 1)
+    #expect(root.navigation.selectedArea == .draw)
+    #expect(root.draw.phase == .revealed)
+    #expect(root.draw.dailyStatus == .invitation, "today's card is gone")
+    #expect(await journal.entries().map(\.id) == [drawn], "the delete goes on, and one card was drawn")
+  }
+
   @Test
   func `a press drops a link not yet taken, and the next link is followed`() async throws {
     let journal = SteeredJournalStore(holding: [Self.today])
