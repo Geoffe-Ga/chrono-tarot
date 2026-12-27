@@ -211,7 +211,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 - **FR-REF-5.** Search finds cards by name, number, or keyword using dictation, scribble, or the keyboard. Results appear as the wearer types.
 - **FR-REF-6.** The top of Reference shows the last few cards viewed, for returning to a card mid-reading.
 - **FR-REF-7.** Reference never writes to the journal.
-- **FR-REF-8.** In a locked premium deck, Reference shows the preview cards only ([section 10](#10-premium-decks)).
+- **FR-REF-8.** In a locked premium deck, Reference shows the preview cards only ([section 10](#10-premium-decks)). The decks the wearer does not own are listed below the active deck's groups ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)).
 
 ### 7.3 Journal
 
@@ -228,9 +228,9 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 
 ### 7.4 Decks and settings
 
-- **FR-DECK-1.** Decks lists every deck in the catalog: the decks the wearer owns first, then the others, with the active one marked. It is part of the Settings screen. Until decks can be bought (#45, #46), a deck that is not owned says so and does nothing.
+- **FR-DECK-1.** Decks lists every deck in the catalog: the decks the wearer owns first, then the others, with the active one marked. It is part of the Settings screen. A deck that is not owned says so, and opens its page (FR-DECK-3).
 - **FR-DECK-2.** Selecting an owned deck makes it active. The choice persists and applies to Draw, Reference, intents, and widgets. If the chosen deck is no longer owned or no longer in the app, the free deck is used and the choice stays stored, so the deck is active again if it returns. A card on show in Draw and every journal entry keep their own deck ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
-- **FR-DECK-3.** A deck that is not owned shows its preview cards, description, price, and a buy button.
+- **FR-DECK-3.** A deck that is not owned shows its preview cards, description, price, and a buy button. The price comes from the store and is never written in the app; while it is not known, and when it cannot be had, the page says so and nothing can be bought ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)).
 - **FR-SET-1.** Settings: reversals (off by default), quick reveal (off by default), Restore Purchases, and About (version, attributions, the privacy statement, and the reflection-and-entertainment notice).
 
 ### 7.5 Card of the day
@@ -388,13 +388,13 @@ schemas/                        JSON Schemas for deck files (8.4)
 | Module | Owns | May import |
 | --- | --- | --- |
 | `TarotCore` | Card positions, decks, orientation, the draw engine, manifest decoding and validation. Pure Swift | Foundation |
-| `DeckLibrary` | Finding deck packs, the catalog, the active deck, image lookup. It decides which deck is active, from the wearer's stored choice and what they own ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)) | `TarotCore`, `DeckStore`, `Settings` |
+| `DeckLibrary` | Finding deck packs, the catalog, the active deck, image lookup. It decides which deck is active, from the wearer's stored choice and what they own ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)), and names the art of a locked deck's preview cards alone ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)) | `TarotCore`, `DeckStore`, `Settings` |
 | `Journal` | The SwiftData schema, migrations, the journal store, and the read-only reader the widget uses ([ADR-0033](adr/0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md)) | `TarotCore`, SwiftData |
-| `DeckStore` | Products and entitlements. Until #46 it holds `EntitlementProvider`, the provider that owns only the free deck, and the Debug-only fake | `TarotCore`, StoreKit |
+| `DeckStore` | Products and entitlements. Until #46 it holds `EntitlementProvider`, `DeckSelling` (prices and purchases, [ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)), the provider that owns only the free deck, and the Debug-only fake | `TarotCore`, StoreKit |
 | `Settings` | The settings store: the small values kept between launches (DATA-5), such as reversals and quick reveal ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), and the lists beside them, such as recently viewed cards ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)), and the single choices, such as the active deck ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)) | Foundation |
 | `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets. It reads reversals from `Settings` on every draw | `TarotCore`, `DeckLibrary`, `Journal`, `Settings` |
 | `DesignSystem` | Tokens, glass components, the card view and its image decoder (DATA-3), motion, haptics | SwiftUI, ImageIO |
-| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)), `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)), and `DeckChoosing` for Decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)). Draw presents the Journal's note editor, which AppShell hands in ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)) |
+| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)), `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)), and `DeckChoosing` for Decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)), which buys through DeckStore's `DeckSelling` ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)). Draw presents the Journal's note editor, which AppShell hands in ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)) |
 | `AppShell` | Root navigation, the composition root, `Live/` implementations, and the App Intents (`Intents/`); their App Shortcuts are in the app target (ADR-0031) | everything |
 | `Widgets` | The widget extension's timeline, entries, views and configuration. The extension links it alone ([ADR-0028](adr/0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)). It reads the journal and cannot write it ([ADR-0033](adr/0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md)) | `TarotCore`, `Journal`, `DesignSystem`, WidgetKit |
 | `TestSupport` | The doubles the test targets share, such as the seeded generator, the immediate and recording clocks, and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckStore`, `Settings`, `DeckLibrary`, `Journal` |
@@ -458,7 +458,7 @@ The cost is size: decks share the 75 MB ceiling. At 5.2 MB a deck, that is room 
 
 The seam that keeps the other door open: decks are read through a `DeckSource`. Version 1 has one implementation that reads the bundle. A downloaded-deck source could be added later without touching features.
 
-- **IAP-8.** A locked deck's art is in the bundle but is never shown beyond its preview cards. Only owned decks can be made active.
+- **IAP-8.** A locked deck's art is in the bundle but is never shown beyond its preview cards. Only owned decks can be made active. `DeckLibrary` keeps both rules, so no screen has to ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)).
 
 ### 10.4 Testing
 
@@ -693,7 +693,7 @@ Also open, for the owner: details of Journal entry detail (7.3, #39). Entry deta
 - **Page.** Entry detail uses the card detail page Draw and Reference share: the art beside the card's name, with "Reversed" (when reversed) and the deck's name on one line under it, then the date and time, the meaning under the heading "Meaning when drawn", and the note. Tapping a row opens it; the system's Back closes it. Opening it reads no page of the journal. A reload keeps it open unless its entry is gone from the journal: an entry that a reload's window no longer reaches, such as the oldest loaded entry after a save, keeps its detail, and if the journal cannot be read to check, the detail stays.
 - **Date shown.** The date and time of the draw in the zone it was drawn in, as day grouping uses, in the locale's abbreviated date and short time, with no zone name. An entry whose recorded zone this version does not know is shown in the watch's zone.
 - **Placeholder colours.** If the deck is found but its art cannot be decoded, the placeholder is the deck's gradient, top to bottom, with the art-unavailable emblem, and VoiceOver reads it as "Card art unavailable", as for a deck that cannot be found; art that decodes stays decorative. If the deck itself cannot be found, the placeholder is the neutral card-placeholder colour with the emblem, and VoiceOver reads it as "Card art unavailable": the entry does not save the deck's colours, so no schema change was made. While the art is being looked up, the placeholder is plain. A plain placeholder has the deck's own proportions when the Journal has already found the deck, so the art does not change shape as it arrives, and 11 by 19 otherwise.
-- **Locked and refunded decks.** No entitlements exist yet (#45, #47), so entry detail shows a bundled deck's art whenever it decodes. Withholding a locked deck's art beyond its preview cards (IAP-8) and the relock after a refund (IAP-4) arrive with entitlements; the entry stays readable either way.
+- **Locked and refunded decks.** An entry of a deck the wearer does not own shows its art only if the card is one of the deck's preview cards (IAP-8, [ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)). Otherwise its row has a plain placeholder, and its detail the one in the deck's colours. The entry stays readable either way.
 - **What detail omits.** No keywords (the entry does not save them) and no link to the card in Reference.
 - **Note.** Shown read-only under the heading "Note", and hidden in Always On. An entry without a note shows no note section and no empty-note line until #40 adds the editor.
 - **Failed deck lookup.** Not reported as an error: the entry is readable, so only the art falls back.
@@ -782,12 +782,24 @@ Also open, for the owner: the Decks list and the active deck (7.4, #43). They sh
 
 - **Where.** The decks are a section of Settings, "Decks", below the two switches.
 - **Order.** Owned decks first, then the others, each part in the order the app finds its packs. Choosing a deck does not move it.
-- **A deck that is not owned.** Its name with "Not owned" under it, and no button, price or hint that it could be bought, until #45 and #46.
+- **A deck that is not owned.** Its name with "Not owned" under it. Tapping it opens its page (#45, below).
 - **A choice that cannot be used.** The free deck is used and the choice stays stored, so the deck is active again if it is restored. Nothing tells the wearer yet; that is #47's (IAP-4).
 - **A card on show.** It keeps its deck's name, art and colours until it is put away. The draw control behind it already has the new deck's.
 - **Reference.** It stays on the page it was on, in the new deck's names and art.
 - **If the decks cannot be read.** "The decks could not be loaded. Open Settings again to retry." There is no Retry button, because opening Settings reads them again.
-- **Debug builds.** They list the premium test deck as not owned, as a wearer would first see a deck for sale. Only a UI test's launch argument makes it owned.
+- **Debug builds.** They list the premium test deck as not owned, as a wearer would first see a deck for sale. Only a UI test's launch argument makes it owned from the start.
+
+Also open, for the owner: what a deck the wearer does not own shows (7.2, 7.4, #45). It shipped on these defaults, which the owner may revise ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)):
+
+- **The page.** Tapping such a deck in Decks opens a page with its name, its preview cards two to a row, its description, and its price on a Buy button.
+- **The description.** The manifest has no description, so the page shows its provenance's `work`, which names the work and its maker. Copy written to sell a deck would need a new field in the pack.
+- **Words on the page.** "Buy for" and the price on the button, or "Buy" alone, dimmed, when there is no price. "Checking the price…" while it is asked for. "The price could not be loaded. Open this deck again to retry." when it cannot be had. "Buying…" during a purchase. "The deck was not bought. Try again." after a failure, and nothing after a cancellation. "You own this deck" with the button "Use This Deck" once it is owned, and "Draw and Reference use this deck" once it is in use. VoiceOver's hint on the row is "Shows its preview cards and price".
+- **Buying does not switch decks.** The page offers "Use This Deck" and the wearer decides.
+- **Where Reference shows it.** Below the active deck's groups, under "Decks You Don't Own": the deck's name and "4 preview cards", then those cards, each with its detail and Flip.
+- **What Reference leaves out.** Search and the recent cards cover the active deck only, so viewing a preview card is not remembered.
+- **A deck bought while its preview is open in Reference.** The deck leaves the list and its preview pages close.
+- **A refund with something open.** A card on show in Draw and an open journal entry keep their art until they are closed. Everything read after the refund follows the rule.
+- **Until #46.** A Release build has no store, so every price reads as not to be had. A Debug build's price for the premium test deck is "$0.00", and buying it lasts until the app closes.
 
 ## 16. Suggested epics
 
