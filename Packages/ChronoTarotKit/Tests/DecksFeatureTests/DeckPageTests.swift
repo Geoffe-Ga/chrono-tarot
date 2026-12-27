@@ -91,6 +91,7 @@ struct DeckPageTests {
     model.open(Self.premium)
     await model.loadPage()
     #expect(model.page == nil)
+    #expect(model.price == .finding, "the answer came too late")
     model.open(Self.premium)
     #expect(model.page == .loading)
     #expect(model.price == .finding)
@@ -103,6 +104,12 @@ struct DeckPageTests {
     let probe = Probe()
     let store = HookedDeckStore(store: entitlements, whileBuying: {
       probe.offers.append(Self.offer(of: probe.model))
+      // Once: were a second purchase to start, it must fail this test, not
+      // go on starting others.
+      guard probe.offers.count == 1 else {
+        return
+      }
+
       probe.model?.requestPurchase()
       await probe.model?.completePurchase()
     })

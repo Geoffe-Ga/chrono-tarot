@@ -43,6 +43,7 @@ struct DeckOfferView: View {
       Button(action: use) { title(SettingsCopy.useDeck.string) }
         .accessibilityHint(SettingsCopy.deckHint.text)
         .accessibilityIdentifier("deck.use")
+        .frame(maxWidth: .infinity)
 
     case .inUse:
       DeckPageLine(.deckInUse)
@@ -66,6 +67,7 @@ struct DeckOfferView: View {
       #if os(watchOS)
       .buttonStyle(.glassProminent)
       #endif
+      .frame(maxWidth: .infinity)
   }
 
   private func title(_ text: String) -> some View {

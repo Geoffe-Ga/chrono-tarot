@@ -19,6 +19,7 @@ struct DeckPageView: View {
         content
       }
       .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, Spacing.small)
     }
     .accessibilityIdentifier("deck.page")
     .task { await model.loadPage() }

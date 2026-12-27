@@ -796,6 +796,7 @@ Also open, for the owner: what a deck the wearer does not own shows (7.2, 7.4, #
 - **Words on the page.** "Buy for" and the price on the button, or "Buy" alone, dimmed, when there is no price. "Checking the price…" while it is asked for. "The price could not be loaded. Open this deck again to retry." when it cannot be had. "Buying…" during a purchase. "The deck was not bought. Try again." after a failure, and nothing after a cancellation. "You own this deck" with the button "Use This Deck" once it is owned, and "Draw and Reference use this deck" once it is in use. VoiceOver's hint on the row is "Shows its preview cards and price".
 - **Buying does not switch decks.** The page offers "Use This Deck" and the wearer decides.
 - **Where Reference shows it.** Below the active deck's groups, under "Decks You Don't Own": the deck's name and "4 preview cards", then those cards, each with its detail and Flip.
+- **A long deck name.** It is the title over the deck's preview cards in Reference, where watchOS fades out what does not fit ("Premium Test Deck" on 40 mm and 46 mm). The row that opens the list shows it whole.
 - **What Reference leaves out.** Search and the recent cards cover the active deck only, so viewing a preview card is not remembered.
 - **A deck bought while its preview is open in Reference.** The deck leaves the list and its preview pages close.
 - **A refund with something open.** A card on show in Draw and an open journal entry keep their art until they are closed. Everything read after the refund follows the rule.
