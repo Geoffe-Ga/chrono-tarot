@@ -37,6 +37,19 @@ struct JournalEntrySnapshotTests {
     #expect(known.dailyPeriod(in: tokyo).end == Date(timeIntervalSince1970: 86400))
   }
 
+  /// Draw's service and the widget both choose with this (docs/adr/0032).
+  @Test
+  func `today's card is the newest daily one whose day has not ended`() throws {
+    let noon = try Date("2026-12-24T12:00:00Z", strategy: .iso8601)
+    let calendar = try Self.calendar(in: "GMT")
+    let yesterday = Self.entry(drawnAt: noon.addingTimeInterval(-86400), zone: "GMT", kind: .daily)
+    let first = Self.entry(drawnAt: noon.addingTimeInterval(-7200), zone: "GMT", kind: .daily)
+    let second = Self.entry(drawnAt: noon.addingTimeInterval(-3600), zone: "GMT", kind: .daily)
+    let ordinary = Self.entry(drawnAt: noon, zone: "GMT", kind: .ordinary)
+    #expect([yesterday, first, second, ordinary].cardOfTheDay(at: noon, in: calendar) == second)
+    #expect([yesterday, ordinary].cardOfTheDay(at: noon, in: calendar) == nil)
+  }
+
   // MARK: Private
 
   private static func calendar(in zone: String) throws -> Calendar {

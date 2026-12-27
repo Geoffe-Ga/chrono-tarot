@@ -45,6 +45,12 @@ public struct DailyCardPeriod: Hashable, Sendable {
   /// The first instant it no longer is.
   public let end: Date
 
+  /// The draws that can be today's card at `now`: those within ``reach`` of
+  /// it. Every reader of the journal asks for these (docs/adr/0032).
+  public static func draws(near now: Date) -> Range<Date> {
+    now.addingTimeInterval(-reach) ..< now.addingTimeInterval(reach)
+  }
+
   /// Whether the card is today's card at `now`.
   public func contains(_ now: Date) -> Bool {
     start <= now && now < end

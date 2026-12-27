@@ -67,12 +67,8 @@ public actor LibraryDrawService: CardDrawing, DailyCardDrawing {
   }
 
   public func cardOfTheDay(now: Date, calendar: Calendar) async throws(JournalError) -> DailyCard? {
-    let nearby = now.addingTimeInterval(-DailyCardPeriod.reach) ..< now.addingTimeInterval(DailyCardPeriod.reach)
-    // The newest, because after a flight west two dates' cards can both be
-    // today's, and the newest is the one the wearer last saw.
-    let today = try await journal.dailyCards(drawnIn: nearby).last { entry in
-      entry.dailyPeriod(in: calendar).contains(now)
-    }
+    let nearby = try await journal.dailyCards(drawnIn: DailyCardPeriod.draws(near: now))
+    let today = nearby.cardOfTheDay(at: now, in: calendar)
     guard let today, let moonPhase = today.moonPhase(in: calendar) else {
       return nil
     }
