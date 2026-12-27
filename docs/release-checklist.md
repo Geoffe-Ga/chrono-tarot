@@ -1,0 +1,23 @@
+# Release checklist
+
+What a person checks before each release, because no automated check can.
+
+## Accessibility
+
+The UI tests run the system's accessibility audit on every screen they reach (A11Y-5, `AccessibilityAuditUITests`). On watchOS 26.2 the audit finds only two kinds of fault: a button with neither label nor value, and a button under about 20 points across. It found nothing when a control with a value and no label, low contrast, fixed-size text, clipped text, text hidden from VoiceOver, and wrong traits were planted (#57). It also misses whatever is off screen, and in a scrolling screen a control that lies wholly in the safe area at its foot. The checks below cover what it misses.
+
+Go through these screens, scrolling each to its end:
+
+- Draw: at rest, a revealed card, a revealed reversed card, card detail, the note editor, and the deck-failure screen
+- Settings and its decks
+- Reference: the groups, a group's cards, search, and a card, upright and flipped
+- Journal: the list, an entry, its delete question, and the empty state
+- The card-of-the-day widget, in each family
+
+On each screen, check:
+
+- [ ] **VoiceOver (A11Y-1).** Every control and image has a spoken label that says what it is or does, toggles and the card's Flip button included. A drawn card reads as name, orientation, and deck. Nothing visible is skipped, and nothing is read twice.
+- [ ] **Text size (A11Y-2).** At the largest accessibility size (AX5), on the smallest and the largest watch, all text grows, and no meaning is cut off or ends in an ellipsis once scrolled.
+- [ ] **Contrast (A11Y-3).** Text over art or glass reaches 4.5:1, measured from a screenshot, with Increase Contrast off and on.
+- [ ] **Colour (A11Y-4).** With the Grayscale colour filter on, nothing is lost. A reversed card still says so.
+- [ ] **Traits.** VoiceOver calls each button a button and each heading a heading, and calls nothing else either.
