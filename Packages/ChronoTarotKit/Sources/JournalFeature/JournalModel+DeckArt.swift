@@ -32,6 +32,14 @@ public extension JournalModel {
     return JournalThumbnail(url: url, aspectRatio: deck.artRatio)
   }
 
+  /// Forgets the art of every deck but `owned`, the decks the wearer owns, so
+  /// the rows of a deck they lost while another page was on screen show none
+  /// of it as the wearer comes back (IAP-8). The next load that finds art
+  /// finds its preview cards' again.
+  func keepArt(ofDecks owned: Set<String>) {
+    art = art.filter { owned.contains($0.key) }
+  }
+
   /// The proportions of the placeholder `entry`'s detail shows: its deck's
   /// art's when the rows' art has found the deck, else a tall card's.
   internal func placeholderAspectRatio(for entry: JournalEntry) -> Double {

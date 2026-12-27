@@ -210,7 +210,13 @@ public final class CompositionRoot {
   /// failure meant for Draw's first read of the decks, such as the UI
   /// tests' failing deck source (QE-8), is never used up by a Journal the
   /// wearer has not opened, as with Reference in ``pageChanged()``.
+  ///
+  /// The art of a deck the wearer does not own is dropped first, on screen or
+  /// off, so none of it shows until the list is read (docs/adr/0035).
   public func reloadJournal() async {
+    if decks.status == .ready {
+      journal.keepArt(ofDecks: decks.ownedDeckIDs)
+    }
     guard navigation.selectedArea == .journal else {
       await journal.loadNewest()
       return
@@ -221,9 +227,10 @@ public final class CompositionRoot {
 
   /// Reads the Decks list again each time what the wearer owns may have
   /// changed, for as long as the root view's task runs (ARCH-8). If that
-  /// changes the active deck, ``pageKey`` changes with it. Draw, Reference
-  /// and the intents need no telling what is owned: the deck library asks on
-  /// every read (docs/adr/0030).
+  /// changes what is owned or which deck is active, ``pageKey`` and
+  /// ``journalReloadKey`` change with it, and the page on screen reads again.
+  /// Nobody is told what is owned: the deck library asks on every read
+  /// (docs/adr/0030, docs/adr/0035).
   public func followEntitlements() async {
     for await _ in await entitlements.changes() {
       await decks.load()

@@ -41,7 +41,7 @@ Issue #45 shows a deck the wearer does not own by its preview cards: in Decks wi
 
 **After a purchase the library is asked, not the store.** The page follows the catalog, which is read again after each purchase and each time the provider says something changed. So a deck bought on another device turns the open page from Buy to Use This Deck. Buying a deck does not make it active.
 
-**The areas hear of it as they hear of the active deck.** The identifiers of the owned decks join the root view's `pageKey` and `journalReloadKey`. Reference drops a deck the wearer now owns from its list, and closes a preview page of it that is open. The Journal reads its art again.
+**The areas hear of it as they hear of the active deck.** The identifiers of the owned decks join the root view's `pageKey` and `journalReloadKey`. Reference drops a deck the wearer now owns from its list, and closes a preview page of it that is open. The Journal drops the art of a deck the wearer does not own as soon as it hears, even off screen, and finds its preview cards' again when it next reads.
 
 **Something already on show stays.** A card on show in Draw keeps its art (ADR-0030), and so does an entry detail that is open at the moment of a refund, until it is closed. Reference is different, because it is there to be browsed: when the active deck is lost it drops the old deck's art at once and shows the free deck's.
 

@@ -79,6 +79,31 @@ struct LockedDeckRootTests {
     #expect(shown.count == 12, "four rows and four details in Reference, and four rows in the Journal")
   }
 
+  /// The Journal keeps its rows while another page is on screen, and finds
+  /// art only once it is back.
+  @Test
+  func `a deck lost while the Journal is off screen has given up its art before the wearer comes back`() async throws {
+    let entitlements = FakeEntitlementProvider(owned: [Self.premium])
+    let lost = JournalEntry.fixture(id: SequentialIDs.id(1), deckID: Self.premium)
+    let kept = JournalEntry.fixture(id: SequentialIDs.id(2), deckID: "development")
+    let journal = InMemoryJournalStore()
+    for entry in [lost, kept] {
+      try await journal.append(entry)
+    }
+    let root = Self.root(entitlements, journal: journal)
+    await root.decks.load()
+    root.navigation.selectedArea = .journal
+    await root.reloadJournal()
+    #expect(root.journal.thumbnail(for: lost) != nil)
+    root.navigation.selectedArea = .draw
+    await entitlements.setOwned([])
+    await root.decks.load()
+    await root.reloadJournal()
+    #expect(root.journal.entries.count == 2)
+    #expect(root.journal.thumbnail(for: lost) == nil)
+    #expect(root.journal.thumbnail(for: kept) != nil, "the free deck's rows keep theirs")
+  }
+
   // MARK: Private
 
   private static let premium = "premium-test"
