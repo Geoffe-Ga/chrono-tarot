@@ -29,6 +29,14 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
   its load commands or its symbol table, so a ``URLSession`` the
   ``no_networking`` lint rule missed would still be caught here. StoreKit
   talks to Apple from its own process and names none of them.
+* The watch app and its widget extension each hold a ``PrivacyInfo.xcprivacy``
+  that says exactly what ``WATCH_PRIVACY`` and ``WIDGETS_PRIVACY`` do (NFR-6,
+  REL-4): no tracking, no tracking domain, no collected data, and only the
+  required-reason APIs that bundle's own code calls. Apple asks for one in the
+  bundle of each executable, and the package's modules are linked into both
+  executables statically, so what a module calls is declared by each bundle
+  that links it, and the package needs no manifest of its own. The iOS
+  container has no code, so it needs none and may hold none.
 * The watch app is at most 60 MB.
 * The watch app holds no placeholder content (docs/adr/0016): no
   ``DevelopmentDecks/``, the development packs only Debug builds bundle, and
@@ -144,6 +152,29 @@ WIDGET_EXTENSION_POINT = "com.apple.widgetkit-extension"
 # names it; NWConnection lives in Network.framework.
 NETWORKING_MARKERS = ("Network.framework", "WatchConnectivity.framework", "NSURLSession", "NSURLConnection")
 
+# What each bundle's privacy manifest says (NFR-6). The reasons are Apple's
+# (https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes):
+# 1C8F.1 is defaults shared in an App Group, where the settings live
+# (docs/adr/0024), and CA92.1 is defaults only the app can read, where they
+# used to live: the app copies them once, and falls back to them if the App
+# Group's cannot be had. The widget extension reads the journal and no defaults.
+PRIVACY_MANIFEST = "PrivacyInfo.xcprivacy"
+WIDGETS_PRIVACY: dict[str, Any] = {
+    "NSPrivacyTracking": False,
+    "NSPrivacyTrackingDomains": [],
+    "NSPrivacyCollectedDataTypes": [],
+    "NSPrivacyAccessedAPITypes": [],
+}
+WATCH_PRIVACY: dict[str, Any] = {
+    **WIDGETS_PRIVACY,
+    "NSPrivacyAccessedAPITypes": [
+        {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": ["1C8F.1", "CA92.1"],
+        },
+    ],
+}
+
 CONTAINER = "ChronoTarot.app"
 APPLICATION_PATH = f"Applications/{CONTAINER}"
 WATCH_DIR = "Watch"
@@ -207,7 +238,7 @@ def apparent_size(directory: Path) -> int:
 
 
 def read_plist(path: Path, label: str) -> dict[str, Any]:
-    """Read a property list as a dictionary.
+    """Read the property list at ``path``, in the bundle called ``label``, as a dictionary.
 
     Raises:
         GuardError: it is missing, unreadable, or not a dictionary.
@@ -216,10 +247,10 @@ def read_plist(path: Path, label: str) -> dict[str, Any]:
         with path.open("rb") as stream:
             values = plistlib.load(stream)
     except (OSError, plistlib.InvalidFileException, ValueError) as error:
-        message = f"archive-guard: cannot read {label}'s Info.plist: {error}"
+        message = f"archive-guard: cannot read {label}'s {path.name}: {error}"
         raise GuardError(message) from error
     if not isinstance(values, dict):
-        message = f"archive-guard: {label}'s Info.plist is not a dictionary"
+        message = f"archive-guard: {label}'s {path.name} is not a dictionary"
         raise GuardError(message)
     return values
 
@@ -282,8 +313,25 @@ def find_watch_app(container: Path) -> Path:
     return apps[0]
 
 
+def check_privacy_manifest(bundle: Path, label: str, expected: dict[str, Any]) -> list[str]:
+    """The bundle holds its own privacy manifest, and it says exactly what ``expected`` does (NFR-6)."""
+    path = bundle / PRIVACY_MANIFEST
+    if not path.is_file():
+        return [f"archive-guard: the {label} holds no {PRIVACY_MANIFEST}; each bundle needs its own (NFR-6)"]
+    try:
+        manifest = read_plist(path, f"the {label}")
+    except GuardError as error:
+        return [str(error)]
+    return [
+        f"archive-guard: the {label}'s {PRIVACY_MANIFEST} has {key} {manifest.get(key)!r}, "
+        f"expected {expected.get(key)!r} (NFR-6)"
+        for key in sorted(expected.keys() | manifest.keys())
+        if key not in manifest or key not in expected or manifest[key] != expected[key]
+    ]
+
+
 def check_watch_app(watch: Path, bundle_id: str) -> list[str]:
-    """The embedded app is ChronoTarot's watch app, and watch-only."""
+    """The embedded app is ChronoTarot's watch app, watch-only, with its privacy manifest."""
     info = read_plist(watch / "Info.plist", "the watch app")
     expected = f"{bundle_id}.watchkitapp"
     failures: list[str] = []
@@ -296,11 +344,11 @@ def check_watch_app(watch: Path, bundle_id: str) -> list[str]:
         failures.append("archive-guard: the watch app is not watch-only: WKWatchOnly is not true")
     if "WKCompanionAppBundleIdentifier" in info:
         failures.append("archive-guard: the watch app names a companion (WKCompanionAppBundleIdentifier)")
-    return failures
+    return failures + check_privacy_manifest(watch, "watch app", WATCH_PRIVACY)
 
 
 def check_widget_extension(watch: Path, bundle_id: str) -> list[str]:
-    """The watch app embeds exactly one app extension, and it is ChronoTarot's widget extension."""
+    """The watch app embeds one app extension: ChronoTarot's widget extension, with its privacy manifest."""
     plugins = watch / PLUGINS_DIR
     extensions = sorted(path for path in plugins.glob("*.appex") if path.is_dir()) if plugins.is_dir() else []
     if not extensions:
@@ -327,7 +375,7 @@ def check_widget_extension(watch: Path, bundle_id: str) -> list[str]:
             f"archive-guard: the widget extension's NSExtensionPointIdentifier is {point!r}, "
             f"expected {WIDGET_EXTENSION_POINT!r}",
         )
-    return failures
+    return failures + check_privacy_manifest(extensions[0], "widget extension", WIDGETS_PRIVACY)
 
 
 def check_offline(watch: Path) -> list[str]:
@@ -588,8 +636,8 @@ def main(argv: list[str] | None = None, repo_decks: Path = REPO_DECKS) -> int:
         return 1
     print(
         f"archive-guard: passed: {CONTAINER} is the watch-only stub, the watch app is embedded in "
-        f"{CONTAINER}/{WATCH_DIR}/ with its widget extension, it is within budget, and it holds no development "
-        "pack, no UI-test hook, no fake entitlements and no networking.",
+        f"{CONTAINER}/{WATCH_DIR}/ with its widget extension, each with its privacy manifest, it is within budget, "
+        "and it holds no development pack, no UI-test hook, no fake entitlements and no networking.",
     )
     return 0
 

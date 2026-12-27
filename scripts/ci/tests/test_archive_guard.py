@@ -75,6 +75,22 @@ FAKE_ENTITLEMENTS = "FakeEntitlementProvider"
 # budget from the code it checks.
 SIXTY_MB = 60_000_000
 SPARSE_BYTES = 10_000_000
+# What each bundle's privacy manifest must say (NFR-6), written out for the
+# same reason: the app keeps its settings in the App Group's defaults (1C8F.1)
+# and reads its own, where they used to live (CA92.1); the widget extension
+# uses no required-reason API.
+PRIVACY_MANIFEST = "PrivacyInfo.xcprivacy"
+USER_DEFAULTS_USE = {
+    "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+    "NSPrivacyAccessedAPITypeReasons": ["1C8F.1", "CA92.1"],
+}
+WIDGETS_PRIVACY: dict[str, object] = {
+    "NSPrivacyTracking": False,
+    "NSPrivacyTrackingDomains": [],
+    "NSPrivacyCollectedDataTypes": [],
+    "NSPrivacyAccessedAPITypes": [],
+}
+WATCH_PRIVACY: dict[str, object] = {**WIDGETS_PRIVACY, "NSPrivacyAccessedAPITypes": [USER_DEFAULTS_USE]}
 USAGE_ERROR = 2
 # "Usage:" and one line per mode.
 USAGE_LINES = 3
@@ -134,6 +150,8 @@ def make_archive(tmp_path: Path, *, watch_bytes: int = 4096, bundle_id: str = BU
         },
     )
     (widgets / "ChronoTarot Widgets").write_bytes(b"widgets")
+    write_plist(watch / PRIVACY_MANIFEST, WATCH_PRIVACY)
+    write_plist(widgets / PRIVACY_MANIFEST, WIDGETS_PRIVACY)
     binary = watch / "ChronoTarot Watch App"
     binary.touch()
     rest = archive_guard.apparent_size(watch)
@@ -797,6 +815,8 @@ def test_archive_mode_proves_the_guard_on_the_real_archive(tmp_path: Path) -> No
     for hook in UI_TEST_HOOKS:
         expect(f"Debug-only UI-test hook {hook}" in result.stdout, f"no {hook}: {result.stdout!r}")
     expect(f"names the Debug-only {FAKE_ENTITLEMENTS}" in result.stdout, f"stdout: {result.stdout!r}")
+    for bundle in ("watch app", "widget extension"):
+        expect(f"the {bundle} holds no {PRIVACY_MANIFEST}" in result.stdout, f"no {bundle}: {result.stdout!r}")
 
 
 def test_archive_mode_fails_when_xcodebuild_fails(tmp_path: Path) -> None:
@@ -1112,3 +1132,70 @@ def test_a_watch_binary_that_names_networking_fails(tmp_path: Path) -> None:
     (watch_of(archive) / "Frameworks.bin").write_bytes(b"/System/Library/Frameworks/Network.framework/Network")
     got = failures(archive)
     expect(len(got) == 1 and "names Network.framework in ['Frameworks.bin']" in got[0], f"got {got}")
+
+
+# --- The privacy manifests (NFR-6, #57) ----------------------------------------------------------
+
+
+def no_manifest(bundle: str) -> str:
+    """The failure for a bundle without a privacy manifest."""
+    return f"archive-guard: the {bundle} holds no {PRIVACY_MANIFEST}; each bundle needs its own (NFR-6)"
+
+
+def test_each_bundle_without_a_privacy_manifest_fails(tmp_path: Path) -> None:
+    """The watch app and the widget extension each need a manifest: one does not stand for the other."""
+    archive = make_archive(tmp_path)
+    (watch_of(archive) / PRIVACY_MANIFEST).unlink()
+    expect(failures(archive) == [no_manifest("watch app")], f"got {failures(archive)}")
+    (widgets_of(archive) / PRIVACY_MANIFEST).unlink()
+    both = [no_manifest("watch app"), no_manifest("widget extension")]
+    expect(failures(archive) == both, f"got {failures(archive)}")
+
+
+def test_a_privacy_manifest_that_says_anything_else_fails(tmp_path: Path) -> None:
+    """Tracking, a tracking domain, collected data, or another set of reasons fails, naming the key."""
+    changes: dict[str, object] = {
+        "NSPrivacyTracking": True,
+        "NSPrivacyTrackingDomains": ["example.com"],
+        "NSPrivacyCollectedDataTypes": [{"NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeUserID"}],
+        "NSPrivacyAccessedAPITypes": [{**USER_DEFAULTS_USE, "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]}],
+    }
+    for key, value in changes.items():
+        archive = make_archive(tmp_path / key)
+        for bundle, directory in (("watch app", watch_of(archive)), ("widget extension", widgets_of(archive))):
+            edit_plist(directory / PRIVACY_MANIFEST, **{key: value})
+            got = failures(archive)
+            expect(len(got) == 1, f"{bundle}, {key}: got {got}")
+            expect(got[0].startswith(f"archive-guard: the {bundle}'s {PRIVACY_MANIFEST} has {key} "), f"got {got}")
+            write_plist(directory / PRIVACY_MANIFEST, WATCH_PRIVACY if bundle == "watch app" else WIDGETS_PRIVACY)
+
+
+def test_a_privacy_manifest_missing_a_key_or_holding_another_fails(tmp_path: Path) -> None:
+    """A key left out is not the same as its empty value, and an unknown key says something unchecked."""
+    archive = make_archive(tmp_path)
+    edit_plist(watch_of(archive) / PRIVACY_MANIFEST, NSPrivacyTracking=None)
+    edit_plist(widgets_of(archive) / PRIVACY_MANIFEST, NSPrivacyOther=True)
+    expected = [
+        f"archive-guard: the watch app's {PRIVACY_MANIFEST} has NSPrivacyTracking None, expected False (NFR-6)",
+        f"archive-guard: the widget extension's {PRIVACY_MANIFEST} has NSPrivacyOther True, expected None (NFR-6)",
+    ]
+    expect(failures(archive) == expected, f"got {failures(archive)}")
+
+
+def test_a_privacy_manifest_that_does_not_parse_fails(tmp_path: Path) -> None:
+    """A manifest that is not a property list is reported as unreadable, not as missing."""
+    archive = make_archive(tmp_path)
+    (watch_of(archive) / PRIVACY_MANIFEST).write_text("not a plist", encoding="utf-8")
+    got = failures(archive)
+    start = f"archive-guard: cannot read the watch app's {PRIVACY_MANIFEST}: "
+    expect(len(got) == 1 and got[0].startswith(start), f"got {got}")
+
+
+def test_the_source_privacy_manifests_say_what_the_guard_expects() -> None:
+    """The source files pass the same check, so the gate finds a wrong one without an archive."""
+    for target, label, expected in (
+        ("ChronoTarot Watch App", "watch app", archive_guard.WATCH_PRIVACY),
+        ("ChronoTarot Widgets", "widget extension", archive_guard.WIDGETS_PRIVACY),
+    ):
+        got = archive_guard.check_privacy_manifest(ROOT / "App" / target, label, expected)
+        expect(got == [], f"{target}: got {got}")
