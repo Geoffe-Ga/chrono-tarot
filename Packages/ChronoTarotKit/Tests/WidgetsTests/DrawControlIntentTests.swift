@@ -60,12 +60,10 @@ struct DrawControlIntentTests {
   @Test
   func `the extension offers the control beside the widget, and its button only opens the app`() throws {
     #expect(DrawControlLabel.kind == "DrawCard")
-    let folder = "App/ChronoTarot Widgets"
-    let bundle = try Repository.sourceLines("\(folder)/ChronoTarotWidgets.swift")
-    let offered = try #require(Repository.block(startingWith: "var body: some Widget {", in: bundle))
+    let control = try Repository.sourceLines("App/ChronoTarot Widgets/ChronoTarotWidgets.swift")
+    let offered = try #require(Repository.block(startingWith: "var body: some Widget {", in: control))
     #expect(offered.contains("CardOfTheDayWidget()"))
     #expect(offered.contains("DrawControl()"))
-    let control = try Repository.sourceLines("\(folder)/DrawControl.swift")
     #expect(control.contains("StaticControlConfiguration(kind: DrawControlLabel.kind) {"))
     #expect(control.contains("ControlWidgetButton(action: DrawControlIntent()) {"))
     #expect(control.contains(".displayName(DrawControlLabel.name)"))
