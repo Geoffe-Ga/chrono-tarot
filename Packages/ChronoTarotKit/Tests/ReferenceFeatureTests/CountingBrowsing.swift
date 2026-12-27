@@ -20,6 +20,10 @@ actor CountingBrowsing: DeckBrowsing {
     return try await library.activeDeck()
   }
 
+  func lockedDecks() async throws(DeckLibraryError) -> [DeckPreview] {
+    try await library.lockedDecks()
+  }
+
   func images(inDeck id: String) async throws(DeckLibraryError) -> DeckImages {
     try await library.images(inDeck: id)
   }

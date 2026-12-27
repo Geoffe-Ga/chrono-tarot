@@ -6,7 +6,8 @@ public import TarotCore
 
 /// The Reference area's state: the active deck's groups, each group's cards,
 /// a card's detail and the way it lies, a search over the deck's cards, the
-/// cards last viewed, and the path through them (FR-REF-1 to FR-REF-6).
+/// cards last viewed, the previews of the decks the wearer does not own, and
+/// the path through them (FR-REF-1 to FR-REF-6, FR-REF-8).
 ///
 /// It reads the deck through ``DeckBrowsing``, which can only read, so
 /// browsing never records a reading (FR-REF-7). The path is a plain value
@@ -50,7 +51,7 @@ public final class ReferenceModel {
   /// so every page pushed opens upright (re: #158).
   public var path: [ReferenceRoute] = [] {
     didSet {
-      orientations = orientations.filter { $0.key < path.count && path[$0.key] == .card($0.value.position) }
+      orientations = orientations.filter { $0.key < path.count && path[$0.key] == $0.value.route }
     }
   }
 
@@ -68,14 +69,14 @@ public final class ReferenceModel {
       return []
     }
 
-    return browsed.search.results(for: query).map { card in
+    return browsed.search.results(for: query).compactMap(browsed.row(for:)).map { row in
       ReferenceSearchResult(
-        position: card.position,
-        name: card.name,
-        spokenName: card.spokenName,
-        groupName: browsed.deck.manifest.groups[card.position.group],
-        thumbnailURL: browsed.images.url(.thumbnail, at: card.position),
-        aspectRatio: browsed.aspectRatio,
+        position: row.position,
+        name: row.name,
+        spokenName: row.spokenName,
+        groupName: browsed.deck.manifest.groups[row.position.group],
+        thumbnailURL: row.thumbnailURL,
+        aspectRatio: row.aspectRatio,
       )
     }
   }
@@ -88,7 +89,7 @@ public final class ReferenceModel {
       return []
     }
 
-    return recents.positions.map { browsed.row(for: browsed.deck.card($0)) }
+    return recents.positions.compactMap { browsed.row(for: browsed.deck.card($0)) }
   }
 
   /// The deck's five groups, in group order, each with the deck's own name
@@ -104,53 +105,26 @@ public final class ReferenceModel {
     }
   }
 
-  /// Reads the active deck, unless it is already read. A failure shows as
-  /// ``ReferenceStatus/failed``, and a load that tries again after one shows
-  /// ``ReferenceStatus/loading`` while it reads, not the old failure.
-  ///
-  /// A load whose task was cancelled, or that a newer load started after,
-  /// changes nothing when it answers, so an older answer never replaces a
-  /// newer one.
-  ///
-  /// The first load also reads the cards viewed at earlier launches, which
-  /// follow any viewed since.
+  /// Reads the active deck, unless it is already read, and then the previews
+  /// of the decks the wearer does not own, each time, since what they own
+  /// may have changed (docs/adr/0035).
   public func load() async {
-    guard status != .ready else {
-      return
+    if status != .ready {
+      await loadDeck()
     }
-
-    status = .loading
-    latestLoad += 1
-    let load = latestLoad
-    await readRecents()
-    let outcome: Result<Browsed, DeckLibraryError>
-    do {
-      let deck = try await library.activeDeck()
-      outcome = try await .success(Browsed(deck: deck, images: library.images(inDeck: deck.manifest.id)))
-    } catch {
-      outcome = .failure(error)
-    }
-    guard !Task.isCancelled, load == latestLoad else {
-      return
-    }
-
-    switch outcome {
-    case let .success(read):
-      browsed = read
-      status = .ready
-
-    case let .failure(error):
-      Self.logger.error("Reference could not read the deck: \(String(describing: error), privacy: .public)")
-      status = .failed
+    if status == .ready {
+      await loadLockedDecks()
     }
   }
 
   /// The active deck is another one now, as AppShell reports it: the next
   /// ``load()`` reads it, and a load still running for the old deck changes
   /// nothing. The path stays, because every deck has the same positions, so
-  /// an open card becomes the new deck's (FR-DECK-2, docs/adr/0030).
+  /// an open card becomes the new deck's (FR-DECK-2, docs/adr/0030). The old
+  /// deck is dropped at once: the wearer may not own it any more (IAP-8).
   public func activeDeckChanged() {
     latestLoad += 1
+    browsed = nil
     status = .loading
   }
 
@@ -194,18 +168,14 @@ public final class ReferenceModel {
   /// a card that can be on screen: the stack never holds a card directly
   /// on top of itself.
   public func orientation(of position: CardPosition) -> Orientation {
-    topmostPage(of: position).flatMap { orientations[$0]?.orientation } ?? .upright
+    orientation(of: .card(position))
   }
 
   /// Turns the card at `position` the other way up: the art turns, and the
   /// other meaning comes first. Only its copy nearest the top of the path
   /// turns. A card that is not on the path has no page to turn.
   public func flip(_ position: CardPosition) {
-    guard let page = topmostPage(of: position) else {
-      return
-    }
-
-    orientations[page] = PageOrientation(position: position, orientation: orientation(of: position).flipped)
+    flip(.card(position))
   }
 
   /// Writes the cards last viewed to the store, so they are there at the
@@ -234,7 +204,7 @@ public final class ReferenceModel {
       return []
     }
 
-    return browsed.deck.cards(in: group).map(browsed.row(for:))
+    return browsed.deck.cards(in: group).compactMap(browsed.row(for:))
   }
 
   /// The detail of the card at `position`, lying as
@@ -244,18 +214,12 @@ public final class ReferenceModel {
       return nil
     }
 
-    let card = browsed.deck.card(position)
-    let orientation = orientation(of: position)
     return ReferenceCardDetail(
-      position: position,
-      name: card.name,
-      spokenName: card.spokenName,
-      numeral: card.numeral,
+      card: browsed.deck.card(position),
       groupName: browsed.deck.manifest.groups[position.group],
-      orientation: orientation,
-      meanings: ReferenceMeaning.both(of: card, leading: orientation),
-      imageURL: browsed.images.url(.card, at: position),
-      aspectRatio: browsed.aspectRatio,
+      orientation: orientation(of: position),
+      images: browsed.images,
+      aspectRatio: browsed.deck.manifest.aspectRatio,
     )
   }
 
@@ -274,12 +238,52 @@ public final class ReferenceModel {
   /// what is drawn.
   @ObservationIgnored var isAlwaysOn = false
 
+  /// The previews of the decks the wearer does not own, once read. They hold
+  /// each deck's preview cards and no other, so nothing here can show more.
+  var lockedDecks: [DeckPreview] = []
+
+  /// How many reads of the previews have begun, so an older one can tell it
+  /// was overtaken.
+  @ObservationIgnored var lockedDeckReads = 0
+
+  /// The library the decks are read from.
+  let library: any DeckBrowsing
+
+  /// Which way up the card on the page `route` lies, in its copy nearest the
+  /// top of the path; upright if it is not on it.
+  func orientation(of route: ReferenceRoute) -> Orientation {
+    path.lastIndex(of: route).flatMap { orientations[$0]?.orientation } ?? .upright
+  }
+
+  /// Turns the card on the page `route` the other way up, in its copy
+  /// nearest the top of the path.
+  func flip(_ route: ReferenceRoute) {
+    guard let page = path.lastIndex(of: route) else {
+      return
+    }
+
+    orientations[page] = PageOrientation(route: route, orientation: orientation(of: route).flipped)
+  }
+
+  /// Pushes `route`, unless it is already the page on top: a second tap
+  /// that lands before the first push shows must not stack the page twice.
+  /// Answers whether it pushed.
+  @discardableResult
+  func push(_ route: ReferenceRoute) -> Bool {
+    guard path.last != route else {
+      return false
+    }
+
+    path.append(route)
+    return true
+  }
+
   // MARK: Private
 
-  /// The way one card page lies, with the card it shows, so a page whose
-  /// card changed under the same index is never taken for it.
+  /// The way one card page lies, with its route, so a page whose card
+  /// changed under the same index is never taken for it.
   private struct PageOrientation {
-    let position: CardPosition
+    let route: ReferenceRoute
     let orientation: Orientation
   }
 
@@ -300,26 +304,13 @@ public final class ReferenceModel {
     let images: DeckImages
     let search: CardSearch
 
-    /// The art's width over its height.
-    var aspectRatio: Double {
-      Double(deck.manifest.aspectRatio.width) / Double(deck.manifest.aspectRatio.height)
-    }
-
     /// `card` as a row shows it: its name beside its thumbnail.
-    func row(for card: ResolvedCard) -> ReferenceCardRow {
-      ReferenceCardRow(
-        position: card.position,
-        name: card.name,
-        spokenName: card.spokenName,
-        thumbnailURL: images.url(.thumbnail, at: card.position),
-        aspectRatio: aspectRatio,
-      )
+    func row(for card: ResolvedCard) -> ReferenceCardRow? {
+      ReferenceCardRow(card: card, images: images, aspectRatio: deck.manifest.aspectRatio)
     }
   }
 
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "ReferenceFeature")
-
-  private let library: any DeckBrowsing
 
   /// Where the cards last viewed are kept between launches.
   private let recentsStore: any ListSettingsStore
@@ -341,6 +332,43 @@ public final class ReferenceModel {
   /// overtaken.
   @ObservationIgnored private var latestLoad = 0
 
+  /// Reads the active deck. A failure shows as
+  /// ``ReferenceStatus/failed``, and a load that tries again after one shows
+  /// ``ReferenceStatus/loading`` while it reads, not the old failure.
+  ///
+  /// A load whose task was cancelled, or that a newer load started after,
+  /// changes nothing when it answers, so an older answer never replaces a
+  /// newer one.
+  ///
+  /// The first load also reads the cards viewed at earlier launches, which
+  /// follow any viewed since.
+  private func loadDeck() async {
+    status = .loading
+    latestLoad += 1
+    let load = latestLoad
+    await readRecents()
+    let outcome: Result<Browsed, DeckLibraryError>
+    do {
+      let deck = try await library.activeDeck()
+      outcome = try await .success(Browsed(deck: deck, images: library.images(inDeck: deck.manifest.id)))
+    } catch {
+      outcome = .failure(error)
+    }
+    guard !Task.isCancelled, load == latestLoad else {
+      return
+    }
+
+    switch outcome {
+    case let .success(read):
+      browsed = read
+      status = .ready
+
+    case let .failure(error):
+      Self.logger.error("Reference could not read the deck: \(String(describing: error), privacy: .public)")
+      status = .failed
+    }
+  }
+
   /// Reads the cards viewed at earlier launches, once, behind any viewed
   /// since.
   private func readRecents() async {
@@ -351,24 +379,5 @@ public final class ReferenceModel {
     let stored = await RecentCards(stored: recentsStore.list(.recentCards))
     recents = recents.merged(over: stored)
     recentsRead = true
-  }
-
-  /// The index on the path of the page nearest the top that shows the card
-  /// at `position`, or `nil` if no page does.
-  private func topmostPage(of position: CardPosition) -> Int? {
-    path.lastIndex(of: .card(position))
-  }
-
-  /// Pushes `route`, unless it is already the page on top: a second tap
-  /// that lands before the first push shows must not stack the page twice.
-  /// Answers whether it pushed.
-  @discardableResult
-  private func push(_ route: ReferenceRoute) -> Bool {
-    guard path.last != route else {
-      return false
-    }
-
-    path.append(route)
-    return true
   }
 }

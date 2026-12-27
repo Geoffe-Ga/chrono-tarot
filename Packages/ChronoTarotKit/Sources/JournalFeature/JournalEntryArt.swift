@@ -7,7 +7,8 @@ public enum JournalEntryArt: Hashable, Sendable {
 
   /// The deck was found: the card's full image, lying as it was drawn, at
   /// the deck's aspect ratio, with the deck's gradient to fill the
-  /// placeholder if the image cannot be decoded.
+  /// placeholder if the image cannot be decoded, or if the wearer no longer
+  /// owns the deck, so there is no image to show (IAP-8).
   case found(CardDetailArt)
 
   /// The deck cannot be found, so neither its art nor its colours are

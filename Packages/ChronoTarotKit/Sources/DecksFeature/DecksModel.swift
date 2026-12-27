@@ -1,9 +1,12 @@
 public import DeckLibrary
+public import DeckStore
 public import Observation
 import os
 
 /// The Decks list's state: every deck in the catalog, which the wearer owns,
-/// and which is active (FR-DECK-1, FR-DECK-2, docs/adr/0030).
+/// and which is active (FR-DECK-1, FR-DECK-2, docs/adr/0030), and the page of
+/// one the wearer does not own, where it can be bought (FR-DECK-3,
+/// docs/adr/0035).
 ///
 /// It reads and chooses through ``DeckChoosing``, which decides both: this
 /// model keeps only what the list shows. A choice is written from the view's
@@ -14,9 +17,11 @@ import os
 public final class DecksModel {
   // MARK: Lifecycle
 
-  /// A model over `library`. Nothing is read until ``load()``.
-  public init(library: any DeckChoosing) {
+  /// A model over `library`, whose decks `store` sells. Nothing is read
+  /// until ``load()``.
+  public init(library: any DeckChoosing, store: any DeckSelling) {
     self.library = library
+    self.store = store
   }
 
   // MARK: Public
@@ -35,6 +40,30 @@ public final class DecksModel {
   /// How many choices have been asked for. The view's task that writes them
   /// is keyed on it (ARCH-8).
   public private(set) var choicesAsked = 0
+
+  /// How many purchases have been asked for. The view's task that makes them
+  /// is keyed on it (ARCH-8).
+  public internal(set) var purchasesAsked = 0
+
+  /// The deck whose page is open, or `nil` for the list (ARCH-11). The
+  /// navigation stack's binding writes it when the wearer goes back. A page
+  /// opens with nothing known of its deck, so the last one never shows on it.
+  public var openedDeckID: String? {
+    didSet {
+      if openedDeckID != oldValue {
+        preview = nil
+        previewFailed = false
+        price = .finding
+        failedPurchase = nil
+      }
+    }
+  }
+
+  /// The identifiers of the decks the wearer owns, as last read. AppShell
+  /// has Reference and the Journal read again each time they change.
+  public var ownedDeckIDs: Set<String> {
+    Set(decks.filter(\.isOwned).map(\.id))
+  }
 
   /// Reads the catalog. The view calls it each time the list appears, and
   /// AppShell each time what the wearer owns may have changed.
@@ -104,11 +133,36 @@ public final class DecksModel {
     }
   }
 
+  // MARK: Internal
+
+  /// The library the decks are read and chosen in.
+  let library: any DeckChoosing
+
+  /// What sells the decks.
+  let store: any DeckSelling
+
+  /// The open deck's preview, once read.
+  var preview: DeckPreview?
+
+  /// Whether the open deck's preview could not be read.
+  var previewFailed = false
+
+  /// What is known of the open deck's price.
+  var price = DeckPrice.finding
+
+  /// The deck being bought, from the tap until the list has been read again.
+  var buying: DeckProduct?
+
+  /// The deck whose last purchase failed, until its page closes or it is
+  /// bought again.
+  var failedPurchase: String?
+
+  /// Whether ``completePurchase()`` is running.
+  @ObservationIgnored var isPurchasing = false
+
   // MARK: Private
 
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "DecksFeature")
-
-  private let library: any DeckChoosing
 
   /// The deck last tapped, until its choice is written.
   @ObservationIgnored private var requested: String?

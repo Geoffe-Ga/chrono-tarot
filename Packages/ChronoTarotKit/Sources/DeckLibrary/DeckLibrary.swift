@@ -66,14 +66,20 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
   /// The file exists: a pack missing any image is rejected when it loads
   /// (docs/SPEC.md 8.5). Decoding it is the view's work (DATA-3).
   ///
-  /// - Throws: ``DeckLibraryError/deckNotFound(_:)`` if no pack has the
-  ///   deck, or why the packs could not be loaded.
+  /// - Throws: ``DeckLibraryError/deckNotOwned(_:)`` if the wearer does not
+  ///   own the deck and the card is not one of its preview cards (IAP-8),
+  ///   ``DeckLibraryError/deckNotFound(_:)`` if no pack has the deck, or why
+  ///   the packs could not be loaded.
   public func imageURL(
     _ image: CardImage,
     at position: CardPosition,
     inDeck id: String,
   ) async throws(DeckLibraryError) -> URL {
-    try await images(inDeck: id).url(image, at: position)
+    guard let url = try await images(inDeck: id).url(image, at: position) else {
+      throw .deckNotOwned(id)
+    }
+
+    return url
   }
 
   /// The deck the app shows and draws from: the one the wearer chose, while
@@ -105,6 +111,16 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
     return decks.filter(\.isOwned) + decks.filter { !$0.isOwned }
   }
 
+  public func preview(ofDeck id: String) async throws(DeckLibraryError) -> DeckPreview {
+    try await catalog().entry(id: id).preview
+  }
+
+  public func lockedDecks() async throws(DeckLibraryError) -> [DeckPreview] {
+    let catalog = try await catalog()
+    let bought = await entitlements.ownedDecks()
+    return catalog.entries.filter { !$0.isOwned(having: bought) }.map(\.preview)
+  }
+
   public func choose(deck id: String) async throws(DeckLibraryError) {
     let entry = try await catalog().entry(id: id)
     guard await entry.isOwned(having: entitlements.ownedDecks()) else {
@@ -114,12 +130,14 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
     await choices.set(.activeDeck, to: id)
   }
 
-  /// Where the images of the deck with identifier `id` are.
+  /// Where the images of the deck with identifier `id` are: every card's if
+  /// the wearer owns it, and its preview cards' alone if they do not (IAP-8,
+  /// docs/adr/0035). What they own is asked for each time.
   ///
   /// - Throws: ``DeckLibraryError/deckNotFound(_:)`` if no pack has the
   ///   deck, or why the packs could not be loaded.
   public func images(inDeck id: String) async throws(DeckLibraryError) -> DeckImages {
-    try await DeckImages(directory: catalog().entry(id: id).directory)
+    try await catalog().entry(id: id).images(having: entitlements.ownedDecks())
   }
 
   // MARK: Internal

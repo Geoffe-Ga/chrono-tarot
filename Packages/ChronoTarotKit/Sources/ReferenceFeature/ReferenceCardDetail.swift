@@ -1,5 +1,8 @@
+import DeckLibrary
 public import Foundation
 public import TarotCore
+
+// MARK: - ReferenceCardDetail
 
 /// What Reference's card detail shows (FR-REF-3, FR-REF-4): the art, the
 /// name, the way the card lies, the numeral when the deck gives one, the
@@ -62,5 +65,34 @@ public struct ReferenceCardDetail: Hashable, Sendable {
   /// the spoken name and then the orientation.
   func accessibilityLabel(format: String) -> String {
     String(format: format, spokenName, orientationCopy.string)
+  }
+}
+
+extension ReferenceCardDetail {
+  /// The detail of `card`, in the group its deck calls `groupName`, lying
+  /// `orientation`, with its art from `images`, or `nil` if they name none
+  /// because the wearer may not see it (IAP-8).
+  init?(
+    card: ResolvedCard,
+    groupName: String,
+    orientation: Orientation,
+    images: DeckImages,
+    aspectRatio: AspectRatio,
+  ) {
+    guard let imageURL = images.url(.card, at: card.position) else {
+      return nil
+    }
+
+    self.init(
+      position: card.position,
+      name: card.name,
+      spokenName: card.spokenName,
+      numeral: card.numeral,
+      groupName: groupName,
+      orientation: orientation,
+      meanings: ReferenceMeaning.both(of: card, leading: orientation),
+      imageURL: imageURL,
+      aspectRatio: aspectRatio.widthOverHeight,
+    )
   }
 }

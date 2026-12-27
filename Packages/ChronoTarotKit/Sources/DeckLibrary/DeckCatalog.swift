@@ -56,10 +56,28 @@ struct DeckCatalog {
     let deck: ResolvedDeck
     let directory: URL
 
+    /// What anyone may see of the deck, whether or not they own it.
+    var preview: DeckPreview {
+      DeckPreview(deck: deck, images: previewImages)
+    }
+
     /// Whether a wearer who has bought `bought` owns the deck: a free deck
     /// always, whatever they bought (IAP-7).
     func isOwned(having bought: Set<String>) -> Bool {
       deck.manifest.access == .free || bought.contains(deck.manifest.id)
+    }
+
+    /// The images a wearer who has bought `bought` may see: every card's
+    /// once they own the deck, and its preview cards' until then. This is
+    /// the one place that rule is held (IAP-8, docs/adr/0035).
+    func images(having bought: Set<String>) -> DeckImages {
+      isOwned(having: bought) ? DeckImages(directory: directory, showing: CardPosition.allCases) : previewImages
+    }
+
+    // MARK: Private
+
+    private var previewImages: DeckImages {
+      DeckImages(directory: directory, showing: deck.manifest.previewCards)
     }
   }
 

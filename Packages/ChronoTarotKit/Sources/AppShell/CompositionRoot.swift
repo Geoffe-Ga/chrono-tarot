@@ -24,11 +24,13 @@ import Widgets
 /// the journal (FR-REF-7, docs/adr/0021), and the Journal gets it only as a
 /// lookup of decks by id, for its rows' thumbnails (docs/adr/0025). The
 /// Decks list gets it as the catalog and the choice of the active deck
-/// (docs/adr/0030). So
-/// is the one settings store: the Settings screen writes it, and the draw
-/// service and Draw read it on every draw. Reference gets it only as a store
-/// of lists, for the cards last viewed, so it can never read a switch such
-/// as reversals (docs/adr/0022).
+/// (docs/adr/0030), and the provider of entitlements only as what sells them
+/// (docs/adr/0035).
+///
+/// The one settings store is shared too: the Settings screen writes it, and
+/// the draw service and Draw read it on every draw. Reference gets it only as
+/// a store of lists, for the cards last viewed, so it can never read a switch
+/// such as reversals (docs/adr/0022).
 @MainActor
 public final class CompositionRoot {
   // MARK: Lifecycle
@@ -94,7 +96,7 @@ public final class CompositionRoot {
       onDeleted: drawing.entriesDeletedInJournal,
     )
     self.settings = SettingsModel(store: settings)
-    self.decks = DecksModel(library: library)
+    self.decks = DecksModel(library: library, store: entitlements)
     self.entitlements = entitlements
     self.intents = IntentDraws(service: service)
     self.lookups = IntentLookups(decks: library)
@@ -128,25 +130,28 @@ public final class CompositionRoot {
   public let decks: DecksModel
 
   /// What the Journal reloads on: the page on screen, the draws saved from
-  /// Draw and by an intent, and the notes saved from Draw. The root view keys
-  /// the Journal's load task on it (ARCH-8).
+  /// Draw and by an intent, the notes saved from Draw, and the decks the
+  /// wearer owns. The root view keys the Journal's load task on it (ARCH-8).
   public var journalReloadKey: JournalReload {
     JournalReload(
       area: navigation.selectedArea,
       saves: draw.savedDraws,
       intentSaves: intents.savedDraws,
       notes: draw.savedNotes,
+      ownedDeckIDs: decks.ownedDeckIDs,
     )
   }
 
   /// What the page reactions run on: the page on screen, Reference's
-  /// Retries, the active deck and the deletes in the Journal. The root view
-  /// keys one task on it, which calls ``pageChanged()`` (ARCH-8).
+  /// Retries, the active deck, the decks owned and the deletes in the Journal.
+  /// The root view keys one task on it, which calls ``pageChanged()``
+  /// (ARCH-8).
   public var pageKey: PageChange {
     PageChange(
       area: navigation.selectedArea,
       referenceAttempt: reference.loadAttempt,
       activeDeckID: decks.activeDeckID,
+      ownedDeckIDs: decks.ownedDeckIDs,
       journalDeletes: draw.journalDeletes,
     )
   }
@@ -217,7 +222,13 @@ public final class CompositionRoot {
   /// failure meant for Draw's first read of the decks, such as the UI
   /// tests' failing deck source (QE-8), is never used up by a Journal the
   /// wearer has not opened, as with Reference in ``pageChanged()``.
+  ///
+  /// The art of a deck the wearer does not own is dropped first, on screen or
+  /// off, so none of it shows until the list is read (docs/adr/0035).
   public func reloadJournal() async {
+    if decks.status == .ready {
+      journal.keepArt(ofDecks: decks.ownedDeckIDs)
+    }
     guard navigation.selectedArea == .journal else {
       await journal.loadNewest()
       return
@@ -228,9 +239,10 @@ public final class CompositionRoot {
 
   /// Reads the Decks list again each time what the wearer owns may have
   /// changed, for as long as the root view's task runs (ARCH-8). If that
-  /// changes the active deck, ``pageKey`` changes with it. Draw, Reference
-  /// and the intents need no telling what is owned: the deck library asks on
-  /// every read (docs/adr/0030).
+  /// changes what is owned or which deck is active, ``pageKey`` and
+  /// ``journalReloadKey`` change with it, and the page on screen reads again.
+  /// Nobody is told what is owned: the deck library asks on every read
+  /// (docs/adr/0030, docs/adr/0035).
   public func followEntitlements() async {
     for await _ in await entitlements.changes() {
       await decks.load()
@@ -267,7 +279,8 @@ public final class CompositionRoot {
 
   /// Everything a change of page does, in one place the root view calls at
   /// launch, on every change of page, on each Retry of Reference, when the
-  /// active deck changes, and when a delete in the Journal lands:
+  /// active deck or what the wearer owns changes, and when a delete in the
+  /// Journal lands:
   ///
   /// - Draw and Reference are told of a new active deck, once, so both show
   ///   it (FR-DECK-2). The first time the Decks list is read counts as one:
@@ -282,7 +295,8 @@ public final class CompositionRoot {
   ///   journal whether today has a card, so a card of the day deleted in the
   ///   Journal is invited again. It never draws one (FR-DAY-3,
   ///   docs/adr/0032).
-  /// - Reference loads its deck if, and only if, its page is on screen. A
+  /// - Reference loads its deck, and the previews of the decks the wearer
+  ///   does not own (docs/adr/0035), if, and only if, its page is on screen. A
   ///   page the wearer has not opened never reads the deck, so a failure
   ///   meant for Draw's first read, such as the UI tests' failing deck
   ///   source (QE-8), is never used up by Reference.

@@ -106,14 +106,14 @@ final class DoubleTapUITests: XCTestCase {
     case .right: app.swipeRight()
     }
     // `exists` stays true while a page is a neighbour of the one on screen,
-    // so each change of page is checked with `isHittable` (#89).
-    let offDraw = expectation(for: NSPredicate(format: "hittable == false"), evaluatedWith: drawButton)
+    // so each change of page is checked with `waitUntilHittable` (#89).
+    XCTAssertTrue(drawButton.waitUntilNotHittable(timeout: Self.timeout), "the swipe should leave Draw")
     // The page identifier sits on a container, so it is matched in any
     // element type, and `firstMatch` keeps the query unambiguous should the
-    // platform also hand the identifier to a child.
+    // platform also hand the identifier to a child. Only watchOS 26, where
+    // these tests run, reports a page as hittable (#217).
     let page = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-    let onPage = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: page)
-    wait(for: [offDraw, onPage], timeout: Self.timeout)
+    XCTAssertTrue(page.waitUntilHittable(timeout: Self.timeout), "the swipe should reach \(identifier)")
 
     XCUIDevice.shared.perform(handGesture: .doubleTap)
     keepScreenshot(of: app, named: "\(identifier), after Double Tap")
@@ -122,8 +122,7 @@ final class DoubleTapUITests: XCTestCase {
     case .left: app.swipeRight()
     case .right: app.swipeLeft()
     }
-    let onDraw = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: drawButton)
-    wait(for: [onDraw], timeout: Self.timeout)
+    XCTAssertTrue(drawButton.waitUntilHittable(timeout: Self.timeout), "the swipe back should return to Draw")
     XCTAssertFalse(app.buttons["draw.card"].exists, "Double Tap away from Draw must not draw")
     XCTAssertFalse(app.buttons["draw.outline"].exists, "Double Tap away from Draw must not draw")
   }

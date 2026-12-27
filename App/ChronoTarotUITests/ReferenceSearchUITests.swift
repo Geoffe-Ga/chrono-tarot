@@ -18,11 +18,10 @@ final class ReferenceSearchUITests: XCTestCase {
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
     // `exists` can be true for a neighbouring page, so reaching Reference is
-    // checked with `isHittable` (#89).
+    // checked with `waitUntilHittable` (#89).
     let majors = app.buttons["reference.group.major"]
     XCTAssertTrue(majors.waitForExistence(timeout: Self.timeout), "Reference should list the deck's groups")
-    let onReference = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: majors)
-    wait(for: [onReference], timeout: Self.timeout)
+    XCTAssertTrue(majors.waitUntilHittable(timeout: Self.timeout), "the app should open on Reference")
     app.spendFirstTouch()
     XCTAssertTrue(majors.isHittable, "the first-touch tap should leave Reference's groups on screen")
 
@@ -34,8 +33,7 @@ final class ReferenceSearchUITests: XCTestCase {
     // The field exists while it is still tucked under the title, where a tap
     // lands on the title, not the field, and no keyboard opens: wait until it
     // is on screen (#89).
-    let fieldShown = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: field)
-    wait(for: [fieldShown], timeout: Self.timeout)
+    XCTAssertTrue(field.waitUntilHittable(timeout: Self.timeout), "pulling the list down should show the field")
     field.tap()
     let input = Self.textInput(of: app)
     XCTAssertTrue(

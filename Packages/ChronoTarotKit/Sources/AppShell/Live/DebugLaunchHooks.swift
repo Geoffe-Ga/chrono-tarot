@@ -63,6 +63,10 @@ enum DebugLaunchHooks {
   /// (DevelopmentDecks/premium-test).
   static let premiumTestDeck = "premium-test"
 
+  /// What the fake store says that deck costs. Nothing is charged: buying it
+  /// in a Debug build makes it owned until the app closes.
+  static let premiumTestPrice = "$0.00"
+
   /// The entries `reversedJournalEntry` opens the journal with: The Fool from
   /// the development pack, drawn upright and, a minute later, reversed, so
   /// the reversed entry is the newer. Every field is fixed, with nothing from
@@ -106,7 +110,10 @@ enum DebugLaunchHooks {
   /// The decks the wearer owns besides the free one: the premium test deck
   /// when the app was launched with `ownPremiumTestDeck`, and none otherwise.
   static func entitlements(arguments: [String]) -> FakeEntitlementProvider {
-    FakeEntitlementProvider(owned: arguments.contains(ownPremiumTestDeck) ? [premiumTestDeck] : [])
+    FakeEntitlementProvider(
+      owned: arguments.contains(ownPremiumTestDeck) ? [premiumTestDeck] : [],
+      prices: [premiumTestDeck: premiumTestPrice],
+    )
   }
 
   /// Whether the app was launched with `reduceMotion`, so the root turns
