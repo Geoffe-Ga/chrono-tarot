@@ -1,8 +1,9 @@
 import XCTest
 
 /// Every screen the UI tests reach passes the system's accessibility audit
-/// (A11Y-5): Draw, Settings and its decks, a revealed card, its detail, the
-/// note editor, Reference, the Journal, and the deck-failure screen.
+/// (A11Y-5): Draw, Settings, its decks and the page of one not owned, a
+/// revealed card, its detail, the note editor, Reference, the Journal, and the
+/// deck-failure screen.
 ///
 /// The audit runs whole, with no issue handler, so every issue it finds fails
 /// the test and none is filtered out. The activity it fails in names the
@@ -30,8 +31,14 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     app.buttons["draw.settings"].firstMatch.tap()
     try audit(app, "Settings", showing: app.switches["settings.reversals"].firstMatch)
-    reach(app.staticTexts["decks.premium-test"].firstMatch, in: app)
+    let lockedDeck = app.buttons["decks.premium-test"].firstMatch
+    reach(lockedDeck, in: app)
     try audit(app, "Settings, Decks")
+    lockedDeck.tap()
+    try audit(app, "A deck not owned", showing: app.staticTexts["deck.name"])
+    reach(app.buttons["deck.buy"].firstMatch, in: app)
+    try audit(app, "A deck not owned, its foot")
+    app.buttons["BackButton"].firstMatch.tap()
     app.buttons["Close"].firstMatch.tap()
 
     XCTAssertTrue(drawButton.waitUntilHittable(timeout: Self.timeout), "Close should return to Draw")
