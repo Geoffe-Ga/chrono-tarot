@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import shutil
 import signal
@@ -30,6 +31,16 @@ if TYPE_CHECKING:
 
 MANIFEST = "// tools\n#if canImport(SwiftUI)\nlet all = 1\n#else\nlet all = 0\n#endif\nlet strict = [1]\n"
 SAMPLE = "Sample.swift"
+# One line of a record, before it is written as JSON.
+ENTRY: dict[str, object] = {
+    "id": "Sample.swift:1:14:increment-number",
+    "outcome": "killed",
+    "stopped_by": "",
+    "seconds": 1.5,
+    "helper_mb": 20.0,
+    "longest_gap": 0.1,
+    "lowest_available_mb": 5000.0,
+}
 # `sleep` in the fake outlasts every limit here; the run has to stop it.
 FAKE_SWIFT = """#!{python}
 import os, pathlib, signal, sys, time
@@ -151,7 +162,11 @@ def test_each_outcome_is_told_apart_and_scored(tmp_path: Path) -> None:
         "killed: Sample.swift:4:13:increment-number",
         "does not compile: Sample.swift:3:14:increment-number",
         "  survived: Sample.swift:2:12:increment-number  5 -> 6",
-        "  timed out: Sample.swift:5:11:increment-number",
+        "  timed out (CPU time): Sample.swift:5:11:increment-number",
+        "slowest mutant: ",
+        "largest test helper: 0 MB, ",
+        "longest sampling gap: ",
+        "lowest available RAM: ",
         "Sample.swift: 2 of 4 killed, 1 do not compile",
         "score: 2 of 4 valid mutants killed (50.0%)",
     ):
@@ -165,7 +180,7 @@ def test_a_mutant_that_hangs_times_out(tmp_path: Path) -> None:
     repository = Repository(tmp_path, "let slow = 20\n")
     with mock.patch.object(mutation_run.Workspace, "prove_faults_are_seen"):
         result = repository.run(SHORTEST_TEST_LIMIT_SECONDS=1.0, TEST_LIMIT_FACTOR=0)
-    expect("  timed out: Sample.swift:1:12:increment-number" in result.out, f"got {result}")
+    expect("  timed out (time): Sample.swift:1:12:increment-number" in result.out, f"got {result}")
     expect("score: 0 of 1 valid" in result.out, result.out)
 
 
@@ -216,7 +231,7 @@ def test_an_interrupted_run_goes_on_where_it_stopped(tmp_path: Path) -> None:
     first = repository.run()
     expect("[1/2] killed" in first.out, first.out)
     second = repository.run("--only", "Sample.swift:1:")
-    expect("1 outcomes of this commit come from an earlier run" in second.out, second.out)
+    expect("1 judgements of this commit come from an earlier run" in second.out, second.out)
     expect("[1/1]" not in second.out, f"judged again:\n{second.out}")
     expect("score: 1 of 1 valid" in second.out, second.out)
 
@@ -230,22 +245,65 @@ def test_a_record_cut_off_in_its_last_line_is_used_up_to_there(tmp_path: Path) -
     for cut in (whole[:-1], whole[:-9]):
         record.write_text(cut, encoding="utf-8")
         result = repository.run()
-        expect("1 outcomes of this commit" in result.out, result.out)
+        expect("1 judgements of this commit" in result.out, result.out)
         expect("[1/2]" not in result.out, f"judged again:\n{result.out}")
         expect("[2/2] survived" in result.out, result.out)
         expect(record.read_text(encoding="utf-8") == whole, "the record is not whole")
 
 
+def test_the_record_has_every_field(tmp_path: Path) -> None:
+    """A mutant that was stopped names its limit, and one that was not has none."""
+    repository = Repository(tmp_path, "let killed = 1\nlet cpu = 70\n")
+    repository.run()
+    lines = (tmp_path / mutation_run.RECORDS / "abc1234.jsonl").read_text(encoding="utf-8").splitlines()
+    entries = [json.loads(line) for line in lines]
+    expect(
+        [(entry["outcome"], entry["stopped_by"]) for entry in entries]
+        == [
+            (mutation_run.KILLED, ""),
+            (mutation_run.TIMED_OUT, mutation_run.CPU_TIME),
+        ],
+        f"got {entries}",
+    )
+    for entry in entries:
+        expect(set(entry) == set(ENTRY), f"got {entry}")
+        expect(entry["seconds"] > 0 and entry["longest_gap"] > 0 and entry["lowest_available_mb"] > 0, f"got {entry}")
+
+
 def test_any_other_bad_line_in_the_record_is_an_error(tmp_path: Path) -> None:
-    """A whole line that is not an outcome means the record is not this tool's."""
+    """A line of the old format, or with a field missing, added or of the wrong kind, is never guessed at."""
     repository = Repository(tmp_path, "let killed = 1\n")
     record = tmp_path / mutation_run.RECORDS / "abc1234.jsonl"
     record.parent.mkdir(parents=True)
-    for bad in ('["a", "killed"\n', "3\n", '["a", "eaten"]\n', '["a"]\n'):
-        record.write_text(f'{bad}["b", "killed"]\n', encoding="utf-8")
+    bad_entries: list[object] = [
+        3,
+        ["a", "killed"],
+        {name: value for name, value in ENTRY.items() if name != "seconds"},
+        {name: value for name, value in ENTRY.items() if name != "id"},
+        ENTRY | {"more": 1.0},
+        ENTRY | {"seconds": "1"},
+        ENTRY | {"outcome": "eaten"},
+        ENTRY | {"stopped_by": "time"},
+        ENTRY | {"outcome": "timed out"},
+        ENTRY | {"outcome": "timed out", "stopped_by": "boredom"},
+    ]
+    good = json.dumps(ENTRY)
+    for bad in ("not JSON", *map(json.dumps, bad_entries)):
+        record.write_text(f"{good}\n{bad}\n{good}\n", encoding="utf-8")
         result = repository.run()
         expect(result.status == 1, f"expected failure for {bad!r}, got {result}")
-        expect("line 1 is not an outcome" in result.err, result.err)
+        expect("line 2 is not a judgement" in result.err, result.err)
+
+
+def test_a_long_time_without_a_reading_is_a_warning(tmp_path: Path) -> None:
+    """The run goes on, and the warning names the mutant."""
+    warning = "without a reading during Sample.swift:1:14:increment-number"
+    for name, longest, wanted in (("quiet", 0.0, True), ("busy", 1e9, False)):
+        folder = tmp_path / name
+        folder.mkdir()
+        result = Repository(folder, "let killed = 1\n").run(LONGEST_QUIET_GAP_SECONDS=longest)
+        expect(result.status == 0, f"expected success, got {result}")
+        expect((warning in result.out) is wanted, result.out)
 
 
 def test_a_full_disk_stops_the_run(tmp_path: Path) -> None:

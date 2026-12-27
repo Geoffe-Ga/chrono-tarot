@@ -36,6 +36,10 @@ POLL_SECONDS = 0.1
 SAMPLE_LIMIT_SECONDS = 2.0
 STOP_LIMIT_SECONDS = 10.0
 MINIMUM_AVAILABLE_MB = 2000
+# Only names the process to report on. What a run owns never depends on it.
+HELPER = "swiftpm-testing-helper"
+TIME = "time"
+MEMORY = "memory"
 MEGABYTE = 1_000_000
 MACOS = sys.platform == "darwin"
 # struct rusage_info_v0 in <sys/resource.h>: a 16-byte uuid, then these fields and more, each 64 bits.
@@ -56,13 +60,26 @@ class Limits:
     cpu_seconds: int | None = None
 
 
+@dataclass
+class Readings:
+    """What was read while a command ran."""
+
+    # The most memory a test helper had.
+    helper_mb: float = 0.0
+    # The longest the command went without a reading, from its start to its end.
+    longest_gap: float = 0.0
+    # The least memory the machine had available, or None if the command ended before the first reading.
+    lowest_available_mb: float | None = None
+
+
 @dataclass(frozen=True)
 class Finished:
-    """What a command printed, and its exit status, or None and the limit it passed."""
+    """What a command printed, and its exit status, or None and the limit it passed: TIME or MEMORY."""
 
     status: int | None
     output: str
-    stopped_by: str = ""
+    stopped_by: str
+    readings: Readings
 
 
 @dataclass(frozen=True)
@@ -237,8 +254,9 @@ def run(arguments: Sequence[str], folder: Path, limits: Limits) -> Finished:
             command, cwd=folder, stdin=subprocess.DEVNULL, stdout=output, stderr=output, start_new_session=True
         )
     owned = Owned(process.pid, folder)
+    readings = Readings()
     try:
-        stopped_by = watch(owned, limits)
+        stopped_by = watch(owned, limits, readings)
     finally:
         # Before wait(): until then no other process can be given the command's number.
         try:
@@ -246,25 +264,33 @@ def run(arguments: Sequence[str], folder: Path, limits: Limits) -> Finished:
         finally:
             process.wait()
     text = printed.read_text(encoding="utf-8", errors="replace")
-    return Finished(None if stopped_by else process.returncode, text, stopped_by)
+    return Finished(None if stopped_by else process.returncode, text, stopped_by, readings)
 
 
-def watch(owned: Owned, limits: Limits) -> str:
+def watch(owned: Owned, limits: Limits, readings: Readings) -> str:
     """Wait for the command to end, and return "" or the limit that it or a descendant passed.
 
     Raises:
         ProcessError: a reading failed, or the machine is short of memory.
     """
-    deadline = time.monotonic() + limits.seconds
+    previous = time.monotonic()
+    deadline = previous + limits.seconds
     while True:
         alive = owned.alive()
+        memory = {process: memory_mb(process.pid) for process in alive}
+        now = time.monotonic()
+        readings.longest_gap = max(readings.longest_gap, now - previous)
+        previous = now
+        helpers = (used for process, used in memory.items() if HELPER in process.command)
+        readings.helper_mb = max(readings.helper_mb, *helpers, 0)
         if all(process.pid != owned.root for process in alive):
             return ""
-        if any(memory_mb(process.pid) > limits.memory_mb for process in alive):
-            return f"{limits.memory_mb} MB of memory"
-        if time.monotonic() > deadline:
-            return f"{limits.seconds:.0f} s"
+        if any(used > limits.memory_mb for used in memory.values()):
+            return MEMORY
+        if now > deadline:
+            return TIME
         available = available_mb()
+        readings.lowest_available_mb = min(available, readings.lowest_available_mb or available)
         if available < MINIMUM_AVAILABLE_MB:
             message = f"stopped: only {available:.0f} MB of memory is available on this machine"
             raise ProcessError(message)

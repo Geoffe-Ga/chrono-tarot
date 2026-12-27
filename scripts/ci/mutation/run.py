@@ -41,6 +41,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
@@ -79,6 +80,11 @@ SURVIVED = "survived"
 TIMED_OUT = "timed out"
 NOT_COMPILED = "does not compile"
 OUTCOMES = (KILLED, SURVIVED, TIMED_OUT, NOT_COMPILED)
+CPU_TIME = "CPU time"
+# What can stop a mutant.
+STOPS = (processes.TIME, processes.MEMORY, CPU_TIME, f"build {processes.TIME}", f"build {processes.MEMORY}")
+# A longer time without a reading is worth a warning. The CPU limit and the RAM floor hold all the same.
+LONGEST_QUIET_GAP_SECONDS = 1.0
 
 COMPILE_ERROR = re.compile(r"\.swift:\d+:\d+: error: ")
 COMPILED = re.compile(rf"(?:Compiling|Emitting module) {MODULE}\b")
@@ -90,6 +96,40 @@ OUT_OF_CPU = re.compile(r"unexpected signal code 24\b")
 
 class MutationError(Exception):
     """The run cannot give a result that means anything."""
+
+
+@dataclass(frozen=True)
+class Judgement:
+    """The outcome of one mutant, and what its build and its tests used."""
+
+    outcome: str
+    # One of STOPS when it timed out, or "".
+    stopped_by: str
+    seconds: float
+    helper_mb: float
+    longest_gap: float
+    lowest_available_mb: float
+
+    @classmethod
+    def read(cls, entry: dict[str, object]) -> Judgement | None:
+        """The judgement a record line holds, or None unless it has every field, each of its own kind."""
+        match entry:
+            case {
+                "outcome": str(outcome),
+                "stopped_by": str(stopped_by),
+                "seconds": float(seconds),
+                "helper_mb": float(helper_mb),
+                "longest_gap": float(longest_gap),
+                "lowest_available_mb": float(lowest_available_mb),
+                **others,
+            } if not others and outcome in OUTCOMES:
+                if stopped_by in (STOPS if outcome == TIMED_OUT else ("",)):
+                    return cls(outcome, stopped_by, seconds, helper_mb, longest_gap, lowest_available_mb)
+        return None
+
+    def __str__(self) -> str:
+        """The outcome, and the limit that stopped it."""
+        return f"{self.outcome} ({self.stopped_by})" if self.stopped_by else self.outcome
 
 
 def git(root: Path, *arguments: str) -> str:
@@ -117,6 +157,23 @@ def tarot_core_only(manifest: str) -> str:
         message = f"Package.swift must have the line {SWIFTUI_BRANCH.strip()!r} exactly once"
         raise MutationError(message)
     return manifest.replace(SWIFTUI_BRANCH, "#if false\n")
+
+
+def compiled(built: processes.Finished) -> bool:
+    """Whether a build that ran to its end compiled the module again; False for a compile error.
+
+    Raises:
+        MutationError: it failed in another way, or did not compile the module.
+    """
+    if built.status != 0:
+        if COMPILE_ERROR.search(built.output):
+            return False
+        message = f"the build failed without a compile error:\n{built.output}"
+        raise MutationError(message)
+    if not COMPILED.search(built.output):
+        message = f"the build did not compile {MODULE} again, so its tests prove nothing:\n{built.output}"
+        raise MutationError(message)
+    return True
 
 
 class Workspace:
@@ -165,7 +222,7 @@ class Workspace:
             min(MOST_CPU_SECONDS, math.ceil(CPU_FACTOR * cpu)),
         )
 
-    def outcome(self, file: str, changed: str) -> str:
+    def judgement(self, file: str, changed: str) -> Judgement:
         """Put ``changed`` in place of one source file, build and test, and put the file back.
 
         Raises:
@@ -179,27 +236,45 @@ class Workspace:
         finally:
             path.write_text(original, encoding="utf-8")
 
-    def judge(self) -> str:
-        """The outcome of the change now in the copy."""
+    def judge(self) -> Judgement:
+        """Build and test the change now in the copy."""
+        started = time.monotonic()
         built = self.build()
-        if built.status is None:
-            return TIMED_OUT
-        if built.status != 0:
-            if COMPILE_ERROR.search(built.output):
-                return NOT_COMPILED
-            message = f"the build failed without a compile error:\n{built.output}"
-            raise MutationError(message)
-        if not COMPILED.search(built.output):
-            message = f"the build did not compile {MODULE} again, so its tests prove nothing:\n{built.output}"
-            raise MutationError(message)
-        tested = self.test()
-        if tested.status is None or OUT_OF_CPU.search(tested.output):
-            return TIMED_OUT
+        runs = [built]
+        if built.stopped_by:
+            outcome, stopped_by = TIMED_OUT, f"build {built.stopped_by}"
+        elif not compiled(built):
+            outcome, stopped_by = NOT_COMPILED, ""
+        else:
+            tested = self.test()
+            runs.append(tested)
+            outcome, stopped_by = self.verdict(tested)
+        readings = [finished.readings for finished in runs]
+        available = [each.lowest_available_mb for each in readings if each.lowest_available_mb is not None]
+        return Judgement(
+            outcome,
+            stopped_by,
+            seconds=time.monotonic() - started,
+            helper_mb=float(max(each.helper_mb for each in readings)),
+            longest_gap=max(each.longest_gap for each in readings),
+            lowest_available_mb=min(available or [processes.available_mb()]),
+        )
+
+    def verdict(self, tested: processes.Finished) -> tuple[str, str]:
+        """The outcome of a test run, and the limit that stopped it or "".
+
+        Raises:
+            MutationError: it ended in a way that fits no outcome.
+        """
+        if tested.stopped_by:
+            return TIMED_OUT, tested.stopped_by
+        if OUT_OF_CPU.search(tested.output):
+            return TIMED_OUT, CPU_TIME
         summary = TEST_COUNT.search(tested.output)
         if tested.status == 0 and summary and (int(summary[1]), summary[2]) == (self.tests, "passed"):
-            return SURVIVED
+            return SURVIVED, ""
         if tested.status != 0 and ((summary and summary[2] == "failed") or CRASH.search(tested.output)):
-            return KILLED
+            return KILLED, ""
         message = f"the test run neither passed all {self.tests} tests nor failed one:\n{tested.output}"
         raise MutationError(message)
 
@@ -213,7 +288,7 @@ class Workspace:
         if source.count(FAULT[0]) != 1:
             message = f"{FAULT_FILE} must have {FAULT[0]!r} exactly once, for the deliberate fault"
             raise MutationError(message)
-        outcome = self.outcome(FAULT_FILE, source.replace(*FAULT))
+        outcome = self.judgement(FAULT_FILE, source.replace(*FAULT)).outcome
         if outcome != KILLED:
             message = f"the deliberate fault in {FAULT_FILE} must be killed, but it {outcome}"
             raise MutationError(message)
@@ -256,25 +331,28 @@ def find(sources: Path) -> list[Mutant]:
     return found
 
 
-def report(results: Sequence[tuple[Mutant, str]], left_out: int) -> bool:
+def report(results: Sequence[tuple[Mutant, Judgement]], left_out: int) -> bool:
     """Print the counts, the score and each mutant that was not killed; True if the score is high enough.
 
     Raises:
         MutationError: no mutant was valid.
     """
-    counts = Counter(outcome for _, outcome in results)
+    counts = Counter(judged.outcome for _, judged in results)
     valid = counts[KILLED] + counts[SURVIVED] + counts[TIMED_OUT]
     print()
     for file in sorted({mutant.file for mutant, _ in results}):
-        own = Counter(outcome for mutant, outcome in results if mutant.file == file)
+        own = Counter(judged.outcome for mutant, judged in results if mutant.file == file)
         print(f"{file}: {own[KILLED]} of {own.total() - own[NOT_COMPILED]} killed, {own[NOT_COMPILED]} do not compile")
     print()
     for outcome in OUTCOMES:
         print(f"{outcome}: {counts[outcome]}")
     for wanted in (SURVIVED, TIMED_OUT):
-        for mutant, outcome in results:
-            if outcome == wanted:
-                print(f"  {wanted}: {mutant.id}  {mutant.change}")
+        for mutant, judged in results:
+            if judged.outcome == wanted:
+                print(f"  {judged}: {mutant.id}  {mutant.change}")
+    print()
+    for label, value, mutant in extremes(results):
+        print(f"{label}: {value}, {mutant.id}")
     if valid == 0:
         message = "no valid mutant, so there is no score"
         raise MutationError(message)
@@ -284,14 +362,30 @@ def report(results: Sequence[tuple[Mutant, str]], left_out: int) -> bool:
     return 100 * counts[KILLED] >= MINIMUM_SCORE * valid
 
 
-def recorded_outcomes(record: Path) -> dict[str, str]:
-    """The outcomes an earlier run of this commit recorded, by mutant id.
+def extremes(results: Sequence[tuple[Mutant, Judgement]]) -> list[tuple[str, str, Mutant]]:
+    """The worst reading of each kind over all the mutants, and the mutant it was read on."""
+    if not results:
+        return []
+    slowest, slow = max(results, key=lambda result: result[1].seconds)
+    largest, large = max(results, key=lambda result: result[1].helper_mb)
+    quietest, quiet = max(results, key=lambda result: result[1].longest_gap)
+    tightest, tight = min(results, key=lambda result: result[1].lowest_available_mb)
+    return [
+        ("slowest mutant", f"{slow.seconds:.1f} s", slowest),
+        ("largest test helper", f"{large.helper_mb:.0f} MB", largest),
+        ("longest sampling gap", f"{quiet.longest_gap:.2f} s", quietest),
+        ("lowest available RAM", f"{tight.lowest_available_mb:.0f} MB", tightest),
+    ]
+
+
+def recorded(record: Path) -> dict[str, Judgement]:
+    """The judgements an earlier run of this commit recorded, by mutant id.
 
     A crash can cut the last line off. It is dropped from the file, and its
     mutant is judged again.
 
     Raises:
-        MutationError: any other line is not an outcome.
+        MutationError: any other line is not a judgement.
     """
     if not record.exists():
         return {}
@@ -299,36 +393,36 @@ def recorded_outcomes(record: Path) -> dict[str, str]:
     whole = text[: text.rfind("\n") + 1]
     if whole != text:
         record.write_text(whole, encoding="utf-8")
-    known = {}
+    known: dict[str, Judgement] = {}
     for number, line in enumerate(whole.splitlines(), start=1):
         try:
             entry = json.loads(line)
         except json.JSONDecodeError:
             entry = None
-        match entry:
-            case [str(name), str(outcome)] if outcome in OUTCOMES:
-                known[name] = outcome
-            case _:
-                message = f"{record} line {number} is not an outcome, so delete the file to start again: {line}"
-                raise MutationError(message)
+        name = entry.pop("id", None) if isinstance(entry, dict) else None
+        judged = Judgement.read(entry) if isinstance(entry, dict) else None
+        if not isinstance(name, str) or judged is None:
+            message = f"{record} line {number} is not a judgement, so delete the file to start again: {line}"
+            raise MutationError(message)
+        known[name] = judged
     return known
 
 
-def mutate(workspace: Workspace, chosen: Sequence[Mutant], record: Path) -> list[tuple[Mutant, str]]:
-    """Judge each mutant in turn, printing each outcome and adding it to ``record``.
+def mutate(workspace: Workspace, chosen: Sequence[Mutant], record: Path) -> list[tuple[Mutant, Judgement]]:
+    """Judge each mutant in turn, printing each judgement and adding it to ``record``.
 
-    An outcome already in ``record`` is not judged again, so an interrupted run
+    A mutant already in ``record`` is not judged again, so an interrupted run
     goes on where it stopped.
 
     Raises:
         MutationError: the disk is too full to go on, or an outcome cannot be read.
     """
-    known = recorded_outcomes(record)
+    known = recorded(record)
     if known:
-        print(f"{len(known)} outcomes of this commit come from an earlier run: {record}", flush=True)
-    results: list[tuple[Mutant, str]] = []
+        print(f"{len(known)} judgements of this commit come from an earlier run: {record}", flush=True)
+    results: list[tuple[Mutant, Judgement]] = []
     record.parent.mkdir(parents=True, exist_ok=True)
-    with record.open("a", encoding="utf-8") as recorded:
+    with record.open("a", encoding="utf-8") as lines:
         for number, mutant in enumerate(chosen, start=1):
             if mutant.id in known:
                 results.append((mutant, known[mutant.id]))
@@ -338,10 +432,13 @@ def mutate(workspace: Workspace, chosen: Sequence[Mutant], record: Path) -> list
                 message = f"stopped after {len(results)} of {len(chosen)} mutants: {free} MB of disk free"
                 raise MutationError(message)
             source = (workspace.sources / mutant.file).read_text(encoding="utf-8")
-            outcome = workspace.outcome(mutant.file, mutant.apply(source))
-            results.append((mutant, outcome))
-            print(json.dumps([mutant.id, outcome]), file=recorded, flush=True)
-            print(f"[{number}/{len(chosen)}] {outcome}: {mutant.id}  {mutant.change}", flush=True)
+            judged = workspace.judgement(mutant.file, mutant.apply(source))
+            results.append((mutant, judged))
+            print(json.dumps({"id": mutant.id} | asdict(judged)), file=lines, flush=True)
+            used = f"{judged.seconds:.1f} s, helper {judged.helper_mb:.0f} MB"
+            print(f"[{number}/{len(chosen)}] {judged}: {mutant.id}  {mutant.change}  ({used})", flush=True)
+            if judged.longest_gap > LONGEST_QUIET_GAP_SECONDS:
+                print(f"warning: {judged.longest_gap:.2f} s without a reading during {mutant.id}", flush=True)
     return results
 
 

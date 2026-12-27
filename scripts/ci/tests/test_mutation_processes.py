@@ -76,7 +76,7 @@ def run(folder: Path, code: str, limits: processes.Limits = GENEROUS, available_
 def test_the_status_and_output_come_back(tmp_path: Path) -> None:
     """Standard error is part of the output."""
     finished = run(tmp_path, "import sys; print('out', flush=True); sys.exit('err')")
-    expect(finished == processes.Finished(1, "out\nerr\n"), f"got {finished}")
+    expect((finished.status, finished.output, finished.stopped_by) == (1, "out\nerr\n", ""), f"got {finished}")
 
 
 def test_an_escaped_process_is_stopped_after_a_command_that_ends(tmp_path: Path) -> None:
@@ -87,14 +87,33 @@ def test_an_escaped_process_is_stopped_after_a_command_that_ends(tmp_path: Path)
 def test_an_escaped_process_is_stopped_after_the_time_limit(tmp_path: Path) -> None:
     """Killing the command's own process group would leave it running."""
     finished = run(tmp_path, f"{ESCAPE}\ntime.sleep(60)", processes.Limits(1, 1000))
-    expect((finished.status, finished.stopped_by) == (None, "1 s"), f"got {finished}")
+    expect((finished.status, finished.stopped_by) == (None, processes.TIME), f"got {finished}")
 
 
 def test_a_process_over_the_memory_limit_is_stopped(tmp_path: Path) -> None:
     """It holds 200 MB, over the limit, for up to a minute."""
     code = "import time; held = b'x' * 200_000_000; time.sleep(60)"
     finished = run(tmp_path, code, processes.Limits(50, 100))
-    expect((finished.status, finished.stopped_by) == (None, "100 MB of memory"), f"got {finished}")
+    expect((finished.status, finished.stopped_by) == (None, processes.MEMORY), f"got {finished}")
+
+
+def test_the_readings_of_a_run_come_back(tmp_path: Path) -> None:
+    """Only a test helper's memory is reported, and only what was read while the command ran."""
+    clock = itertools.count(100.0, 0.75)
+    helper = processes.Process(11, 10, "t", f"{processes.HELPER} --test-bundle-path x")
+    root = processes.Process(10, 1, "t", "swift-test")
+    listings = [[root], [root, helper], [root, helper], []]
+    used = {10: 900.0, 11: 40.0}
+    readings = processes.Readings()
+    with (
+        mock.patch.object(processes, "running", side_effect=listings),
+        mock.patch.object(processes, "memory_mb", side_effect=used.__getitem__),
+        mock.patch.object(processes, "available_mb", side_effect=[7000.0, 5000.0, 6000.0]),
+        mock.patch.object(processes, "time", mock.Mock(monotonic=lambda: next(clock))),
+    ):
+        stopped_by = processes.watch(processes.Owned(10, tmp_path), GENEROUS, readings)
+    expect(stopped_by == "", f"stopped by {stopped_by}")
+    expect(readings == processes.Readings(40.0, 0.75, 5000.0), f"got {readings}")
 
 
 def test_a_grandchild_inherits_the_hard_cpu_limit(tmp_path: Path) -> None:
