@@ -25,6 +25,39 @@ struct JournalDeleteTests {
     #expect(model.write == nil)
   }
 
+  /// Draw reads today's card again when told (re: #242), so it is told of
+  /// each delete the store did, and of nothing else.
+  @Test
+  func `each delete that works is told to the other areas, and no count or failure is`() async throws {
+    let entries = JournalModels.entries(4)
+    let store = await JournalModels.gated(holding: entries)
+    var deletes = 0
+    let model = try JournalModel(
+      store: store,
+      decks: JournalModels.library(),
+      calendar: JournalModels.london(),
+      onDeleted: { deletes += 1 },
+    )
+    await model.load()
+    await store.failNextWrite()
+    model.delete(entries[0])
+    await model.completeWrite()
+    #expect(deletes == 0, "the store kept the entry")
+    model.delete(entries[0])
+    await model.completeWrite()
+    #expect(deletes == 1)
+    model.confirm(.selected([entries[1].id, entries[2].id]))
+    await model.completeWrite()
+    #expect(deletes == 2)
+    model.requestDeleteAll()
+    await model.completeWrite()
+    #expect(deletes == 2, "a count deletes nothing")
+    try model.confirm(#require(model.confirmation))
+    await model.completeWrite()
+    #expect(deletes == 3)
+    #expect(await store.entries().isEmpty)
+  }
+
   @Test
   func `choosing three and confirming deletes exactly those, then stops choosing`() async throws {
     let entries = JournalModels.entries(5)

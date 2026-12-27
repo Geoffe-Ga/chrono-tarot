@@ -258,10 +258,12 @@ public extension JournalModel {
     }
   }
 
-  /// Takes the entries with `ids` out of the list, and pops their details.
+  /// Takes the entries with `ids`, which the store has deleted, out of the
+  /// list, pops their details, and says so.
   private func removeShown(_ ids: Set<UUID>) {
     list(entries.filter { !ids.contains($0.id) })
     selection.subtract(ids)
     path = JournalRoute.keeping(path) { !ids.contains($0) }
+    onDeleted()
   }
 }

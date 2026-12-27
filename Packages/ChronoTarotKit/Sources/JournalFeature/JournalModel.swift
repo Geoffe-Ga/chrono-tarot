@@ -31,7 +31,9 @@ public final class JournalModel {
   /// editors tell a VoiceOver user what went wrong through `announce`,
   /// which posts to VoiceOver unless a test records it instead. Each entry
   /// whose note is saved here is handed to `onNoteSaved`, so that another
-  /// area showing the same card can show the note too.
+  /// area showing the same card can show the note too, and `onDeleted` is
+  /// called after each delete the store has done, so that another area can
+  /// tell that what it read before may be gone.
   public init(
     store: any JournalStore,
     decks: any DeckLookup,
@@ -40,12 +42,16 @@ public final class JournalModel {
     onNoteSaved: @escaping @MainActor (JournalEntry) -> Void = { _ in
       // No other area shows the entry.
     },
+    onDeleted: @escaping @MainActor () -> Void = {
+      // No other area shows an entry.
+    },
   ) {
     self.store = store
     self.decks = decks
     self.calendar = calendar
     self.announce = announce
     self.onNoteSaved = onNoteSaved
+    self.onDeleted = onDeleted
   }
 
   // MARK: Public
@@ -268,6 +274,9 @@ public final class JournalModel {
 
   /// Hands on each entry whose note was saved here.
   let onNoteSaved: @MainActor (JournalEntry) -> Void
+
+  /// Says that the store has deleted entries.
+  let onDeleted: @MainActor () -> Void
 
   /// The art found for each detail on the path, by entry id.
   var detailArt: [UUID: JournalEntryArt] = [:]
