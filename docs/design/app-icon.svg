@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<!-- The app icon's source. App/ChronoTarot Watch App/Assets.xcassets/AppIcon.appiconset/AppIcon.png is
+     this drawing at 1024 by 1024 pixels, opaque. watchOS crops it to a circle, so nothing that matters
+     lies outside one. The colours are the development deck's theme (docs/SPEC.md 8.3) and white. -->
+<rect width="128" height="128" fill="#3B2A7A"/>
+<g transform="translate(64 64) scale(.92) translate(-68.5 -68)">
+<g transform="translate(2 6) rotate(12 80 56)">
+<rect x="54" y="13" width="54" height="86" rx="8" fill="#FFFFFF" stroke="#1B1030" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="62" y="21" width="38" height="70" rx="3" fill="none" stroke="#3B2A7A" stroke-width="3"/>
+<polygon points="84.50,28.00 88.04,37.46 97.50,41.00 88.04,44.54 84.50,54.00 80.96,44.54 71.50,41.00 80.96,37.46" fill="#C9A227" stroke="#1B1030" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/></g>
+<path d="M34 54 L38 27 Q39 23 43 23 H59 Q63 23 64 27 L68 54 Z M34 94 L38 113 Q39 117 43 117 H59 Q63 117 64 113 L68 94 Z" fill="#C9A227" stroke="#1B1030" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="77" y="69" width="8" height="8" rx="2" fill="#C9A227" stroke="#1B1030" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="51" cy="73" r="27" fill="#FFFFFF" stroke="#1B1030" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M51 56.8 V73 L62.3 80.0" fill="none" stroke="#1B1030" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></g></svg>

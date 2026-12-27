@@ -6,7 +6,7 @@ The product source of truth is [`docs/SPEC.md`](docs/SPEC.md). Read it before de
 
 Decisions and the reasons for them are in [`docs/adr/`](docs/adr/README.md). A new architectural choice gets a new ADR; a settled one is not reopened without the owner. Section 15 of the spec lists two defaults and the assumptions still to confirm; when work depends on one of those, flag it instead of picking an answer.
 
-**Status:** the walking skeleton (epic 1) is in place. `App/project.yml` generates the Xcode project with a pinned XcodeGen; the watch app threads a tracer draw from the deck library (in Debug builds, the generated development pack, ADR-0016) into an in-memory journal; the iOS container is empty, as it must stay; and the app's logic lives in the twelve modules of the `ChronoTarotKit` package. CI runs the gate, TarotCore's tests on Linux, the archive guard, and builds and tests on watchOS 26 and 27. The ADRs run to 0012.
+**Status:** the walking skeleton (epic 1) is in place. `App/project.yml` generates the Xcode project with a pinned XcodeGen; the watch app threads a tracer draw from the deck library (in Debug builds, the generated development pack, ADR-0016) into an in-memory journal; the iOS container is empty, as it must stay; and the app's logic lives in the twelve modules of the `ChronoTarotKit` package. CI runs the gate, TarotCore's tests on Linux, the archive guard, and builds and tests on watchOS 26 and 27. The ADR index, [`docs/adr/README.md`](docs/adr/README.md), lists every decision made so far.
 
 ## Non-negotiables
 
@@ -25,6 +25,7 @@ Run everything from the repository root, with relative paths.
 ```bash
 scripts/bootstrap.sh          # once per clone
 scripts/check-all.sh          # the gate: every check, exactly as CI runs it
+scripts/strict-build.sh --changed  # before the gate: unused imports in the Swift files this branch changed
 scripts/lint-swift.sh --fix   # format Swift and apply safe lint fixes
 scripts/lint/selftest.py      # prove the Swift lint rules still work
 ```
@@ -50,8 +51,12 @@ chrono-tarot/
 │   ├── ChronoTarot.xcodeproj/    # generated from project.yml; never edit by hand
 │   ├── Config/                   # Project, Compiler (strict settings) and Identity xcconfigs
 │   ├── ChronoTarot Watch App/    # the watch app's entry point and assets; logic lives in the package
-│   └── ChronoTarotUITests/       # XCUITest smoke tests on the watch simulator
-│                                 # (the ChronoTarot iOS container target has no sources: keep it empty)
+│   ├── ChronoTarotUITests/       # XCUITest smoke tests on the watch simulator
+│   ├── StoreKitTests/            # tests of StoreKit itself, run in StoreTestHost (ADR-0036)
+│   ├── StoreTestHost/            # an empty watch app for those tests; never shipped, never add code to it
+│   └── Products.storekit         # the products StoreKit's test store sells: one for each premium pack
+│                                 # Note: the ChronoTarot iOS container target has no folder here, because it
+│                                 # has no sources. Keep it empty.
 ├── Packages/ChronoTarotKit/      # the Swift package: one module per area, each with its tests
 │   ├── Sources/                  # TarotCore, DeckLibrary, DeckStore, DrawService, Journal, DesignSystem,
 │   │                             # DrawFeature, ReferenceFeature, JournalFeature, DecksFeature,
@@ -59,8 +64,10 @@ chrono-tarot/
 │   └── Tests/
 ├── docs/SPEC.md                  # the specification
 ├── docs/adr/                     # decisions and their reasons
+├── docs/design/                  # the app icon's SVG source
 ├── docs/decisions/               # the owner's decision sheets behind the ADRs
 ├── docs/linting.md               # lint standards and their reasons
+├── docs/release-checklist.md     # what a person checks before each release
 ├── git-issues/                   # the epic and issue bodies the backlog was filed from
 ├── scripts/                      # check-all, bootstrap, lint runner, project generator, strict build,
 │   │                             # package and watch tests, archive guard, pinned-tool installer
@@ -69,7 +76,7 @@ chrono-tarot/
 │   ├── tools/                    # pinned tool versions and their installers
 │   └── xcodeproj/                # the Xcode project check and its self-test
 ├── .claude/skills/               # skills imported from well-worn-tools (vendored; do not edit here)
-├── .github/                      # CI and Dependabot
+├── .github/                      # CI, Claude review, the Discord merge recap and Dependabot
 └── .swiftformat, .swiftlint.yml, .pre-commit-config.yaml, pyproject.toml
 ```
 

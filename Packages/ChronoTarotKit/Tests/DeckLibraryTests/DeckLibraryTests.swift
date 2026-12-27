@@ -8,8 +8,21 @@ import TestSupport
 
 /// The library over fixture packs (docs/SPEC.md 9.3): it reads the source
 /// once, rejects a pack that breaks a rule, and serves decks and image files.
+@Suite(.timeLimit(.minutes(1)))
 struct DeckLibraryTests {
   // MARK: Internal
+
+  static let premiumAccess = #"{ "kind": "premium", "productID": "com.example.deck" }"#
+
+  /// A fixture pack with another identifier and access, for the cases no
+  /// fixture on disk covers.
+  static func variant(of name: String, id: String, access: String) throws -> DeckPack {
+    let pack = try FixtureDeckSource.pack(name)
+    let text = try #require(String(bytes: pack.manifest, encoding: .utf8))
+      .replacing(#""id": "\#(name)""#, with: #""id": "\#(id)""#)
+      .replacing(#"{ "kind": "free" }"#, with: access)
+    return DeckPack(directory: pack.directory, manifest: Data(text.utf8), baseText: pack.baseText, files: pack.files)
+  }
 
   @Test
   func `the library reads the source once however often it is asked`() async throws {
@@ -27,7 +40,7 @@ struct DeckLibraryTests {
   func `concurrent callers share one read of the source`() async throws {
     let source = try GatedDeckSource(.success(FixtureDeckSource.fixtures("fixture-deck").packs()))
     let library = DeckLibrary(source: source)
-    let outcomes = await Self.whileLoading(library, from: source) {
+    let outcomes = try await Self.whileLoading(library, from: source) {
       await Self.outcome(of: library, deck: "fixture-deck")
     }
     #expect(outcomes == [.success("fixture-deck"), .success("fixture-deck")])
@@ -35,7 +48,7 @@ struct DeckLibraryTests {
   }
 
   @Test
-  func `a load that failed is tried again on the next request`() async throws {
+  func `a load that failed is tried again on the next request`() async {
     let missing = FileManager.default.temporaryDirectory.appending(path: "no-such-decks-\(UUID().uuidString)")
     let source = CountingDeckSource(wrapping: BundleDeckSource(roots: [missing]))
     let library = DeckLibrary(source: source)
@@ -45,10 +58,10 @@ struct DeckLibraryTests {
   }
 
   @Test
-  func `concurrent callers of a load that fails all get its error`() async {
+  func `concurrent callers of a load that fails all get its error`() async throws {
     let source = GatedDeckSource(.failure(.noFreeDeck))
     let library = DeckLibrary(source: source)
-    let outcomes = await Self.whileLoading(library, from: source) {
+    let outcomes = try await Self.whileLoading(library, from: source) {
       await Self.outcome(of: library, deck: nil)
     }
     #expect(outcomes == [.failure(.noFreeDeck), .failure(.noFreeDeck)])
@@ -56,7 +69,22 @@ struct DeckLibraryTests {
   }
 
   @Test
-  func `a source with no packs loads, and has no default deck`() async throws {
+  func `a caller cancelled during the load does not hand its cancellation to the callers waiting on it`() async throws {
+    let source = try CancellableDeckSource(packs: FixtureDeckSource.fixtures("fixture-deck").packs())
+    let library = DeckLibrary(source: source)
+    let first = Call { await Self.outcome(of: library, deck: "fixture-deck") }
+    try await waitUntil("the first request is inside the source") { await source.isHeld }
+    let waiter = Call { await Self.outcome(of: library, deck: "fixture-deck") }
+    try await waitUntil("the second request waits") { await library.waitingCount == 1 }
+    first.cancel()
+    _ = try await first.value("the cancelled request ends")
+    await source.release()
+    #expect(try await waiter.value("the waiter is answered") == .success("fixture-deck"))
+    #expect(await source.calls == 2, "the waiter should take the load over in its own task")
+  }
+
+  @Test
+  func `a source with no packs loads, and has no default deck`() async {
     let source = CountingDeckSource(wrapping: FixtureDeckSource(packs: []))
     let library = DeckLibrary(source: source)
     await #expect(throws: DeckLibraryError.noFreeDeck) { try await library.defaultDeck() }
@@ -158,7 +186,6 @@ struct DeckLibraryTests {
   // MARK: Private
 
   private static let fool = CardPosition.allCases[0]
-  private static let premiumAccess = #"{ "kind": "premium", "productID": "com.example.deck" }"#
 
   /// The outcome of asking `library` for the deck `id`, or for the default
   /// deck when `id` is `nil`: the deck identifier, or the error.
@@ -183,29 +210,20 @@ struct DeckLibraryTests {
   private static func whileLoading(
     _ library: DeckLibrary,
     from source: GatedDeckSource,
-    request: @Sendable () async -> Result<String, DeckLibraryError>,
-  ) async -> [Result<String, DeckLibraryError>] {
-    async let first = request()
-    while await !source.isHeld {
-      await Task.yield()
-    }
-    async let second = request()
+    request: @escaping @Sendable () async -> Result<String, DeckLibraryError>,
+  ) async throws -> [Result<String, DeckLibraryError>] {
+    let first = Call(request)
+    try await waitUntil("the first request is inside the source") { await source.isHeld }
+    let second = Call(request)
     // A library that does not share the load sends the second request to
-    // the source instead; the loop ends then too, and the test fails on the count.
-    while await library.waitingCount < 1, await source.calls < 2 {
-      await Task.yield()
+    // the source instead; the wait ends then too, and the test fails on the
+    // count.
+    try await waitUntil("the second request waits, or is inside the source") {
+      let waiting = await library.waitingCount
+      let calls = await source.calls
+      return waiting >= 1 || calls >= 2
     }
     await source.release()
-    return await [first, second]
-  }
-
-  /// A fixture pack with another identifier and access, for the cases no
-  /// fixture on disk covers.
-  private static func variant(of name: String, id: String, access: String) throws -> DeckPack {
-    let pack = try FixtureDeckSource.pack(name)
-    let text = try #require(String(bytes: pack.manifest, encoding: .utf8))
-      .replacing(#""id": "\#(name)""#, with: #""id": "\#(id)""#)
-      .replacing(#"{ "kind": "free" }"#, with: access)
-    return DeckPack(directory: pack.directory, manifest: Data(text.utf8), baseText: pack.baseText, files: pack.files)
+    return try await [first.value("the first request is answered"), second.value("the second request is answered")]
   }
 }

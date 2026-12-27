@@ -89,7 +89,7 @@ Each item is something found in the Wrist Arcana source. Each is now prevented b
 
 | ID | Criterion | How it is measured |
 | --- | --- | --- |
-| S1 | Any card's meaning is on screen within three interactions of opening Reference | UI test that counts interactions for the worst-case card |
+| S1 | Any card's meaning is on screen within three interactions of opening Reference, on every watch watchOS 26 runs on, at the default text size. One turn of the Crown, of any length, counts as one interaction. The meaning is on screen when its first line shows as detail opens, with no scroll (owner ruling on #36, 2026-12-12) | UI test that counts interactions for the worst-case card, the last card of the largest group (`major.21` in the development pack), on the 46 mm and the 40 mm simulators |
 | S2 | From launch, one tap or one Double Tap produces a revealed card | UI test |
 | S3 | Every feature except buying and restoring works in Airplane Mode | manual test on a device in Airplane Mode, recorded per release |
 | S4 | The repository contains no lint suppressions, and `scripts/check-all.sh` passes | CI |
@@ -110,16 +110,16 @@ Both expect the watch to work with no phone nearby and no signal.
 
 | Topic | Requirement |
 | --- | --- |
-| Operating system | watchOS 26.0 minimum, built with the watchOS 27 SDK. Every change is tested on both watchOS 26 and watchOS 27 (ADR-0001) |
+| Operating system | watchOS 26.0 minimum, built with the watchOS 27 SDK. Every change is tested on both watchOS 26 and watchOS 27 (ADR-0001), but for the tests of StoreKit itself, which run on watchOS 26 alone (IAP-10) |
 | Tools | Xcode 27, Swift 6 language mode. Xcode 27 includes Swift 6.4 ([Appendix B](#appendix-b-platform-facts-and-their-sources)). The package declares `swift-tools-version: 6.2`, so Xcode 26.3 also builds it |
 | UI | SwiftUI only. No WatchKit interface controllers; `WKExtension` and `WKExtensionDelegate` are deprecated in watchOS 27 |
-| App structure | One watch app target, one widget extension, and the empty iOS container target the App Store requires for watch-only apps ([13.5](#135-distribution)) |
+| App structure | One watch app target, one widget extension embedded in it, and the empty iOS container target the App Store requires for watch-only apps ([13.5](#135-distribution)). The extension links the package's `Widgets` module alone and shares the watch app's App Group ([ADR-0028](adr/0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)). That is what ships. The project also holds the test targets: the UI tests, and the StoreKit tests with the empty watch app they run in ([ADR-0036](adr/0036-storekit-tests-run-in-a-host-app-of-their-own.md)) |
 | Third-party code | None at runtime. Apple frameworks only |
 | Network | None from app code. StoreKit talks to Apple on the app's behalf |
-| Persistence | SwiftData for the journal, in an App Group container so the widget extension and intents can read it |
+| Persistence | SwiftData for the journal, in an App Group container so the widget extension and intents can read it. The group is `group.com.creekmasons.ChronoTarot` (owner ruling on #37), and the store is `Journal.store` in the container's `Library/Application Support/` ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)) |
 | Purchases | StoreKit 2 |
 | Size | 75 MB, uncompressed and after app thinning, is App Store Connect's limit for watchOS apps; see NFR-4 |
-| Bundle identifiers | `com.creekmasons.ChronoTarot` (container) and `com.creekmasons.ChronoTarot.watchkitapp` (watch app). *Assumed from Wrist Arcana's pattern; confirm before Epic 1 creates the project* |
+| Bundle identifiers | `com.creekmasons.ChronoTarot` (container) and `com.creekmasons.ChronoTarot.watchkitapp` (watch app), confirmed by the owner on #13; `com.creekmasons.ChronoTarot.watchkitapp.widgets` (widget extension), derived from the watch app's as an extension's must be ([ADR-0028](adr/0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)) |
 
 ## 6. Experience
 
@@ -137,7 +137,7 @@ Three areas sit side by side, as in Wrist Arcana. Draw is in the middle and is w
    card detail         note editor
 ```
 
-A toolbar button on Draw opens **Decks and Settings**.
+A gear on Draw opens **Decks and Settings** in a sheet: the switches first ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), then the decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 
 On watchOS 27, a paged `TabView` reports a new selection only after the swipe passes halfway; watchOS 26 reports it as soon as the swipe starts. Nothing may depend on when the selection changes during a swipe, so the same code is correct on both.
 
@@ -155,27 +155,27 @@ Liquid Glass belongs to the control layer, which floats over content. Card art i
 
 ### 6.3 Where the app shows off
 
-| Moment | Effect | API (all available from watchOS 26.0) |
+| Moment | Effect | API (available from watchOS 26.0 unless the row says otherwise) |
 | --- | --- | --- |
 | The draw control at rest | A glass orb, tinted by the deck, that responds to touch | `glassEffect(.regular.tint(_:).interactive(), in: .circle)` |
-| Pressing draw | The orb morphs into the card's outline | `GlassEffectContainer`, `glassEffectID(_:in:)`, `glassEffectTransition(_:)` |
+| Pressing draw | The orb morphs into the card's outline, in 0.35 s before the reveal's own 1.2 s (UX-1). A tap, or quick reveal, skips the morph with the reveal | `GlassEffectContainer`, `glassEffectID(_:in:)`, `glassEffectTransition(_:)` |
 | Reveal | The card turns over in 3D with a light sweep and a haptic | `rotation3DEffect`, `sensoryFeedback(_:trigger:)` |
-| Behind the orb | A slow gradient in the deck's colours | `MeshGradient` |
+| Behind the orb | A slow gradient in the deck's colours, drifting over 20 s and at rest under Reduce Motion | `MeshGradient` |
 | Card detail | Art extends under the toolbar; controls blur content at the scroll edge | `backgroundExtensionEffect()`, `scrollEdgeEffectStyle(_:for:)` |
 | Keywords | Glass chips that flow and merge when close | `GlassEffectContainer(spacing:)` |
 | Card frames | Corners concentric with the display | `GeometryProxy.concentricCornerRadii` on watchOS 27; a DesignSystem corner token on watchOS 26 |
 | Changing decks | The whole interface retints | DesignSystem tokens driven by the deck manifest |
 
-A zoom transition from a list thumbnail to the full card (`matchedTransitionSource` with `navigationTransition`) is wanted if the zoom style is available on watchOS (*verify* in Epic 4).
+A zoom transition from a list thumbnail to the full card (`matchedTransitionSource` with `navigationTransition`) was wanted if the zoom style is available on watchOS. Verified in #36: the watchOS 26.2 SDK declares `NavigationTransition.zoom(sourceID:in:)` from watchOS 11, and it compiles, but on the watchOS 26.2 simulator a card opened from a group's row with it still slides in as the plain push, the list blurring behind it; it never grows out of the row. Reference therefore uses the plain push. Try again on a device or a later runtime before adding it.
 
 ### 6.4 Motion, haptics, and input
 
 - **UX-1.** The reveal lasts at most 1.2 seconds and a tap skips it. A setting offers a quick reveal with no ceremony.
 - **UX-2.** With Reduce Motion on, morphs and 3D turns become cross-fades. With Reduce Transparency or Increase Contrast on, custom glass falls back to opaque token colours. System glass adapts by itself.
-- **UX-3.** Double Tap draws a card on the Draw area (`handGestureShortcut(.primaryAction)`).
+- **UX-3.** Double Tap draws a card on the Draw area (`handGestureShortcut(.primaryAction)`): at the draw control, and again on a revealed card, whose new card turns over in the old one's place with no morph. On the deck-failure screen it presses Retry. It does nothing while a card is on its way, while a sheet is up, or on another page.
 - **UX-4.** The Digital Crown scrolls lists, and in a suit it steps card to card with a detent haptic.
-- **UX-5.** Haptics: one for the draw, one for the reveal, a detent for Crown steps, and the system's success and failure patterns for saves and purchases.
-- **UX-6.** In Always On, animation stops, the gradient freezes, and note text is hidden (`privacySensitive()`).
+- **UX-5.** Haptics: one for the draw as the card begins to appear, one for the reveal as the card lands face up, a detent for Crown steps, and the system's success and failure patterns for saves and purchases. Quick reveal plays the reveal's haptic alone.
+- **UX-6.** In Always On, animation stops, the gradient freezes, and note text is hidden (`privacySensitive()`). A reveal under way completes at once, and the card on show stays on show.
 
 ### 6.5 Accessibility
 
@@ -183,7 +183,7 @@ A zoom transition from a list thumbnail to the full card (`matchedTransitionSour
 - **A11Y-2.** All text uses text styles and reflows at the largest Dynamic Type size without truncating meanings.
 - **A11Y-3.** Text over art or glass meets 4.5:1 contrast in both normal and Increase Contrast modes.
 - **A11Y-4.** Nothing depends on colour alone. Reversed is shown by orientation and a label, not only tint.
-- **A11Y-5.** Each screen passes an automated accessibility audit in UI tests (*verify* that `performAccessibilityAudit` runs on watchOS; otherwise a manual checklist per release).
+- **A11Y-5.** Each screen passes an automated accessibility audit in UI tests, and a manual checklist per release covers what the audit cannot find ([docs/release-checklist.md](release-checklist.md)). `performAccessibilityAudit` runs on watchOS 26.2, but with planted faults it found only a button with neither label nor value and a button under about 20 points across. It missed a control with a value and no label, low contrast, fixed-size text, clipped text, text hidden from VoiceOver, and wrong traits. It also misses whatever is off screen, and in a scrolling screen a control that lies wholly in the safe area at its foot (#57). The tests run every audit type with no issue handler, so nothing it finds is filtered out.
 
 ### 6.6 Voice
 
@@ -211,7 +211,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 - **FR-REF-5.** Search finds cards by name, number, or keyword using dictation, scribble, or the keyboard. Results appear as the wearer types.
 - **FR-REF-6.** The top of Reference shows the last few cards viewed, for returning to a card mid-reading.
 - **FR-REF-7.** Reference never writes to the journal.
-- **FR-REF-8.** In a locked premium deck, Reference shows the preview cards only ([section 10](#10-premium-decks)).
+- **FR-REF-8.** In a locked premium deck, Reference shows the preview cards only ([section 10](#10-premium-decks)). The decks the wearer does not own are listed below the active deck's groups ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)).
 
 ### 7.3 Journal
 
@@ -228,26 +228,26 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 
 ### 7.4 Decks and settings
 
-- **FR-DECK-1.** Decks lists every deck in the catalog: installed decks first, then decks available to buy.
-- **FR-DECK-2.** Selecting an owned deck makes it active. The choice persists and applies to Draw, Reference, intents, and widgets.
-- **FR-DECK-3.** A deck that is not owned shows its preview cards, description, price, and a buy button.
+- **FR-DECK-1.** Decks lists every deck in the catalog: the decks the wearer owns first, then the others, with the active one marked. It is part of the Settings screen. A deck that is not owned says so, and opens its page (FR-DECK-3).
+- **FR-DECK-2.** Selecting an owned deck makes it active. The choice persists and applies to Draw, Reference, intents, and widgets. If the chosen deck is no longer owned or no longer in the app, the free deck is used and the choice stays stored, so the deck is active again if it returns. A card on show in Draw and every journal entry keep their own deck ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
+- **FR-DECK-3.** A deck that is not owned shows its preview cards, description, price, and a buy button. The price comes from the store and is never written in the app; while it is not known, and when it cannot be had, the page says so and nothing can be bought ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)).
 - **FR-SET-1.** Settings: reversals (off by default), quick reveal (off by default), Restore Purchases, and About (version, attributions, the privacy statement, and the reflection-and-entertainment notice).
 
 ### 7.5 Card of the day
 
 - **FR-DAY-1.** Once per local day the wearer can draw a card of the day. It uses the same engine and is saved to the journal marked as the daily card.
-- **FR-DAY-2.** The card of the day does not change until the next local day, including across time-zone travel within that day.
+- **FR-DAY-2.** The card of the day does not change until the next local day, including across time-zone travel within that day. The next local day begins once the card's own date has ended both where it was drawn and where the wearer is. The journal is the only record of the card ([ADR-0032](adr/0032-the-journal-is-the-only-record-of-the-card-of-the-day.md)).
 - **FR-DAY-3.** Before it is drawn, surfaces that show it invite the wearer to draw. Nothing is drawn without the wearer asking.
 - **FR-DAY-4.** The card of the day carries a moon-phase stamp: the name and symbol of the moon's phase on the day it was drawn. Ordinary draws carry none (ADR-0002).
 - **FR-DAY-5.** The phase is computed on the watch from the date alone, by a pure function in `TarotCore`. It names one of the eight phases and agrees with a published almanac to within a day. Its tests use a table of known dates.
 
 ### 7.6 System surfaces
 
-- **FR-SYS-1.** A **Draw a card** App Intent draws, saves, and answers with the card's name and meaning without opening the app. It uses the same draw service as the interface and adds no artificial delay.
-- **FR-SYS-2.** A **Look up a card** App Intent takes a card and answers with its meaning. Card entities carry text only, never image data; watchOS 27 limits an app's entities to 10 MB in total.
-- **FR-SYS-3.** App Shortcuts expose both intents to Siri and the Shortcuts app with spoken phrases.
-- **FR-SYS-4.** Complications and a Smart Stack widget show the card of the day in the circular, corner, inline, and rectangular accessory families. The rectangular family also shows the moon-phase stamp. Tapping opens that card (ADR-0002).
-- **FR-SYS-5.** A Control Center and Action button control for drawing a card is wanted if controls are available to watchOS apps (*verify* in Epic 7).
+- **FR-SYS-1.** A **Draw a card** App Intent draws, saves, and answers with the card's name and meaning without opening the app. It uses the same draw service as the interface and adds no artificial delay. It runs in the app's process without a scene, and an open Journal then lists the card while Draw stays as it was ([ADR-0029](adr/0029-the-draw-intent-runs-in-the-app-process-on-the-root-the-app-registers.md)). The card is named as VoiceOver names it (8.5). A card that could not be saved, a journal that could not be opened, or a deck that could not be loaded is said in the answer.
+- **FR-SYS-2.** A **Look up a card** App Intent takes a card and answers with its upright meaning in the active deck. It draws nothing, saves nothing, and changes no screen. Card entities carry text only, never image data; watchOS 27 limits an app's entities to 10 MB in total. An entity is a card's position and name, so a card saved in a shortcut stays valid in every deck ([ADR-0031](adr/0031-a-card-entity-is-a-position-and-a-name-and-the-app-target-holds-the-app-shortcuts.md)). A card this version does not know, or a deck that could not be opened, is said in the answer.
+- **FR-SYS-3.** App Shortcuts expose both intents to Siri and the Shortcuts app with spoken phrases, each of which holds the app's name. A phrase may name a card of the active deck ([ADR-0031](adr/0031-a-card-entity-is-a-position-and-a-name-and-the-app-target-holds-the-app-shortcuts.md)).
+- **FR-SYS-4.** Complications and a Smart Stack widget show the card of the day in the circular, corner, inline, and rectangular accessory families. The rectangular family also shows the moon-phase stamp. Before the draw every family invites the wearer to draw; if the journal cannot be read, the widget says neither. Tapping opens that card, or Draw when there is none, and never draws ([ADR-0002](adr/0002-card-of-the-day-with-moon-phase.md), [ADR-0033](adr/0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md)).
+- **FR-SYS-5.** A control draws a card. Controls are available to watch apps from watchOS 26.0, in Control Center, the Smart Stack, and the Action button on Apple Watch Ultra. A press opens the app on Draw and asks for the draw the orb asks for, an ordinary card and never the card of the day. A press while a draw runs or its card is on its way is ignored (FR-DRAW-7), and one while a note is being written is dropped, so the note stays. Nothing is drawn or saved in the widget extension ([ADR-0034](adr/0034-the-draw-control-opens-the-app-and-asks-draw-to-draw.md)).
 
 ## 8. Content and data
 
@@ -355,8 +355,12 @@ One SwiftData model, versioned from the first release.
 | `kind` | ordinary draw or card of the day |
 | `note` | optional, at most 500 characters |
 
-- **DATA-4.** The schema is a `VersionedSchema` with a `SchemaMigrationPlan` from version 1, and every later change ships with a migration and a migration test.
-- **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper.
+The journal lists entries oldest first by `drawnAt`, and entries drawn at the same instant by `id`; the Journal area reads them newest first, a page at a time, in exactly the reverse of that order (FR-JRN-2). The orientation and kind are stored as fixed names, never a Swift encoding ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)).
+
+The store cleans every note it saves with TarotCore's `NoteSanitizer`, so the 500-character rule of FR-JRN-4 holds for every caller, and a note that is empty once cleaned is no note. Beside `append`, the store sets a note on an entry it holds, deletes the entries with given ids or all of them, counts them, reads only the entries with given ids, and reads the cards of the day drawn in a range of dates ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)). Each write is one save, and a write that fails leaves the journal as it was.
+
+- **DATA-4.** The schema is a `VersionedSchema` with a `SchemaMigrationPlan` from version 1, and every later change ships with a migration and a migration test. Each released version leaves a store file it wrote among the tests' fixtures, which every later version must open; [docs/journal-migrations.md](journal-migrations.md) is the template.
+- **DATA-5.** Settings (active deck, reversals, quick reveal, recently viewed cards) are small values in the App Group's defaults, behind a typed wrapper. Before #37 they were in the standard defaults ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)); on its first launch after #37 the app copies each setting, list and choice from there into the App Group's defaults, once, and after that reads only the App Group's, unless the App Group's defaults cannot be opened, when it falls back to the standard defaults for that launch rather than lose the settings ([ADR-0024](adr/0024-the-journal-and-settings-live-in-the-app-group.md)). The active deck is a deck's identifier, unset until the wearer chooses one ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 
 ## 9. Architecture
 
@@ -367,15 +371,18 @@ A thin app target over a local Swift package. The Xcode project is generated fro
 ```text
 App/
 ├── ChronoTarot.xcodeproj
-├── ChronoTarot Watch App/      @main, Info.plist, assets, StoreKit configuration
+├── ChronoTarot Watch App/      @main, Info.plist, assets
 ├── ChronoTarot Widgets/        widget extension
 ├── ChronoTarotUITests/         XCUITest smoke tests
+├── StoreKitTests/              tests of StoreKit itself (ADR-0036)
+├── StoreTestHost/              the empty watch app they run in, never shipped
+├── Products.storekit           the StoreKit configuration (IAP-9)
 └── (iOS container target: no sources)
 Packages/ChronoTarotKit/
 ├── Sources/<Module>/
 └── Tests/<Module>Tests/
 Decks/                          deck packs (8.3)
-DevelopmentDecks/               the placeholder pack Debug builds bundle (ADR-0016)
+DevelopmentDecks/               the placeholder packs Debug builds bundle (ADR-0016, ADR-0030)
 schemas/                        JSON Schemas for deck files (8.4)
 ```
 
@@ -384,14 +391,16 @@ schemas/                        JSON Schemas for deck files (8.4)
 | Module | Owns | May import |
 | --- | --- | --- |
 | `TarotCore` | Card positions, decks, orientation, the draw engine, manifest decoding and validation. Pure Swift | Foundation |
-| `DeckLibrary` | Finding deck packs, the catalog, the active deck, image lookup | `TarotCore` |
-| `Journal` | The SwiftData schema, migrations, and the journal store | `TarotCore`, SwiftData |
-| `DeckStore` | Products and entitlements | `TarotCore`, StoreKit |
-| `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets | `TarotCore`, `DeckLibrary`, `Journal` |
-| `DesignSystem` | Tokens, glass components, the card view, motion, haptics | SwiftUI |
-| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols |
-| `AppShell` | Root navigation, the composition root, and `Live/` implementations | everything |
-| `TestSupport` | The doubles the test targets share, such as the seeded generator and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckLibrary`, `Journal` |
+| `DeckLibrary` | Finding deck packs, the catalog, the active deck, image lookup. It decides which deck is active, from the wearer's stored choice and what they own ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)), and names the art of a locked deck's preview cards alone ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)) | `TarotCore`, `DeckStore`, `Settings` |
+| `Journal` | The SwiftData schema, migrations, the journal store, and the read-only reader the widget uses ([ADR-0033](adr/0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md)) | `TarotCore`, SwiftData |
+| `DeckStore` | Products and entitlements. Until #46 it holds `EntitlementProvider`, `DeckSelling` (prices and purchases, [ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)), the provider that owns only the free deck, and the Debug-only fake | `TarotCore`, StoreKit |
+| `Settings` | The settings store: the small values kept between launches (DATA-5), such as reversals and quick reveal ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), and the lists beside them, such as recently viewed cards ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)), and the single choices, such as the active deck ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)) | Foundation |
+| `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets. It reads reversals from `Settings` on every draw | `TarotCore`, `DeckLibrary`, `Journal`, `Settings` |
+| `DesignSystem` | Tokens, glass components, the card view and its image decoder (DATA-3), motion, haptics | SwiftUI, ImageIO |
+| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)), `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)), and `DeckChoosing` for Decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)), which buys through DeckStore's `DeckSelling` ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)). Draw presents the Journal's note editor, which AppShell hands in ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)) |
+| `AppShell` | Root navigation, the composition root, `Live/` implementations, and the App Intents (`Intents/`); their App Shortcuts are in the app target (ADR-0031) | everything |
+| `Widgets` | The widget extension's timeline, entries, views and configuration, and the draw control's intent and label ([ADR-0034](adr/0034-the-draw-control-opens-the-app-and-asks-draw-to-draw.md)). The extension links it alone ([ADR-0028](adr/0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)). It reads the journal and cannot write it ([ADR-0033](adr/0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md)) | `TarotCore`, `Journal`, `DesignSystem`, WidgetKit |
+| `TestSupport` | The doubles the test targets share, such as the seeded generator, the immediate and recording clocks, and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckStore`, `Settings`, `DeckLibrary`, `Journal` |
 
 - **ARCH-1.** Features never import each other. `AppShell` connects them.
 - **ARCH-2.** Features depend on protocols for services, never on SwiftData or StoreKit types.
@@ -406,11 +415,13 @@ schemas/                        JSON Schemas for deck files (8.4)
 | Injected | In the app | In tests |
 | --- | --- | --- |
 | `any RandomNumberGenerator` | `SystemRandomNumberGenerator` | a seeded generator |
-| `any Clock<Duration>` | `ContinuousClock` | a clock that advances instantly |
+| `any Clock<Duration>` | `ContinuousClock` | a clock that advances instantly (`ImmediateClock`), or one that also records each wait (`RecordingClock`) |
 | `now` and `Calendar` | the system's | fixed values |
 | `DeckLibrary` | deck packs in the bundle | fixture packs |
-| `JournalStore` | SwiftData on disk | SwiftData in memory |
-| `EntitlementProvider` | StoreKit | a fake |
+| `JournalStore` | SwiftData on disk, in the App Group | SwiftData in memory for the journal's own tests and the composition root; `InMemoryJournalStore` for the rest |
+| the time zone | the system's, read on every draw | a fixed zone |
+| `SettingsStore`, `ListSettingsStore` | the App Group's `UserDefaults` (ADR-0020, ADR-0022, ADR-0024) | `InMemorySettingsStore` |
+| `EntitlementProvider` | StoreKit; until #46, a provider that owns only the free deck | a fake, which Debug builds use too |
 
 ### 9.4 Concurrency and errors
 
@@ -433,7 +444,7 @@ Adding a deck to sell is a content change: a deck pack, a product in App Store C
 ### 10.2 Entitlements
 
 - **IAP-1.** Each premium deck is one non-consumable product (a default; see section 15). Its product identifier is in the deck's manifest.
-- **IAP-2.** `EntitlementProvider` answers one question: which deck identifiers does this wearer own? The live implementation reads `Transaction.currentEntitlements` and follows `Transaction.updates`.
+- **IAP-2.** `EntitlementProvider` answers one question: which deck identifiers does this wearer own? The live implementation reads `Transaction.currentEntitlements` and follows `Transaction.updates`. The provider also has a stream that says its answer may have changed, on which the app asks again ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 - **IAP-3.** Ownership is cached on the watch after each successful check, so an owned deck opens with no connection (*verify* StoreKit's offline behaviour on a device in Epic 6).
 - **IAP-4.** A refund or revocation locks the deck again. Journal entries drawn from it remain readable (FR-JRN-10). If the locked deck was active, the free deck becomes active and the wearer is told.
 - **IAP-5.** Restore Purchases is in Settings and on every locked deck.
@@ -450,13 +461,13 @@ The cost is size: decks share the 75 MB ceiling. At 5.2 MB a deck, that is room 
 
 The seam that keeps the other door open: decks are read through a `DeckSource`. Version 1 has one implementation that reads the bundle. A downloaded-deck source could be added later without touching features.
 
-- **IAP-8.** A locked deck's art is in the bundle but is never shown beyond its preview cards. Only owned decks can be made active.
+- **IAP-8.** A locked deck's art is in the bundle but is never shown beyond its preview cards. Only owned decks can be made active. `DeckLibrary` keeps both rules, so no screen has to ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)).
 
 ### 10.4 Testing
 
-- **IAP-9.** A StoreKit configuration file in the repository defines every product, so purchase flows run in the simulator and in tests with no App Store Connect account.
-- **IAP-10.** StoreKit tests cover purchase, cancel, pending, failure, restore, and refund.
-- **IAP-11.** A premium test deck exercises the whole path in tests and in the sandbox. It is never part of a release build.
+- **IAP-9.** A StoreKit configuration file in the repository defines every product, so purchase flows run in the simulator and in tests with no App Store Connect account. The file is `App/Products.storekit`, and `scripts/xcodeproj/check.py` fails unless it sells exactly the products the premium packs' manifests name. It is a resource of the StoreKit tests alone, and the archive guard fails an archive that holds a `.storekit` file ([ADR-0036](adr/0036-storekit-tests-run-in-a-host-app-of-their-own.md)).
+- **IAP-10.** StoreKit tests cover purchase, cancel, pending, failure, restore, and refund. They run in `StoreTestHost`, an empty watch app, because StoreKit's test store does not work in the app itself, and on the watchOS 26 leg only, because it does not work on the watchOS 27 simulators. So no automated test covers real StoreKit on watchOS 27: a person buys a deck in the sandbox on a watch before each release ([release checklist](release-checklist.md), [ADR-0036](adr/0036-storekit-tests-run-in-a-host-app-of-their-own.md), [#253](https://github.com/Geoffe-Ga/chrono-tarot/issues/253)).
+- **IAP-11.** A premium test deck exercises the whole path in tests and in the sandbox. It is never part of a release build: it is generated, sits in `DevelopmentDecks/` beside the development pack, and the archive guard fails a Release that holds it, wherever it is put, or that names the fake entitlements ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 
 ### 10.5 Launch catalog
 
@@ -473,7 +484,7 @@ The seam that keeps the other door open: decks are read through a `DeckSource`. 
 - **RNG-6.** Nothing seeds, stores, or logs generator state. The time is never an input.
 - **RNG-7.** The engine takes the generator as a parameter. The lint rule `no_insecure_random` rejects any call that omits it.
 
-Tests use a deterministic generator and assert exact outcomes. One test feeds the engine every value of a small counting generator and checks that each card is chosen equally often, which proves the mapping is unbiased by construction. There are no statistical tests on real randomness: a test that can fail by chance is a flaky test.
+Tests use a deterministic generator and assert exact outcomes. The fairness test is a chi-square test over seeded draws: a fixed seed and a fixed number of draws (1,000 per card), with the statistic required to stay under the 99.9th percentile of the chi-square distribution with 77 degrees of freedom. The seed and the count are fixed, so the statistic is one number that cannot change from run to run, and the test cannot flake. It shows the engine spreads draws evenly over the 78 cards. It cannot detect modulo bias: with a 64-bit generator, `next() % 78` favours some cards by about 78 in 2^64, far below anything a sample can show. RNG-2 is therefore enforced by review and the `no_insecure_random` lint rule, not by this test. The lint rule rejects a random call that does not take the injected generator; it does not see `%`, so modulo arithmetic is caught in review. There are no statistical tests on real randomness: a test that can fail by chance is a flaky test.
 
 ## 12. Quality engineering
 
@@ -486,7 +497,7 @@ Tests use a deterministic generator and assert exact outcomes. One test feeds th
 - **QE-1.** Swift 6 language mode in every target: `SWIFT_VERSION = 6` for the app's targets and `swiftLanguageModes: [.v6]` for the package's.
 - **QE-2.** Warnings are errors, in Swift and in the asset and string catalogs. Swift has a setting for it (`SWIFT_TREAT_WARNINGS_AS_ERRORS`, and `.treatAllWarnings(as: .error)` in the package). The asset catalog and String Catalog compilers have none: Xcode 26.3's build specifications offer only switches that turn their warnings on or off. So `scripts/strict-build.sh` builds everything from clean and fails if the build reports a warning from any tool, catalogs included. On Xcode 26.3 a missing image in an asset catalog fails it this way. Malformed String Catalogs produced no warning to test against.
 - **QE-3.** The stricter upcoming features are on: explicit `any` for existentials, internal imports by default, and member import visibility. The settings are `SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY`, `SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT` and `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY` in the xcconfig, and `.enableUpcomingFeature` with `ExistentialAny`, `InternalImportsByDefault` and `MemberImportVisibility` in the package. Swift 6 mode does not turn them on by itself. #15 proved each one active with a violating line that failed the build, and `scripts/strict-build.sh` confirms the names on every CI run on Xcode 27: it fails unless every Swift module was compiled with the matching flags.
-- **QE-4.** Settings live in shared `.xcconfig` files and the package manifest, not in the project file.
+- **QE-4.** Settings live in shared `.xcconfig` files and the package manifest, not in the project file. One exception: the StoreKit tests pass one fixed Swift flag, because a header in Apple's StoreKitTest uses a type Apple has deprecated. `scripts/xcodeproj/check.py` allows that value on that target only ([ADR-0036](adr/0036-storekit-tests-run-in-a-host-app-of-their-own.md)).
 - **QE-5.** `swiftlint analyze` runs in the macOS job for unused imports and declarations, on the compiler log of `scripts/strict-build.sh`'s clean build, and fails unless it analyzed every Swift file.
 
 ### 12.3 Tests
@@ -494,17 +505,18 @@ Tests use a deterministic generator and assert exact outcomes. One test feeds th
 | Layer | What | Where it runs | Line coverage |
 | --- | --- | --- | --- |
 | Domain | `TarotCore`: engine, validation, decoding | `swift test` on Linux and macOS | 100% |
-| Services | `DeckLibrary`, `Journal`, `DeckStore`, `DrawService` | `swift test` on macOS | at least 95% |
-| Feature models | every `@Observable` model | `swift test` on macOS | at least 95% |
+| Services | `DeckLibrary`, `Journal`, `DeckStore`, `Settings`, `DrawService` | `swift test` on macOS | at least 95% |
+| Feature models | every `@Observable` model, and `Widgets`, the widget's timeline and views ([ADR-0028](adr/0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)) | `swift test` on macOS | at least 95% |
 | Test support | `TestSupport`: the doubles the test targets share, such as the seeded generator ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `swift test` on macOS | 100% |
 | Views | previews compile; no logic to cover | build | not measured |
 | App | launch, one draw, one lookup, one journal edit, one purchase | XCUITest on the watch simulator | not measured |
+| StoreKit | what StoreKit itself does in the cases purchases rely on | `StoreKitTests`, hosted in `StoreTestHost` on the watchOS 26 simulator only ([ADR-0036](adr/0036-storekit-tests-run-in-a-host-app-of-their-own.md)) | not measured |
 
 - **QE-6.** Unit tests use Swift Testing. Suites are structs, names are sentences, and a missing value fails through `#require`, not a force unwrap.
-- **QE-7.** Tests are deterministic: seeded randomness, an instant clock, a fixed date and calendar, an in-memory store. No sleeps and no dependence on test order.
-- **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed: the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. A UI test that fails intermittently is fixed or deleted, never retried.
+- **QE-7.** Tests are deterministic: seeded randomness, an instant clock, a fixed date and calendar, an in-memory store. No sleeps and no dependence on test order. A test waits for another task only through `TestSupport`'s `waitUntil`, `Gate` and `Call`, in a suite with a time limit, so a wait that is never met fails its test instead of hanging the run (#228); `WaitingRuleTests` checks both.
+- **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed: the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. Each UI test also pins every setting it does not test off with `-<key> NO`, and every list setting empty, and the active deck unset, with `-<key> ()`, which `UserDefaults` reads ahead of anything stored, so no setting left on the simulator leaks into a run (ADR-0020, ADR-0022, ADR-0030). Seven more arguments exist in Debug builds only: `-ChronoTarotUITestFailFirstDeckLoad` makes the deck source fail its first read, so a UI test can drive the deck-failure screen and its Retry (FR-DRAW-8); `-ChronoTarotUITestHoldReveal` lets the orb's morph run and holds the card's turn until it is skipped, so a UI test can tap the card while it is still turning over (UX-1); `-ChronoTarotUITestInMemoryJournal` keeps the journal in memory for the launch, so a UI test counts only its own draws (ADR-0024); `-ChronoTarotUITestReversedJournalEntry` does the same and opens that journal already holding one card drawn upright and then reversed, fixed in every field, so a UI test checks how the Journal shows a reversed entry without a seed; `-ChronoTarotUITestReduceMotion` turns Reduce Motion on below the app's root, through the environment every feature reads, so a UI test runs the cross-fades (UX-2) whatever the simulator's setting; `-ChronoTarotUITestOpenOn`, followed by `reference`, `draw` or `journal`, opens the app on that page, so a UI test of a page does not depend on a swipe it does not test (#217); and `-ChronoTarotUITestOwnPremiumTestDeck` makes the wearer own the premium test deck, so a UI test can choose it with no purchase (IAP-11). A reversed card on Draw is never fixed for a UI test: one launched with reversals on checks, whichever way up the card comes, that Draw and the Journal show the "Reversed" caption exactly when it reads reversed and that the Journal reads it as Draw did, and the package's seeded tests prove a draw with reversals on does come up reversed. All seven are compiled out of Release with `#if DEBUG`, and the archive guard fails a Release archive whose watch app contains any argument's text. The App Group's defaults read the pins ahead of what they store, as the standard defaults do. A UI test that fails intermittently is fixed or deleted, never retried.
 - **QE-9.** Coverage thresholds are enforced per module in CI and are never lowered to merge. `scripts/test-package.sh` enforces them through `scripts/ci/coverage_gate.py`, which counts lines by source path (`Sources/<Module>/`). A module with a threshold that is missing from the report or has no executable lines fails, and so does a report with no file under `Sources`, which is what a path mismatch looks like. Every module `Package.swift` declares must have a threshold or be listed as unmeasured (`AppShell`, `DesignSystem`), and on macOS every thresholded module must be declared, so a new, renamed or removed module cannot go unmeasured. For now each feature module is measured as a whole, views included. How a feature module keeps its views out of the count is still open (#76).
-- **QE-10.** Mutation testing on `TarotCore` runs before each release, aiming for at least 80% of mutants killed. It is not a merge gate.
+- **QE-10.** Mutation testing on `TarotCore` runs before each release, aiming for at least 80% of mutants killed. It is not a merge gate. `scripts/mutation-test.sh` runs it, and [`mutation-testing.md`](mutation-testing.md) holds the last score and every surviving mutant with its verdict.
 
 ### 12.4 Continuous integration
 
@@ -512,10 +524,12 @@ Tests use a deterministic generator and assert exact outcomes. One test feeds th
 | --- | --- | --- |
 | Static (exists) | `ubuntu-latest` | `scripts/check-all.sh` |
 | Domain tests | `ubuntu-latest`, pinned Swift image | `swift test` for `TarotCore` |
-| Build and test (watchOS 27) | `xcode-27` (GitHub's macOS 27 image: Xcode 27.1 by default, watchOS 27 simulators), with Xcode 27.2 pinned through `DEVELOPER_DIR` | package tests on the Mac host, the coverage thresholds' source; `xcodebuild test` of the UI tests and every package test target on a watchOS 27 simulator ("Apple Watch Series 12 (46mm)"); `swiftlint analyze`; coverage thresholds |
+| Strict build (watchOS 27) | `xcode-27` (GitHub's macOS 27 image: Xcode 27.1 by default, watchOS 27 simulators), with Xcode 27.2 pinned through `DEVELOPER_DIR` | the project check; package tests on the Mac host, the coverage thresholds' source; coverage thresholds; the strict build and `swiftlint analyze` ([ADR-0023](adr/0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md)) |
+| Build for testing (watchOS 27) | `xcode-27`, Xcode 27.2 pinned | `xcodebuild build-for-testing` of the watch app and its UI test with the watchOS 27 SDK for any watchOS simulator; hands the test products to the next job ([ADR-0023](adr/0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md)) |
+| Test (watchOS 27) | `xcode-27`, Xcode 27.2 pinned | builds every package test target with Xcode 27.2 from the package's own scheme and runs them, then runs the UI tests from those products with `xcodebuild test-without-building`, on a watchOS 27 simulator ("Apple Watch Series 12 (46mm)") ([ADR-0023](adr/0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md)) |
 | Build for testing (watchOS 26) | `xcode-27`, Xcode 27.2 pinned | `xcodebuild build-for-testing` of the watch app and its UI test with the watchOS 27 SDK for any watchOS simulator; hands the test products to the next job ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md)) |
-| Test (watchOS 26) | `macos-26` (preinstalled watchOS 26 simulators), Xcode 26.6 pinned | builds every package test target with Xcode 26.6 and the watchOS 26 SDK from the package's own scheme and runs them, then runs the UI test from those products with `xcodebuild test-without-building`, on a watchOS 26 simulator ("Apple Watch Series 11 (46mm)", runtime 26.2 (23S303), preinstalled on the image and pinned in `scripts/tools/versions.env`; no fallback to another 26.x) ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), [ADR-0017](adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md)) |
-| Archive guard | `xcode-27` | archives the container scheme unsigned and checks that the watch app is embedded and under the size budget |
+| Test (watchOS 26) | `macos-26` (preinstalled watchOS 26 simulators), Xcode 26.6 pinned | builds every package test target with Xcode 26.6 and the watchOS 26 SDK from the package's own scheme and runs them, builds and runs the StoreKit tests, then runs the UI test from those products with `xcodebuild test-without-building`, on a watchOS 26 simulator ("Apple Watch Series 11 (46mm)", runtime 26.2 (23S303), preinstalled on the image and pinned in `scripts/tools/versions.env`; no fallback to another 26.x) ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), [ADR-0017](adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md)) |
+| Archive guard | `xcode-27` | archives the container scheme unsigned and checks that the watch app is embedded, embeds the widget extension, names no networking framework or class, holds no `.storekit` file, and is under the size budget |
 
 - **QE-11.** No job retries, sleeps, or continues on error.
 - **QE-12.** The runner label and simulator names were confirmed against GitHub's runner-images README and the `xcode-27` image readme (image 20261123.0387.2) when #14 added the macOS jobs. That image ships watchOS 27 simulators only, and a watchOS 26 runtime downloaded onto it was ejected mid-test by the image (#88), so the watchOS 26 leg is built there and tested on `macos-26`, whose watchOS 26 simulators are preinstalled ([ADR-0013](adr/0013-test-watchos-26-on-the-macos-26-image.md), superseding [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md)). Xcode 26.6 there cannot load Swift Testing bundles Xcode 27.2 built (run 47188078760), so the package's unit tests for watchOS 26 are built on `macos-26` with Xcode 26.6 and the watchOS 26 SDK; package code must therefore compile with both toolchains ([ADR-0017](adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md)).
@@ -527,10 +541,10 @@ Tests use a deterministic generator and assert exact outcomes. One test feeds th
 - **NFR-3.** Animations hold the display's frame rate. Lists never decode a full-size image.
 - **NFR-4.** The watch app is at most 60 MB, leaving headroom under the 75 MB limit. CI's archive guard measures it as the sum of the apparent sizes of every file in the archived watch app, uncompressed and before thinning, and fails above 60,000,000 bytes. Thinning only removes content, so this is an upper bound on what App Store Connect measures. MB here is decimal, the unit Apple's limit is written in.
 - **NFR-5.** No data leaves the watch. No analytics, crash-reporting, or advertising code.
-- **NFR-6.** A privacy manifest declares no tracking, no collected data, and the reasons for any required-reason API.
-- **NFR-7.** Every user-facing string is in a String Catalog. Dates, numbers, and plurals are formatted for the locale.
-- **NFR-8.** The journal store uses data protection, and notes are hidden in Always On and in the app switcher.
-- **NFR-9.** The app never deletes or resets the journal by itself. If the store cannot be opened, the app says so, keeps the file, and still offers Reference and unsaved draws.
+- **NFR-6.** A privacy manifest declares no tracking, no collected data, and the reasons for any required-reason API. The watch app and the widget extension each have one, `PrivacyInfo.xcprivacy`, because Apple asks for it in the bundle of each executable that uses such an API. The package's modules are linked into those executables statically, so what a module calls is declared by each bundle that links it. The app declares `UserDefaults`, for the App Group's defaults (`1C8F.1`) and for its own, which it copies from once and falls back to (`CA92.1`). The widget extension uses no such API and says so. The archive guard fails a Release in which either manifest is missing or says anything else. The iOS container has no code of ours and holds none (REL-9).
+- **NFR-7.** Every user-facing string is in a String Catalog. Each package module has its own, read through `Bundle.module` ([ADR-0019](adr/0019-each-package-module-has-its-own-string-catalog.md)). Dates, numbers, and plurals are formatted for the locale.
+- **NFR-8.** The journal store uses data protection, and notes are hidden in Always On and in the app switcher; the app-switcher half is not yet proven (15, #199). The store's directory and files are protected until the wearer first unlocks the watch after a restart, so the widget and intents can read it while the watch is locked on the wrist ([ADR-0027](adr/0027-protect-the-journal-until-first-unlock-and-run-without-a-store-that-will-not-open.md)).
+- **NFR-9.** The app never deletes or resets the journal by itself. If the store cannot be opened, the app says so, keeps the file, and still offers Reference and unsaved draws. The Journal then says "Your journal couldn't be opened. It hasn't been changed.", and the next launch tries the same file again ([ADR-0027](adr/0027-protect-the-journal-until-first-unlock-and-run-without-a-store-that-will-not-open.md)).
 
 ### 12.6 Definition of done
 
@@ -572,7 +586,7 @@ The store listing avoids the words "fortune" and "prediction" and describes a re
 Wrist Arcana learned that App Store Connect accepts a watch-only app only inside an iOS container target (product type `watchapp2-container`) that holds no code. Removing it broke uploads with a misleading export error.
 
 - **REL-9.** The project has that container target from Epic 1, with no sources, and a shared `ChronoTarot` scheme that archives it, since Xcode makes no scheme for a container on its own. The requirement holds under Xcode 26 (Appendix B). Before the first upload, the owner confirms it still holds under Xcode 27 by a signed export of the `ChronoTarot` archive ([#82](https://github.com/Geoffe-Ga/chrono-tarot/issues/82)); CI archives unsigned and cannot.
-- **REL-10.** The archive guard job (12.4) fails if the container or the embedded watch app goes missing.
+- **REL-10.** The archive guard job (12.4) fails if the container, the embedded watch app, or the widget extension the watch app embeds goes missing ([ADR-0028](adr/0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)).
 - **REL-11.** Tests and day-to-day builds use the watch app scheme and never build the container.
 
 ## 14. Risks
@@ -608,15 +622,197 @@ The eight scoping decisions were made by the owner on 2026-12-02 and are recorde
 | [ADR-0009](adr/0009-adapt-the-claude-workflows-to-the-workflow-audit.md) | Adapt the Claude workflows to the workflow audit (amends ADR-0008) | repository, not product |
 | [ADR-0010](adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md) | Generate the Xcode project with a pinned XcodeGen | 9.1, 12.1 |
 | [ADR-0011](adr/0011-download-the-watchos-26-runtime-in-ci.md) | Download the watchOS 26 simulator runtime in CI (superseded by ADR-0013) | 12.4 |
+| [ADR-0018](adr/0018-code-is-mit-and-card-text-is-cc-by-4.md) | The code is MIT, and the original card text is CC BY 4.0 | 15 |
 
 Two calls were not questions on the sheet. Both follow from the brief and were stated in the sheet's introduction, and neither was changed. They remain defaults, not recorded decisions:
 
 - **Pricing.** The app and the base deck are free, and each premium deck is a one-time purchase (10.2).
 - **Sync.** The journal stays on the watch, with no sync (3.2, 8.6).
 
-Still to confirm: the bundle identifiers (section 5), a new App Store record (REL-3), and the licence. The repository is public and has no licence file yet.
+Still to confirm: a new App Store record (REL-3). The bundle identifiers were confirmed on #13, and the App Group on #37.
+
+The licence is settled (ADR-0018, the owner's ruling on #23, 2026-12-04). The code is under the MIT licence in `LICENSE`. The original card text, `Decks/base-text.json` and `docs/content-style-guide.md`, is under CC BY 4.0 in `LICENSE-TEXT`. Neither covers deck scans and art, which follow each deck's provenance record (DATA-6, ADR-0007), or the skills vendored under `.claude/skills/`, which keep their upstream terms.
 
 Also open, for the owner: whether invisible characters count as blank text (8.5). U+200B ZERO WIDTH SPACE, U+2060 WORD JOINER and U+3164 HANGUL FILLER are not White_Space, so today a title or meaning made only of them passes both TarotCore and the deck tool and shows nothing. Counting them as blank would change what the app accepts, so the rule stays as written until the owner decides (#95).
+
+Also open, for the owner: how Reference search matches and ranks, and whether FR-REF-5 needs rewording (7.2, #34). Search shipped on these defaults, which the owner may revise:
+
+- **Folding.** Case, accents, character width, apostrophe style (including U+02BC) and hyphen style (the hyphen U+2010, the non-breaking hyphen U+2011 and the en dash U+2013 read as a plain hyphen) are ignored, and runs of white space count as one space. Folding uses a fixed `nil` locale, so it never depends on the device, and the Turkish dotless ı stays distinct from i.
+- **Ranking.** An exact match comes first: the whole title, the printed numeral as written, a Roman numeral with the same value as a major's numeral, or a number written in digits. Next comes a title that starts with the query at any word (after a space, hyphen or apostrophe). Last comes a keyword, upright or reversed, matched the same way. A card appears once, at its best rank. Ties keep group order, then the deck's running order.
+- **Numerals and numbers.** A numeral matches only whole, never as the start of a longer one, and on its value: IV and the additive IIII a Tarot de Marseille prints both find the card numbered 4, in whichever form its deck prints it, and likewise IX and VIIII, XIX and XVIIII. Only the standard and additive forms up to XXXIX are read, so a malformed numeral such as IIIII finds no card by number. Digits find the majors whose deck numeral has that value, then the minor cards of that rank in group order. A typed Roman numeral finds a major by value; it finds a minor card only when a deck override gives that minor a numeral and the query is that numeral exactly as written (after folding), never by value. A major's position number is never used, and numbers above 39 match no major. Spoken number words ("eleven") are not read as numbers. Whether FR-REF-5's dictation path needs number words is still open for the owner (#164, item 4).
+- **Untitled cards.** A card the deck prints untitled cannot be found by the title it suppresses, only by its numeral and keywords.
+- **Group names.** Searching a group's name returns no group. A suit's name still finds that suit's cards, through the words of their titles.
+
+The platform limits the promise. On watchOS the system keyboard is full-screen and modal, so results appear when the text input commits, not on every keystroke. "As the wearer types" holds for the model, which follows the query with no submit step, but not for the watch keyboard. The owner decides whether to reword FR-REF-5.
+
+Also open, for the owner: how many cards Reference's recents keep, and which views count (7.2, #35). Recently viewed cards shipped on these defaults, which the owner may revise:
+
+- **How many.** The last 5 cards, most recent first, each once. Viewing a sixth drops the oldest.
+- **Which views count.** Only opening a card's detail in Reference, from a group, a search result or the recents themselves. Cards viewed in Draw do not count, and neither does a Crown step.
+- **No way to clear them.** Reference offers no control to clear the list.
+- **What is kept.** Position identifiers only, never a journal entry, an orientation or a deck, so each card shows in the active deck's names ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)).
+- **When empty.** With no card viewed there is no recents section, and no empty-state line.
+- **Orientation.** Each card opened from the recents, as from anywhere, starts upright.
+
+S1 is settled (owner ruling on #36, 2026-12-12; its row in section 3 says how it is read). The S1 UI test turns the Crown by 4 rotations, about 11.5 s on the watchOS 26.2 simulator, so S1 reads tap on the group, turn, tap on the card. It must hold on every watch watchOS 26 runs on: Series 6 or later, SE (2nd generation) or later, and every Ultra ([Apple Newsroom, June 2025](https://www.apple.com/newsroom/2025/06/watchos-26-delivers-more-personalized-ways-to-stay-active-and-connected/)). Their screens, in points, from the simulator device types' `profile.plist`:
+
+| Case | Watches | Points |
+| --- | --- | --- |
+| 40 mm | Series 6, SE (2nd generation), SE 3 | 162 × 197 |
+| 41 mm | Series 7, 8 and 9 | 176 × 215 |
+| 42 mm | Series 10 and 11 | 187 × 223 |
+| 44 mm | Series 6, SE (2nd generation), SE 3 | 184 × 224 |
+| 45 mm | Series 7, 8 and 9 | 198 × 242 |
+| 46 mm | Series 10 and 11 (Series 12 ships with watchOS 27) | 208 × 248 |
+| 49 mm | Ultra and Ultra 2; Ultra 3 (Ultra 4 ships with watchOS 27) | 205 × 251; 211 × 257 |
+
+CI runs the S1 UI test on the 46 mm and the 40 mm simulators, the smallest screen. A unit test draws the art beside the development pack's longest title and its longest detail line, for every screen above, and checks the row leaves the meaning's heading and first line above the screen's edge, below the navigation bar the S1 UI test measured there. It runs on the Mac and on the watch simulator, and only the watch draws the watch's fonts.
+
+Crown stepping and card detail shipped on these defaults, which the owner may revise:
+
+- **Haptic.** Each move from one card to another plays the selection haptic. None plays as a list first settles, for the same card, or while the screen is dimmed in Always On.
+- **Snapping.** The list settles card by card, with a card aligned.
+- **Art.** Draw and Reference share one detail page. The art sits beside the card's heading, at 0.36 of the row's width where the page is tall enough. The page measures its safe height and leaves the row of art and heading what remains above the first meaning's heading and first line. The row is as tall as the taller of the two, so the art narrows until its own height fits, then further while the heading, which gains the width, is still too tall. It never narrows below 44 pt, so it stays a card rather than a swatch. On the 40 mm and 46 mm simulators the safe height holds it to about 49.5 and 52 pt wide; 0.36 of the row would be 55 and 72.
+- **Heading.** The card's name is set in the headline style, bold, rather than Draw's larger card title, and its details (orientation, numeral, group) share one line separated by middle dots, so the heading fits beside the narrowed art.
+- **Draw's Done.** In Draw's detail sheet, Done sits at the foot of the page, below the note action, not above the art, where on the 40 mm watch it pushed the meaning below the screen (y 188.5 of 197). The sheet's own close button stays at its top. With Done at the foot, Draw's meaning starts at y 143.5 on the 40 mm simulator.
+- **Text size.** S1 is measured at the default text size. At the largest accessibility sizes (AX5) the meaning cannot be on screen without a scroll on any watch, and the page scrolls to it; the art keeps its minimum width.
+- **Chips.** Keyword chips merge when closer than 6 pt. Under Reduce Transparency or Increase Contrast they are filled with the card-back colour and edged like the orb.
+- **Flip.** Reference's Flip sits in the toolbar's top trailing slot.
+- **VoiceOver.** The keywords read as one list, with no heading.
+
+Also open, for the owner: how the Journal groups and pages (7.3, #38). The list shipped on these defaults, which the owner may revise:
+
+- **Which day.** An entry is grouped under its date in the zone it was drawn in (8.6), not the watch's zone now. An entry whose recorded zone this version does not know is grouped in the watch's zone. A date includes its era and whether its month is a leap month, so calendars that reuse a year number or a month number (Japanese, Chinese) never merge two days.
+- **One section per day.** Entries from the same date share one section even when travel interleaves them with another date's entries by instant. Sections run newest date first, and the entries within one newest first.
+- **Headers.** A day's header is its date in the locale's abbreviated style, year included, with no "Today" or "Yesterday".
+- **Row time.** A row's time is the draw's time in the zone it was drawn in, in the locale's short time style.
+- **Pages.** 50 entries per page. The next page loads when one of the last 10 loaded rows appears. A page asked for while a reload runs loads once the reload ends. A page that cannot be read is reported at the end of the list, and is asked for again when one of the last rows next appears. A reload on screen keeps as many entries as were already loaded.
+- **Cost of a reload.** While the Journal is on screen, keeping its place means a reload, after a save, after a delete or on returning to the Journal, reads every loaded row again, up to all 5,000. While another page is on screen, a change of page or a save reads only the newest page, at most 50 rows, and keeps the older rows as they were loaded, so the wearer returns to the same place with a new draw already at the top; the reload on return then brings the older rows up to date. If an entry's detail is open and its entry is not on that page, that one entry is read too. If a page or more of new draws was saved since the last load, the older rows are dropped, and load again as pages, rather than leave a gap (#182).
+- **Thumbnail.** A row shows its card's thumbnail lying as it was drawn, beside the name. A row whose deck cannot be found shows a plain placeholder of the thumbnail's size; entry detail's placeholder in the deck's colours is FR-JRN-10's (#39).
+- **Note preview.** The start of a note shows on one line under the row, and is hidden in Always On.
+- **VoiceOver.** A row is still read as name, orientation and deck. The time is read after it as the row's value, and day headers are headings.
+
+Also open, for the owner: details of Journal entry detail (7.3, #39). Entry detail shipped on these defaults, which the owner may revise:
+
+- **Page.** Entry detail uses the card detail page Draw and Reference share: the art beside the card's name, with "Reversed" (when reversed) and the deck's name on one line under it, then the date and time, the meaning under the heading "Meaning when drawn", and the note. Tapping a row opens it; the system's Back closes it. Opening it reads no page of the journal. A reload keeps it open unless its entry is gone from the journal: an entry that a reload's window no longer reaches, such as the oldest loaded entry after a save, keeps its detail, and if the journal cannot be read to check, the detail stays.
+- **Date shown.** The date and time of the draw in the zone it was drawn in, as day grouping uses, in the locale's abbreviated date and short time, with no zone name. An entry whose recorded zone this version does not know is shown in the watch's zone.
+- **Placeholder colours.** If the deck is found but its art cannot be decoded, the placeholder is the deck's gradient, top to bottom, with the art-unavailable emblem, and VoiceOver reads it as "Card art unavailable", as for a deck that cannot be found; art that decodes stays decorative. If the deck itself cannot be found, the placeholder is the neutral card-placeholder colour with the emblem, and VoiceOver reads it as "Card art unavailable": the entry does not save the deck's colours, so no schema change was made. While the art is being looked up, the placeholder is plain. A plain placeholder has the deck's own proportions when the Journal has already found the deck, so the art does not change shape as it arrives, and 11 by 19 otherwise.
+- **Locked and refunded decks.** An entry of a deck the wearer does not own shows its art only if the card is one of the deck's preview cards (IAP-8, [ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)). Otherwise its row has a plain placeholder, and its detail the one in the deck's colours. The entry stays readable either way.
+- **What detail omits.** No keywords (the entry does not save them) and no link to the card in Reference.
+- **Note.** Shown read-only under the heading "Note", and hidden in Always On. An entry without a note shows no note section and no empty-note line until #40 adds the editor.
+- **Failed deck lookup.** Not reported as an error: the entry is readable, so only the art falls back.
+- **VoiceOver.** The heading reads name, orientation and deck, as the row does. The line under the name is not read again.
+
+Also open, for the owner: how Draw's reveal keeps the turning card within its frame (UX-1, #192). The reveal shipped on these defaults, which the owner may revise:
+
+- **Perspective.** The card turns over with SwiftUI's default `perspective: 1`, which puts the eye the card's longer side away, so mid-turn its near edge is drawn taller than the frame.
+- **Shrinking to fit.** To stay within its frame the card is made smaller mid-turn by exactly that magnification. Edge on, an upright card is 27/38 ≈ 71% of full size for an 11:19 card, and 50% for a square card or a wider one. A reversed card, which also turns in its own plane, shrinks edge on to about 41% for an 11:19 card, where it would be about 58% without perspective. Face down and face up it is full size.
+- **The alternatives.** `perspective: 0` would turn the card flat, with no depth, and keep an upright card at full height throughout. A perspective between 0 and 1 would trade depth for size.
+- **Card detail.** Card detail's flip turns only in the card's plane, with no 3D turn, so none of this applies to it. Reduce Motion's cross-fade turns nothing and is never scaled.
+
+Also open, for the owner: how far UI tests run with reduced motion (QE-8, #188). The launch argument shipped on these defaults, which the owner may revise:
+
+- **What it proves.** One UI test launches with `-ChronoTarotUITestReduceMotion`, reads that the features chose the cross-fade, and draws a card whose cross-fade reveal ends by itself. The suite is not run a second time with reduced motion: that would double the watch legs' UI-test time, and the package's tests already check each cross-fade (UX-2).
+- **How it is read.** A UI test cannot see an animation's look through accessibility, and timing one would be flaky. So in a Debug build launched with the argument, the draw stage lays a one-point accessibility element, `debug.revealStyle`, which gives the reveal style the stage chose from the Reduce Motion it read itself, "cross-fade" or "turn over". The probe sits in the reveal rather than at the root, so the test proves the reveal saw the override (#195).
+- **How it is set.** The root writes `\._accessibilityReduceMotion`, SwiftUI's settable form of the setting the features read through `\.accessibilityReduceMotion`, so no feature has a flag of its own. The argument only turns Reduce Motion on, never off.
+
+Also open, for the owner: details of notes and deletes (7.3, #40, #41). They shipped on these defaults, which the owner may revise:
+
+- **Where notes are edited.** From the Journal's entry detail and from Draw's card detail, in one editor: a text field with the characters left under it, Save, Delete Note when the entry has a note, and Cancel. Card detail's action reads Add Note or Edit Note. A card whose save failed has no entry, so its action stays disabled and VoiceOver's hint says why.
+- **Cleaning.** "Blank" lines are lines of white space only. Tabs become spaces, every line-ending form becomes one line break, and the 500 characters are counted as the wearer sees them, after cleaning. A draft longer than that says only the first 500 characters are kept; the save keeps them.
+- **Two editors.** Draw's card detail and the Journal's entry detail edit the same note. The editor starts from the note as the journal holds it when it opens, and Draw shows a note edited in the Journal when its page comes back ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)).
+- **Cancel and failure.** Cancel, or dismissing the editor, writes nothing. A save writes the draft as it was when Save was tapped. A save that fails keeps the draft, says why, and plays the failure haptic; a note for an entry deleted meanwhile says the entry no longer exists. A note saved plays the success haptic.
+- **Swipe delete.** No confirmation, and not offered while choosing entries.
+- **Selection.** Select, under the last day of the list, puts it in a choosing mode with a checkmark on each row; Delete N Entries asks "Delete N entries?" first. Delete All is offered only while choosing, and asks "Delete all N entries? This can't be undone." with the journal's whole count, not just the rows loaded.
+- **One delete at a time.** A delete asked for while another runs, such as a quick second swipe, waits its turn and then runs; none is dropped. A delete that works does not hide the failure of one just before it, unless it is a retry of that delete. While a delete runs, Delete N Entries and Delete All are disabled.
+- **Delete from detail.** Entry detail has a Delete Entry button, which asks "Delete 1 entry?" and then returns to the list.
+- **Failure.** A row leaves only once the store has deleted it. A delete that fails leaves every row and says the entries could not be deleted, at the top of the list and, for a delete asked from an entry's detail, in that detail, which stays shown. After a Delete All that fails, every entry's detail says so too, since none was deleted. The line stays until a later delete or reload works. A count that fails before Delete All says the entries could not be counted, so nothing was deleted. Fuller failure handling, such as a journal that cannot be opened, is #42's.
+- **Note in Always On.** Hidden in Always On, in the editor, on card detail and in entry detail, as the row's preview is.
+- **What hides a note, and what is proved.** Each note is marked `privacySensitive()`. Apple documents that watchOS redacts what is so marked in Always On ([Designing your app for the Always On state](https://developer.apple.com/documentation/watchos-apps/designing-your-app-for-the-always-on-state)), and that SwiftUI redacts it whenever the privacy reason is applied ([`privacySensitive(_:)`](https://developer.apple.com/documentation/swiftui/view/privacysensitive(_:))). The package's tests draw the row's preview, entry detail's note and card detail's note redacted for that reason, and check that each changes. Apple documents no such redaction for the app switcher: it says only that the system takes a snapshot as the app goes to the background ([`WKSnapshotRefreshBackgroundTask`](https://developer.apple.com/documentation/watchkit/wksnapshotrefreshbackgroundtask)). Nor does it say that VoiceOver skips a redacted note. So NFR-8's app-switcher half is unproven, and needs a check on a watch or a redaction of the app's own (#199).
+
+Also open, for the owner: how an untitled card is named to VoiceOver (8.5, #153). It shipped on these defaults, which the owner may revise:
+
+- **Position name.** Every resolved card keeps the base text's title as its position's name, whatever the deck's override says. VoiceOver reads a card by its title, or, for a card the deck prints untitled, by its position's name; the card still shows its numeral and art, with no title.
+- **Where.** Draw's reveal and card detail's heading, Reference's group rows, recent cards, search results and card detail's heading, and the Journal's rows and entry detail's heading. The Journal's notes, deletes and their confirmations name no card.
+- **Journal entries.** An entry saves the name the card showed, which for an untitled card is its numeral, and no position name, so the journal's schema is unchanged. The Journal finds the position's name in the entry's deck, which it already looks up for the rows' art, when the entry saved the name the deck shows for that card now. Until the deck is found, or if it cannot be, VoiceOver reads the name the entry saved, which for an untitled card is the numeral. Saving the position's name with each entry would close that gap, at the cost of a second journal schema.
+- **Search.** Unchanged: an untitled card is not found by its position's name (the untitled-cards default under Reference search above, #34).
+
+Also open, for the owner: what the "Draw a card" intent answers (7.6, #51). It shipped on these defaults, which the owner may revise:
+
+- **Saved.** "The Star, upright." and then the whole meaning for that way up, as the deck holds it; "reversed" for a reversed card.
+- **Not saved.** "Not saved to the journal." comes between the card and its meaning, so it is heard before a long meaning. When the journal cannot be opened, the line there is "Not saved, because your journal couldn't be opened. It hasn't been changed."
+- **No deck.** "The deck could not be opened, so no card was drawn. Try again."
+
+Also open, for the owner: what the "Look up a card" intent answers, and the phrases for both intents (7.6, #52). They shipped on these defaults, which the owner may revise:
+
+- **Answer.** "Three of Swords, upright." and then the whole upright meaning, as the active deck holds it. The reversed meaning is not offered.
+- **No card, or no deck.** "That card is no longer in ChronoTarot. Choose another card." and "The deck could not be opened, so the card could not be looked up. Try again." A list or a search with no deck to read says "The deck could not be opened. Try again."
+- **Asking.** With no card named, Siri asks "Which card?"
+- **Phrases to draw.** "Draw a card in ChronoTarot", "Draw a card with ChronoTarot", "Draw a tarot card with ChronoTarot".
+- **Phrases to look up.** "Look up a card in ChronoTarot", and, with a card's name, "What does the … mean in ChronoTarot", "What does … mean in ChronoTarot", "Look up the … in ChronoTarot", "Look up … in ChronoTarot". The forms without "the" are for names that start with it, such as The Fool.
+
+Also open, for the owner: the card of the day (7.5, #54). It shipped on these defaults, which the owner may revise ([ADR-0032](adr/0032-the-journal-is-the-only-record-of-the-card-of-the-day.md)):
+
+- **Where it is offered.** On Draw, in the gear's row, at its leading edge: a moon symbol and "Draw today's card", then today's moon phase and "Today's card". The row is as tall as the gear at every text size, so the four stage layouts and the orb are where they were (#175). Where the symbol and the words do not fit that height together, as on the 40 mm watch, the words stand alone; where larger text leaves even them no room, the symbol does, and VoiceOver reads the words. The control is hidden while a draw runs, like the gear, and there is none over a card or on the deck-failure screen. The orb and Double Tap still draw ordinary cards.
+- **Before the journal has answered.** The control reads "Card of the day" and claims neither. A tap on it, or on "Today's card", only looks: it never draws.
+- **Drawing it.** The same ceremony as any draw, with reversals, the chosen deck and Quick reveal applied.
+- **Seeing it again.** The card shows face up at once, with no draw or reveal haptic, and its note can be edited.
+- **The stamp.** The phase's symbol and name, over the revealed card, in card detail above the meaning, under the time in the Journal's rows, and under the date in entry detail. Over the card, the name gives way to the symbol where the card is too narrow for it on one line, as on the 40 mm watch; card detail always shows both. VoiceOver reads "card of the day" and the phase at the end of the card's label.
+- **When the day turns.** A card on show stays until it is put away. The control behind it invites again at once, or as the app comes back to the front, and nothing is drawn.
+- **Deleted.** The invitation returns, and another card can be drawn that day. A card deleted while Draw, or a tap on the widget, is still reading it is not shown. One already on show, or just drawn, stays until it is put away.
+- **Not saved.** The card is shown and said not to be saved. The invitation stays, and draws another card.
+- **The journal cannot be read.** A tap draws nothing, plays the failure haptic, and says "The card of the day needs your journal, which couldn't be read" until the next request. At launch nothing is said.
+- **The deck is gone.** The card shows in the words the journal kept, with a placeholder for its art, no keywords, and the active deck's colours behind it.
+
+Draw's first page shipped on these defaults, which the owner may revise (#175). Before them, the orb on the 40 mm watch lay under the page indicator, so a tap on it turned no card (S2):
+
+- **Layouts.** The stage under the gear measures the height the page gives it and takes the first of four layouts that fits: the deck's name and the prompt 8 pt apart and 8 pt above the orb; the same 4 pt apart; the deck's name alone 4 pt above the orb, the prompt giving way; and, where even that leaves the orb less than 44 pt, every word and a 44 pt orb in a scroll view. Each layout's height is measured on the page, never taken from the device.
+- **Orb.** The orb takes 0.45 of the stage's width, within the height the words leave, centred in it, and never less than 44 pt, so its tap target is never below Apple's minimum. It stays the screen's primary action, which Double Tap presses, in every layout.
+- **Per screen.** At the default text size on the watchOS 26.2 simulators, the orb lies whole above the page indicator on every screen. The 40 mm screen drops the prompt, with a 57 pt orb from y 110 to 167 against the indicator at 183. The 41 mm and 42 mm screens draw the gaps closer, with orbs of 45.5 and 46.5 pt ending at y 185 and 188, against 198 and 206. The 44 mm screens and larger keep the first layout, as before.
+- **Prompt.** Where the prompt gives way, the orb's VoiceOver label, "Draw a card", still says what it does. The deck's name (FR-DRAW-1) and the not-saved line (FR-DRAW-4) never give way.
+- **Text size and the not-saved line.** At the largest accessibility sizes (AX5), or with the not-saved line on the smallest watches, the stage scrolls. It opens at the orb, at the foot of the stage and above the page indicator, so the orb is on screen and can be tapped from the start, and the words scroll into view above it.
+- **Tests.** A unit test measures Draw's words on each of the eight screens above, at the stage's width, and checks that the orb is at least 44 pt and lies inside the stage and above the page indicator, from frames measured on the simulators. CI runs every UI test, Double Tap's included, on the 46 mm and the 40 mm simulators.
+
+Also open, for the owner: the card of the day on the watch face and in the Smart Stack (7.6, #55). It shipped on these defaults, which the owner may revise ([ADR-0033](adr/0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md)):
+
+- **Words.** Before the draw: "Draw today's card", or "Draw" in the circular family. After it: the card's name, with the phase in the rectangular family, "The Moon · Waxing Gibbous", or "The Moon, Reversed · Waxing Gibbous". The smaller families do not say that a card is reversed; VoiceOver does in all four.
+- **Not known.** If the journal cannot be read, "Card of the day", and in the rectangular family "Open ChronoTarot to check". VoiceOver reads both lines in all four.
+- **A tap.** It opens the card's entry in the Journal. With no card it opens Draw and draws nothing. A note being written is left open.
+- **Privacy.** The card's name and phase are marked as sensitive, so watchOS hides them when the wearer has it hide sensitive complications, while the watch is locked or in Always On. The invitation is not hidden. A note never shows.
+- **Smart Stack.** The widget is offered from 6:00 to 10:00 on days with no card yet, and at no other time.
+- **No art.** The families show words and symbols only.
+
+Also open, for the owner: the control that draws a card (7.6, #56). It shipped on these defaults, which the owner may revise ([ADR-0034](adr/0034-the-draw-control-opens-the-app-and-asks-draw-to-draw.md)):
+
+- **Name and symbol.** "Draw a card", with the `sparkles` symbol the App Shortcut has.
+- **Description.** "Opens ChronoTarot and draws a card."
+- **It opens the app.** The card shows on Draw, as any draw does. Siri and Shortcuts still draw without opening it.
+- **Two quick presses.** They draw one card. A press once the card has landed draws another.
+- **A note being written.** It stays open and nothing is drawn.
+
+Also open, for the owner: the Decks list and the active deck (7.4, #43). They shipped on these defaults, which the owner may revise ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)):
+
+- **Where.** The decks are a section of Settings, "Decks", below the two switches.
+- **Order.** Owned decks first, then the others, each part in the order the app finds its packs. Choosing a deck does not move it.
+- **A deck that is not owned.** Its name with "Not owned" under it. Tapping it opens its page (#45, below).
+- **A choice that cannot be used.** The free deck is used and the choice stays stored, so the deck is active again if it is restored. Nothing tells the wearer yet; that is #47's (IAP-4).
+- **A card on show.** It keeps its deck's name, art and colours until it is put away. The draw control behind it already has the new deck's.
+- **Reference.** It stays on the page it was on, in the new deck's names and art.
+- **If the decks cannot be read.** "The decks could not be loaded. Open Settings again to retry." There is no Retry button, because opening Settings reads them again.
+- **Debug builds.** They list the premium test deck as not owned, as a wearer would first see a deck for sale. Only a UI test's launch argument makes it owned from the start.
+
+Also open, for the owner: what a deck the wearer does not own shows (7.2, 7.4, #45). It shipped on these defaults, which the owner may revise ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)):
+
+- **The page.** Tapping such a deck in Decks opens a page with its name, its preview cards two to a row, its description, and its price on a Buy button.
+- **The description.** The manifest has no description, so the page shows its provenance's `work`, which names the work and its maker. Copy written to sell a deck would need a new field in the pack.
+- **Words on the page.** "Buy for" and the price on the button, or "Buy" alone, dimmed, when there is no price. "Checking the price…" while it is asked for. "The price could not be loaded. Open this deck again to retry." when it cannot be had. "Buying…" during a purchase. "The deck was not bought. Try again." after a failure, and nothing after a cancellation. "You own this deck" with the button "Use This Deck" once it is owned, and "Draw and Reference use this deck" once it is in use. VoiceOver's hint on the row is "Shows its preview cards and price".
+- **Buying does not switch decks.** The page offers "Use This Deck" and the wearer decides.
+- **Where Reference shows it.** Below the active deck's groups, under "Decks You Don't Own": the deck's name and "4 preview cards", then those cards, each with its detail and Flip.
+- **A long deck name.** It is the title over the deck's preview cards in Reference, where watchOS fades out what does not fit ("Premium Test Deck" on 40 mm and 46 mm). The row that opens the list shows it whole.
+- **What Reference leaves out.** Search and the recent cards cover the active deck only, so viewing a preview card is not remembered.
+- **A deck bought while its preview is open in Reference.** The deck leaves the list and its preview pages close.
+- **A refund with something open.** A card on show in Draw and an open journal entry keep their art until they are closed. Everything read after the refund follows the rule.
+- **Until #46.** A Release build has no store, so every price reads as not to be had. A Debug build's price for the premium test deck is "$0.00", and buying it lasts until the app closes.
 
 ## 16. Suggested epics
 
@@ -679,8 +875,9 @@ Checked on 2026-12-02.
 | The 1909 Waite–Smith artwork is in the public domain in the United States, and in the UK and EU since 2022 (Pamela Colman Smith died in 1951). U.S. Games Systems claims copyright in its 1971 edition and trademarks in "Rider-Waite" and "Rider" | [Wikipedia](https://en.wikipedia.org/wiki/Rider%E2%80%93Waite_Tarot); [sacred-texts copyright FAQ](https://sacred-texts.com/tarot/faq.htm); [Global Spiritual Studies](https://globalspiritualstudies.com/is-rider-waite-smith-public-domain/) |
 | The Thoth deck's paintings are by Frieda Harris, who died in 1962, so they stay in copyright in the UK and EU until the end of 2032. Ordo Templi Orientis and AGM-Urania are credited as the rights holders | [Wikipedia](https://en.wikipedia.org/wiki/Thoth_Tarot); [Collection of Cards](https://www.collectionofcards.com/2019/03/13/tarot-copyright-essentials/); [In Search of Frieda Harris](https://research-information.bris.ac.uk/ws/portalfiles/portal/223752956/In_Search_of_Frieda_Harris_Final_Submission.pdf) |
 | Scans of a Conver-model Tarot de Marseille held by the Bibliothèque nationale de France are on Wikimedia Commons, marked public domain. The library dates its copy 1809 to 1833; 1760 is the date of the engraved model | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Jeu_de_tarot_%C3%A0_enseignes_italiennes_de_Marseille,_dit_%22tarot_Conver%22_-_jeu_de_cartes,_estampe_-_btv1b10520316w_%28038_of_132%29.jpg) |
+| `performAccessibilityAudit` runs on watchOS 26.2, but it found only unlabelled buttons and buttons under about 20 points across; it missed every other planted fault (A11Y-5) | Planted faults audited on the 46 mm watchOS 26.2 simulator with Xcode 26.3, and the unlabelled buttons on the 40 mm one too (#57) |
 
-Not confirmed, and assigned above: which watch models run watchOS 27; whether the zoom navigation transition, controls, and the accessibility audit are available on watchOS; StoreKit's entitlement behaviour offline; whether the iOS container is still required under Xcode 27, which the owner confirms by a signed export before the first upload (REL-9, [#82](https://github.com/Geoffe-Ga/chrono-tarot/issues/82)); and the terms on which Gallica's scans may be reused commercially. The three rights positions above rest on secondary sources and are not legal advice: a lawyer should confirm them before launch.
+Not confirmed, and assigned above: which watch models run watchOS 27; whether the zoom navigation transition draws as a zoom on a watchOS device or runtime later than 26.2 (it compiles from watchOS 11 but draws as a push on the 26.2 simulator, 6.3); on a watch, whether the draw control appears in all three places and a press opens the app and draws, with the app running and not, and what a press does while the watch is locked (7.6, #56); StoreKit's entitlement behaviour offline; whether the iOS container is still required under Xcode 27, which the owner confirms by a signed export before the first upload (REL-9, [#82](https://github.com/Geoffe-Ga/chrono-tarot/issues/82)); and the terms on which Gallica's scans may be reused commercially. The three rights positions above rest on secondary sources and are not legal advice: a lawyer should confirm them before launch.
 
 ## Appendix C: Glossary
 

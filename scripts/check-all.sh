@@ -5,11 +5,13 @@
 # Usage: scripts/check-all.sh
 #
 # On Linux it runs the static checks only, and says so: the package and watch
-# tests need macOS, and CI's "Domain tests" and "Build and test" jobs run them.
+# tests need macOS, and CI's "Domain tests" and watchOS jobs run them.
 # On macOS it also runs the package tests with their coverage thresholds, the
 # strict build (no warnings, the strict compiler flags, swiftlint analyze), and
 # the watch scheme's tests (the UI tests and the package's unit tests) on a
-# watchOS 26 and a watchOS 27 simulator. CHECK_ALL_WATCH_OS picks which of
+# watchOS 26 and a watchOS 27 simulator. The watchOS 26 leg also runs the
+# StoreKit tests, which do not run on watchOS 27 (docs/adr/0036, #253), and the
+# UI tests again on a 40 mm simulator, the smallest screen. CHECK_ALL_WATCH_OS picks which of
 # those two legs run (default "26 27"); a leg left out is printed as NOT RUN,
 # and a requested leg whose runtime is missing fails the gate. The NOT RUN
 # lines come before the verdict, and the verdict names what did not run
@@ -68,10 +70,13 @@ python3 "${ROOT}/scripts/xcodeproj/check.py"
 step "Xcode project matches App/project.yml"
 "${ROOT}/scripts/generate-project.sh" --check
 
+step "UI-test settings pins match Setting (every setting pinned off, docs/adr/0020)"
+python3 "${ROOT}/scripts/ci/settings_pins.py"
+
 step "CI script self-test (the test scripts fail loudly; CI runs them as the spec says)"
 python3 "${ROOT}/scripts/ci/scripts_selftest.py"
 
-step "Python tooling tests (pytest: the coverage gate, the strict build checks, the archive guard and the deck tool)"
+step "Python tooling tests (pytest: the coverage gate, the strict build checks, the archive guard, the settings pins and the deck tool)"
 # No cache directory: the tests write nothing into the tree. pytest exits
 # non-zero when it collects no tests, so an empty run cannot pass; one run per
 # directory, so neither can be empty behind the other's tests.
@@ -99,6 +104,18 @@ for leg in 26 27; do
   if [[ " ${WATCH_LEGS[*]} " == *" ${leg} "* ]]; then
     step "Watch app build and tests on watchOS ${leg}: the UI tests and the package's unit tests"
     "${ROOT}/scripts/test-watch.sh" "${leg}"
+    if [[ ${leg} == "26" ]]; then
+      step "StoreKit tests on watchOS 26, in their own host app"
+      "${ROOT}/scripts/test-watch.sh" 26 --store-tests
+      # S1 and S2 must hold on the smallest screen watchOS 26 runs on (owner
+      # ruling on #36): every UI test again, on a 40 mm simulator, as CI runs
+      # them (#175).
+      # xcodebuild test leaves no .xctestrun file, so build the test products
+      # the way CI's build-for-testing job does first.
+      step "Watch app UI tests on watchOS 26 on the smallest watch (40 mm)"
+      "${ROOT}/scripts/watch-sim.sh" --os 26 build-for-testing
+      WATCH_SIM_SCREEN=40mm "${ROOT}/scripts/test-watch.sh" 26 --without-building
+    fi
   fi
 done
 

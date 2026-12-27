@@ -1,0 +1,54 @@
+import DesignSystem
+import SwiftUI
+
+/// The words above the orb at the draw control: the deck's name, the prompt
+/// and the not-saved line, laid out as the stage's `fit` says (FR-DRAW-1,
+/// FR-DRAW-4). Where the page is too short for the prompt and an orb of a
+/// tap target, as on the 40 mm watches, the prompt gives way; the deck's
+/// name, the not-saved line and the line saying the card of the day could not
+/// be looked for never do (docs/SPEC.md 15, #175).
+struct DrawWords: View {
+  /// The deck's name, once it has loaded.
+  let deckName: String?
+
+  /// Whether the not-saved line shows.
+  let showsNotSaved: Bool
+
+  /// Whether to say that the journal could not be read for the card of the
+  /// day.
+  var showsDailyUnreadable = false
+
+  /// The layout the stage is trying.
+  let fit: OrbStageFit
+
+  var body: some View {
+    VStack(spacing: fit.spacing) {
+      if let deckName {
+        Text(verbatim: deckName)
+          .font(Typography.caption)
+          .foregroundStyle(Palette.secondaryText)
+          .accessibilityIdentifier("draw.deckName")
+      }
+      if fit.showsPrompt {
+        DrawCopy.prompt
+          .text
+          .font(Typography.body)
+          .foregroundStyle(Palette.secondaryText)
+      }
+      if showsNotSaved {
+        NotSavedLine()
+      }
+      if showsDailyUnreadable {
+        DrawCopy.dailyUnreadable
+          .text
+          .font(Typography.caption)
+          .foregroundStyle(Palette.warning)
+          .accessibilityIdentifier("draw.daily.unreadable")
+      }
+    }
+    .multilineTextAlignment(.center)
+    // The orb below takes what height is left, so the words take theirs
+    // first and wrap rather than truncate (A11Y-2).
+    .fixedSize(horizontal: false, vertical: true)
+  }
+}

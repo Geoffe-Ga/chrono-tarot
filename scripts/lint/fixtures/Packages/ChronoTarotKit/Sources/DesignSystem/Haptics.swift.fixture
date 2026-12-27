@@ -1,0 +1,12 @@
+import SwiftUI
+
+// MARK: - Haptics
+
+/// Haptic tokens. DesignSystem is the only place allowed to name a raw haptic.
+public enum Haptics {
+  /// What a draw feels like as it starts.
+  public static let draw = SensoryFeedback.start
+
+  /// What a card feels like as it lands face up.
+  public static let reveal: SensoryFeedback = .success
+}

@@ -1,0 +1,246 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "reference.detail.flip" : {
+      "comment" : "Card detail in the Reference area: the button that turns the card the other way up, between upright and reversed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flip"
+          }
+        }
+      }
+    },
+    "reference.detail.flip.hint" : {
+      "comment" : "VoiceOver's hint on Flip in the Reference area's card detail: what the button does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turns the card the other way up."
+          }
+        }
+      }
+    },
+    "reference.detail.label" : {
+      "comment" : "What VoiceOver reads for a card's heading in the Reference area. %1$@ is the card's name; %2$@ is which way up it lies, Upright or Reversed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "reference.detail.reversed" : {
+      "comment" : "Card detail in the Reference area: the card lies upside down. Shown under the card's name, on the Flip button for VoiceOver, and as the heading over the card's reversed meaning.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reversed"
+          }
+        }
+      }
+    },
+    "reference.detail.upright" : {
+      "comment" : "Card detail in the Reference area: the card lies the way it is printed. Shown under the card's name, on the Flip button for VoiceOver, and as the heading over the card's upright meaning.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upright"
+          }
+        }
+      }
+    },
+    "reference.failed.message" : {
+      "comment" : "The explanation under the heading when the deck cannot be opened in the Reference area.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The deck's cards couldn't be read. Try again."
+          }
+        }
+      }
+    },
+    "reference.failed.title" : {
+      "comment" : "The heading shown in the Reference area when the deck's cards cannot be read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't open the deck"
+          }
+        }
+      }
+    },
+    "reference.group.count" : {
+      "comment" : "Under a group's name in the Reference area: how many cards the group holds. %lld is the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "reference.loading" : {
+      "comment" : "Shown in the Reference area while the deck's cards are read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading the deck…"
+          }
+        }
+      }
+    },
+    "reference.locked.count" : {
+      "comment" : "Under the name of a deck the wearer does not own, in the Reference area: how many of its cards can be looked at. %lld is the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld preview card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld preview cards"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "reference.locked.header" : {
+      "comment" : "The heading in the Reference area over the decks the wearer does not own, below the groups of the deck in use. It is shown only when there is at least one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decks You Don't Own"
+          }
+        }
+      }
+    },
+    "reference.recents.header" : {
+      "comment" : "The heading over the cards the wearer viewed last, at the top of the Reference area's list of the deck's groups. It is shown only when there is at least one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent"
+          }
+        }
+      }
+    },
+    "reference.retry" : {
+      "comment" : "The button that tries to read the deck again after it failed to open in the Reference area.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry"
+          }
+        }
+      }
+    },
+    "reference.retry.hint" : {
+      "comment" : "VoiceOver's hint on Retry in the Reference area: what the button does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reads the deck again."
+          }
+        }
+      }
+    },
+    "reference.search.empty" : {
+      "comment" : "Shown in the Reference area in place of search results when no card matches what the wearer typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cards match"
+          }
+        }
+      }
+    },
+    "reference.search.prompt" : {
+      "comment" : "The prompt in the Reference area's search field, shown before the wearer types. The wearer can search by a card's name, number or keyword.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search cards"
+          }
+        }
+      }
+    },
+    "reference.search.result.label" : {
+      "comment" : "What VoiceOver reads for a search result in the Reference area. %1$@ is the card's name; %2$@ is the name of its group, such as Major Arcana or Cups.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "reference.title" : {
+      "comment" : "The Reference area's title, over the list of the deck's groups of cards.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reference"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

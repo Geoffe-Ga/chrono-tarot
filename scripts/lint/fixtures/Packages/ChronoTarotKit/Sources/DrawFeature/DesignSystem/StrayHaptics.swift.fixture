@@ -1,0 +1,8 @@
+import SwiftUI
+
+// A folder named DesignSystem/ in a feature module is not the DesignSystem
+// module: only Sources/DesignSystem/ may name a raw haptic.
+
+enum StrayHaptics {
+  static let draw = SensoryFeedback.start // expect: no_literal_haptics
+}

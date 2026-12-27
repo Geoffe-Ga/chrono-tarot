@@ -17,7 +17,8 @@ public enum DeckLibraryError: Error, Hashable, Sendable {
   /// A pack's `deck.json` breaks the deck contract. It names the pack's directory.
   case malformed(deck: String, DeckDecodingError)
 
-  /// The base text a pack inherits is not in the base-text format. It names the pack's directory.
+  /// The base text a pack inherits is not in the base-text format. It names
+  /// the pack's directory.
   case malformedBaseText(deck: String, DeckDecodingError)
 
   /// A pack breaks a rule of docs/SPEC.md 8.5. It names the pack's directory.
@@ -28,6 +29,10 @@ public enum DeckLibraryError: Error, Hashable, Sendable {
 
   /// No pack has this deck identifier.
   case deckNotFound(String)
+
+  /// The wearer does not own the deck with this identifier, so it cannot be
+  /// made active, and its art beyond the preview cards is not shown (IAP-8).
+  case deckNotOwned(String)
 
   /// No pack is free, so there is no deck to open on (IAP-12).
   case noFreeDeck

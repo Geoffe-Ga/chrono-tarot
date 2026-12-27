@@ -172,10 +172,10 @@ def test_on_macos_a_removed_module_fails() -> None:
 def test_a_new_module_with_no_threshold_and_no_exemption_fails() -> None:
     """A declared module that is neither thresholded nor listed as unmeasured fails, on any platform."""
     package = as_package(fixture("package_linux.json"))
-    package["targets"].append({"name": "Widgets", "type": "regular"})
+    package["targets"].append({"name": "Complications", "type": "regular"})
     outcome = coverage_gate.evaluate(fixture("linux_pass.json"), SOURCES, coverage_gate.declared_modules(package))
     expect(
-        any(failure.startswith("Widgets is declared in Package.swift") for failure in outcome.failures),
+        any(failure.startswith("Complications is declared in Package.swift") for failure in outcome.failures),
         f"got {outcome.failures}",
     )
 

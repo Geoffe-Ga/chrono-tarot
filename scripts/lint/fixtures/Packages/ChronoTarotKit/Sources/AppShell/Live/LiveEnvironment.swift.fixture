@@ -1,0 +1,26 @@
+import Foundation
+
+// MARK: - LiveEnvironment
+
+/// Reads the real world. Everything outside Live/ receives these as inputs.
+public enum LiveEnvironment {
+  /// The current moment.
+  public static func now() -> Date {
+    Date()
+  }
+
+  /// The calendar the wearer uses.
+  public static func calendar() -> Calendar {
+    Calendar.autoupdatingCurrent
+  }
+
+  /// The defaults the app keeps its settings in.
+  public static func defaults() -> UserDefaults {
+    UserDefaults.standard
+  }
+
+  /// The defaults, chosen here by an implicit member.
+  public static func implicitDefaults() -> UserDefaults {
+    .standard
+  }
+}

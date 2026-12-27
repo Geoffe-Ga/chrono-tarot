@@ -1,0 +1,282 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "control.draw.name" : {
+      "comment" : "The name of the control for Control Center, the Smart Stack and the Action button. Pressing it opens the app and draws a card. A verb phrase.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw a card"
+          }
+        }
+      }
+    },
+    "control.draw.summary" : {
+      "comment" : "The control's description where the wearer chooses controls.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens ChronoTarot and draws a card."
+          }
+        }
+      }
+    },
+    "control.draw.target" : {
+      "comment" : "What the system calls the kind of thing the control opens: an area of the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Area"
+          }
+        }
+      }
+    },
+    "control.draw.target.draw" : {
+      "comment" : "The area of the app the control opens, where cards are drawn. The same word as the area's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw"
+          }
+        }
+      }
+    },
+    "widget.cardOfTheDay.draw" : {
+      "comment" : "The invitation to draw today's card in the smallest, round widget, under a moon symbol. A verb.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw"
+          }
+        }
+      }
+    },
+    "widget.cardOfTheDay.invitation" : {
+      "comment" : "Before today's card is drawn: tapping the widget opens the app, where it can be drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw today's card"
+          }
+        }
+      }
+    },
+    "widget.cardOfTheDay.label" : {
+      "comment" : "What VoiceOver reads for today's card: its name, Upright or Reversed, its deck's name, and the name of the moon's phase.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, %3$@, card of the day, %4$@"
+          }
+        }
+      }
+    },
+    "widget.cardOfTheDay.name" : {
+      "comment" : "The card of the day widget's name in the list of widgets the wearer can add.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card of the Day"
+          }
+        }
+      }
+    },
+    "widget.cardOfTheDay.stamped" : {
+      "comment" : "Today's card on one line: its name, then the name of the moon's phase.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "widget.cardOfTheDay.stamped.reversed" : {
+      "comment" : "Today's card on one line when it was drawn reversed: its name, the word Reversed, then the name of the moon's phase.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@ · %3$@"
+          }
+        }
+      }
+    },
+    "widget.cardOfTheDay.summary" : {
+      "comment" : "The card of the day widget's description in the list of widgets the wearer can add.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows today's card, or invites you to draw it."
+          }
+        }
+      }
+    },
+    "widget.cardOfTheDay.title" : {
+      "comment" : "The heading of the card of the day widget on the watch face and in the Smart Stack.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card of the day"
+          }
+        }
+      }
+    },
+    "widget.cardOfTheDay.unknown" : {
+      "comment" : "Under the heading Card of the day, when the widget cannot read the journal and so does not know whether today has a card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open ChronoTarot to check"
+          }
+        }
+      }
+    },
+    "widget.moonPhase.firstQuarter" : {
+      "comment" : "The moon's phase on the day the card of the day was drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First Quarter"
+          }
+        }
+      }
+    },
+    "widget.moonPhase.fullMoon" : {
+      "comment" : "The moon's phase on the day the card of the day was drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full Moon"
+          }
+        }
+      }
+    },
+    "widget.moonPhase.lastQuarter" : {
+      "comment" : "The moon's phase on the day the card of the day was drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last Quarter"
+          }
+        }
+      }
+    },
+    "widget.moonPhase.newMoon" : {
+      "comment" : "The moon's phase on the day the card of the day was drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Moon"
+          }
+        }
+      }
+    },
+    "widget.moonPhase.waningCrescent" : {
+      "comment" : "The moon's phase on the day the card of the day was drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waning Crescent"
+          }
+        }
+      }
+    },
+    "widget.moonPhase.waningGibbous" : {
+      "comment" : "The moon's phase on the day the card of the day was drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waning Gibbous"
+          }
+        }
+      }
+    },
+    "widget.moonPhase.waxingCrescent" : {
+      "comment" : "The moon's phase on the day the card of the day was drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waxing Crescent"
+          }
+        }
+      }
+    },
+    "widget.moonPhase.waxingGibbous" : {
+      "comment" : "The moon's phase on the day the card of the day was drawn.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waxing Gibbous"
+          }
+        }
+      }
+    },
+    "widget.orientation.reversed" : {
+      "comment" : "The card lies upside down.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reversed"
+          }
+        }
+      }
+    },
+    "widget.orientation.upright" : {
+      "comment" : "The card lies the way it is printed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upright"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

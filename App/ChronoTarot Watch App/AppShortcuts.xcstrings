@@ -1,0 +1,40 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Draw a card in ${applicationName}" : {
+      "comment" : "What the wearer may say to Siri to draw a card. ${applicationName} is the app's name and must stay in every phrase.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Draw a card in ${applicationName}",
+              "Draw a card with ${applicationName}",
+              "Draw a tarot card with ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Look up a card in ${applicationName}" : {
+      "comment" : "What the wearer may say to Siri to hear what a card means. ${applicationName} is the app's name and must stay in every phrase. ${card} is a card's name, such as Three of Swords or The Fool.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Look up a card in ${applicationName}",
+              "What does the ${card} mean in ${applicationName}",
+              "What does ${card} mean in ${applicationName}",
+              "Look up the ${card} in ${applicationName}",
+              "Look up ${card} in ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

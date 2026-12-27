@@ -1,0 +1,10 @@
+import Foundation
+
+// A folder named Live/ in a feature module is not the composition root's
+// Live/: only Sources/AppShell/Live/ may choose the standard defaults.
+
+enum StrayLive {
+  static func defaults() -> UserDefaults {
+    UserDefaults.standard // expect: no_standard_defaults
+  }
+}

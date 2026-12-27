@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted |
+| **Status** | Accepted; extended to a second pack, `premium-test`, by [ADR-0030](0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md) |
 | **Date** | 2026-12-03 |
 | **Decided by** | The owner, on #22 (the Debug-only rule and the archive-guard requirement); the implementer of #22 (how the guard is armed, and the layout) |
 
@@ -37,3 +37,4 @@ Today no real pack exists, so a Release archive necessarily has zero real decks.
 - **#25** must set `REAL_DECK_REQUIRED = True` in the pull request that adds the first pack under `Decks/`, update the test that pins it to `False`, and add `Decks` to the watch target in `App/project.yml` for every configuration. It may delete `DevelopmentDecks/` or keep it for Debug builds; if it keeps it, Debug builds list both decks, and Waite–Smith, read first, is the default.
 - A Release build before #25 has no deck: Draw shows its one-line "This deck could not be loaded" state (FR-DRAW-8). No such build is cut, because the guard is what a release would pass through, and nothing before #25 is submitted.
 - The development pack is regenerated with `scripts/development-deck`. A test fails if the committed JSON differs from what the script writes, or if a committed image is not its position's colour at the size `build` makes.
+- **Note, 2026-12-11.** The one-line "This deck could not be loaded" state, named in the second point above, has since become a screen of its own: `DeckFailedView` shows a heading, an explanation and Retry in place of the draw control (FR-DRAW-8, #31, #116). Its words come from DrawFeature's String Catalog ([ADR-0019](0019-each-package-module-has-its-own-string-catalog.md)). The rest of that point is unchanged: a Release build before #25 has no deck, and none is cut (#117).

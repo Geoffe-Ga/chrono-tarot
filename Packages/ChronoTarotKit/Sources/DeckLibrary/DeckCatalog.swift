@@ -55,6 +55,30 @@ struct DeckCatalog {
 
     let deck: ResolvedDeck
     let directory: URL
+
+    /// What anyone may see of the deck, whether or not they own it.
+    var preview: DeckPreview {
+      DeckPreview(deck: deck, images: previewImages)
+    }
+
+    /// Whether a wearer who has bought `bought` owns the deck: a free deck
+    /// always, whatever they bought (IAP-7).
+    func isOwned(having bought: Set<String>) -> Bool {
+      deck.manifest.access == .free || bought.contains(deck.manifest.id)
+    }
+
+    /// The images a wearer who has bought `bought` may see: every card's
+    /// once they own the deck, and its preview cards' until then. This is
+    /// the one place that rule is held (IAP-8, docs/adr/0035).
+    func images(having bought: Set<String>) -> DeckImages {
+      isOwned(having: bought) ? DeckImages(directory: directory, showing: CardPosition.allCases) : previewImages
+    }
+
+    // MARK: Private
+
+    private var previewImages: DeckImages {
+      DeckImages(directory: directory, showing: deck.manifest.previewCards)
+    }
   }
 
   /// The decks, in the source's order.
@@ -67,5 +91,25 @@ struct DeckCatalog {
     }
 
     return entry
+  }
+
+  /// The deck the app opens on: the first free one, in the source's order.
+  func defaultEntry() throws(DeckLibraryError) -> Entry {
+    guard let entry = entries.first(where: { $0.deck.manifest.access == .free }) else {
+      throw .noFreeDeck
+    }
+
+    return entry
+  }
+
+  /// The deck in use by a wearer who chose `chosen` and has bought `bought`:
+  /// the chosen deck while it is here and theirs, and the default deck
+  /// otherwise (docs/adr/0030).
+  func activeEntry(chosen: String?, having bought: Set<String>) throws(DeckLibraryError) -> Entry {
+    guard let own = entries.first(where: { $0.deck.manifest.id == chosen && $0.isOwned(having: bought) }) else {
+      return try defaultEntry()
+    }
+
+    return own
   }
 }

@@ -7,7 +7,9 @@
 # checksum by scripts/tools/install.sh. Do not `brew install swiftformat`:
 # an unpinned formatter grows new default rules and fails CI on files nobody
 # touched.
---min-version 0.64.7
+# 0.64.8 is the floor: it times each rule by its thread's CPU time, where
+# 0.64.7 used the wall clock and timed out on a busy runner (#197).
+--min-version 0.64.8
 
 # Lowest toolchain the code must parse with. Raising it turns on rules that
 # need newer syntax, so raise it only after `swift --version` under the
@@ -60,3 +62,5 @@
 --enable sortSwitchCases,wrapEnumCases,wrapSwitchCases,blankLineAfterSwitchCase
 --enable blankLinesAfterGuardStatements,wrapMultilineConditionalAssignment
 --enable wrapMultilineFunctionChains
+# On by default until 0.64.8 made them opt-in; enabled so the rule set is unchanged.
+--enable wrapFunctionBodies,wrapIfExpressionBodies,wrapIfStatementBodies,wrapLoopBodies,wrapPropertyBodies

@@ -27,7 +27,7 @@ Raise these with the owner; do not choose an answer (CLAUDE.md, spec §15).
 - **New App Store record.** Confirm REL-3: a new record, not Wrist Arcana's.
 - **Paid-apps agreement.** Tax and banking must be complete before submission (REL-7).
 - **Rights.** A lawyer's confirmation of the rights positions in ADR-0007.
-- **Licence.** The repository is public and has no licence file (§15).
+- ~~**Licence.** The repository is public and has no licence file (§15).~~ Resolved 2026-12-04 by [ADR-0018](../docs/adr/0018-code-is-mit-and-card-text-is-cc-by-4.md): MIT for the code and CC BY 4.0 for the original card text, in `LICENSE` and `LICENSE-TEXT`. Nothing to raise (noted 2026-12-11, #111).
 
 ## Output Format
 

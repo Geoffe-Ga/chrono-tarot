@@ -4,7 +4,8 @@
 ///
 /// It is a value, not a SwiftUI colour: `TarotCore` imports Foundation only
 /// (ARCH-3), and checks theme contrast with these values (ADR-0014).
-/// DesignSystem turns it into a colour to draw with.
+/// A feature copies its channels into DesignSystem's `DeckTint`, which turns
+/// them into a colour to draw with: DesignSystem cannot see TarotCore.
 public struct ThemeColor: Hashable, Sendable {
   /// The red component, from 0 to 255.
   public let red: UInt8

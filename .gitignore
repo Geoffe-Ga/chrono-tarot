@@ -15,6 +15,8 @@ xcuserdata/
 # Swift Package Manager
 .build/
 .swiftpm/
+# A coverage profile a test run by hand can leave in the package
+*.profraw
 
 # Pinned lint tools (scripts/tools/install.sh) and lint self-test scratch tree
 .tools/

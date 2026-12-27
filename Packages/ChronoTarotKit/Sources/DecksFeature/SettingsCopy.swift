@@ -1,0 +1,83 @@
+import Foundation
+import SwiftUI
+
+/// Every line of text the Settings screen shows, by its key in DecksFeature's
+/// own String Catalog, `Localizable.xcstrings` (NFR-7, docs/adr/0019).
+///
+/// The view reads its words only through this type, so a test can check
+/// that each line is in the catalog and that the catalog holds nothing else.
+enum SettingsCopy: String, CaseIterable {
+  /// The heading over the toggles.
+  case title = "settings.title"
+
+  /// The toggle that lets draws come up reversed (FR-DRAW-3).
+  case reversals = "settings.reversals"
+
+  /// What VoiceOver adds to say what reversals do.
+  case reversalsHint = "settings.reversals.hint"
+
+  /// The toggle that shows a drawn card at once (UX-1).
+  case quickReveal = "settings.quickReveal"
+
+  /// What VoiceOver adds to say what quick reveal does.
+  case quickRevealHint = "settings.quickReveal.hint"
+
+  /// The heading over the decks (FR-DECK-1).
+  case decksTitle = "decks.title"
+
+  /// What a deck the wearer does not own says under its name (IAP-8).
+  case deckNotOwned = "decks.notOwned"
+
+  /// What VoiceOver adds to say what choosing an owned deck does.
+  case deckHint = "decks.choose.hint"
+
+  /// What VoiceOver adds to say what opening a deck that is not owned does.
+  case deckPreviewHint = "decks.preview.hint"
+
+  /// The Buy button's title: a format whose placeholder takes the price.
+  case buy = "decks.buy"
+
+  /// The Buy button's title while there is no price to name.
+  case buyWithoutPrice = "decks.buy.noPrice"
+
+  /// The Buy button's title while a purchase is under way.
+  case buying = "decks.buying"
+
+  /// What a deck's page says after a purchase that failed (IAP-6).
+  case buyFailed = "decks.buy.failed"
+
+  /// What a deck's page says until its price is known.
+  case priceFinding = "decks.price.finding"
+
+  /// What a deck's page says when its price cannot be had.
+  case priceUnavailable = "decks.price.unavailable"
+
+  /// What a deck's page says once the wearer owns it.
+  case deckOwned = "decks.owned"
+
+  /// The button that makes a deck just bought the active one.
+  case useDeck = "decks.use"
+
+  /// What a deck's page says while the deck is active.
+  case deckInUse = "decks.inUse"
+
+  /// What shows when the decks cannot be read (ARCH-9).
+  case decksFailed = "decks.failed"
+
+  // MARK: Internal
+
+  /// The bundle that holds DecksFeature's String Catalog.
+  static var bundle: Bundle {
+    .module
+  }
+
+  /// The line in the wearer's language.
+  var string: String {
+    Self.bundle.localizedString(forKey: rawValue, value: nil, table: nil)
+  }
+
+  /// The line as a view, looked up in DecksFeature's catalog.
+  var text: Text {
+    Text(LocalizedStringKey(rawValue), bundle: Self.bundle)
+  }
+}

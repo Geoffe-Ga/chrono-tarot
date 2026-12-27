@@ -55,6 +55,53 @@ struct ResolvedDeckTests {
   }
 
   @Test
+  func `a card goes by its title, or by its numeral when the deck prints no title`() throws {
+    let deck = try Self.fixtureDeck()
+    #expect(try deck.card(position("major.08")).name == "La Force")
+    #expect(try deck.card(position("major.13")).name == "XIII")
+  }
+
+  /// SPEC 8.5: the position's name is the base text's title, kept through
+  /// layering whatever the deck's override says, so an untitled card can
+  /// still be named to VoiceOver (#153).
+  @Test
+  func `every card's position name is its base title, whatever the deck overrides`() throws {
+    let deck = try Self.fixtureDeck()
+    for card in deck.cards {
+      #expect(card.positionName == "Title \(card.position.rawValue)")
+    }
+    #expect(try deck.card(position("major.13")).title == .untitled)
+    #expect(try deck.card(position("major.08")).title == .titled("La Force"))
+  }
+
+  @Test
+  func `an untitled card is spoken by its position's name and shown by its numeral`() throws {
+    let deck = try Self.fixtureDeck()
+    let death = try deck.card(position("major.13"))
+    #expect(death.spokenName == "Title major.13")
+    #expect(death.name == "XIII")
+    #expect(try deck.card(position("major.08")).spokenName == "La Force")
+    #expect(try deck.card(position("major.05")).spokenName == "Title major.05")
+  }
+
+  @Test
+  func `an untitled card with no numeral goes by its position`() throws {
+    let death = try Self.fixtureDeck().card(position("major.13"))
+    let bare = ResolvedCard(
+      position: death.position,
+      title: .untitled,
+      positionName: death.positionName,
+      numeral: nil,
+      order: death.order,
+      upright: death.upright,
+      reversed: death.reversed,
+      summary: death.summary,
+    )
+    #expect(bare.name == "major.13")
+    #expect(bare.spokenName == "Title major.13")
+  }
+
+  @Test
   func `an override of the text replaces each text field and nothing else`() throws {
     let twoOfCups = try Self.fixtureDeck().card(position("cups.02"))
     #expect(twoOfCups.title == .titled("Title cups.02"))
@@ -102,6 +149,7 @@ struct ResolvedDeckTests {
   /// Fails if the index tie-break is reversed. Sorting by `order` alone is an
   /// equivalent mutant this test cannot catch: Swift's sort is stable and the
   /// cards arrive in position order, so the explicit tie-break only documents intent.
+  /// `RunningOrderTests` catches it, handing the shared sort cards out of order.
   @Test
   func `cards that share an order keep their position order`() throws {
     let text = try #require(String(bytes: Fixture.data("decks/plain-deck/deck.json"), encoding: .utf8))
@@ -129,11 +177,7 @@ struct ResolvedDeckTests {
   // MARK: Private
 
   private static func fixtureDeck() throws -> ResolvedDeck {
-    try ResolvedDeck(
-      manifest: DeckManifest.decode(from: Fixture.data("decks/fixture-deck/deck.json")),
-      base: baseText(),
-      files: Fixture.files(in: "decks/fixture-deck"),
-    )
+    try Fixture.deck("fixture-deck")
   }
 
   private static func baseText() throws -> BaseText {

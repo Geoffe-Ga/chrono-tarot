@@ -1,5 +1,7 @@
+public import DeckStore
 public import Foundation
 import os
+public import Settings
 public import TarotCore
 
 /// The decks the app has, read once from a ``DeckSource`` and kept
@@ -15,12 +17,28 @@ public import TarotCore
 /// The load runs inside the first caller's task, and the others wait on
 /// continuations the library resumes, so no unstructured task is started
 /// (ARCH-8).
-public actor DeckLibrary {
+///
+/// That caller's cancellation is its own. If its task is cancelled and the
+/// load fails, the failure may be the cancellation, which a source that
+/// honours cancellation reports as an error of its own, so it is not handed
+/// to the callers waiting: the first of them takes the load over in its own
+/// task, and the rest go on waiting for that. Only the cancelled caller gets
+/// the error. A load that succeeds is kept whoever was cancelled.
+///
+/// Which deck is active is decided here and nowhere else, from what the
+/// wearer chose and what they own (docs/adr/0030). Neither is kept: both are
+/// asked for each time, so a choice, a purchase or a refund applies from the
+/// next request.
+public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
   // MARK: Lifecycle
 
-  /// A library over `source`. Nothing is read until a deck is asked for.
-  public init(source: any DeckSource) {
+  /// A library over `source`, which keeps the wearer's choice of deck in
+  /// `choices` and asks `entitlements` which decks they have bought. Nothing
+  /// is read until a deck is asked for.
+  public init(source: any DeckSource, choices: any ChoiceSettingsStore, entitlements: any EntitlementProvider) {
     self.source = source
+    self.choices = choices
+    self.entitlements = entitlements
   }
 
   // MARK: Public
@@ -32,12 +50,7 @@ public actor DeckLibrary {
   /// - Throws: ``DeckLibraryError/noFreeDeck`` if no pack is free, or why the
   ///   packs could not be loaded.
   public func defaultDeck() async throws(DeckLibraryError) -> ResolvedDeck {
-    let catalog = try await catalog()
-    guard let entry = catalog.entries.first(where: { $0.deck.manifest.access == .free }) else {
-      throw .noFreeDeck
-    }
-
-    return entry.deck
+    try await catalog().defaultEntry().deck
   }
 
   /// The deck with identifier `id`, such as `waite-smith-1909`.
@@ -53,18 +66,78 @@ public actor DeckLibrary {
   /// The file exists: a pack missing any image is rejected when it loads
   /// (docs/SPEC.md 8.5). Decoding it is the view's work (DATA-3).
   ///
-  /// - Throws: ``DeckLibraryError/deckNotFound(_:)`` if no pack has the
-  ///   deck, or why the packs could not be loaded.
+  /// - Throws: ``DeckLibraryError/deckNotOwned(_:)`` if the wearer does not
+  ///   own the deck and the card is not one of its preview cards (IAP-8),
+  ///   ``DeckLibraryError/deckNotFound(_:)`` if no pack has the deck, or why
+  ///   the packs could not be loaded.
   public func imageURL(
     _ image: CardImage,
     at position: CardPosition,
     inDeck id: String,
   ) async throws(DeckLibraryError) -> URL {
-    try await catalog()
-      .entry(id: id)
-      .directory
-      .appending(path: image.directory)
-      .appending(path: "\(position.rawValue).heic")
+    guard let url = try await images(inDeck: id).url(image, at: position) else {
+      throw .deckNotOwned(id)
+    }
+
+    return url
+  }
+
+  /// The deck the app shows and draws from: the one the wearer chose, while
+  /// the app has it and they own it, and the default deck otherwise
+  /// (FR-DECK-2, IAP-8). This is the one definition of "active", which Draw,
+  /// Reference and the intents all read (docs/adr/0021, docs/adr/0030).
+  ///
+  /// Falling back leaves the wearer's choice stored, so a deck that comes
+  /// back, such as one restored after a refund, is active again.
+  ///
+  /// - Throws: ``DeckLibraryError/noFreeDeck`` if no pack is free, or why the
+  ///   packs could not be loaded.
+  public func activeDeck() async throws(DeckLibraryError) -> ResolvedDeck {
+    try await activeEntry(in: catalog(), having: entitlements.ownedDecks()).deck
+  }
+
+  public func decks() async throws(DeckLibraryError) -> [CatalogDeck] {
+    let catalog = try await catalog()
+    let bought = await entitlements.ownedDecks()
+    let active = try await activeEntry(in: catalog, having: bought).deck.manifest.id
+    let decks = catalog.entries.map { entry in
+      CatalogDeck(
+        id: entry.deck.manifest.id,
+        name: entry.deck.manifest.name,
+        isOwned: entry.isOwned(having: bought),
+        isActive: entry.deck.manifest.id == active,
+      )
+    }
+    return decks.filter(\.isOwned) + decks.filter { !$0.isOwned }
+  }
+
+  public func preview(ofDeck id: String) async throws(DeckLibraryError) -> DeckPreview {
+    try await catalog().entry(id: id).preview
+  }
+
+  public func lockedDecks() async throws(DeckLibraryError) -> [DeckPreview] {
+    let catalog = try await catalog()
+    let bought = await entitlements.ownedDecks()
+    return catalog.entries.filter { !$0.isOwned(having: bought) }.map(\.preview)
+  }
+
+  public func choose(deck id: String) async throws(DeckLibraryError) {
+    let entry = try await catalog().entry(id: id)
+    guard await entry.isOwned(having: entitlements.ownedDecks()) else {
+      throw .deckNotOwned(id)
+    }
+
+    await choices.set(.activeDeck, to: id)
+  }
+
+  /// Where the images of the deck with identifier `id` are: every card's if
+  /// the wearer owns it, and its preview cards' alone if they do not (IAP-8,
+  /// docs/adr/0035). What they own is asked for each time.
+  ///
+  /// - Throws: ``DeckLibraryError/deckNotFound(_:)`` if no pack has the
+  ///   deck, or why the packs could not be loaded.
+  public func images(inDeck id: String) async throws(DeckLibraryError) -> DeckImages {
+    try await catalog().entry(id: id).images(having: entitlements.ownedDecks())
   }
 
   // MARK: Internal
@@ -78,6 +151,16 @@ public actor DeckLibrary {
   // MARK: Private
 
   private typealias Outcome = Result<DeckCatalog, DeckLibraryError>
+
+  /// What a waiting caller is told when the load it waited for ends.
+  private enum Answer {
+    /// The load ended with this outcome.
+    case finished(Outcome)
+
+    /// The caller running the load was cancelled and the load failed, so
+    /// this caller runs it again, in its own task.
+    case takeOver
+  }
 
   /// Where the one load stands.
   private enum State {
@@ -94,10 +177,33 @@ public actor DeckLibrary {
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "DeckLibrary")
 
   private let source: any DeckSource
+
+  /// Where the wearer's choice of deck is kept between launches.
+  private let choices: any ChoiceSettingsStore
+
+  /// Which decks the wearer has bought.
+  private let entitlements: any EntitlementProvider
+
   private var state = State.idle
 
-  /// The callers waiting for the running load.
-  private var waiting: [CheckedContinuation<Outcome, Never>] = []
+  /// The callers waiting for the running load. A caller cancelled while it
+  /// waits is still answered with the load's outcome: there is no other error
+  /// to give it, and every load ends. Tests bound the wait instead (#228).
+  private var waiting: [CheckedContinuation<Answer, Never>] = []
+
+  /// The deck of `catalog` in use by a wearer who has bought `bought`. A
+  /// choice that cannot be used is logged, never overwritten.
+  private func activeEntry(
+    in catalog: DeckCatalog,
+    having bought: Set<String>,
+  ) async throws(DeckLibraryError) -> DeckCatalog.Entry {
+    let chosen = await choices.value(of: .activeDeck)
+    let active = try catalog.activeEntry(chosen: chosen, having: bought)
+    if let chosen, active.deck.manifest.id != chosen {
+      Self.logger.notice("The chosen deck \(chosen, privacy: .public) is not owned or not here; using the free deck")
+    }
+    return active
+  }
 
   /// The loaded decks: from memory, from the load already running, or from a
   /// new load in this caller's task.
@@ -107,16 +213,34 @@ public actor DeckLibrary {
       return catalog
 
     case .loading:
-      return try await withCheckedContinuation { continuation in
+      let answer = await withCheckedContinuation { continuation in
         waiting.append(continuation)
-      }.get()
+      }
+      switch answer {
+      case let .finished(outcome):
+        return try outcome.get()
+
+      case .takeOver:
+        return try await run()
+      }
 
     case .idle:
       state = .loading
-      let outcome = await load()
-      finish(outcome)
+      return try await run()
+    }
+  }
+
+  /// Runs the load in this caller's task, then answers the callers waiting
+  /// for it, or, if this caller was cancelled and the load failed, hands the
+  /// load to the first of them.
+  private func run() async throws(DeckLibraryError) -> DeckCatalog {
+    let outcome = await load()
+    if case .failure = outcome, Task.isCancelled, !waiting.isEmpty {
+      waiting.removeFirst().resume(returning: .takeOver)
       return try outcome.get()
     }
+    finish(outcome)
+    return try outcome.get()
   }
 
   /// Keeps a successful load, forgets a failed one, and answers every caller
@@ -134,7 +258,7 @@ public actor DeckLibrary {
     let answered = waiting
     waiting = []
     for continuation in answered {
-      continuation.resume(returning: outcome)
+      continuation.resume(returning: .finished(outcome))
     }
   }
 

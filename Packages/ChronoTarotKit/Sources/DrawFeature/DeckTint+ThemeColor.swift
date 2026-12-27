@@ -1,0 +1,12 @@
+import DesignSystem
+import TarotCore
+
+/// A deck's theme colours as DesignSystem draws them. DesignSystem cannot
+/// see TarotCore (docs/SPEC.md 9.2), so the feature hands each colour over
+/// as its channels (ADR-0014).
+extension DeckTint {
+  /// The tint with `color`'s channels.
+  init(_ color: ThemeColor) {
+    self.init(red: color.red, green: color.green, blue: color.blue)
+  }
+}

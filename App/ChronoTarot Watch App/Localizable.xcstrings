@@ -1,0 +1,30 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "intent.drawCard.title" : {
+      "comment" : "The name of the App Shortcut that draws a card, as the Shortcuts app and Siri show it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw a card"
+          }
+        }
+      }
+    },
+    "intent.lookUpCard.title" : {
+      "comment" : "The name of the App Shortcut that tells what a card means, as the Shortcuts app and Siri show it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Look up a card"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

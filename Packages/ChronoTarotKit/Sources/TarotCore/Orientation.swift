@@ -5,4 +5,14 @@ public enum Orientation: CaseIterable, Hashable, Sendable {
 
   /// The card upside down.
   case reversed
+
+  // MARK: Public
+
+  /// The other way up: what the card shows once it is turned a half turn.
+  public var flipped: Orientation {
+    switch self {
+    case .upright: .reversed
+    case .reversed: .upright
+    }
+  }
 }

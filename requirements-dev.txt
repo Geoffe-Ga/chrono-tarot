@@ -12,4 +12,4 @@ jsonschema==4.26.0
 # never ship in the app. The mypy hook in .pre-commit-config.yaml pins the
 # same versions, and scripts/deck_tool/tests checks that the pins agree.
 pillow==13.0.0
-pillow-heif==1.8.1
+pillow-heif==1.9.0
