@@ -55,6 +55,10 @@ public struct RootView: View {
     .task { await root.followDays() }
     // So does coming back to the front, for a day that turned meanwhile.
     .task(id: scenePhase) { await root.activityChanged(isActive: scenePhase == .active) }
+    // A tap on the card-of-the-day widget opens its card, or Draw
+    // (docs/adr/0033). The link is followed in a task, so it is structured.
+    .onOpenURL { root.open($0) }
+    .task(id: navigation.linksOpened) { await root.followLink() }
     // A Debug build launched by a UI test with
     // `-ChronoTarotUITestReduceMotion` turns Reduce Motion on for every page,
     // through the environment the features read (QE-8, UX-2). The

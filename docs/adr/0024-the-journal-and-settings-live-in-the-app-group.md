@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted; the owner may revise it |
+| **Status** | Accepted; the owner may revise it; amended by [ADR-0033](0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md): the code names the App Group in Journal's `JournalLocation` |
 | **Date** | 2026-12-12 |
 | **Decided by** | The owner, on #37 (2026-12-12: the App Group is `group.com.creekmasons.ChronoTarot`), and on #29 through ADR-0020 (the settings move to the App Group with a one-time copy); the implementer of #37 (everything else below), recorded for the owner |
 

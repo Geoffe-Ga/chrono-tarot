@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted; the owner may revise it |
+| **Status** | Accepted, amended by [ADR-0033](0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md): `Widgets` also imports `Journal` and `TarotCore`; the owner may revise it |
 | **Date** | 2026-12-23 |
 | **Decided by** | The implementer of #50, recorded for the owner. The App Group is the owner's ruling on #37 (2026-12-12) |
 
