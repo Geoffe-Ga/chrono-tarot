@@ -1,5 +1,4 @@
 import DeckStore
-import Foundation
 import Settings
 import TarotCore
 import Testing

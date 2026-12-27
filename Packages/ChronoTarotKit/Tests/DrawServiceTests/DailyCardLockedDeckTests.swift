@@ -3,7 +3,6 @@ import DeckStore
 import Foundation
 import Journal
 import Settings
-import TarotCore
 import Testing
 import TestSupport
 @testable import DrawService
