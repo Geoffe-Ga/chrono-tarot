@@ -78,6 +78,7 @@ KILLED = "killed"
 SURVIVED = "survived"
 TIMED_OUT = "timed out"
 NOT_COMPILED = "does not compile"
+OUTCOMES = (KILLED, SURVIVED, TIMED_OUT, NOT_COMPILED)
 
 COMPILE_ERROR = re.compile(r"\.swift:\d+:\d+: error: ")
 COMPILED = re.compile(rf"(?:Compiling|Emitting module) {MODULE}\b")
@@ -268,7 +269,7 @@ def report(results: Sequence[tuple[Mutant, str]], left_out: int) -> bool:
         own = Counter(outcome for mutant, outcome in results if mutant.file == file)
         print(f"{file}: {own[KILLED]} of {own.total() - own[NOT_COMPILED]} killed, {own[NOT_COMPILED]} do not compile")
     print()
-    for outcome in (KILLED, SURVIVED, TIMED_OUT, NOT_COMPILED):
+    for outcome in OUTCOMES:
         print(f"{outcome}: {counts[outcome]}")
     for wanted in (SURVIVED, TIMED_OUT):
         for mutant, outcome in results:
@@ -283,6 +284,36 @@ def report(results: Sequence[tuple[Mutant, str]], left_out: int) -> bool:
     return 100 * counts[KILLED] >= MINIMUM_SCORE * valid
 
 
+def recorded_outcomes(record: Path) -> dict[str, str]:
+    """The outcomes an earlier run of this commit recorded, by mutant id.
+
+    A crash can cut the last line off. It is dropped from the file, and its
+    mutant is judged again.
+
+    Raises:
+        MutationError: any other line is not an outcome.
+    """
+    if not record.exists():
+        return {}
+    text = record.read_text(encoding="utf-8")
+    whole = text[: text.rfind("\n") + 1]
+    if whole != text:
+        record.write_text(whole, encoding="utf-8")
+    known = {}
+    for number, line in enumerate(whole.splitlines(), start=1):
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            entry = None
+        match entry:
+            case [str(name), str(outcome)] if outcome in OUTCOMES:
+                known[name] = outcome
+            case _:
+                message = f"{record} line {number} is not an outcome, so delete the file to start again: {line}"
+                raise MutationError(message)
+    return known
+
+
 def mutate(workspace: Workspace, chosen: Sequence[Mutant], record: Path) -> list[tuple[Mutant, str]]:
     """Judge each mutant in turn, printing each outcome and adding it to ``record``.
 
@@ -292,8 +323,7 @@ def mutate(workspace: Workspace, chosen: Sequence[Mutant], record: Path) -> list
     Raises:
         MutationError: the disk is too full to go on, or an outcome cannot be read.
     """
-    lines = record.read_text(encoding="utf-8").splitlines() if record.exists() else []
-    known = dict(json.loads(line) for line in lines)
+    known = recorded_outcomes(record)
     if known:
         print(f"{len(known)} outcomes of this commit come from an earlier run: {record}", flush=True)
     results: list[tuple[Mutant, str]] = []

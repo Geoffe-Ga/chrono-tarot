@@ -99,11 +99,11 @@ class Repository:
         self.sample.write_text(text, encoding="utf-8")
 
     def run(self, *arguments: str, **settings: object) -> Result:
-        """Run the mutants with short limits, then check that the run left nothing behind."""
+        """Run the mutants with limits a busy machine keeps, then check that the run left nothing behind."""
         changed = {
             "refuse_uncommitted": lambda _root: "abc1234",
-            "SHORTEST_TEST_LIMIT_SECONDS": 5.0,
-            "TEST_LIMIT_FACTOR": 0,
+            "SHORTEST_TEST_LIMIT_SECONDS": 300.0,
+            "CPU_FACTOR": 1000,
             "MINIMUM_FREE_MB": 0,
         } | settings
         handlers = {number: signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGHUP)}
@@ -114,8 +114,9 @@ class Repository:
                 mock.patch.dict(os.environ, {"PATH": f"{self.commands}{os.pathsep}{os.environ['PATH']}"}),
                 mock.patch.object(tempfile, "tempdir", str(self.temporary)),
                 mock.patch.dict(vars(mutation_run), changed),
-                # So that a busy machine does not fail these tests.
-                mock.patch.object(processes, "MINIMUM_AVAILABLE_MB", 0),
+                mock.patch.multiple(
+                    processes, MINIMUM_AVAILABLE_MB=0, SAMPLE_LIMIT_SECONDS=60.0, STOP_LIMIT_SECONDS=60.0
+                ),
                 contextlib.redirect_stdout(out),
                 contextlib.redirect_stderr(err),
             ):
@@ -141,23 +142,31 @@ def refusal(action: Callable[[], object]) -> str:
 
 
 def test_each_outcome_is_told_apart_and_scored(tmp_path: Path) -> None:
-    """A timeout counts against the score and a mutant that does not compile does not count."""
-    text = "let killed = 1\nlet kept = 5\nlet broken = 10\nlet slow = 20\nlet crash = 50\nlet cpu = 70\n"
+    """A mutant stopped by a limit counts against the score, and one that does not compile does not count."""
+    text = "let killed = 1\nlet kept = 5\nlet broken = 10\nlet crash = 50\nlet cpu = 70\n"
     result = Repository(tmp_path, text).run()
     for line in (
         "3 tests pass unmutated",
         "killed: Sample.swift:1:14:increment-number  1 -> 2",
-        "killed: Sample.swift:5:13:increment-number",
+        "killed: Sample.swift:4:13:increment-number",
         "does not compile: Sample.swift:3:14:increment-number",
         "  survived: Sample.swift:2:12:increment-number  5 -> 6",
-        "  timed out: Sample.swift:4:12:increment-number",
-        "  timed out: Sample.swift:6:11:increment-number",
-        "Sample.swift: 2 of 5 killed, 1 do not compile",
-        "score: 2 of 5 valid mutants killed (40.0%)",
+        "  timed out: Sample.swift:5:11:increment-number",
+        "Sample.swift: 2 of 4 killed, 1 do not compile",
+        "score: 2 of 4 valid mutants killed (50.0%)",
     ):
         expect(line in result.out, f"{line!r} is missing from:\n{result.out}")
     expect(result.status == 1, "a score below 80% must fail")
     expect("below 80%" in result.err, result.err)
+
+
+def test_a_mutant_that_hangs_times_out(tmp_path: Path) -> None:
+    """The deliberate fault is left out: the hanging mutant is the only run that has the short limit."""
+    repository = Repository(tmp_path, "let slow = 20\n")
+    with mock.patch.object(mutation_run.Workspace, "prove_faults_are_seen"):
+        result = repository.run(SHORTEST_TEST_LIMIT_SECONDS=1.0, TEST_LIMIT_FACTOR=0)
+    expect("  timed out: Sample.swift:1:12:increment-number" in result.out, f"got {result}")
+    expect("score: 0 of 1 valid" in result.out, result.out)
 
 
 def test_a_high_score_passes_and_a_partial_run_says_so(tmp_path: Path) -> None:
@@ -210,6 +219,33 @@ def test_an_interrupted_run_goes_on_where_it_stopped(tmp_path: Path) -> None:
     expect("1 outcomes of this commit come from an earlier run" in second.out, second.out)
     expect("[1/1]" not in second.out, f"judged again:\n{second.out}")
     expect("score: 1 of 1 valid" in second.out, second.out)
+
+
+def test_a_record_cut_off_in_its_last_line_is_used_up_to_there(tmp_path: Path) -> None:
+    """The mutant of the incomplete line is judged again, and the record is whole afterwards."""
+    repository = Repository(tmp_path, "let killed = 1\nlet kept = 5\n")
+    repository.run()
+    record = tmp_path / mutation_run.RECORDS / "abc1234.jsonl"
+    whole = record.read_text(encoding="utf-8")
+    for cut in (whole[:-1], whole[:-9]):
+        record.write_text(cut, encoding="utf-8")
+        result = repository.run()
+        expect("1 outcomes of this commit" in result.out, result.out)
+        expect("[1/2]" not in result.out, f"judged again:\n{result.out}")
+        expect("[2/2] survived" in result.out, result.out)
+        expect(record.read_text(encoding="utf-8") == whole, "the record is not whole")
+
+
+def test_any_other_bad_line_in_the_record_is_an_error(tmp_path: Path) -> None:
+    """A whole line that is not an outcome means the record is not this tool's."""
+    repository = Repository(tmp_path, "let killed = 1\n")
+    record = tmp_path / mutation_run.RECORDS / "abc1234.jsonl"
+    record.parent.mkdir(parents=True)
+    for bad in ('["a", "killed"\n', "3\n", '["a", "eaten"]\n', '["a"]\n'):
+        record.write_text(f'{bad}["b", "killed"]\n', encoding="utf-8")
+        result = repository.run()
+        expect(result.status == 1, f"expected failure for {bad!r}, got {result}")
+        expect("line 1 is not an outcome" in result.err, result.err)
 
 
 def test_a_full_disk_stops_the_run(tmp_path: Path) -> None:

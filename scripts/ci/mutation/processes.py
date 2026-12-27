@@ -67,12 +67,20 @@ class Finished:
 
 @dataclass(frozen=True)
 class Process:
-    """One process. The start time tells it from a later one that is given the same number."""
+    """One process, as it was in one listing."""
 
     pid: int
     parent: int
     started: str
     command: str
+
+    @property
+    def identity(self) -> tuple[int, str]:
+        """What stays the same while it lives, and tells it from a later process that is given its number.
+
+        Its parent becomes 1 when the parent ends, and an exec changes its command.
+        """
+        return self.pid, self.started
 
 
 def read(command: Sequence[str]) -> str:
@@ -152,7 +160,8 @@ class Owned:
         """Own process ``root``, its descendants, and every process whose command line names a path in ``folder``."""
         self.root = root
         self.inside = re.compile(rf"(?:^|[\s=]){re.escape(str(folder))}(?:/|\s|$)")
-        self.seen: set[Process] = set()
+        # Those in the latest listing. One that is not in a listing has ended, and its number may be given again.
+        self.latest: list[Process] = []
 
     def alive(self) -> list[Process]:
         """Those still running. The folder finds one whose parent ended before it was ever seen.
@@ -161,36 +170,44 @@ class Owned:
             ProcessError: the processes cannot be listed.
         """
         everything = [process for process in running() if process.pid != os.getpid()]
+        known = {process.identity for process in self.latest}
         found = {
             process
             for process in everything
-            if process.pid == self.root or process in self.seen or self.inside.search(process.command)
+            if process.pid == self.root or process.identity in known or self.inside.search(process.command)
         }
         while more := {each for each in everything if each.parent in {one.pid for one in found}} - found:
             found |= more
-        self.seen |= found
-        return sorted(found, key=lambda process: process.pid)
+        self.latest = sorted(found, key=lambda process: process.pid)
+        return self.latest
 
     def stop(self) -> None:
         """Kill them all, and look again until none is left.
+
+        Each round lists them afresh and kills only what that listing has. When
+        it cannot be read, those of the latest one that could are killed.
 
         Raises:
             ProcessError: one is still there after the limit, or they cannot be listed.
         """
         deadline = time.monotonic() + STOP_LIMIT_SECONDS
-        # Those already known go first, so that they are killed even when the list cannot be read.
-        left = sorted(self.seen, key=lambda process: process.pid)
-        kill(self.root)
         while True:
+            unreadable = None
+            try:
+                left = self.alive()
+            except ProcessError as error:
+                unreadable = error
+                left = self.latest
+                # In case it was never listed. Nobody else can have its number before run() waits for it.
+                kill(self.root)
             for process in left:
                 kill(process.pid)
-            left = self.alive()
-            if not left:
+            if unreadable is None and not left:
                 return
             if time.monotonic() > deadline:
                 names = ", ".join(f"{process.pid} {process.command[:80]}" for process in left)
-                message = f"these processes did not stop, so stop them by hand: {names}"
-                raise ProcessError(message)
+                message = f"these processes may still be running, so stop them by hand: {names or self.root}"
+                raise ProcessError(message) from unreadable
             time.sleep(POLL_SECONDS)
 
 

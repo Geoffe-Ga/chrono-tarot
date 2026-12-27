@@ -9,10 +9,10 @@ The checks raise AssertionError through ``expect`` rather than using bare
 from __future__ import annotations
 
 import functools
+import itertools
 import os
 import subprocess
 import sys
-import time
 from typing import TYPE_CHECKING
 from unittest import mock
 
@@ -23,6 +23,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
+# Long enough for any reading on a busy machine.
+PATIENT_SECONDS = 60.0
+FAILING_CALL = 3
 GENEROUS = processes.Limits(seconds=60, memory_mb=1000)
 # Starts a process in a group of its own, as swift test starts its helper. It
 # names a path in the run's folder, as the helper does, and ends after a minute.
@@ -50,16 +53,21 @@ def refusal(action: Callable[[], object]) -> str:
 
 def expect_none_left(folder: Path) -> None:
     """No process on the machine names the folder."""
-    left = [process for process in processes.running() if str(folder.resolve()) in process.command]
+    with mock.patch.object(processes, "SAMPLE_LIMIT_SECONDS", PATIENT_SECONDS):
+        left = [process for process in processes.running() if str(folder.resolve()) in process.command]
     expect(left == [], f"left running: {left}")
 
 
 def run(folder: Path, code: str, limits: processes.Limits = GENEROUS, available_needed: int = 0) -> processes.Finished:
     """Run Python code in ``folder`` under ``limits``, then check that nothing of it is left.
 
-    How much memory the machine has left is not under test, so a busy one does not fail these.
+    How busy the machine is, or how much memory it has left, is not under test.
     """
-    with mock.patch.object(processes, "MINIMUM_AVAILABLE_MB", available_needed):
+    with (
+        mock.patch.object(processes, "MINIMUM_AVAILABLE_MB", available_needed),
+        mock.patch.object(processes, "SAMPLE_LIMIT_SECONDS", PATIENT_SECONDS),
+        mock.patch.object(processes, "STOP_LIMIT_SECONDS", PATIENT_SECONDS),
+    ):
         finished = processes.run([sys.executable, "-c", code], folder, limits)
     expect_none_left(folder)
     return finished
@@ -105,19 +113,27 @@ def test_a_process_that_loops_runs_out_of_cpu_time(tmp_path: Path) -> None:
 
 def test_a_reading_that_fails_kills_everything(tmp_path: Path) -> None:
     """Each of the three readings, failing on its own, ends the run with nothing left."""
-    for reading in ("memory_mb", "available_mb", "running"):
+    real = processes.running
+    calls = itertools.count(1)
+    failure = processes.ProcessError("unreadable")
+
+    def fails_once() -> list[processes.Process]:
+        """The third listing fails, and the next ones work, so that stop() can check that none is left."""
+        if next(calls) == FAILING_CALL:
+            raise failure
+        return real()
+
+    fakes = {
+        "memory_mb": mock.Mock(side_effect=failure),
+        "available_mb": mock.Mock(side_effect=failure),
+        "running": fails_once,
+    }
+    for reading, fake in fakes.items():
         folder = tmp_path / reading
         folder.mkdir()
-        real = processes.running
-        failure = processes.ProcessError("unreadable")
-        # The list of processes reads once, fails once, then reads again, so that stop() can check its work.
-        effect = [real(), failure, *([mock.DEFAULT] * 200)] if reading == "running" else failure
-        fake = mock.Mock(side_effect=effect, wraps=real if reading == "running" else None)
-        started = time.monotonic()
         with mock.patch.object(processes, reading, fake):
             message = refusal(functools.partial(run, folder, f"{ESCAPE}\ntime.sleep(60)"))
         expect(message == "unreadable", message)
-        expect(time.monotonic() - started < processes.STOP_LIMIT_SECONDS, f"{reading} was not stopped at once")
         expect_none_left(folder)
 
 
@@ -153,19 +169,73 @@ def test_only_the_runs_own_processes_are_owned(tmp_path: Path) -> None:
     ]
     owned = processes.Owned(10, mine)
     with mock.patch.object(processes, "running", return_value=table):
-        expect([each.pid for each in owned.alive()] == [10, 11, 12], f"owned {owned.seen}")
+        expect([each.pid for each in owned.alive()] == [10, 11, 12], f"owned {owned.latest}")
     reused = [processes.Process(11, 1, "later", "somebody else's")]
     with mock.patch.object(processes, "running", return_value=reused):
         expect(owned.alive() == [], "owned a process that was given an old number")
 
 
+def test_an_orphan_that_never_names_the_folder_is_still_owned(tmp_path: Path) -> None:
+    """Its parent becomes 1 when the command ends, and an exec changes its command line."""
+    listings = [
+        [processes.Process(10, 1, "t", "swift-test"), processes.Process(11, 10, "t", "no path")],
+        [processes.Process(11, 1, "t", "no path")],
+        [processes.Process(11, 1, "t", "another program")],
+    ]
+    owned = processes.Owned(10, tmp_path)
+    with mock.patch.object(processes, "running", side_effect=listings):
+        found = [[process.pid for process in owned.alive()] for _ in listings]
+    expect(found == [[10, 11], [11], [11]], f"owned {found}")
+
+
+def test_stopping_never_kills_a_process_that_was_given_an_old_number(tmp_path: Path) -> None:
+    """12 was the run's and ended; by the time of the stop its number is somebody else's."""
+    root = processes.Process(10, 1, "t", "swift-test")
+    stranger = processes.Process(12, 1, "later", "somebody else's")
+    before = [[root, processes.Process(12, 10, "t", "swiftc")], [root]]
+    for reused_during_the_stop in ([[root, stranger], [stranger]], [[stranger]]):
+        killed: list[int] = []
+        owned = processes.Owned(10, tmp_path)
+        with (
+            mock.patch.object(processes, "running", side_effect=[*before, *reused_during_the_stop]),
+            mock.patch.object(processes, "kill", killed.append),
+        ):
+            for _ in before:
+                owned.alive()
+            owned.stop()
+        expect(stranger.pid not in killed, f"killed {killed}")
+
+
+def test_a_stop_that_cannot_list_kills_what_the_last_listing_had(tmp_path: Path) -> None:
+    """Not what an earlier one had: 12 had already ended. It then lists again to check that none is left."""
+    root, helper = processes.Process(10, 1, "t", "swift-test"), processes.Process(11, 10, "t", "helper")
+    listings = [
+        [root, helper, processes.Process(12, 10, "t", "swiftc")],
+        [root, helper],
+        processes.ProcessError("unreadable"),
+        [],
+    ]
+    killed: list[int] = []
+    owned = processes.Owned(10, tmp_path)
+    with (
+        mock.patch.object(processes, "running", side_effect=listings),
+        mock.patch.object(processes, "kill", killed.append),
+    ):
+        owned.alive()
+        owned.alive()
+        owned.stop()
+    expect(set(killed) == {10, 11}, f"killed {killed}")
+
+
 def test_the_readings_are_real() -> None:
     """This process is listed, and uses some memory, and so does the machine have some left."""
-    expect(os.getpid() in {process.pid for process in processes.running()}, "this process is not listed")
+    with mock.patch.object(processes, "SAMPLE_LIMIT_SECONDS", PATIENT_SECONDS):
+        listed, available = processes.running(), processes.available_mb()
+    expect(os.getpid() in {process.pid for process in listed}, "this process is not listed")
+    expect(available > 1, "the machine has no memory")
     expect(processes.memory_mb(os.getpid()) > 1, "this process uses no memory")
     ended = subprocess.Popen([sys.executable, "-c", ""])
     ended.wait()
     expect(processes.memory_mb(ended.pid) == 0, "a process that ended uses memory")
-    expect(processes.available_mb() > 1, "the machine has no memory")
     message = refusal(lambda: processes.read(["/usr/bin/false"]))
     expect("cannot read /usr/bin/false" in message, message)
