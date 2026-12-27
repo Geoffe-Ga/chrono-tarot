@@ -160,7 +160,7 @@ struct LiveLaunch {
 
   /// Which decks the wearer has bought: what the App Store says, in every
   /// Release build (docs/adr/0037). A Debug build's are a fake's, which owns
-  /// nothing unless a hook says so.
+  /// nothing unless a hook says so, unless a hook asks for the App Store.
   let entitlements: any EntitlementProvider
 
   /// The journal on disk, which a Debug build may hold in memory instead,

@@ -112,8 +112,9 @@ REPO_DEVELOPMENT_DECKS = ROOT / DEVELOPMENT_DECKS
 # already holding a reversed entry, so a UI test sees one without a seed; one
 # turns Reduce Motion on below the app's root, so a UI test runs the
 # cross-fades (UX-2); one opens the app on a page other than Draw, so a UI test
-# of a page needs no swipe (#217); and one makes the wearer own the premium test
-# deck, so a UI test can choose it with no purchase (IAP-11).
+# of a page needs no swipe (#217); one makes the wearer own the premium test
+# deck, so a UI test can choose it with no purchase (IAP-11); and one has a
+# Debug build buy from StoreKit, for a run by hand (docs/adr/0037).
 # Their text must never be in a Release watch app. HOOK_SOURCE defines them; a
 # test keeps the two in step.
 UI_TEST_HOOK = "-ChronoTarotUITestFailFirstDeckLoad"
@@ -123,6 +124,7 @@ REVERSED_JOURNAL_HOOK = "-ChronoTarotUITestReversedJournalEntry"
 REDUCE_MOTION_HOOK = "-ChronoTarotUITestReduceMotion"
 OPEN_ON_HOOK = "-ChronoTarotUITestOpenOn"
 OWN_PREMIUM_HOOK = "-ChronoTarotUITestOwnPremiumTestDeck"
+STOREKIT_HOOK = "-ChronoTarotUITestStoreKit"
 UI_TEST_HOOKS = (
     UI_TEST_HOOK,
     HOLD_REVEAL_HOOK,
@@ -131,6 +133,7 @@ UI_TEST_HOOKS = (
     REDUCE_MOTION_HOOK,
     OPEN_ON_HOOK,
     OWN_PREMIUM_HOOK,
+    STOREKIT_HOOK,
 )
 HOOK_SOURCE = ROOT / "Packages" / "ChronoTarotKit" / "Sources" / "AppShell" / "Live" / "DebugLaunchHooks.swift"
 # The Debug-only type that says the wearer owns a deck (docs/adr/0030), and

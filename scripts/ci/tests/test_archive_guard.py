@@ -60,6 +60,7 @@ REVERSED_JOURNAL_HOOK = "-ChronoTarotUITestReversedJournalEntry"
 REDUCE_MOTION_HOOK = "-ChronoTarotUITestReduceMotion"
 OPEN_ON_HOOK = "-ChronoTarotUITestOpenOn"
 OWN_PREMIUM_HOOK = "-ChronoTarotUITestOwnPremiumTestDeck"
+STOREKIT_HOOK = "-ChronoTarotUITestStoreKit"
 UI_TEST_HOOKS = (
     UI_TEST_HOOK,
     HOLD_REVEAL_HOOK,
@@ -68,6 +69,7 @@ UI_TEST_HOOKS = (
     REDUCE_MOTION_HOOK,
     OPEN_ON_HOOK,
     OWN_PREMIUM_HOOK,
+    STOREKIT_HOOK,
 )
 # The Debug-only type that says a deck is owned, written out for the same reason.
 FAKE_ENTITLEMENTS = "FakeEntitlementProvider"
@@ -977,7 +979,7 @@ def test_each_hook_in_the_watch_app_is_reported(tmp_path: Path) -> None:
     expect(UI_TEST_HOOK in problems[0] and HOLD_REVEAL_HOOK in problems[1], f"got {problems}")
     expect(IN_MEMORY_JOURNAL_HOOK in problems[2] and REVERSED_JOURNAL_HOOK in problems[3], f"got {problems}")
     expect(REDUCE_MOTION_HOOK in problems[4] and OPEN_ON_HOOK in problems[5], f"got {problems}")
-    expect(OWN_PREMIUM_HOOK in problems[6], f"got {problems}")
+    expect(OWN_PREMIUM_HOOK in problems[6] and STOREKIT_HOOK in problems[7], f"got {problems}")
 
 
 def test_a_watch_binary_holding_the_owned_deck_hook_fails(tmp_path: Path) -> None:
@@ -988,7 +990,17 @@ def test_a_watch_binary_holding_the_owned_deck_hook_fails(tmp_path: Path) -> Non
         stream.write(b"\0" + OWN_PREMIUM_HOOK.encode() + b"\0")
     problems = failures(archive)
     expect(len(problems) == 1, f"got {problems}")
-    expect(OWN_PREMIUM_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
+
+
+def test_a_watch_binary_holding_the_storekit_hook_fails(tmp_path: Path) -> None:
+    """A Release that still held the StoreKit hook would hold the switch that chooses the fake store (IAP-11)."""
+    archive = make_archive(tmp_path)
+    binary = watch_of(archive) / "ChronoTarot Watch App"
+    with binary.open("ab") as stream:
+        stream.write(b"\0" + STOREKIT_HOOK.encode() + b"\0")
+    problems = failures(archive)
+    expect(len(problems) == 1, f"got {problems}")
+    expect(STOREKIT_HOOK in problems[0] and "ChronoTarot Watch App" in problems[0], f"got {problems}")
 
 
 def test_a_watch_binary_naming_the_fake_entitlements_fails(tmp_path: Path) -> None:
