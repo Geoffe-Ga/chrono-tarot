@@ -47,10 +47,12 @@ struct StoreKitPlatformTests {
     let waiting = try #require(store.session.allTransactions().first)
     #expect(waiting.pendingAskToBuyConfirmation)
 
-    async let update = Transaction.updates.first { _ in true }
+    // Listening starts when the iterator is made, and an approval that comes
+    // before it is never delivered to this process. So it is made first.
+    var updates = Transaction.updates.makeAsyncIterator()
     try store.session.approveAskToBuyTransaction(identifier: waiting.identifier)
 
-    let transaction = try #require(await update, "an approval arrives as an update").payloadValue
+    let transaction = try #require(await updates.next(), "an approval arrives as an update").payloadValue
     #expect(transaction.productID == TestStore.deckID)
     await transaction.finish()
     #expect(try await store.owned() == [TestStore.deckID])
