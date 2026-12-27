@@ -68,11 +68,29 @@ enum WidgetCopy: String, CaseIterable {
   /// The widget's description where the wearer chooses widgets.
   case summary = "widget.cardOfTheDay.summary"
 
+  /// The draw control's name, on the control and where the wearer chooses
+  /// controls (FR-SYS-5).
+  case drawControlName = "control.draw.name"
+
+  /// The draw control's description where the wearer chooses controls.
+  case drawControlSummary = "control.draw.summary"
+
+  /// What the system calls the kind of thing the draw control opens.
+  case drawControlTarget = "control.draw.target"
+
+  /// What the system calls the one thing it opens: the Draw area.
+  case drawControlTargetDraw = "control.draw.target.draw"
+
   // MARK: Internal
 
   /// The bundle that holds the Widgets module's String Catalog.
   static var bundle: Bundle {
     .module
+  }
+
+  /// The same bundle, as a localized string resource names it.
+  static var bundleDescription: LocalizedStringResource.BundleDescription {
+    .atURL(bundle.bundleURL)
   }
 
   /// The line as a view, looked up in the Widgets module's catalog.

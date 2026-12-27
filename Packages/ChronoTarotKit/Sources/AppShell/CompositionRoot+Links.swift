@@ -50,11 +50,6 @@ public extension CompositionRoot {
 
   private static let linkLogger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "AppShell")
 
-  /// Whether a note is being written, over Draw's card or in the Journal.
-  private var isWritingNote: Bool {
-    draw.noteEditor != nil || journal.noteEditor != nil
-  }
-
   /// Opens the entry `id` in the Journal, or Draw if there is none. The
   /// wearer may have started a note while the journal was being read, so it
   /// looks again before it puts anything away. A read whose task was
@@ -91,5 +86,12 @@ public extension CompositionRoot {
   private func showDrawControl() {
     navigation.selectedArea = .draw
     draw.showDrawControl()
+  }
+}
+
+extension CompositionRoot {
+  /// Whether a note is being written, over Draw's card or in the Journal.
+  var isWritingNote: Bool {
+    draw.noteEditor != nil || journal.noteEditor != nil
   }
 }
