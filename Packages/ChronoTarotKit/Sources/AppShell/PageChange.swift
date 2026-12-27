@@ -5,7 +5,9 @@
 /// whether it is on screen, and swiping to Reference loads its deck while
 /// swiping away cancels a load still running. The Retry part runs it on each
 /// Retry of Reference. Once Reference's deck is read, a load reads nothing.
-/// The deck part runs it when the active deck changes (FR-DECK-2).
+/// The deck part runs it when the active deck changes (FR-DECK-2). The
+/// deletes part runs it when a delete in the Journal lands, which may be after
+/// the wearer came back to Draw, so Draw asks again whether today has a card.
 public struct PageChange: Hashable, Sendable {
   /// The area on screen.
   public let area: Area
@@ -15,4 +17,7 @@ public struct PageChange: Hashable, Sendable {
 
   /// The active deck, as the Decks list last read it, or `nil` before that.
   public let activeDeckID: String?
+
+  /// How many times entries have been deleted in the Journal.
+  public let journalDeletes: Int
 }

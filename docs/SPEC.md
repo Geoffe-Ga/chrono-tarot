@@ -755,7 +755,7 @@ Also open, for the owner: the card of the day (7.5, #54). It shipped on these de
 - **Seeing it again.** The card shows face up at once, with no draw or reveal haptic, and its note can be edited.
 - **The stamp.** The phase's symbol and name, over the revealed card, in card detail above the meaning, under the time in the Journal's rows, and under the date in entry detail. Over the card, the name gives way to the symbol where the card is too narrow for it on one line, as on the 40 mm watch; card detail always shows both. VoiceOver reads "card of the day" and the phase at the end of the card's label.
 - **When the day turns.** A card on show stays until it is put away. The control behind it invites again at once, or as the app comes back to the front, and nothing is drawn.
-- **Deleted.** The invitation returns, and another card can be drawn that day.
+- **Deleted.** The invitation returns, and another card can be drawn that day. A card deleted while Draw, or a tap on the widget, is still reading it is not shown. One already on show, or just drawn, stays until it is put away.
 - **Not saved.** The card is shown and said not to be saved. The invitation stays, and draws another card.
 - **The journal cannot be read.** A tap draws nothing, plays the failure haptic, and says "The card of the day needs your journal, which couldn't be read" until the next request. At launch nothing is said.
 - **The deck is gone.** The card shows in the words the journal kept, with a placeholder for its art, no keywords, and the active deck's colours behind it.

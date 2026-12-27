@@ -6,7 +6,7 @@ import TestSupport
 
 /// The real draw service, whose next answer about today's card can be held
 /// after the journal was read, as a slow deck lookup would hold it, so a
-/// test can save a note between the two.
+/// test can save a note, or delete the card, between the two.
 actor LateDailyService: CardDrawing, DailyCardDrawing {
   // MARK: Lifecycle
 
@@ -21,7 +21,7 @@ actor LateDailyService: CardDrawing, DailyCardDrawing {
     gate.isHeld
   }
 
-  /// Holds the next answer about today's card.
+  /// Holds the next answer about today's card, whether asked for or drawn.
   func holdNextAnswer() {
     holdsNext = true
   }
@@ -41,15 +41,14 @@ actor LateDailyService: CardDrawing, DailyCardDrawing {
 
   func cardOfTheDay(now: Date, calendar: Calendar) async throws(JournalError) -> DailyCard? {
     let answer = try await service.cardOfTheDay(now: now, calendar: calendar)
-    if holdsNext {
-      holdsNext = false
-      await gate.hold()
-    }
+    await holdIfAsked()
     return answer
   }
 
   func drawCardOfTheDay(now: Date, calendar: Calendar) async throws(DailyDrawError) -> DailyCard {
-    try await service.drawCardOfTheDay(now: now, calendar: calendar)
+    let answer = try await service.drawCardOfTheDay(now: now, calendar: calendar)
+    await holdIfAsked()
+    return answer
   }
 
   // MARK: Private
@@ -57,4 +56,13 @@ actor LateDailyService: CardDrawing, DailyCardDrawing {
   private let service: LibraryDrawService
   private let gate = Gate()
   private var holdsNext = false
+
+  private func holdIfAsked() async {
+    guard holdsNext else {
+      return
+    }
+
+    holdsNext = false
+    await gate.hold()
+  }
 }
