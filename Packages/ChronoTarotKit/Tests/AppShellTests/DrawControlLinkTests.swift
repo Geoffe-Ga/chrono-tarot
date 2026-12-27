@@ -9,13 +9,14 @@ import Widgets
 
 /// A press of the draw control and a tap on the card-of-the-day widget that
 /// cross: the later one wins (FR-SYS-4, FR-SYS-5, docs/adr/0034).
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct DrawControlLinkTests {
   // MARK: Internal
 
   /// The link's read of the journal is held until the press's card lies face
   /// up, so each answer would change the screen in its own way.
-  @Test(.timeLimit(.minutes(1)), arguments: WidgetLinkOvertakenTests.LateAnswer.allCases)
+  @Test(arguments: WidgetLinkOvertakenTests.LateAnswer.allCases)
   func `a press overtakes a link whose card is being read`(late: WidgetLinkOvertakenTests.LateAnswer) async throws {
     let journal = ScriptedJournalStore()
     try await journal.append(Self.today)
@@ -24,9 +25,7 @@ struct DrawControlLinkTests {
     try root.open(Self.url(of: late == .noCard ? SequentialIDs.id(99) : Self.today.id))
     await journal.holdNextHolding(failing: late == .failure)
     async let following: Void = root.followLink()
-    while await !journal.isHoldingHeld, !Task.isCancelled {
-      await Task.yield()
-    }
+    try await waitUntil("the journal holds the check") { await journal.isHoldingHeld }
     root.drawFromControl()
     await root.draw.completeRequestedDraw()
     await root.draw.finishReveal()
@@ -56,7 +55,7 @@ struct DrawControlLinkTests {
 
   /// The note is closed before the link is followed, or its read answers, so
   /// only the dropped press could stop it.
-  @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+  @Test(arguments: [true, false])
   func `a press dropped for a note leaves the link alone`(isBeingRead: Bool) async throws {
     let journal = ScriptedJournalStore()
     try await journal.append(Self.today)
@@ -68,9 +67,7 @@ struct DrawControlLinkTests {
     if isBeingRead {
       await journal.holdNextHolding()
       async let following: Void = root.followLink()
-      while await !journal.isHoldingHeld, !Task.isCancelled {
-        await Task.yield()
-      }
+      try await waitUntil("the journal holds the check") { await journal.isHoldingHeld }
       Self.pressDuringNote(root)
       await journal.releaseHolding()
       await following
