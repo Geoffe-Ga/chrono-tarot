@@ -43,7 +43,7 @@ What it checks (docs/SPEC.md sections 5, 9.1 and 13.5):
   products file, the app's and the container's schemes never name them, and
   their own scheme builds them for testing alone and runs the tests. The
   host's bundle identifier does not end in ``.watchkitapp``, which StoreKit
-  takes for a companion's.
+  takes for a companion's on watchOS 26, where the tests run (#253).
 * ``App/Products.storekit`` sells, as non-consumables, exactly the products
   that the premium packs' manifests in ``Decks/`` and ``DevelopmentDecks/``
   name (IAP-1, IAP-9).

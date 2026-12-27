@@ -168,8 +168,10 @@ targets:
 
   # The StoreKit tests' host (docs/adr/0036). It is no part of the app: nothing
   # embeds it, only the StoreKitTests scheme builds it, and SKIP_INSTALL keeps
-  # it out of an archive. Its bundle identifier must not end in .watchkitapp,
-  # which StoreKit takes for the companion of an iPhone app.
+  # it out of an archive. Its bundle identifier must not end in .watchkitapp: on
+  # watchOS 26, where the tests run, StoreKit takes such an app for the companion
+  # of an iPhone app. On watchOS 27.2 it is the other way round
+  # (#253).
   StoreTestHost:
     type: application
     platform: watchOS
@@ -266,7 +268,7 @@ schemes:
     archive:
       config: Release
 
-  # Run by scripts/watch-sim.sh store-tests, built with each leg's own Xcode.
+  # Run by scripts/watch-sim.sh store-tests, on watchOS 26 only (#253).
   # It builds for testing only, so no archive or run can hold either target.
   StoreKitTests:
     build:

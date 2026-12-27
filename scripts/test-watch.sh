@@ -24,7 +24,9 @@
 #
 # --store-tests builds and runs the StoreKit tests, which need a host app of
 # their own and are in no other run (docs/adr/0036). Like the package tests they
-# are Swift Testing tests, so each leg builds them with its own Xcode.
+# are Swift Testing tests, so Xcode 26 builds them. It takes watchOS 26 only:
+# Apple's test store does not work on the watchOS 27 simulators, so on 27
+# scripts/watch-sim.sh refuses, with the reason (#253).
 #
 # It prints the selected Xcode and the installed simulator runtimes first, so a
 # CI log shows which toolchain and runtime the result belongs to. It fails, and

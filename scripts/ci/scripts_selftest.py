@@ -757,6 +757,17 @@ def one_error(result: Result) -> list[str]:
     return [] if len(errors) == 1 else [f"printed {len(errors)} errors, expected one: {errors}"]
 
 
+# The gate never runs the StoreKit tests on watchOS 27, and nor does CI, so its
+# ending says so whatever legs it ran (docs/adr/0036, #253).
+STORE_NOT_RUN = (
+    "NOT RUN: the StoreKit tests on watchOS 27, whose simulators Apple's test store does not work on "
+    "(docs/adr/0036). CI does not run them either (#253)."
+)
+# What the scripts say when asked for them there.
+STORE_REFUSAL = ("store-tests runs on watchOS 26 only", "docs/adr/0036", "#253")
+STORE_VERDICT = "Run nowhere: the StoreKit tests on watchOS 27 (#253)."
+
+
 def verdict_after_not_run(*, not_run: tuple[str, ...], verdict: tuple[str, ...]) -> Callable[[Result], list[str]]:
     """Check check-all's ending: each NOT RUN line, then a last line, the verdict, that names what did not run (#74).
 
@@ -2507,8 +2518,8 @@ CASES = [
         extra_state={"double_tap_tests": 3, "double_tap_suite": "DoubleTapUITestsX"},
         xctestruns=[XCTESTRUN],
     ),
-    # The StoreKit tests run in a host app of their own, built with each leg's
-    # own Xcode, as the package tests are (docs/adr/0036, ADR-0017).
+    # The StoreKit tests run in a host app of their own, built with the watchOS
+    # 26 leg's own Xcode, as the package tests are (docs/adr/0036, ADR-0017).
     Case(
         "the watchOS 26 StoreKit tests build with Xcode 26 and run from their own scheme",
         ["scripts/test-watch.sh", "26", "--store-tests"],
@@ -2521,13 +2532,24 @@ CASES = [
         runtimes=[WATCH_26],
         extra_state={**XCODE_26, "executed_tests": {"StoreKitTests": 5}},
     ),
+    # Apple's test store does not work on the watchOS 27 simulators (#253), so
+    # asking for the tests there fails with the reason, and touches nothing.
     Case(
-        "the watchOS 27 StoreKit tests build with Xcode 27 and run from their own scheme",
+        "the StoreKit tests refuse watchOS 27, and say why",
         ["scripts/test-watch.sh", "27", "--store-tests"],
         all_of(
-            expect(status="zero", contains=("Xcode 27.2",), tests=1),
-            ran_store_tests(created_id(1)),
-            bundle_named("PackageDerivedData/Logs/Test/watchos27-store-tests.xcresult"),
+            expect(status="nonzero", contains=STORE_REFUSAL, tests=0),
+            lambda result: [f"built {builds(result)}"] if builds(result) else [],
+            created_nothing,
+        ),
+        runtimes=[WATCH_27_2],
+    ),
+    Case(
+        "watch-sim.sh refuses the StoreKit tests on watchOS 27 before it runs any step",
+        ["scripts/watch-sim.sh", "--os", "27", "device", "store-tests"],
+        all_of(
+            expect(status="nonzero", contains=STORE_REFUSAL, tests=0),
+            ran_no_simctl,
         ),
         runtimes=[WATCH_27_2],
     ),
@@ -2735,8 +2757,9 @@ CASES = [
                 not_run=(
                     'NOT RUN: the watch tests on watchOS 27, left out by CHECK_ALL_WATCH_OS="26". CI runs them.',
                     'NOT RUN: the archive itself (scripts/archive-guard.sh). CI runs it in the "Archive guard" job.',
+                    STORE_NOT_RUN,
                 ),
-                verdict=("All checks that ran passed.", "the watch tests on watchOS 27"),
+                verdict=("All checks that ran passed.", "the watch tests on watchOS 27", STORE_VERDICT),
             ),
         ),
     ),
@@ -2744,19 +2767,23 @@ CASES = [
         "check-all's verdict on macOS with watchOS 26 left out names it, after its NOT RUN line",
         ["scripts/ci/gate-verdict.sh", "macos", "27"],
         verdict_after_not_run(
-            not_run=('NOT RUN: the watch tests on watchOS 26, left out by CHECK_ALL_WATCH_OS="27". CI runs them.',),
-            verdict=("All checks that ran passed.", "the watch tests on watchOS 26"),
+            not_run=(
+                'NOT RUN: the watch tests on watchOS 26, left out by CHECK_ALL_WATCH_OS="27". CI runs them.',
+                STORE_NOT_RUN,
+            ),
+            verdict=("All checks that ran passed.", "the watch tests on watchOS 26", STORE_VERDICT),
         ),
     ),
     Case(
-        "check-all's verdict on macOS with both legs run names only the archive",
+        "check-all's verdict on macOS with both legs run names only the archive and the StoreKit tests on watchOS 27",
         ["scripts/ci/gate-verdict.sh", "macos", "26 27"],
         all_of(
             verdict_after_not_run(
                 not_run=(
                     'NOT RUN: the archive itself (scripts/archive-guard.sh). CI runs it in the "Archive guard" job.',
+                    STORE_NOT_RUN,
                 ),
-                verdict=("All checks that ran passed.", "Not run here: the archive."),
+                verdict=("All checks that ran passed.", "Not run here: the archive.", STORE_VERDICT),
             ),
             lacks("the watch tests on watchOS"),
         ),
@@ -2769,12 +2796,14 @@ CASES = [
                 "NOT RUN on Linux: the package tests, the strict build and the watch tests need macOS.",
                 # The verdict names the archive, so a NOT RUN line must too (#102).
                 'NOT RUN: the archive itself (scripts/archive-guard.sh). CI runs it in the "Archive guard" job.',
+                STORE_NOT_RUN,
             ),
             verdict=(
                 "All static checks passed.",
                 "the package tests",
                 "the archive",
                 "the watch tests on watchOS 26 and 27",
+                STORE_VERDICT,
             ),
         ),
     ),
@@ -2840,7 +2869,6 @@ REQUIRED_JOBS = {
         "runs-on: xcode-27\n",
         "run: scripts/test-watch.sh 27 --without-building\n",
         "run: scripts/test-watch.sh 27 --package-tests\n",
-        "run: scripts/test-watch.sh 27 --store-tests\n",
     ],
     "build-for-testing-watchos-26": [
         "name: Build for testing (watchOS 26)",
@@ -2986,13 +3014,15 @@ def check_gate_small_screen() -> list[str]:
 
 
 def check_gate_store_tests() -> list[str]:
-    """Check that check-all.sh runs the StoreKit tests on every leg it runs, as CI does (docs/adr/0036)."""
-    lines = [line.strip() for line in CHECK_ALL.read_text(encoding="utf-8").splitlines()]
-    leg = '"${ROOT}/scripts/test-watch.sh" "${leg}"'
-    call = f"{leg} --store-tests"
-    # Right after the leg's own tests, so no branch on the leg can hold it.
-    if call not in lines or lines[lines.index(call) - 2] != leg:
-        return [f"check-all.sh must run {call!r}, with its step line, right after {leg!r}"]
+    """Check that check-all.sh runs the StoreKit tests in its watchOS 26 leg, and only there (docs/adr/0036, #253)."""
+    text = CHECK_ALL.read_text(encoding="utf-8")
+    lines = [line.strip() for line in text.splitlines() if not line.lstrip().startswith("#")]
+    call = '"${ROOT}/scripts/test-watch.sh" 26 --store-tests'
+    branch = 'if [[ ${leg} == "26" ]]; then'
+    inside = lines[lines.index(branch) + 1 :] if branch in lines else []
+    inside = inside[: inside.index("fi")] if "fi" in inside else inside
+    if call not in inside or sum("--store-tests" in line for line in lines) != 1:
+        return [f"check-all.sh must run {call!r} inside its watchOS 26 branch, and the StoreKit tests nowhere else"]
     return []
 
 

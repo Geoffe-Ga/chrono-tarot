@@ -11,7 +11,7 @@
 #   build-for-testing      build the app and its tests for any watchOS simulator, and run nothing
 #   test-without-building  boot it, then run the UI test that build-for-testing made
 #   package-tests  build ChronoTarotKit's test targets with the selected Xcode, then run them on it
-#   store-tests    build the StoreKit tests and their host app with the selected Xcode, then run them on it
+#   store-tests    build the StoreKit tests and their host app with the selected Xcode, then run them on it (watchOS 26 only)
 #   clean    delete the build products this script made, and this checkout's watchOS 26 and 27 simulators
 #
 # Steps run in the order given: scripts/watch-sim.sh --os 27 device build launch
@@ -59,9 +59,10 @@
 # Then it boots the simulator and runs them (#73).
 #
 # store-tests runs the app project's StoreKitTests scheme: tests of StoreKit
-# itself, in an empty watch app of their own (docs/adr/0036). It asks for the
-# Xcode package-tests asks for, and for the same reason: they are Swift Testing
-# tests, so each leg's own Xcode builds them (ADR-0017). It builds into
+# itself, in an empty watch app of their own (docs/adr/0036). It refuses --os 27,
+# because Apple's test store does not work on the watchOS 27 simulators (#253).
+# It asks for the Xcode package-tests asks for, and for the same reason: they
+# are Swift Testing tests, so Xcode 26 builds them (ADR-0017). It builds into
 # WATCH_SIM_PACKAGE_DERIVED_DATA too, so CI keeps its result bundle.
 #
 # launch and test wait for the simulator to finish booting (simctl bootstatus
@@ -854,6 +855,8 @@ main() {
   for requested in "$@"; do
     [[ ${SCREEN} == "46mm" || ! ${requested} =~ ^(test|package-tests|store-tests)$ ]] ||
       die "WATCH_SIM_SCREEN=40mm runs the UI tests, through test-without-building; ${requested} runs on the 46 mm screen"
+    [[ ${WATCH_OS} != "27" || ${requested} != "store-tests" ]] ||
+      die "store-tests runs on watchOS 26 only: Apple's test store does not work on the watchOS 27 simulators, so no automated test covers real StoreKit there (docs/adr/0036, #253)"
   done
   [[ ${BOOT_TIMEOUT_S} =~ ^[1-9][0-9]*$ ]] ||
     die "WATCH_SIM_BOOT_TIMEOUT_S is '${BOOT_TIMEOUT_S}'; it takes a whole number of seconds (default 600)"

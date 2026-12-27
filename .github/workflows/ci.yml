@@ -201,11 +201,6 @@ jobs:
       - name: Build and run the package tests on watchOS 27
         run: scripts/test-watch.sh 27 --package-tests
 
-      # StoreKit itself, in an empty host app, built with this job's Xcode as
-      # the package tests are (docs/adr/0036). Fails if no test runs.
-      - name: Build and run the StoreKit tests on watchOS 27
-        run: scripts/test-watch.sh 27 --store-tests
-
       # The UI tests from the handed-over products, less the Double Tap tests,
       # whose gesture the watchOS 27 simulator does not deliver (#30, #139).
       - name: Run the watch app's UI tests on watchOS 27
@@ -316,7 +311,9 @@ jobs:
         run: scripts/test-watch.sh 26 --package-tests
 
       # StoreKit itself, in an empty host app, built with this job's Xcode as
-      # the package tests are (docs/adr/0036). Fails if no test runs.
+      # the package tests are (docs/adr/0036). Fails if no test runs. Only this
+      # leg runs them: Apple's test store does not work on the watchOS 27
+      # simulators (#253).
       - name: Build and run the StoreKit tests on watchOS 26
         run: scripts/test-watch.sh 26 --store-tests
 
