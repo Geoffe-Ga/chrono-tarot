@@ -162,13 +162,7 @@ public actor SwiftDataJournalStore: JournalStore {
   }
 
   public func dailyCards(drawnIn dates: Range<Date>) throws(JournalError) -> [JournalEntry] {
-    let daily = JournalRecord.name(of: .daily)
-    let start = dates.lowerBound
-    let end = dates.upperBound
-    return try read(FetchDescriptor<JournalSchema.Entry>(
-      predicate: #Predicate { $0.kind == daily && $0.drawnAt >= start && $0.drawnAt < end },
-      sortBy: [SortDescriptor(\.drawnAt), SortDescriptor(\.id)],
-    ))
+    try read(Self.dailyDescriptor(drawnIn: dates))
   }
 
   // MARK: Internal
@@ -235,6 +229,38 @@ public actor SwiftDataJournalStore: JournalStore {
     return descriptor
   }
 
+  /// The fetch for the cards of the day drawn in `dates`, oldest first, and
+  /// no others. ``JournalReader`` reads with it too.
+  static func dailyDescriptor(drawnIn dates: Range<Date>) -> FetchDescriptor<JournalSchema.Entry> {
+    let daily = JournalRecord.name(of: .daily)
+    let start = dates.lowerBound
+    let end = dates.upperBound
+    return FetchDescriptor<JournalSchema.Entry>(
+      predicate: #Predicate { $0.kind == daily && $0.drawnAt >= start && $0.drawnAt < end },
+      sortBy: [SortDescriptor(\.drawnAt), SortDescriptor(\.id)],
+    )
+  }
+
+  /// The entries `descriptor` fetches in `context`, in its order.
+  ///
+  /// - Throws: ``JournalError/unavailable`` if the store cannot be read, or
+  ///   ``JournalError/unreadable`` if a row names what this version does not
+  ///   know.
+  static func entries(
+    _ descriptor: FetchDescriptor<JournalSchema.Entry>,
+    in context: ModelContext,
+  ) throws(JournalError) -> [JournalEntry] {
+    let rows = try reporting("The journal could not be read") {
+      try context.fetch(descriptor)
+    }
+    var entries: [JournalEntry] = []
+    entries.reserveCapacity(rows.count)
+    for row in rows {
+      try entries.append(JournalRecord.entry(from: row))
+    }
+    return entries
+  }
+
   /// The fetch for the rows whose ids are in `ids`, and no others.
   static func descriptor(for ids: Set<UUID>) -> FetchDescriptor<JournalSchema.Entry> {
     let wanted = Array(ids)
@@ -295,21 +321,11 @@ public actor SwiftDataJournalStore: JournalStore {
     }
   }
 
-  /// The entries `descriptor` fetches, in its order.
-  ///
-  /// - Throws: ``JournalError/unavailable`` if the store cannot be read, or
-  ///   ``JournalError/unreadable`` if a row names what this version does not
-  ///   know.
+  /// The entries `descriptor` fetches from this store, counted in
+  /// ``rowsMapped``.
   private func read(_ descriptor: FetchDescriptor<JournalSchema.Entry>) throws(JournalError) -> [JournalEntry] {
-    let rows = try Self.reporting("The journal could not be read") {
-      try modelContext.fetch(descriptor)
-    }
-    var entries: [JournalEntry] = []
-    entries.reserveCapacity(rows.count)
-    for row in rows {
-      try entries.append(JournalRecord.entry(from: row))
-    }
-    rowsMapped += rows.count
+    let entries = try Self.entries(descriptor, in: modelContext)
+    rowsMapped += entries.count
     return entries
   }
 }

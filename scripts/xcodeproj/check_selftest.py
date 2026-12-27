@@ -35,7 +35,7 @@ PBXPROJ = Path(check.PROJECT_NAME) / "project.pbxproj"
 SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.SCHEME_NAME}.xcscheme"
 CONTAINER_SCHEME = Path(check.PROJECT_NAME) / "xcshareddata" / "xcschemes" / f"{check.CONTAINER_SCHEME_NAME}.xcscheme"
 # The Swift file that names the App Group, from the scratch App directory.
-LIVE = Path("..") / check.LIVE_SOURCE
+GROUP_CODE = Path("..") / check.GROUP_SOURCE
 # The app icon's image and the list that names it, from the scratch App directory.
 ICON = check.ICON_SET / "AppIcon.png"
 ICON_CONTENTS = check.ICON_SET / "Contents.json"
@@ -307,7 +307,7 @@ CASES = [
     ),
     Case(
         "the code opens an App Group the entitlement does not name",
-        replace(LIVE, '"group.com.creekmasons.ChronoTarot"', '"group.com.creekmasons.ChronoTarot.old"'),
+        replace(GROUP_CODE, '"group.com.creekmasons.ChronoTarot"', '"group.com.creekmasons.ChronoTarot.old"'),
         "the App Group drifted",
     ),
     Case(
@@ -332,7 +332,7 @@ CASES = [
     ),
     Case(
         "the code no longer names the App Group",
-        substitute(LIVE, r"static let appGroup = ", "static let groupName = "),
+        substitute(GROUP_CODE, r"static let appGroup = ", "static let groupName = "),
         "must name appGroup exactly once, found 0",
     ),
     Case(
@@ -618,9 +618,9 @@ def copy_app(source: Path, destination: Path) -> Path:
     )
     shutil.copytree(source / check.CONFIG_DIR, app_dir / check.CONFIG_DIR)
     shutil.copytree(source / check.ICON_SET, app_dir / check.ICON_SET)
-    live = destination / check.LIVE_SOURCE
-    live.parent.mkdir(parents=True)
-    shutil.copy2(source.parent / check.LIVE_SOURCE, live)
+    group_code = destination / check.GROUP_SOURCE
+    group_code.parent.mkdir(parents=True)
+    shutil.copy2(source.parent / check.GROUP_SOURCE, group_code)
     return app_dir
 
 

@@ -55,11 +55,14 @@ let modules: [(name: String, dependencies: [String])] = [
   ("DrawService", ["TarotCore", "DeckLibrary", "Journal", "Settings"]),
   ("DesignSystem", []),
 ] + features.map { ($0, ["TarotCore", "DesignSystem"] + services[$0, default: []]) } + [
-  ("AppShell", ["DesignSystem"] + shellServices + features),
+  // AppShell reloads the widget and reads the link it carries, so both sides
+  // share one kind and one URL (docs/adr/0033).
+  ("AppShell", ["DesignSystem", "Widgets"] + shellServices + features),
   // The widget extension's timeline and views (docs/SPEC.md 7.6, FR-SYS-4).
   // The extension links this module alone, never AppShell, so it carries no
-  // feature, no deck and no draw (docs/adr/0028).
-  ("Widgets", ["DesignSystem"]),
+  // feature, no deck and no draw (docs/adr/0028). It reads the card of the
+  // day from the journal, which it cannot write (docs/adr/0033).
+  ("Widgets", ["TarotCore", "Journal", "DesignSystem"]),
   // Test doubles the test targets share: the seeded generator, a journal that
   // fails, and the fixture and counting deck sources (docs/SPEC.md 9.3). No product and no other module depends on
   // it, so it never reaches the app (RNG-1). Only the test targets in
