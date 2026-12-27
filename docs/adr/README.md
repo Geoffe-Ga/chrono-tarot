@@ -39,6 +39,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0033](0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md) | The widget reads the journal read-only, the app reloads it, and a tap only shows | Accepted; the owner may revise it |
 | [0034](0034-the-draw-control-opens-the-app-and-asks-draw-to-draw.md) | The draw control opens the app and asks Draw for its ordinary draw | Accepted; the owner may revise it |
 | [0035](0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md) | The deck library hands out a locked deck's preview cards alone, and Decks sells through DeckSelling | Accepted; the owner may revise it |
+| [0036](0036-storekit-tests-run-in-a-host-app-of-their-own.md) | The StoreKit tests run in a host app of their own | Accepted; the owner has not ruled on it and may reverse it |
 
 ADRs 0001 to 0008 were decided by the owner on 2026-12-02, on a decision sheet that laid out the options, trade-offs, costs, and risks for each. Its source is [`../decisions/2026-12-02-chronotarot-scope.json`](../decisions/2026-12-02-chronotarot-scope.json); `.claude/skills/decide/scripts/build.py` turns it back into the page.
 

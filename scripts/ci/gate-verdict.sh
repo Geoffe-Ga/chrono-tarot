@@ -28,16 +28,23 @@ readonly LEGS="$2"
 # Each verdict names the archive, so each platform prints this line (#102).
 readonly ARCHIVE_NOT_RUN='NOT RUN: the archive itself (scripts/archive-guard.sh). CI runs it in the "Archive guard" job.'
 
+# Neither the gate nor CI runs these, so each platform says so, whatever legs
+# ran (docs/adr/0036, #253).
+readonly STORE_NOT_RUN="NOT RUN: the StoreKit tests on watchOS 27, whose simulators Apple's test store does not work on (docs/adr/0036). CI does not run them either (#253)."
+readonly STORE_VERDICT="Run nowhere: the StoreKit tests on watchOS 27 (#253)."
+
 echo
 if [[ ${PLATFORM} == "linux" ]]; then
   echo "NOT RUN on Linux: the package tests, the strict build and the watch tests need macOS."
   echo 'CI runs them in the "Domain tests", "Strict build (watchOS 27)", "Test (watchOS 27)" and "Test (watchOS 26)" jobs; scripts/test-package.sh runs the domain tests here in Docker.'
   echo "${ARCHIVE_NOT_RUN}"
-  echo "All static checks passed. Not run here: the package tests, the strict build, the archive, and the watch tests on watchOS 26 and 27."
+  echo "${STORE_NOT_RUN}"
+  echo "All static checks passed. Not run here: the package tests, the strict build, the archive, and the watch tests on watchOS 26 and 27. ${STORE_VERDICT}"
   exit 0
 fi
 
 echo "${ARCHIVE_NOT_RUN}"
+echo "${STORE_NOT_RUN}"
 not_run=()
 for leg in 26 27; do
   if [[ " ${LEGS} " != *" ${leg} "* ]]; then
@@ -47,7 +54,7 @@ for leg in 26 27; do
 done
 
 if [[ ${#not_run[@]} -eq 0 ]]; then
-  echo "All checks that ran passed. Not run here: the archive."
+  echo "All checks that ran passed. Not run here: the archive. ${STORE_VERDICT}"
 else
-  echo "All checks that ran passed. Not run here: the archive, and the watch tests on watchOS ${not_run[*]}."
+  echo "All checks that ran passed. Not run here: the archive, and the watch tests on watchOS ${not_run[*]}. ${STORE_VERDICT}"
 fi

@@ -6,12 +6,14 @@
 # generated project by hand: scripts/check-all.sh regenerates it and fails on
 # any difference.
 #
-# Four targets (docs/SPEC.md 5, 9.1 and 13.5):
+# Six targets (docs/SPEC.md 5, 9.1 and 13.5), of which the first three ship:
 #   ChronoTarot Watch App   the watch-only app; logic lives in ChronoTarotKit
 #   ChronoTarot Widgets     the widget extension, embedded in the watch app;
 #                           logic lives in ChronoTarotKit's Widgets (docs/adr/0028)
 #   ChronoTarot             the empty iOS container the App Store requires (REL-9)
 #   ChronoTarotUITests      XCUITest smoke tests on the watch simulator
+#   StoreTestHost           an empty watch app the StoreKit tests run in
+#   StoreKitTests           tests of real StoreKit, hosted in it (docs/adr/0036)
 #
 # The bundle identifiers are set once, in Config/Identity.xcconfig, and the
 # compiler settings once, in Config/Compiler.xcconfig.
@@ -164,11 +166,61 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: ChronoTarot Watch App
 
-# Two schemes. "ChronoTarot Watch App" builds, tests, runs and analyzes the
+  # The StoreKit tests' host (docs/adr/0036). It is no part of the app: nothing
+  # embeds it, only the StoreKitTests scheme builds it, and SKIP_INSTALL keeps
+  # it out of an archive. Its bundle identifier must not end in .watchkitapp: on
+  # watchOS 26, where the tests run, StoreKit takes such an app for the companion
+  # of an iPhone app. On watchOS 27.2 it is the other way round
+  # (#253).
+  StoreTestHost:
+    type: application
+    platform: watchOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: StoreTestHost
+        type: syncedFolder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(CHRONOTAROT_BUNDLE_ID).storetests
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_WKWatchOnly: YES
+        SKIP_INSTALL: YES
+
+  # Swift Testing over real StoreKit, with Xcode's test store in place of the
+  # App Store. Products.storekit is a resource of this target alone: the
+  # archive guard fails an archive that holds a .storekit file.
+  StoreKitTests:
+    type: bundle.unit-test
+    platform: watchOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: StoreKitTests
+        type: syncedFolder
+      - path: Products.storekit
+        buildPhase: resources
+    dependencies:
+      - target: StoreTestHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(CHRONOTAROT_BUNDLE_ID).storetests.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/StoreTestHost.app/StoreTestHost
+        BUNDLE_LOADER: $(TEST_HOST)
+        # Apple's StoreKitTest header uses a type Apple has deprecated, and
+        # warnings are errors (QE-2). This names Apple's folder as a system
+        # one, as Xcode's other SDK folders are, so the compiler reports no
+        # warning from its headers. Ours still fail the build. No build setting
+        # does it: Xcode passes the same folder first as an ordinary one.
+        # scripts/xcodeproj/check.py allows this value, on this target, only
+        # (docs/adr/0036).
+        OTHER_SWIFT_FLAGS: -Fsystem $(SDKROOT)/Developer/Library/Frameworks
+
+# Three schemes. "ChronoTarot Watch App" builds, tests, runs and analyzes the
 # watch app and never names the container (REL-11): every day-to-day build and
 # every test uses it. "ChronoTarot" exists only to archive the container with
 # the watch app embedded, for scripts/archive-guard.sh and for submission.
 # Xcode never makes a scheme for a watchapp2-container on its own.
+# "StoreKitTests" builds and runs the StoreKit tests and nothing of the app's.
 schemes:
   ChronoTarot Watch App:
     build:
@@ -215,3 +267,15 @@ schemes:
     # does, and scripts/xcodeproj/check.py fails unless it is Release (#100).
     archive:
       config: Release
+
+  # Run by scripts/watch-sim.sh store-tests, on watchOS 26 only (#253).
+  # It builds for testing only, so no archive or run can hold either target.
+  StoreKitTests:
+    build:
+      targets:
+        StoreTestHost: [testing]
+        StoreKitTests: [testing]
+    test:
+      config: Debug
+      targets:
+        - StoreKitTests

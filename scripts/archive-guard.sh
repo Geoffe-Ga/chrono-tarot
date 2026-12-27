@@ -13,7 +13,8 @@
 # (60,000,000 bytes, uncompressed, before thinning), and the watch app holds
 # no development pack (docs/adr/0016), no Debug-only UI-test hook (QE-8),
 # no fake entitlements (docs/adr/0030) and no networking framework or class
-# (non-negotiable 2), and unless the watch app and the widget extension each
+# (non-negotiable 2), unless the archive holds no .storekit file
+# (docs/adr/0036), and unless the watch app and the widget extension each
 # hold a privacy manifest that says what it should (NFR-6).
 # scripts/ci/archive_guard.py does the inspection and documents each check; it
 # needs no Xcode, so its tests run in the gate on any machine.
@@ -28,7 +29,7 @@
 # whose widget extension names NSURLSession, a copy with the development pack added
 # to the watch app, a copy with each development pack copied into Decks/, a
 # copy holding each of the seven UI-test hooks' launch arguments, a copy that
-# names the fake entitlements, and, with the real-deck check armed, a copy
+# names the fake entitlements, a copy with a .storekit file in the watch app, and, with the real-deck check armed, a copy
 # without Decks/, must each fail with their own message (docs/adr/0016).
 #
 # The archive and its log stay in .build/archive. ARCHIVE_GUARD_OUT moves them
@@ -193,6 +194,9 @@ expect_deck_failure() {
       # What a widget that called URLSession would name in its binary.
       printf '%s' "NSURLSession" >"${watch}/PlugIns/ChronoTarot Widgets.appex/Networking"
       ;;
+    "with the StoreKit test products added")
+      cp "${ROOT}/App/Products.storekit" "${watch}/Products.storekit"
+      ;;
     "armed, with Decks/ taken out")
       rm -rf "${watch:?}/Decks"
       ;;
@@ -239,9 +243,11 @@ expect_deck_failure "with the fake entitlements added" \
   "archive-guard: the watch app names the Debug-only FakeEntitlementProvider in ['Entitlements']; Release must compile it out, or a deck could be owned without a purchase (docs/adr/0030)"
 expect_deck_failure "with networking in the widget extension" \
   "archive-guard: the watch app names NSURLSession in ['PlugIns/ChronoTarot Widgets.appex/Networking']; the app makes no network requests of its own (non-negotiable 2)"
+expect_deck_failure "with the StoreKit test products added" \
+  "archive-guard: the archive holds StoreKit test products (['${WATCH_PATH}/Products.storekit']); they are for the StoreKit tests alone (docs/adr/0036)"
 # The real-deck check is armed by #25 (REAL_DECK_REQUIRED); armed by hand
 # here, it must already fail an archive without real decks.
 expect_deck_failure "armed, with Decks/ taken out" \
   "archive-guard: the watch app holds no real deck pack in Decks/; a Release needs at least one (docs/adr/0016)" \
   --require-real-deck
-echo "archive-guard: the archive passes, and fails without the watch app, the container, the widget extension or either privacy manifest, with networking in the widget extension, with a development pack in DevelopmentDecks/ or Decks/, with any UI-test hook, with the fake entitlements, or, armed, without a real deck."
+echo "archive-guard: the archive passes, and fails without the watch app, the container, the widget extension or either privacy manifest, with networking in the widget extension, with a development pack in DevelopmentDecks/ or Decks/, with any UI-test hook, with the fake entitlements, with StoreKit test products, or, armed, without a real deck."

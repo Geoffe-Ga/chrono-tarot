@@ -11,6 +11,7 @@
 #   build-for-testing      build the app and its tests for any watchOS simulator, and run nothing
 #   test-without-building  boot it, then run the UI test that build-for-testing made
 #   package-tests  build ChronoTarotKit's test targets with the selected Xcode, then run them on it
+#   store-tests    build the StoreKit tests and their host app with the selected Xcode, then run them on it (watchOS 26 only)
 #   clean    delete the build products this script made, and this checkout's watchOS 26 and 27 simulators
 #
 # Steps run in the order given: scripts/watch-sim.sh --os 27 device build launch
@@ -26,9 +27,9 @@
 # device with the 46 mm one, and clean deletes both. WATCH_SIM_SCREEN takes
 # 46mm (the default) or 40mm; anything else, empty included, is an error. On
 # 40mm, test-without-building runs every UI test, as on 46mm, the Double Tap
-# UI tests and their check included on watchOS 26 (#175), and test and
-# package-tests refuse to run: the package's unit tests belong to the 46 mm
-# run.
+# UI tests and their check included on watchOS 26 (#175), and test,
+# package-tests and store-tests refuse to run: only the UI tests depend on the
+# screen.
 #
 # build-for-testing and test-without-building split one test run across two
 # machines. CI builds with Xcode 27 on the xcode-27 image and runs the tests on
@@ -44,7 +45,7 @@
 # run through package-tests instead
 # (docs/adr/0017-build-the-watchos-26-unit-tests-with-xcode-26.md).
 #
-# test, test-without-building and package-tests each write the run's result
+# test, test-without-building, package-tests and store-tests each write the run's result
 # bundle to <derived data>/Logs/Test/watchos<os>-<step>.xcresult, or
 # watchos<os>-40mm-<step>.xcresult on the 40 mm screen, and fail after a
 # passing run if any test target the run covers ran no test (#102).
@@ -56,6 +57,13 @@
 # 26 unit tests build with Xcode 26 and the watchOS 26 SDK, and unless the
 # .xctestrun file names every directory under Packages/ChronoTarotKit/Tests.
 # Then it boots the simulator and runs them (#73).
+#
+# store-tests runs the app project's StoreKitTests scheme: tests of StoreKit
+# itself, in an empty watch app of their own (docs/adr/0036). It refuses --os 27,
+# because Apple's test store does not work on the watchOS 27 simulators (#253).
+# It asks for the Xcode package-tests asks for, and for the same reason: they
+# are Swift Testing tests, so Xcode 26 builds them (ADR-0017). It builds into
+# WATCH_SIM_PACKAGE_DERIVED_DATA too, so CI keeps its result bundle.
 #
 # launch and test wait for the simulator to finish booting (simctl bootstatus
 # -b) before they install anything. Left to boot a new simulator itself,
@@ -115,6 +123,8 @@ readonly PACKAGE_SCHEME="ChronoTarotKit-Package"
 readonly PACKAGE_DERIVED_DATA="${WATCH_SIM_PACKAGE_DERIVED_DATA:-${ROOT}/.build/PackageDerivedData}"
 readonly PACKAGE_PRODUCTS="${PACKAGE_DERIVED_DATA}/Build/Products"
 readonly UI_TESTS="ChronoTarotUITests"
+# The StoreKit tests' target, and the scheme that runs it and nothing else.
+readonly STORE_TESTS="StoreKitTests"
 # The Double Tap UI tests run on watchOS 26 only. The watchOS 27.2 simulator
 # accepts XCUIDevice's Double Tap and reports supportsHandGestures, but
 # delivers the gesture to no handGestureShortcut in the app, whatever the first
@@ -134,7 +144,7 @@ die() {
 }
 
 usage() {
-  sed -n '5,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '5,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 # The Python every parser of simctl, xcresulttool or .xctestrun output starts
@@ -531,8 +541,8 @@ step_build_for_testing() {
 }
 
 # Checks the test targets <which> asks for: "all" (the UI tests and every
-# ChronoTarotKit test target), "ui" (the UI tests) or "package" (every
-# ChronoTarotKit test target).
+# ChronoTarotKit test target), "ui" (the UI tests), "package" (every
+# ChronoTarotKit test target) or "store" (the StoreKit tests).
 #
 # Given an .xctestrun file, before a run, it fails unless the file names each
 # of them. It reads both of the file's formats: 1 keeps one entry per target at
@@ -551,9 +561,9 @@ check_test_targets() {
   fi
   report="$(python3 -c "${LOAD_PY}"'
 from pathlib import Path
-source, which, ui = sys.argv[1], sys.argv[3], sys.argv[4]
+source, which, ui, store = sys.argv[1], sys.argv[3], sys.argv[4], sys.argv[5]
 package = sorted(p.name for p in Path(sys.argv[2]).iterdir() if p.is_dir())
-wanted = {"all": [ui, *package], "ui": [ui], "package": package}[which]
+wanted = {"all": [ui, *package], "ui": [ui], "package": package, "store": [store]}[which]
 if source.endswith(".xcresult"):
     def ran(node):
         here = node.get("nodeType") == "Test Case" and node.get("result") != "Skipped"
@@ -578,10 +588,11 @@ else:
     named = {v.get("BlueprintName") for k, v in run.items() if k != "__xctestrun_metadata__" and isinstance(v, dict)}
 missing = [name for name in wanted if name not in named]
 print("missing " + ", ".join(missing) if missing else f"ok {len(wanted)}")
-' "$1" "${PACKAGE_TESTS}" "$2" "${UI_TESTS}" <<<"${tree}")"
+' "$1" "${PACKAGE_TESTS}" "$2" "${UI_TESTS}" "${STORE_TESTS}" <<<"${tree}")"
   case "$2" in
     all) what="the UI tests and every ChronoTarotKit test target" ;;
     ui) what="the UI tests" ;;
+    store) what="the StoreKit tests" ;;
     *) what="every ChronoTarotKit test target" ;;
   esac
   case "${report}" in
@@ -670,22 +681,22 @@ step_test_without_building() {
   check_double_tap_ran "${results}"
 }
 
-# Fails unless the selected Xcode's major version is the --os version: the
-# package tests for watchOS 26 build with Xcode 26 and its watchOS 26 SDK
-# (ADR-0017), and those for watchOS 27 with Xcode 27.
+# Fails unless the selected Xcode's major version is the --os version, for the
+# tests $1 names: the Swift Testing tests for watchOS 26 build with Xcode 26 and
+# its watchOS 26 SDK (ADR-0017), and those for watchOS 27 with Xcode 27.
 require_matching_xcode() {
   local version
   version="$(xcodebuild -version | awk 'NR == 1 { print $2 }')"
   [[ ${version%%.*} == "${WATCH_OS}" ]] ||
-    die "the watchOS ${WATCH_OS} package tests build with Xcode ${WATCH_OS} (ADR-0017), but the selected Xcode is Xcode ${version}. Select Xcode ${WATCH_OS} with DEVELOPER_DIR or xcode-select -s."
-  echo "Building the package tests with Xcode ${version}"
+    die "the watchOS ${WATCH_OS} $1 build with Xcode ${WATCH_OS} (ADR-0017), but the selected Xcode is Xcode ${version}. Select Xcode ${WATCH_OS} with DEVELOPER_DIR or xcode-select -s."
+  echo "Building the $1 with Xcode ${version}"
 }
 
 # Builds ChronoTarotKit's test targets with the selected Xcode from the
 # package's own scheme, checks the .xctestrun file names every one, then boots
 # the simulator and runs them on it.
 step_package_tests() {
-  require_matching_xcode
+  require_matching_xcode "package tests"
   ensure_device
   require_resources
   (
@@ -708,6 +719,26 @@ step_package_tests() {
     -derivedDataPath "${PACKAGE_DERIVED_DATA}" \
     -resultBundlePath "${results}"
   check_test_targets "${results}" package
+}
+
+# Builds the StoreKit tests and the empty watch app that hosts them with the
+# selected Xcode, and runs them on the simulator, whose StoreKit service answers
+# them from App/Products.storekit in place of the App Store (docs/adr/0036).
+step_store_tests() {
+  local results
+  require_matching_xcode "StoreKit tests"
+  ensure_device
+  require_resources
+  boot_device
+  results="$(set -e && result_bundle "${PACKAGE_DERIVED_DATA}" store-tests)"
+  echo "Testing ${STORE_TESTS} on ${DESTINATION}"
+  xcodebuild test \
+    -project "${PROJECT}" \
+    -scheme "${STORE_TESTS}" \
+    -destination "${DESTINATION}" \
+    -derivedDataPath "${PACKAGE_DERIVED_DATA}" \
+    -resultBundlePath "${results}"
+  check_test_targets "${results}" store
 }
 
 # Deletes this checkout's simulators: those named as device_name names them for
@@ -822,8 +853,10 @@ main() {
   }
   local requested
   for requested in "$@"; do
-    [[ ${SCREEN} == "46mm" || (${requested} != "test" && ${requested} != "package-tests") ]] ||
+    [[ ${SCREEN} == "46mm" || ! ${requested} =~ ^(test|package-tests|store-tests)$ ]] ||
       die "WATCH_SIM_SCREEN=40mm runs the UI tests, through test-without-building; ${requested} runs on the 46 mm screen"
+    [[ ${WATCH_OS} != "27" || ${requested} != "store-tests" ]] ||
+      die "store-tests runs on watchOS 26 only: Apple's test store does not work on the watchOS 27 simulators, so no automated test covers real StoreKit there (docs/adr/0036, #253)"
   done
   [[ ${BOOT_TIMEOUT_S} =~ ^[1-9][0-9]*$ ]] ||
     die "WATCH_SIM_BOOT_TIMEOUT_S is '${BOOT_TIMEOUT_S}'; it takes a whole number of seconds (default 600)"
@@ -858,6 +891,7 @@ main() {
       build-for-testing) step_build_for_testing ;;
       test-without-building) step_test_without_building ;;
       package-tests) step_package_tests ;;
+      store-tests) step_store_tests ;;
       clean) step_clean ;;
       -h | --help) usage ;;
       *)

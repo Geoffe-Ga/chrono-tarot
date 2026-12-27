@@ -6,9 +6,10 @@
 # Usage: scripts/strict-build.sh [--changed]
 #
 # With no argument it builds the watch scheme for testing (the app, the package
-# for watchOS and the UI tests) and the package's own tests for macOS, then
-# fails unless:
-#   1. neither build reported a warning of any kind. The asset and string
+# for watchOS and the UI tests), the StoreKit tests with their host app, which
+# have a scheme of their own (docs/adr/0036), and the package's own tests for
+# macOS, then fails unless:
+#   1. no build reported a warning of any kind. The asset and string
 #      catalog compilers have no warnings-as-errors setting (QE-2);
 #   2. every Swift module was compiled with -swift-version 6,
 #      -warnings-as-errors and the three upcoming features (QE-1 to QE-3),
@@ -23,8 +24,8 @@
 #
 # --changed is the quick look before the gate, not a part of it (#231): it runs
 # the analyzer rules on the Swift files that differ from origin/main, committed
-# or not. It builds the watch scheme alone, which compiles every Swift file,
-# and incrementally, into .build/changed. It keeps the DerivedData there, about
+# or not. It builds the watch scheme and the StoreKit tests' alone, which
+# together compile every Swift file, and incrementally, into .build/changed. It keeps the DerivedData there, about
 # 1.5 GB, for the next run; delete .build/changed to have the space back.
 set -euo pipefail
 
@@ -76,6 +77,13 @@ build_watch() {
     -destination "generic/platform=watchOS Simulator"
 }
 
+build_store() {
+  build store xcodebuild build-for-testing \
+    -project "${ROOT}/App/ChronoTarot.xcodeproj" \
+    -scheme StoreKitTests \
+    -destination "generic/platform=watchOS Simulator"
+}
+
 # Runs swiftlint analyze on a compiler log, with any more arguments given.
 analyze() {
   local log="$1"
@@ -84,9 +92,14 @@ analyze() {
     tee "${OUT}/analyze.txt" | sed -E '/^(Analyzing|Collecting) /d'
 }
 
-# Keeps the compiler commands of the last --changed build, by module.
+# Keeps the compiler commands of the last --changed builds, by module: of each
+# that ran, since a failed build stops the next.
 record_build() {
-  python3 "${CHANGED_FILES}" record "${OUT}/watch.log" --started "${OUT}/build-started" --modules "${OUT}/modules"
+  local name
+  for name in watch store; do
+    [[ ! -f "${OUT}/${name}.log" ]] ||
+      python3 "${CHANGED_FILES}" record "${OUT}/${name}.log" --started "${OUT}/build-started" --modules "${OUT}/modules"
+  done
 }
 
 # The --changed mode. swiftlint analyze exits 0 having analyzed nothing when a
@@ -103,13 +116,13 @@ analyze_changed() {
 
   # A build that failed or was stopped also compiled modules, which the next
   # build will not compile, or log, again.
-  if [[ -f "${OUT}/watch.log" ]]; then
-    record_build
-  fi
-  # The old log goes first, so its commands can never take the new date.
-  rm -rf "${OUT}/watch.log" "${OUT}/watch.xcresult"
+  record_build
+  # The old logs go first, so their commands can never take the new date.
+  rm -rf "${OUT}/watch.log" "${OUT}/watch.xcresult" "${OUT}/store.log" "${OUT}/store.xcresult"
   touch "${OUT}/build-started"
   build_watch
+  build_store
+  cat "${OUT}/watch.log" "${OUT}/store.log" >"${OUT}/build.log"
   record_build
   python3 "${CHANGED_FILES}" check "${OUT}/changed-files" --modules "${OUT}/modules" --output "${OUT}/compiler.log"
 
@@ -128,7 +141,7 @@ analyze_changed() {
     die "swiftlint analyze crashed (exit ${status}); the line above names the file, docs/linting.md the known causes"
   fi
   [[ ${status} -eq 0 ]] || die "swiftlint analyze failed (exit ${status}); its output is in ${OUT}/analyze.txt"
-  python3 "${CHECK}" analyzed "${OUT}/analyze.txt" --files "${#files[@]}" --log "${OUT}/watch.log"
+  python3 "${CHECK}" analyzed "${OUT}/analyze.txt" --files "${#files[@]}" --log "${OUT}/build.log"
   echo "${#files[@]} changed Swift file(s) analyzed clean. NOT RUN: unused_declaration and the rest of the strict build."
 }
 
@@ -143,19 +156,21 @@ trap 'rm -rf "${DERIVED_DATA}"' EXIT
 
 xcodebuild -version
 build_watch
+build_store
 # A package's schemes are found from its own directory. With more than one
 # product (AppShell and Widgets, docs/adr/0028) Xcode names the scheme that
 # builds every target ChronoTarotKit-Package.
 (cd "${PACKAGE}" && build package xcodebuild build-for-testing -scheme ChronoTarotKit-Package -destination "platform=macOS")
-cat "${OUT}/watch.log" "${OUT}/package.log" >"${OUT}/build.log"
+cat "${OUT}/watch.log" "${OUT}/store.log" "${OUT}/package.log" >"${OUT}/build.log"
 
 echo "==> No warnings from any tool (QE-2)"
-python3 "${CHECK}" warnings "${OUT}/watch-build-results.json" "${OUT}/package-build-results.json"
+python3 "${CHECK}" warnings "${OUT}/watch-build-results.json" "${OUT}/store-build-results.json" "${OUT}/package-build-results.json"
 
 echo "==> The strict compiler flags on every Swift module (QE-1 to QE-3)"
 swift package --package-path "${PACKAGE}" dump-package >"${OUT}/package.json"
 python3 "${CHECK}" flags "${OUT}/build.log" --package "${OUT}/package.json" \
-  --manifest "${PACKAGE}/Package.swift" --module ChronoTarot_Watch_App --module ChronoTarotUITests
+  --manifest "${PACKAGE}/Package.swift" --module ChronoTarot_Watch_App --module ChronoTarotUITests \
+  --module StoreTestHost --module StoreKitTests
 
 echo "==> swiftlint analyze (QE-5)"
 # On Xcode 26 analyze prints "CardFrame.swift:39:58: error: value of type

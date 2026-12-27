@@ -65,6 +65,9 @@ The checks (docs/SPEC.md 12.4, REL-9, REL-10, NFR-4, S7):
   it names ``FakeEntitlementProvider``, the Debug-only type that says a deck
   is owned. Swift writes every type's name into the binary that defines it, so
   a Release that compiled the fake in would be caught here.
+* No file anywhere in the archive is a ``.storekit`` file (docs/adr/0036): the
+  products StoreKit's test store sells are a resource of the StoreKit tests,
+  and an archive that holds them holds something of those tests.
 
 How size is measured: the sum of the apparent sizes, in bytes, of every file in
 the embedded watch app, before app thinning. App Store Connect's watchOS limit
@@ -136,6 +139,8 @@ FAKE_ENTITLEMENTS = "FakeEntitlementProvider"
 FAKE_ENTITLEMENTS_SOURCE = (
     ROOT / "Packages" / "ChronoTarotKit" / "Sources" / "DeckStore" / "FakeEntitlementProvider.swift"
 )
+# The extension of StoreKit's test products, in lower case (docs/adr/0036).
+STOREKIT_SUFFIX = ".storekit"
 # How much of a file is read at a time when searching it for the hook.
 SCAN_CHUNK = 1 << 20
 # Whether a Release must hold at least one real deck. #25, which adds the first
@@ -531,6 +536,22 @@ def check_fake_entitlements(watch: Path) -> list[str]:
     return [message]
 
 
+def check_storekit_products(archive: Path) -> list[str]:
+    """No part of the archive holds StoreKit's test products, whatever the case of the extension (docs/adr/0036)."""
+    found = sorted(
+        path.relative_to(archive).as_posix()
+        for path in archive.rglob("*")
+        if path.name.lower().endswith(STOREKIT_SUFFIX)
+    )
+    if not found:
+        return []
+    message = (
+        f"archive-guard: the archive holds StoreKit test products ({found}); "
+        "they are for the StoreKit tests alone (docs/adr/0036)"
+    )
+    return [message]
+
+
 def arming_problem(repo_decks: Path, *, armed: bool) -> str | None:
     """Why the guard must not run unarmed: the repository has real packs it would not require."""
     packs = packs_in(repo_decks)
@@ -588,6 +609,7 @@ def inspect(
         )
         report.failures += check_ui_test_hook(watch)
         report.failures += check_fake_entitlements(watch)
+        report.failures += check_storekit_products(archive)
     except GuardError as error:
         report.failures.append(str(error))
         return report
@@ -637,7 +659,8 @@ def main(argv: list[str] | None = None, repo_decks: Path = REPO_DECKS) -> int:
     print(
         f"archive-guard: passed: {CONTAINER} is the watch-only stub, the watch app is embedded in "
         f"{CONTAINER}/{WATCH_DIR}/ with its widget extension, each with its privacy manifest, it is within budget, "
-        "and it holds no development pack, no UI-test hook, no fake entitlements and no networking.",
+        "and it holds no development pack, no UI-test hook, no fake entitlements, no StoreKit test products "
+        "and no networking.",
     )
     return 0
 

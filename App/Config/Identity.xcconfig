@@ -6,6 +6,8 @@
 //   watch app        $(CHRONOTAROT_BUNDLE_ID).watchkitapp
 //   watch UI tests   $(CHRONOTAROT_BUNDLE_ID).watchkitapp.uitests
 //   widget extension $(CHRONOTAROT_BUNDLE_ID).watchkitapp.widgets
+//   StoreKit tests   $(CHRONOTAROT_BUNDLE_ID).storetests, their host app, which is
+//                    never shipped (docs/adr/0036)
 //   App Group        $(CHRONOTAROT_APP_GROUP), the watch app's and the widget
 //                    extension's entitlement
 //
