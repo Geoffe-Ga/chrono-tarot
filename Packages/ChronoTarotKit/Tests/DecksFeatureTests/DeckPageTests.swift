@@ -53,7 +53,7 @@ struct DeckPageTests {
   @Test
   func `until the price is known the page says it is being asked for, and nothing can be bought`() async {
     let entitlements = Self.selling()
-    let probe = Probe()
+    let probe = DeckPageProbe()
     let store = HookedDeckStore(store: entitlements, whilePricing: {
       probe.offers.append(Self.offer(of: probe.model))
       probe.model?.requestPurchase()
@@ -84,7 +84,7 @@ struct DeckPageTests {
   @Test
   func `a price that arrives once the page has closed is not shown on the next one`() async {
     let entitlements = Self.selling()
-    let probe = Probe()
+    let probe = DeckPageProbe()
     let store = HookedDeckStore(store: entitlements, whilePricing: { probe.model?.closePage() })
     let model = await Self.listed(Self.library(entitlements), store: store)
     probe.model = model
@@ -101,7 +101,7 @@ struct DeckPageTests {
   func `buying asks the provider for the deck's product, and the open page then offers to use the deck`() async {
     let entitlements = Self.selling()
     let library = Self.library(entitlements)
-    let probe = Probe()
+    let probe = DeckPageProbe()
     let store = HookedDeckStore(store: entitlements, whileBuying: {
       probe.offers.append(Self.offer(of: probe.model))
       // Once: were a second purchase to start, it must fail this test, not
@@ -182,13 +182,6 @@ struct DeckPageTests {
   }
 
   // MARK: Private
-
-  /// The model a hook asks about, and what it saw.
-  @MainActor
-  private final class Probe {
-    var model: DecksModel?
-    var offers: [DeckOffer?] = []
-  }
 
   private static let premium = "premium-test"
 
