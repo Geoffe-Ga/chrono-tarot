@@ -48,6 +48,18 @@ enum DailyCards {
     )
   }
 
+  /// Asks `service` for the card of the day, in a call the test can stop
+  /// waiting for: a request ignores cancellation while it waits its turn, so
+  /// a turn never freed would otherwise hang the run (#228).
+  static func request(from service: LibraryDrawService, now: Date, calendar: Calendar) -> Call<DailyCard> {
+    Call { try await service.drawCardOfTheDay(now: now, calendar: calendar) }
+  }
+
+  /// The card of the day `service` draws or finds, or why it has none.
+  static func draw(from service: LibraryDrawService, now: Date, calendar: Calendar) async throws -> DailyCard {
+    try await request(from: service, now: now, calendar: calendar).value("the card of the day is drawn")
+  }
+
   // MARK: Private
 
   private static func calendar(in zone: String) -> Calendar {

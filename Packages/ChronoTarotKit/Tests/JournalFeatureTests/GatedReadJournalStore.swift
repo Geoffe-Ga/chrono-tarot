@@ -1,5 +1,6 @@
 import Foundation
 import Journal
+import TestSupport
 
 /// A journal that can hold a page read until the test releases it, and then
 /// answers it from a list the test chose, as a store that does not order its
@@ -24,12 +25,12 @@ actor GatedReadJournalStore: JournalStore {
 
   /// Whether a page read or a delete is being held.
   var isHeld: Bool {
-    gate != nil
+    gate.isHeld
   }
 
   /// Whether a check of which entries it holds is being held.
   var isHoldingHeld: Bool {
-    holdingGate != nil
+    holdingGate.isHeld
   }
 
   /// Whether a read of either kind, or a delete, is being held.
@@ -60,7 +61,7 @@ actor GatedReadJournalStore: JournalStore {
 
     holdsNextHolding = false
     let answer = heldHolding.sorted { $0.precedes($1) }.filter { ids.contains($0.id) }
-    await withCheckedContinuation { holdingGate = $0 }
+    await holdingGate.hold()
     return answer
   }
 
@@ -77,8 +78,7 @@ actor GatedReadJournalStore: JournalStore {
 
   /// Lets the held check answer.
   func releaseHolding() {
-    holdingGate?.resume()
-    holdingGate = nil
+    holdingGate.release()
   }
 
   /// A page of what it holds, newest first. A held page is cut from the
@@ -95,7 +95,7 @@ actor GatedReadJournalStore: JournalStore {
 
     holdsNextRead = false
     let answer = heldAnswer.sorted { $0.precedes($1) }
-    await withCheckedContinuation { gate = $0 }
+    await gate.hold()
     return answer.newestFirstPage(from: offset, limit: limit)
   }
 
@@ -122,7 +122,7 @@ actor GatedReadJournalStore: JournalStore {
     try failIfDue()
     if holdsNextDelete {
       holdsNextDelete = false
-      await withCheckedContinuation { gate = $0 }
+      await gate.hold()
     }
     deletes.append(ids)
     saved.removeAll { ids.contains($0.id) }
@@ -175,8 +175,7 @@ actor GatedReadJournalStore: JournalStore {
 
   /// Lets the held read or delete go on.
   func release() {
-    gate?.resume()
-    gate = nil
+    gate.release()
   }
 
   // MARK: Private
@@ -190,9 +189,9 @@ actor GatedReadJournalStore: JournalStore {
   private var writesBeforeFailure = 0
   private var holdsNextDelete = false
   private var heldHolding: [JournalEntry] = []
-  private var holdingGate: CheckedContinuation<Void, Never>?
+  private let holdingGate = Gate()
   private var heldAnswer: [JournalEntry] = []
-  private var gate: CheckedContinuation<Void, Never>?
+  private let gate = Gate()
 
   /// What it holds, oldest first.
   private var sorted: [JournalEntry] {

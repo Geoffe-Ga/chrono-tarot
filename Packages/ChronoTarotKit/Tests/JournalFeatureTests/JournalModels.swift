@@ -82,4 +82,15 @@ enum JournalModels {
     }
     try #require(model.entries.count > (count - 1) * JournalModel.pageSize)
   }
+
+  /// Loads the pages of `model` not loaded yet, as a wearer scrolling to the
+  /// end does.
+  static func loadRemainingPages(of model: JournalModel) async throws {
+    try await waitUntil("the last page is loaded") {
+      if model.hasMore {
+        await model.loadMore()
+      }
+      return !model.hasMore
+    }
+  }
 }

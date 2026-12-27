@@ -1,5 +1,6 @@
 import DeckLibrary
 import Foundation
+import TestSupport
 
 /// A source that honours cancellation, as a future source for downloaded
 /// packs might: it holds every read until the test releases it, and a read
@@ -22,30 +23,26 @@ actor CancellableDeckSource: DeckSource {
 
   /// Whether any read is being held.
   var isHeld: Bool {
-    held > 0
+    gate.isHeld
   }
 
   func packs() async throws(DeckLibraryError) -> [DeckPack] {
     calls += 1
-    held += 1
-    defer { held -= 1 }
-    while !released {
-      if Task.isCancelled {
-        throw Self.cancelled
-      }
-      await Task.yield()
+    await gate.hold()
+    guard gate.isOpen else {
+      throw Self.cancelled
     }
+
     return answer
   }
 
   /// Lets every read, held now or made later, answer.
   func release() {
-    released = true
+    gate.open()
   }
 
   // MARK: Private
 
   private let answer: [DeckPack]
-  private var held = 0
-  private var released = false
+  private let gate = Gate()
 }

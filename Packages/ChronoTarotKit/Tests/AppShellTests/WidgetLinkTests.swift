@@ -9,6 +9,7 @@ import Widgets
 
 /// A tap on the card-of-the-day widget opens that card, or Draw when there is
 /// none, and never draws (FR-SYS-4, FR-DAY-3, docs/adr/0033).
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct WidgetLinkTests {
   // MARK: Internal
@@ -126,7 +127,7 @@ struct WidgetLinkTests {
 
   /// The wearer may start a note while the journal is still being read for
   /// the card, whether or not it turns out to hold it.
-  @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+  @Test(arguments: [true, false])
   func `a note started while the card is looked up stays open`(isHeld: Bool) async throws {
     let journal = ScriptedJournalStore()
     try await journal.append(Self.today)
@@ -138,12 +139,9 @@ struct WidgetLinkTests {
     try app.root.open(#require(CardOfTheDayLink.card(isHeld ? Self.today.id : SequentialIDs.id(99)).url))
     await journal.holdNextHolding()
     async let following: Void = app.root.followLink()
-    while await !journal.isHoldingHeld, !Task.isCancelled {
-      await Task.yield()
-    }
+    try await waitUntil("the journal holds the check") { await journal.isHoldingHeld }
     app.root.draw.editNote()
     let editor = app.root.draw.noteEditor
-    // Released before anything may throw, so a failure never leaves it held.
     await journal.releaseHolding()
     await following
     #expect(editor != nil)
