@@ -1,14 +1,12 @@
 import DrawService
 import Foundation
 import TarotCore
+import TestSupport
 
 /// A draw service whose first read of today's card is held until the test
 /// releases it, and then answers what was true when it was asked: that today
 /// has none. Every draw answers at once, so a test can draw today's card
 /// while an older read is still under way.
-///
-/// The held read also ends when its task is cancelled, so a test over its
-/// time limit leaves nothing waiting.
 actor HeldDailyService: CardDrawing, DailyCardDrawing {
   // MARK: Lifecycle
 
@@ -20,11 +18,13 @@ actor HeldDailyService: CardDrawing, DailyCardDrawing {
   // MARK: Internal
 
   /// Whether the first read is being held.
-  private(set) var isHeld = false
+  var isHeld: Bool {
+    gate.isHeld
+  }
 
   /// Lets the held read answer.
   func release() {
-    isHeld = false
+    gate.release()
   }
 
   func activeDeck() async -> ResolvedDeck {
@@ -37,10 +37,7 @@ actor HeldDailyService: CardDrawing, DailyCardDrawing {
   }
 
   func cardOfTheDay(now _: Date, calendar _: Calendar) async -> DailyCard? {
-    isHeld = true
-    while isHeld, !Task.isCancelled {
-      await Task.yield()
-    }
+    await gate.hold()
     return nil
   }
 
@@ -51,4 +48,5 @@ actor HeldDailyService: CardDrawing, DailyCardDrawing {
   // MARK: Private
 
   private let draws: GatedDrawService
+  private let gate = Gate()
 }

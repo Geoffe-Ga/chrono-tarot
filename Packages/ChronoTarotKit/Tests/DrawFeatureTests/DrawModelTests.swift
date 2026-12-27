@@ -9,6 +9,7 @@ import TestSupport
 // MARK: - DrawModelTests
 
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct DrawModelTests {
   // MARK: Internal
 
@@ -144,9 +145,7 @@ struct DrawModelTests {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
     let model = DrawModels.serving(service)
     async let first: Void = model.draw()
-    while await !service.isHeld {
-      await Task.yield()
-    }
+    try await waitUntil("the service holds the call") { await service.isHeld }
     await model.draw()
     model.requestDraw()
     await model.completeRequestedDraw()
@@ -162,11 +161,9 @@ struct DrawModelTests {
   func `a draw whose task is cancelled while it is in the service still finishes, and Draw works again`() async throws {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
     let model = DrawModels.serving(service)
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.draw() }
-      while await !service.isHeld {
-        await Task.yield()
-      }
+      try await waitUntil("the service holds the call") { await service.isHeld }
       // As SwiftUI cancels the view's task when Draw disappears mid-draw.
       group.cancelAll()
       await service.release()
@@ -180,14 +177,12 @@ struct DrawModelTests {
   }
 
   @Test
-  func `a draw cancelled while the deck loads is not a failure`() async {
+  func `a draw cancelled while the deck loads is not a failure`() async throws {
     let source = ScriptedDeckSource(.waitingForCancellation)
     let model = DrawModels.over(source)
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.draw() }
-      while await source.reads < 1 {
-        await Task.yield()
-      }
+      try await waitUntil("the deck has been read") { await source.reads >= 1 }
       group.cancelAll()
     }
     #expect(model.deckStatus == .loading, "a cancelled load should leave the deck loading, not failed")

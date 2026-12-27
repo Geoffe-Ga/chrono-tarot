@@ -157,7 +157,7 @@ struct RootPageTests {
     root.reference.requestRetry()
     keys.append(root.pageKey)
     #expect(Set(keys).count == keys.count, "each change must run the page reactions again")
-    #expect(root.pageKey == PageChange(area: .reference, referenceAttempt: 1, activeDeckID: nil))
+    #expect(root.pageKey == PageChange(area: .reference, referenceAttempt: 1, activeDeckID: nil, journalDeletes: 0))
   }
 
   /// The page reactions are decided in `pageChanged()`, which the tests

@@ -1,6 +1,7 @@
 import DrawService
 import Foundation
 import TarotCore
+import TestSupport
 
 /// A draw service that holds its first draw until the test releases it, so a
 /// test can act while that draw is still in the service (FR-DRAW-7).
@@ -22,7 +23,7 @@ actor GatedDrawService: CardDrawing, DailyCardDrawing {
 
   /// Whether the first draw is being held.
   var isHeld: Bool {
-    gate != nil
+    gate.isHeld
   }
 
   func activeDeck() -> ResolvedDeck {
@@ -31,8 +32,8 @@ actor GatedDrawService: CardDrawing, DailyCardDrawing {
 
   func draw() async -> CardDraw {
     draws += 1
-    if draws == 1, !released {
-      await withCheckedContinuation { gate = $0 }
+    if draws == 1 {
+      await gate.hold()
     }
     let card = deck.cards[0]
     return CardDraw(
@@ -60,9 +61,7 @@ actor GatedDrawService: CardDrawing, DailyCardDrawing {
 
   /// Lets the first draw answer.
   func release() {
-    released = true
-    gate?.resume()
-    gate = nil
+    gate.open()
   }
 
   // MARK: Private
@@ -70,6 +69,5 @@ actor GatedDrawService: CardDrawing, DailyCardDrawing {
   private static let drawnAt = Date(timeIntervalSince1970: 1_800_000_000)
 
   private let deck: ResolvedDeck
-  private var released = false
-  private var gate: CheckedContinuation<Void, Never>?
+  private let gate = Gate()
 }

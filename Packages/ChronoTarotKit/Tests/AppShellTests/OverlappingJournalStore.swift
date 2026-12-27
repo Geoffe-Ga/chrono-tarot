@@ -1,5 +1,6 @@
 import Foundation
 import Journal
+import TestSupport
 
 /// A journal that makes two saves overlap: it holds the first until the test
 /// releases it, which a test does once the other draw has ended.
@@ -13,17 +14,16 @@ actor OverlappingJournalStore: JournalStore {
   // MARK: Internal
 
   func append(_ entry: JournalEntry) async throws(JournalError) {
-    if !released, held == nil {
-      await withCheckedContinuation { held = $0 }
+    if !hasHeld {
+      hasHeld = true
+      await gate.hold()
     }
     try await inner.append(entry)
   }
 
   /// Lets the save that is held finish, and holds no other.
   func release() {
-    released = true
-    held?.resume()
-    held = nil
+    gate.open()
   }
 
   func entries() async throws(JournalError) -> [JournalEntry] {
@@ -61,6 +61,6 @@ actor OverlappingJournalStore: JournalStore {
   // MARK: Private
 
   private let inner: any JournalStore
-  private var released = false
-  private var held: CheckedContinuation<Void, Never>?
+  private let gate = Gate()
+  private var hasHeld = false
 }

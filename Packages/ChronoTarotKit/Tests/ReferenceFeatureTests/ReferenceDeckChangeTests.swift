@@ -10,6 +10,7 @@ import TestSupport
 /// What Reference does when the active deck changes (FR-DECK-2,
 /// docs/adr/0030): the next load reads the new deck, on the page it is on.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct ReferenceDeckChangeTests {
   @Test
   func `after a change of deck the next load shows the new one, and an open card stays open`() async throws {
@@ -39,9 +40,7 @@ struct ReferenceDeckChangeTests {
     let library = try GatedBrowsing(succeeding: [true])
     let model = ReferenceModel(library: library, recents: InMemorySettingsStore())
     async let stale: Void = model.load()
-    while await library.heldCount < 1 {
-      await Task.yield()
-    }
+    try await waitUntil("a request is held") { await library.heldCount >= 1 }
     model.activeDeckChanged()
     await library.release(0)
     await stale

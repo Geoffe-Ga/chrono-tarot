@@ -56,6 +56,38 @@ struct MoonPhaseTests {
     #expect(abs(error) <= Self.toleranceDegrees, "off by \(error / Self.degreesPerDay * 24) hours")
   }
 
+  /// The almanac cannot catch a slip in a constant that moves a phase by
+  /// minutes, less than the model's own error. These angles were worked in
+  /// Python, not with this code, from the formula `elongation(at:)` documents:
+  /// Meeus, *Astronomical Algorithms*, 2nd ed., eq. 47.2 to 47.4 to their
+  /// linear terms, and the three periodic terms.
+  @Test(arguments: [
+    (2000, 1, 1, 12, 303.642257268),
+    (1992, 4, 12, 0, 111.464324940),
+    (2045, 7, 1, 0, 198.346225342),
+  ])
+  func `the phase angle is the documented formula's`(
+    year: Int,
+    month: Int,
+    day: Int,
+    hour: Int,
+    expected: Double,
+  ) throws {
+    let instant = try AlmanacPhase(year, month, day, hour, 0, .newMoon).instant()
+    #expect(abs(MoonPhase.elongation(at: instant) - expected) < 1e-6)
+  }
+
+  /// Hour by hour through a lunation, so the angle passes from the last
+  /// degree of one turn to the first of the next.
+  @Test
+  func `the phase angle runs from 0 up to but not including 360`() throws {
+    let start = try AlmanacPhase(2024, 1, 1, 0, 0, .newMoon).instant()
+    let angles = (0 ..< 30 * 24).map { MoonPhase.elongation(at: start.addingTimeInterval(Double($0) * 3600)) }
+    #expect(angles.allSatisfy { $0 >= 0 && $0 < 360 })
+    #expect(angles.contains { $0 < 1 })
+    #expect(angles.contains { $0 > 359 })
+  }
+
   @Test(arguments: Almanac.halfwayDays)
   func `halfway between two almanac phases, the phase between them is named`(
     earlier: AlmanacPhase,

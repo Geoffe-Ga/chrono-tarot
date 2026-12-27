@@ -8,24 +8,21 @@ import TestSupport
 /// change nothing, because the deck is read, or the load was cancelled or
 /// overtaken (ARCH-8, ARCH-9).
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct ReferenceLoadTests {
   @Test
   func `a load after a failure shows loading while it reads, not the old failure`() async throws {
     let browsing = try GatedBrowsing(succeeding: [false, true])
     let model = ReferenceModel(library: browsing, recents: InMemorySettingsStore())
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await browsing.heldCount < 1 {
-        await Task.yield()
-      }
+      try await waitUntil("a request is held") { await browsing.heldCount >= 1 }
       await browsing.release(0)
     }
     #expect(model.status == .failed)
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await browsing.heldCount < 1 {
-        await Task.yield()
-      }
+      try await waitUntil("a request is held") { await browsing.heldCount >= 1 }
       #expect(model.status == .loading, "swiping back to a failed Reference reads the deck again, and says so")
       await browsing.release(1)
     }
@@ -86,11 +83,9 @@ struct ReferenceLoadTests {
   func `a cancelled load changes nothing`() async throws {
     let browsing = try GatedBrowsing(succeeding: [true])
     let model = ReferenceModel(library: browsing, recents: InMemorySettingsStore())
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await browsing.heldCount < 1 {
-        await Task.yield()
-      }
+      try await waitUntil("a request is held") { await browsing.heldCount >= 1 }
       group.cancelAll()
       await browsing.release(0)
     }
@@ -102,17 +97,13 @@ struct ReferenceLoadTests {
   func `an overtaken load changes nothing when it answers late`() async throws {
     let browsing = try GatedBrowsing(succeeding: [false, true])
     let model = ReferenceModel(library: browsing, recents: InMemorySettingsStore())
-    await withTaskGroup(of: Void.self) { group in
+    try await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask { await model.load() }
-      while await browsing.heldCount < 1 {
-        await Task.yield()
-      }
+      try await waitUntil("a request is held") { await browsing.heldCount >= 1 }
       group.addTask { await model.load() }
-      while await browsing.heldCount < 2 {
-        await Task.yield()
-      }
+      try await waitUntil("two requests are held") { await browsing.heldCount >= 2 }
       await browsing.release(1)
-      await group.next()
+      try await group.next()
       #expect(model.status == .ready)
       await browsing.release(0)
     }

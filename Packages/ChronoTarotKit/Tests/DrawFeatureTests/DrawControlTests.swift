@@ -5,6 +5,7 @@ import TestSupport
 
 /// Draw brought to its draw control for a wearer who tapped the widget
 /// (FR-SYS-4, docs/adr/0033).
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct DrawControlTests {
   @Test
@@ -22,14 +23,12 @@ struct DrawControlTests {
     #expect(await journal.count() == 1)
   }
 
-  @Test(.timeLimit(.minutes(1)))
+  @Test
   func `a draw under way is left to finish, and its card shows`() async throws {
     let service = try await GatedDrawService(deck: FixtureDeckSource.deck("fixture-deck"))
     let model = DrawModels.serving(service)
     async let drawing: Void = model.draw()
-    while await !service.isHeld, !Task.isCancelled {
-      await Task.yield()
-    }
+    try await waitUntil("the service holds the call") { await service.isHeld }
     let phase = model.phase
     model.showDrawControl()
     #expect(model.phase == phase)

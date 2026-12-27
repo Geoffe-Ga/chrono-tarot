@@ -123,6 +123,18 @@ struct DeckManifestTests {
     }
   }
 
+  /// The least the schema allows for each: a card may come first of all, and
+  /// a side may be one unit long.
+  @Test
+  func `an order of 0 and a side of 1 are allowed`() throws {
+    let text = try #require(String(bytes: Fixture.data("decks/fixture-deck/deck.json"), encoding: .utf8))
+    let first = text.replacing(#""order": 11"#, with: #""order": 0"#)
+    let manifest = try DeckManifest.decode(from: Data(first.utf8))
+    #expect(try manifest.cards[position("major.08")]?.order == .replace(0))
+    #expect(try AspectRatio([1, 2]) == AspectRatio(width: 1, height: 2))
+    #expect(try AspectRatio([2, 1]) == AspectRatio(width: 2, height: 1))
+  }
+
   @Test(arguments: ["#C9A227", "#c9a227"])
   func `a colour is a hash and six hex digits, in either case`(hex: String) throws {
     #expect(try ThemeColor(hex: hex) == ThemeColor(red: 0xC9, green: 0xA2, blue: 0x27))
