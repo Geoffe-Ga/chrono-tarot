@@ -42,12 +42,26 @@ public extension DrawModel {
   /// the same card, stays open with its draft (re: #235).
   func noteSaved(_ note: String?, from target: NoteTarget) {
     savedNotes += 1
-    notesSaved.updateValue(note, forKey: target.entryID)
-    if revealedEntryID == target.entryID {
-      revealedNote = note
-    }
+    keep(note, savedForEntry: target.entryID)
     if noteEditor?.id == target.id {
       noteEditor = nil
+    }
+  }
+
+  /// Shows `note`, as the Journal's editor saved it on the entry `id`, if
+  /// that entry's card is on show, and on today's card if it is still being
+  /// read (re: #240). It is no save of Draw's, so it counts nothing and
+  /// closes no editor.
+  func noteSavedInJournal(_ note: String?, forEntry id: UUID) {
+    keep(note, savedForEntry: id)
+  }
+
+  /// Shows `note` if the card on show is the entry `id`'s, and remembers it
+  /// against a read of today's card that began before it was saved.
+  private func keep(_ note: String?, savedForEntry id: UUID) {
+    notesSaved.updateValue(note, forKey: id)
+    if revealedEntryID == id {
+      revealedNote = note
     }
   }
 }

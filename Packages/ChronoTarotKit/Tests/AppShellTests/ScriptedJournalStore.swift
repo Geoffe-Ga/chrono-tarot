@@ -1,9 +1,10 @@
 import Foundation
 import Journal
 
-/// A journal in memory that records each page read from it, and can fail or
-/// hold its next check of which entries it holds, once, so a test can see
-/// what a wrapper reads and what the root does while a note is being read.
+/// A journal in memory that records each page read from it, can fail or hold
+/// its next check of which entries it holds, once, and can hold its next read
+/// of the cards of the day, once, so a test can see what a wrapper reads and
+/// what the root does while a note or today's card is being read.
 actor ScriptedJournalStore: JournalStore {
   // MARK: Internal
 
@@ -19,6 +20,11 @@ actor ScriptedJournalStore: JournalStore {
   /// Whether a check of which entries it holds is being held.
   var isHoldingHeld: Bool {
     gate != nil
+  }
+
+  /// Whether a read of the cards of the day is being held.
+  var isDailyReadHeld: Bool {
+    dailyGate != nil
   }
 
   func append(_ entry: JournalEntry) async throws(JournalError) {
@@ -69,8 +75,26 @@ actor ScriptedJournalStore: JournalStore {
     return answer
   }
 
+  /// The cards of the day it holds. A held read answers with what it held
+  /// when it was asked, as a slow read would.
   func dailyCards(drawnIn dates: Range<Date>) async -> [JournalEntry] {
-    await inner.dailyCards(drawnIn: dates)
+    let answer = await inner.dailyCards(drawnIn: dates)
+    if holdsNextDailyRead {
+      holdsNextDailyRead = false
+      await withCheckedContinuation { dailyGate = $0 }
+    }
+    return answer
+  }
+
+  /// Holds the next read of the cards of the day.
+  func holdNextDailyRead() {
+    holdsNextDailyRead = true
+  }
+
+  /// Lets the held read of the cards of the day answer.
+  func releaseDailyRead() {
+    dailyGate?.resume()
+    dailyGate = nil
   }
 
   /// Makes the next check of which entries it holds fail as unavailable.
@@ -98,4 +122,6 @@ actor ScriptedJournalStore: JournalStore {
   private var holdsNextHolding = false
   private var failsHeldHolding = false
   private var gate: CheckedContinuation<Void, Never>?
+  private var holdsNextDailyRead = false
+  private var dailyGate: CheckedContinuation<Void, Never>?
 }
