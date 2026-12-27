@@ -54,10 +54,12 @@ public extension CompositionRoot {
   /// wearer may have started a note while the journal was being read, so it
   /// looks again before it puts anything away. A read whose task was
   /// cancelled, as the next link does, changes nothing: that link was tapped
-  /// later, and may have been followed already.
+  /// later, and may have been followed already. Nor does a read overtaken by a
+  /// press of the draw control, which cancels no task (docs/adr/0034).
   private func showCard(_ id: UUID) async {
+    let overtakenBefore = navigation.linksOvertaken
     let found = await entry(id)
-    guard !Task.isCancelled, !isWritingNote else {
+    guard !Task.isCancelled, navigation.linksOvertaken == overtakenBefore, !isWritingNote else {
       return
     }
 

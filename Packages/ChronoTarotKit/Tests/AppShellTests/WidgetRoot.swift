@@ -7,8 +7,9 @@ import Settings
 import TestSupport
 @testable import AppShell
 
-/// A composition root for the widget's and the control's tests, at noon GMT on 24 December
-/// 2026, and how many times it has asked for the widget to be reloaded.
+/// A composition root for the widget's and the control's tests, at noon GMT on
+/// 24 December 2026, and how many times it has asked for the widget to be
+/// reloaded.
 @MainActor
 struct WidgetRoot {
   // MARK: Lifecycle

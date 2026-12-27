@@ -32,7 +32,8 @@ Issue #56 asked for the control to run `DrawCardIntent`, with no new intent and 
 | The deck cannot be read | Draw's failure screen shows. Nothing is drawn, then or after a Retry |
 | A draw is running, or its card is still turning over | Draw comes on screen, and the press is otherwise ignored (FR-DRAW-7). So two quick presses draw one card, and a press after the card has landed draws another |
 | Settings, card detail or a delete question is open | It is put away, and Draw draws |
-| A note is being written, on Draw or in the Journal | The note stays, and the press is dropped, as a widget's link is |
+| A note is being written, on Draw or in the Journal | The note stays, and the press is dropped, as a widget's link is. A link tapped before it is still followed |
+| A widget's link was tapped just before, and is not followed yet or its card is still being read | The later tap wins: the link changes nothing, and Draw draws. A link tapped after the press is followed as during any draw: its card opens, and the draw finishes on Draw and is saved |
 
 **It is an ordinary draw.** It neither draws nor changes the card of the day (FR-DAY-3).
 

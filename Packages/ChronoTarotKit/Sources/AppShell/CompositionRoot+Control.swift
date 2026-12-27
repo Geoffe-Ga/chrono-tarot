@@ -16,11 +16,15 @@ extension CompositionRoot {
   /// Whatever is presented over the page is put away, except a note being
   /// written: its draft would be lost, so the press is dropped instead, as a
   /// widget's link is.
+  ///
+  /// The later of a press and a tap on the widget wins, so a press that is not
+  /// dropped overtakes a link not yet followed, or whose card is being read.
   func drawFromControl() {
     guard !isWritingNote else {
       return
     }
 
+    navigation.overtakeLinks()
     journal.cancel()
     draw.dismissDetail()
     navigation.selectedArea = .draw
