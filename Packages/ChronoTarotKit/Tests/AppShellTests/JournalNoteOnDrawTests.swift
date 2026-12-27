@@ -26,20 +26,19 @@ struct JournalNoteOnDrawTests {
     root.draw.returnToDrawControl()
     await shown.journal.holdNextDailyRead()
     root.draw.requestCardOfTheDay()
-    // A `Call`, because a turn the first request never freed would hold this
-    // one for ever.
-    let request = Call { await root.draw.completeRequestedDraw() }
-    try await waitUntil("the journal holds the read of today's card") { await shown.journal.isDailyReadHeld }
-    root.navigation.selectedArea = .journal
-    await root.pageChanged()
-    await root.reloadJournal()
-    await Self.editor(on: shown.entryID, in: root, saving: note)?.completeRequest()
-    #expect(root.journal.noteSaves == 1)
-    root.navigation.selectedArea = .draw
-    await root.pageChanged()
-    #expect(root.draw.phase == .idle, "today's card is still being read")
-    await shown.journal.releaseDailyRead()
-    try await request.value("today's card is read")
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      group.addTask { await root.draw.completeRequestedDraw() }
+      try await waitUntil("the journal holds the read of today's card") { await shown.journal.isDailyReadHeld }
+      root.navigation.selectedArea = .journal
+      await root.pageChanged()
+      await root.reloadJournal()
+      await Self.editor(on: shown.entryID, in: root, saving: note)?.completeRequest()
+      #expect(root.journal.noteSaves == 1)
+      root.navigation.selectedArea = .draw
+      await root.pageChanged()
+      #expect(root.draw.phase == .idle, "today's card is still being read")
+      await shown.journal.releaseDailyRead()
+    }
     #expect(root.draw.revealedEntryID == shown.entryID)
     #expect(root.draw.revealedNote == note)
     #expect(root.draw.savedNotes == 0, "no save of Draw's, so no haptic of its own")

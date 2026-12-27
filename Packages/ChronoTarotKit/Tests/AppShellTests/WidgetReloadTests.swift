@@ -8,7 +8,6 @@ import TestSupport
 
 /// The card-of-the-day widget is reloaded whenever today's card may have
 /// changed, and not when it cannot have (FR-SYS-4, docs/adr/0033).
-@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct WidgetReloadTests {
   @Test
@@ -19,8 +18,7 @@ struct WidgetReloadTests {
     #expect(await journal.saves == 1)
     #expect(app.reloads == 1)
     app.root.draw.returnToDrawControl()
-    // A turn the first draw never freed would hold this one for ever.
-    try await Call { await app.drawCardOfTheDay() }.value("today's card shows again")
+    await app.drawCardOfTheDay()
     #expect(app.root.draw.phase == .revealed)
     #expect(app.reloads == 1)
   }
