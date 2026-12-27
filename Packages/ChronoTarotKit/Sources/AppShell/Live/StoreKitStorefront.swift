@@ -47,10 +47,16 @@ actor StoreKitStorefront: DeckStorefront {
     return owned
   }
 
-  /// StoreKit listens from the moment the loop starts, and until its task is
-  /// cancelled.
+  /// StoreKit listens from the moment the iterator is made, and until its
+  /// task is cancelled. So nothing that arrives while the unfinished ones are
+  /// read is missed, though one may be handed over twice. They are read here
+  /// because the updates do not always bring them (docs/adr/0037).
   func followUpdates(_ handle: @Sendable (StoreTransaction) async -> Void) async {
-    for await result in Transaction.updates {
+    var updates = Transaction.updates.makeAsyncIterator()
+    for await result in Transaction.unfinished {
+      await handle(StoreTransaction(result))
+    }
+    while let result = await updates.next() {
       await handle(StoreTransaction(result))
     }
   }

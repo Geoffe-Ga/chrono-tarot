@@ -22,9 +22,9 @@ public protocol DeckStorefront: Sendable {
   func entitlements() async -> [StoreTransaction]
 
   /// Hands `handle` each transaction that arrives from outside a call of
-  /// ``purchase(productID:)``, for as long as the calling task runs: an
-  /// approval, a purchase on another device, a refund, and any left
-  /// unfinished by an earlier launch. One that arrives while nobody follows
-  /// may be missed.
+  /// ``purchase(productID:)``, for as long as the calling task runs: first
+  /// any left unfinished, by an earlier launch or by this one, and then an
+  /// approval, a purchase on another device or a refund as it comes. One may
+  /// be handed over twice.
   func followUpdates(_ handle: @escaping @Sendable (StoreTransaction) async -> Void) async
 }

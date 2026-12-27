@@ -52,7 +52,7 @@ chrono-tarot/
 │   ├── Config/                   # Project, Compiler (strict settings) and Identity xcconfigs
 │   ├── ChronoTarot Watch App/    # the watch app's entry point and assets; logic lives in the package
 │   ├── ChronoTarotUITests/       # XCUITest smoke tests on the watch simulator
-│   ├── StoreKitTests/            # tests of StoreKit itself, run in StoreTestHost (ADR-0036)
+│   ├── StoreKitTests/            # tests of StoreKit and of purchases over it, in StoreTestHost (ADR-0036)
 │   ├── StoreTestHost/            # an empty watch app for those tests; never shipped, never add code to it
 │   └── Products.storekit         # the products StoreKit's test store sells: one for each premium pack
 │                                 # Note: the ChronoTarot iOS container target has no folder here, because it

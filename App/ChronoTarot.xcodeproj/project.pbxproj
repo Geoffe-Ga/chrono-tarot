@@ -12,6 +12,7 @@
 		47FFF93F7D22A337645197BA /* Products.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 5F6010C83C8B5D992624B87F /* Products.storekit */; };
 		528972884BCFD479B2AF7A8D /* AppShell in Frameworks */ = {isa = PBXBuildFile; productRef = 2EAE3B4452E1C7E25FFA127C /* AppShell */; };
 		5A51EA46F49C2252E6A5E598 /* Widgets in Frameworks */ = {isa = PBXBuildFile; productRef = 3C9191E09CD58C45489E70C2 /* Widgets */; };
+		5B38DA89E3B990DCCDCF64FE /* AppShell in Frameworks */ = {isa = PBXBuildFile; productRef = E81B57C9ABA4E76FB4EB7025 /* AppShell */; };
 		C961B48922E883F322154AC3 /* ChronoTarot Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = CA0B6F7FFEAB6103F58851CC /* ChronoTarot Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -149,6 +150,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4CF7C98A7627770A32997CBB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5B38DA89E3B990DCCDCF64FE /* AppShell in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -206,6 +215,7 @@
 			buildPhases = (
 				1D0576E6BCEA4EC58CE54B98 /* Sources */,
 				3A4BCD26FCC0435BDFBF3E86 /* Resources */,
+				4CF7C98A7627770A32997CBB /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -217,6 +227,7 @@
 			);
 			name = StoreKitTests;
 			packageProductDependencies = (
+				E81B57C9ABA4E76FB4EB7025 /* AppShell */,
 			);
 			productName = StoreKitTests;
 			productReference = 382B3829CA2F5D91C8788459 /* StoreKitTests.xctest */;
@@ -905,6 +916,10 @@
 		3C9191E09CD58C45489E70C2 /* Widgets */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Widgets;
+		};
+		E81B57C9ABA4E76FB4EB7025 /* AppShell */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AppShell;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
