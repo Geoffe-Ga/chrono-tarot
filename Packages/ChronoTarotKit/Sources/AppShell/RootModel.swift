@@ -30,6 +30,10 @@ public final class RootModel {
 
   // MARK: Internal
 
+  /// How many times something the wearer did later has overtaken every link
+  /// so far. A link being read when it rises changes nothing.
+  @ObservationIgnored private(set) var linksOvertaken = 0
+
   /// Takes `link`, in place of one not yet followed.
   func open(_ link: CardOfTheDayLink) {
     self.link = link
@@ -40,6 +44,12 @@ public final class RootModel {
   func takeLink() -> CardOfTheDayLink? {
     defer { link = nil }
     return link
+  }
+
+  /// Drops a link not yet followed, and has one being read change nothing.
+  func overtakeLinks() {
+    link = nil
+    linksOvertaken += 1
   }
 
   // MARK: Private

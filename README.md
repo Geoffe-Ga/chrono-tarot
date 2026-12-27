@@ -23,7 +23,7 @@ Three areas sit side by side, and the wearer swipes between them. Draw is in the
 - **Draw** draws one card, turns it over at full height, and saves it to the journal. A tap or a Double Tap draws. Card detail adds a note.
 - **Journal** lists every saved draw, newest first and grouped by day. Each entry keeps the card's name, meaning, and orientation as they were when it was drawn. Notes can be edited, and entries can be deleted.
 
-A gear on Draw opens **Decks and Settings**. Settings holds reversals and quick reveal, both off until turned on. Around the app, a card of the day, complications, a Smart Stack widget, and App Intents for Siri and Shortcuts use the same draw and the same journal.
+A gear on Draw opens **Decks and Settings**. Settings holds reversals and quick reveal, both off until turned on. Around the app, a card of the day, complications, a Smart Stack widget, a control for Control Center and the Action button, and App Intents for Siri and Shortcuts use the same draw and the same journal.
 
 The specification, [`docs/SPEC.md`](docs/SPEC.md), is the full design and the source of truth.
 

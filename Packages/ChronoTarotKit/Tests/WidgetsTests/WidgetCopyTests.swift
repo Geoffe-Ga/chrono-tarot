@@ -30,6 +30,10 @@ struct WidgetCopyTests {
     .waningCrescent: "Waning Crescent",
     .name: "Card of the Day",
     .summary: "Shows today's card, or invites you to draw it.",
+    .drawControlName: "Draw a card",
+    .drawControlSummary: "Opens ChronoTarot and draws a card.",
+    .drawControlTarget: "Area",
+    .drawControlTargetDraw: "Draw",
   ]
 
   @Test

@@ -9,6 +9,7 @@ public import Journal
 public import JournalFeature
 public import ReferenceFeature
 public import Settings
+import Widgets
 
 /// Builds every long-lived object once and hands each to what needs it (ARCH-5).
 ///
@@ -163,16 +164,21 @@ public final class CompositionRoot {
     return ShortcutsRefresh(deckRead: deckRead, activeDeckID: decks.activeDeckID)
   }
 
-  /// Registers this root's draws and lookups with `manager`, where the App
-  /// Intents find them. The app calls it once, as it starts and before any
-  /// scene, because the system may run an intent as soon as the app has
-  /// launched. So an intent reads the root's one deck library and draws into
-  /// its one journal store, and never opens a second (docs/adr/0029).
+  /// Registers this root's draws and lookups, and what a press of the draw
+  /// control asks, with `manager`, where the App Intents find them. The app
+  /// calls it once, as it starts and before any scene, because the system may
+  /// run an intent as soon as the app has launched. So an intent reads the
+  /// root's one deck library and draws into its one journal store, and never
+  /// opens a second (docs/adr/0029).
   public func registerIntents(with manager: AppDependencyManager) {
     let draws = intents
     let found = lookups
     manager.add(dependency: draws)
     manager.add(dependency: found)
+    // A press of the draw control runs in this process too, and asks Draw
+    // for its ordinary draw (docs/adr/0034).
+    let requests = DrawControlRequests { self.drawFromControl() }
+    manager.add(dependency: requests)
   }
 
   /// Runs `update`, which tells the system that the cards a phrase can name
