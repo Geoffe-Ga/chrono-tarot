@@ -61,6 +61,10 @@ actor ScriptedJournalStore: JournalStore {
     if holdsNextHolding {
       holdsNextHolding = false
       await withCheckedContinuation { gate = $0 }
+      if failsHeldHolding {
+        failsHeldHolding = false
+        throw .unavailable
+      }
     }
     return answer
   }
@@ -74,9 +78,11 @@ actor ScriptedJournalStore: JournalStore {
     failsNextHolding = true
   }
 
-  /// Holds the next check of which entries it holds.
-  func holdNextHolding() {
+  /// Holds the next check of which entries it holds, which once released
+  /// answers, or fails as unavailable if `failing`.
+  func holdNextHolding(failing: Bool = false) {
     holdsNextHolding = true
+    failsHeldHolding = failing
   }
 
   /// Lets the held check answer.
@@ -90,5 +96,6 @@ actor ScriptedJournalStore: JournalStore {
   private let inner = InMemoryJournalStore()
   private var failsNextHolding = false
   private var holdsNextHolding = false
+  private var failsHeldHolding = false
   private var gate: CheckedContinuation<Void, Never>?
 }

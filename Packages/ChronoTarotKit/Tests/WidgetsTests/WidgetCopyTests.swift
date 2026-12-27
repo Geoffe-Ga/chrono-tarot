@@ -1,4 +1,5 @@
 import Foundation
+import TarotCore
 import Testing
 import TestSupport
 @testable import Widgets
@@ -7,6 +8,29 @@ import TestSupport
 /// (NFR-7, docs/adr/0019), and the catalog holds exactly the lines it uses.
 struct WidgetCopyTests {
   // MARK: Internal
+
+  /// The English wording, as drafted in the SPEC 6.6 voice for the owner.
+  static let drafted: [WidgetCopy: String] = [
+    .title: "Card of the day",
+    .invitation: "Draw today's card",
+    .draw: "Draw",
+    .unknown: "Open ChronoTarot to check",
+    .stamped: "%1$@ · %2$@",
+    .stampedReversed: "%1$@, %2$@ · %3$@",
+    .cardLabel: "%1$@, %2$@, %3$@, card of the day, %4$@",
+    .upright: "Upright",
+    .reversed: "Reversed",
+    .newMoon: "New Moon",
+    .waxingCrescent: "Waxing Crescent",
+    .firstQuarter: "First Quarter",
+    .waxingGibbous: "Waxing Gibbous",
+    .fullMoon: "Full Moon",
+    .waningGibbous: "Waning Gibbous",
+    .lastQuarter: "Last Quarter",
+    .waningCrescent: "Waning Crescent",
+    .name: "Card of the Day",
+    .summary: "Shows today's card, or invites you to draw it.",
+  ]
 
   @Test
   func `the catalog holds exactly the lines the widget uses, each explained for translators`() throws {
@@ -47,6 +71,20 @@ struct WidgetCopyTests {
     }
   }
 
+  /// Draw says the same things in the same words (#54), so the two never
+  /// disagree about today's card.
+  @Test
+  func `the widget's words for today's card are Draw's`() throws {
+    let draw = try Self.catalog(of: "DrawFeature").english
+    let pairs: [(WidgetCopy, String)] = [
+      (.title, "daily.unknown"), (.invitation, "daily.invitation"), (.cardLabel, "daily.card.label"),
+      (.upright, "orientation.upright"), (.reversed, "orientation.reversed"),
+    ] + MoonPhase.allCases.map { (.moonPhase($0), "moonPhase.\($0.rawValue)") }
+    for (line, key) in pairs {
+      #expect(Self.drafted[line] == draw["draw.\(key)"], "\(line.rawValue)")
+    }
+  }
+
   // MARK: Private
 
   /// A catalog's source language, and each key's comment and English.
@@ -57,20 +95,15 @@ struct WidgetCopyTests {
   }
 
   /// The Widgets module's catalog as written in the repository.
-  private static let catalogURL = Repository.root
-    .appending(path: "Packages/ChronoTarotKit/Sources/Widgets/Localizable.xcstrings")
+  private static let catalogURL = catalogURL(of: "Widgets")
 
-  /// The English wording, as drafted in the SPEC 6.6 voice for the owner.
-  private static let drafted: [WidgetCopy: String] = [
-    .title: "Card of the day",
-    .invitation: "Tap to draw",
-    .name: "Card of the Day",
-    .summary: "Invites you to draw today's card.",
-  ]
+  private static func catalogURL(of module: String) -> URL {
+    Repository.root.appending(path: "Packages/ChronoTarotKit/Sources/\(module)/Localizable.xcstrings")
+  }
 
-  /// What the Widgets module's catalog holds.
-  private static func catalog() throws -> CatalogLines {
-    let json = try JSONSerialization.jsonObject(with: Data(contentsOf: catalogURL))
+  /// What the catalog of `module` holds.
+  private static func catalog(of module: String = "Widgets") throws -> CatalogLines {
+    let json = try JSONSerialization.jsonObject(with: Data(contentsOf: catalogURL(of: module)))
     let root = try #require(json as? [String: Any])
     let strings = try #require(root["strings"] as? [String: [String: Any]])
     let comments = strings.compactMapValues { $0["comment"] as? String }

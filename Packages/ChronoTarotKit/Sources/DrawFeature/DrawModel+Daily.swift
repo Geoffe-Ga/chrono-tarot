@@ -43,6 +43,15 @@ public extension DrawModel {
 
     request(dailyStatus == .invitation ? .drawDaily : .showDaily)
   }
+
+  /// Says that the journal could not answer for today's card, on screen, to
+  /// VoiceOver and as a haptic (FR-JRN-9). Nothing was drawn.
+  func noteDailyUnreadable() {
+    noteDaily(.unknown)
+    showsDailyUnreadable = true
+    dailyFailures += 1
+    announce(.dailyUnreadable)
+  }
 }
 
 extension DrawModel {
@@ -84,15 +93,6 @@ extension DrawModel {
   private func noteDaily(_ status: DailyStatus) {
     dailyReads += 1
     dailyStatus = status
-  }
-
-  /// Says that the journal could not answer for today's card, on screen, to
-  /// VoiceOver and as a haptic (FR-JRN-9). Nothing was drawn.
-  private func noteDailyUnreadable() {
-    noteDaily(.unknown)
-    showsDailyUnreadable = true
-    dailyFailures += 1
-    announce(.dailyUnreadable)
   }
 
   /// The note of `card`, just read: the one saved since the read began, if
