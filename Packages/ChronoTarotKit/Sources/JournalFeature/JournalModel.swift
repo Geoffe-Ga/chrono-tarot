@@ -149,12 +149,14 @@ public final class JournalModel {
 
   /// Opens `entry`'s detail, unless it is already the page on top.
   ///
-  /// `entry` may come from a read made outside this model, for a widget's
-  /// link. A note saved here since the last load began is newer than that
-  /// read may be, so it is kept, as it is against the model's own reads.
+  /// It is shown as given. One read outside this model, for a widget's link,
+  /// must hold every note saved until now, on Draw or here: the composition
+  /// root reads it again if a note was saved meanwhile. The notes kept here
+  /// against this model's own reads may be older than one since saved on Draw
+  /// (re: #242).
   public func open(_ entry: JournalEntry) {
     let route = JournalRoute.entry(entry.id)
-    opened[entry.id] = keepingSavedNotes([entry]).first
+    opened[entry.id] = entry
     guard path.last != route else {
       return
     }

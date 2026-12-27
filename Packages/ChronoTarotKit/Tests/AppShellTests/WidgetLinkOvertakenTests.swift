@@ -145,6 +145,46 @@ struct WidgetLinkOvertakenTests {
     #expect(root.journal.noteEditor?.stored == "Saved on Draw.")
   }
 
+  /// The wearer swipes the Journal's editor away while its save runs, and is
+  /// on Draw when it lands, after the reload that leaving the Journal starts.
+  /// They then change the note on Draw, and the link's card is opened before
+  /// the reload that asks for has begun. The Journal's own save is then the
+  /// older of the two (re: #242).
+  @Test
+  func `a link opens the note last saved on Draw, not an older one saved in the Journal`() async throws {
+    let journal = ScriptedJournalStore()
+    let card = Self.card(1)
+    let root = try await Self.rootPastPage(card, in: journal)
+    let link = try Self.url(of: card.id)
+    root.open(link)
+    await root.followLink()
+    await root.reloadJournal()
+    root.journal.editNote(card.id)
+    let late = try #require(root.journal.noteEditor)
+    late.draft = "Saved in the Journal."
+    late.requestSave()
+    root.journal.noteEditor = nil
+    root.navigation.selectedArea = .draw
+    await root.pageChanged()
+    await root.reloadJournal()
+    await late.completeRequest()
+    root.draw.requestCardOfTheDay()
+    await root.draw.completeRequestedDraw()
+    root.draw.showInfo()
+    root.draw.editNote()
+    let target = try #require(root.draw.noteEditor)
+    let editor = root.noteEditor(for: target) { root.draw.noteSaved($0, from: target) }
+    editor.draft = "Changed on Draw."
+    editor.requestSave()
+    await editor.completeRequest()
+    try #require(await journal.holding([card.id]).map(\.note) == ["Changed on Draw."])
+    root.open(link)
+    await root.followLink()
+    #expect(root.journal.path == [.entry(card.id)])
+    root.journal.editNote(card.id)
+    #expect(root.journal.noteEditor?.stored == "Changed on Draw.")
+  }
+
   // MARK: Private
 
   /// A root over `journal`, which holds `card` and a page of newer draws.
