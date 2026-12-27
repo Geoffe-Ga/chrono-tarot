@@ -183,7 +183,7 @@ A zoom transition from a list thumbnail to the full card (`matchedTransitionSour
 - **A11Y-2.** All text uses text styles and reflows at the largest Dynamic Type size without truncating meanings.
 - **A11Y-3.** Text over art or glass meets 4.5:1 contrast in both normal and Increase Contrast modes.
 - **A11Y-4.** Nothing depends on colour alone. Reversed is shown by orientation and a label, not only tint.
-- **A11Y-5.** Each screen passes an automated accessibility audit in UI tests (*verify* that `performAccessibilityAudit` runs on watchOS; otherwise a manual checklist per release).
+- **A11Y-5.** Each screen passes an automated accessibility audit in UI tests, and a manual checklist per release covers what the audit cannot find ([docs/release-checklist.md](release-checklist.md)). `performAccessibilityAudit` runs on watchOS 26.2, but with planted faults it found only a button with neither label nor value and a button under about 20 points across. It missed a control with a value and no label, low contrast, fixed-size text, clipped text, text hidden from VoiceOver, and wrong traits. It also misses whatever is off screen, and in a scrolling screen a control that lies wholly in the safe area at its foot (#57). The tests run every audit type with no issue handler, so nothing it finds is filtered out.
 
 ### 6.6 Voice
 
