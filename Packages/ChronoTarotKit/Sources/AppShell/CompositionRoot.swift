@@ -24,12 +24,13 @@ import Widgets
 /// the journal (FR-REF-7, docs/adr/0021), and the Journal gets it only as a
 /// lookup of decks by id, for its rows' thumbnails (docs/adr/0025). The
 /// Decks list gets it as the catalog and the choice of the active deck
-/// (docs/adr/0030), and the provider of
-/// entitlements only as what sells them (docs/adr/0035). So
-/// is the one settings store: the Settings screen writes it, and the draw
-/// service and Draw read it on every draw. Reference gets it only as a store
-/// of lists, for the cards last viewed, so it can never read a switch such
-/// as reversals (docs/adr/0022).
+/// (docs/adr/0030), and the provider of entitlements only as what sells them
+/// (docs/adr/0035).
+///
+/// The one settings store is shared too: the Settings screen writes it, and
+/// the draw service and Draw read it on every draw. Reference gets it only as
+/// a store of lists, for the cards last viewed, so it can never read a switch
+/// such as reversals (docs/adr/0022).
 @MainActor
 public final class CompositionRoot {
   // MARK: Lifecycle
@@ -130,8 +131,7 @@ public final class CompositionRoot {
 
   /// What the Journal reloads on: the page on screen, the draws saved from
   /// Draw and by an intent, the notes saved from Draw, and the decks the
-  /// wearer owns. The root view keys
-  /// the Journal's load task on it (ARCH-8).
+  /// wearer owns. The root view keys the Journal's load task on it (ARCH-8).
   public var journalReloadKey: JournalReload {
     JournalReload(
       area: navigation.selectedArea,
