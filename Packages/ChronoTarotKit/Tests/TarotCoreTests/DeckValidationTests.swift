@@ -56,6 +56,25 @@ struct DeckValidationTests {
     ])
   }
 
+  @Test(arguments: 0 ... 8)
+  func `rule 3, non-empty text: three, four, five or six keywords are enough, and no other number is`(
+    count: Int,
+  ) throws {
+    let card = try CardSearchTests.card(
+      "swords.04",
+      title: "Four of Swords",
+      upright: (0 ..< count).map { "upright \($0)" },
+      reversed: (0 ..< count).map { "reversed \($0)" },
+    )
+    let expected: [DeckViolation] = [3, 4, 5, 6].contains(count)
+      ? []
+      : [
+        .keywordCount(card.position, .upright),
+        .keywordCount(card.position, .reversed),
+      ]
+    #expect(CardTextRules.violations(of: card) == expected)
+  }
+
   @Test
   func `rule 4, short keywords: a keyword of no words or more than three is reported`() throws {
     let sixOfWands = try position("wands.06")
