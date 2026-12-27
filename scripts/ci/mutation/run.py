@@ -13,12 +13,16 @@ deliberate fault, which must fail them. Each mutant is then one of:
 
 * killed: it compiles, and a test fails or the test process crashes;
 * survived: it compiles, and every test passes;
-* timed out: the build or the tests ran past the time limit;
+* timed out: the build or the tests passed a limit on time, memory or CPU time;
 * does not compile: left out of the score.
 
 Score = killed / (killed + survived + timed out). The run fails below 80%, and
 when no mutant is valid. A build or test run it cannot read as one of the four
 stops the run instead of being counted.
+
+Each outcome is recorded as it comes, so running again at the same commit goes
+on where an interrupted run stopped. scripts/ci/mutation/processes.py sets the
+limits, and stops every process of one mutant before the next one starts.
 
 Usage: scripts/mutation-test.sh [--list] [--only TEXT]
 """
@@ -26,8 +30,10 @@ Usage: scripts/mutation-test.sh [--list] [--only TEXT]
 from __future__ import annotations
 
 import argparse
-import os
+import json
+import math
 import re
+import resource
 import shutil
 import signal
 import subprocess
@@ -35,11 +41,10 @@ import sys
 import tempfile
 import time
 from collections import Counter
-from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
-from mutation import operators
+from mutation import operators, processes
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -50,6 +55,8 @@ ROOT = Path(__file__).resolve().parents[3]
 PACKAGE = Path("Packages") / "ChronoTarotKit"
 MODULE = "TarotCore"
 COPIED = ("Package.swift", f"Sources/{MODULE}", f"Tests/{MODULE}Tests")
+# Ignored by git. One file of outcomes for each commit.
+RECORDS = Path(".build") / "mutation"
 SWIFTUI_BRANCH = "#if canImport(SwiftUI)\n"
 # One wrong answer that OrientationTests must catch.
 FAULT_FILE = "Orientation.swift"
@@ -57,7 +64,12 @@ FAULT = ("case .upright: .reversed", "case .upright: .upright")
 
 MINIMUM_SCORE = 80
 MINIMUM_FREE_MB = 5000
-BUILD_LIMIT_SECONDS = 300.0
+# No CPU limit: swift-build is one process that may work for long, and it runs no mutant.
+BUILD_LIMITS = processes.Limits(seconds=300, memory_mb=4000)
+TEST_MEMORY_MB = 1000
+# The tests' CPU time, in all, may be this many times the unmutated run's, and never more than the limit below.
+CPU_FACTOR = 10
+MOST_CPU_SECONDS = 30
 SHORTEST_TEST_LIMIT_SECONDS = 15.0
 # The tests get this many times as long as the unmutated run took.
 TEST_LIMIT_FACTOR = 5
@@ -71,41 +83,27 @@ COMPILE_ERROR = re.compile(r"\.swift:\d+:\d+: error: ")
 COMPILED = re.compile(rf"(?:Compiling|Emitting module) {MODULE}\b")
 TEST_COUNT = re.compile(r"Test run with (\d+) tests?\b.* (passed|failed) after")
 CRASH = re.compile(r"unexpected signal code \d+")
+# SIGXCPU: a test process used up its CPU time.
+OUT_OF_CPU = re.compile(r"unexpected signal code 24\b")
 
 
 class MutationError(Exception):
     """The run cannot give a result that means anything."""
 
 
-@dataclass(frozen=True)
-class Finished:
-    """What one command printed, and its exit status: None when it ran past its time limit."""
+def git(root: Path, *arguments: str) -> str:
+    """What one git command prints.
 
-    status: int | None
-    output: str
-
-
-def run(arguments: Sequence[str], folder: Path, limit: float) -> Finished:
-    """Run a command in ``folder``. Past ``limit`` seconds, or on an interrupt, stop it and all it started."""
-    with subprocess.Popen(
-        arguments,
-        cwd=folder,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        errors="replace",
-        start_new_session=True,
-    ) as process:
-        try:
-            output, _ = process.communicate(timeout=limit)
-        except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
-            output, _ = process.communicate()
-            return Finished(None, output)
-        except BaseException:
-            os.killpg(process.pid, signal.SIGKILL)
-            raise
-        return Finished(process.returncode, output)
+    Raises:
+        MutationError: it fails.
+    """
+    finished = subprocess.run(
+        ["/usr/bin/env", "git", *arguments], cwd=root, capture_output=True, text=True, check=False
+    )
+    if finished.returncode != 0:
+        message = f"git {arguments[0]} failed:\n{finished.stderr}"
+        raise MutationError(message)
+    return finished.stdout
 
 
 def tarot_core_only(manifest: str) -> str:
@@ -127,20 +125,20 @@ class Workspace:
         """Copy TarotCore, its tests and the manifest from ``package`` into ``folder``."""
         self.folder = folder
         self.sources = folder / "Sources" / MODULE
-        self.test_limit = BUILD_LIMIT_SECONDS
+        self.test_limits = processes.Limits(BUILD_LIMITS.seconds, TEST_MEMORY_MB, MOST_CPU_SECONDS)
         self.tests = 0
         for name in COPIED[1:]:
             shutil.copytree(package / name, folder / name)
         manifest = (package / COPIED[0]).read_text(encoding="utf-8")
         (folder / COPIED[0]).write_text(tarot_core_only(manifest), encoding="utf-8")
 
-    def build(self) -> Finished:
+    def build(self) -> processes.Finished:
         """Build TarotCore and its tests."""
-        return run(["swift", "build", "--build-tests"], self.folder, BUILD_LIMIT_SECONDS)
+        return processes.run(["swift", "build", "--build-tests"], self.folder, BUILD_LIMITS)
 
-    def test(self) -> Finished:
+    def test(self) -> processes.Finished:
         """Run the tests that were just built."""
-        return run(["swift", "test", "--skip-build"], self.folder, self.test_limit)
+        return processes.run(["swift", "test", "--skip-build"], self.folder, self.test_limits)
 
     def baseline(self) -> None:
         """Run the unmutated tests, and set the test count and the time limit from them.
@@ -152,15 +150,19 @@ class Workspace:
         if built.status != 0:
             message = f"the unmutated copy does not build:\n{built.output}"
             raise MutationError(message)
-        started = time.monotonic()
+        started, used = time.monotonic(), children_cpu_seconds()
         tested = self.test()
-        elapsed = time.monotonic() - started
+        elapsed, cpu = time.monotonic() - started, children_cpu_seconds() - used
         summary = TEST_COUNT.search(tested.output)
         if tested.status != 0 or summary is None or int(summary[1]) == 0:
             message = f"the unmutated tests must pass, and must not be zero:\n{tested.output}"
             raise MutationError(message)
         self.tests = int(summary[1])
-        self.test_limit = max(SHORTEST_TEST_LIMIT_SECONDS, TEST_LIMIT_FACTOR * elapsed)
+        self.test_limits = processes.Limits(
+            max(SHORTEST_TEST_LIMIT_SECONDS, TEST_LIMIT_FACTOR * elapsed),
+            TEST_MEMORY_MB,
+            min(MOST_CPU_SECONDS, math.ceil(CPU_FACTOR * cpu)),
+        )
 
     def outcome(self, file: str, changed: str) -> str:
         """Put ``changed`` in place of one source file, build and test, and put the file back.
@@ -190,7 +192,7 @@ class Workspace:
             message = f"the build did not compile {MODULE} again, so its tests prove nothing:\n{built.output}"
             raise MutationError(message)
         tested = self.test()
-        if tested.status is None:
+        if tested.status is None or OUT_OF_CPU.search(tested.output):
             return TIMED_OUT
         summary = TEST_COUNT.search(tested.output)
         if tested.status == 0 and summary and (int(summary[1]), summary[2]) == (self.tests, "passed"):
@@ -216,22 +218,24 @@ class Workspace:
             raise MutationError(message)
 
 
+def children_cpu_seconds() -> float:
+    """The CPU time of every command this script has run so far, with the processes they waited for."""
+    used = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return used.ru_utime + used.ru_stime
+
+
 def refuse_uncommitted(root: Path) -> str:
-    """The commit being tested, short.
+    """The commit being tested.
 
     Raises:
-        MutationError: TarotCore, its tests or Package.swift differ from it.
+        MutationError: TarotCore, its tests, Package.swift or this tool differ from it.
     """
-    paths = [str(PACKAGE / name) for name in COPIED]
-    status = run(["git", "status", "--porcelain", "--untracked-files=all", "--", *paths], root, BUILD_LIMIT_SECONDS)
-    commit = run(["git", "rev-parse", "--short", "HEAD"], root, BUILD_LIMIT_SECONDS)
-    if status.status != 0 or commit.status != 0:
-        message = f"git failed:\n{status.output}{commit.output}"
+    paths = [*(str(PACKAGE / name) for name in COPIED), "scripts/ci/mutation"]
+    changed = git(root, "status", "--porcelain", "--untracked-files=all", "--", *paths)
+    if changed:
+        message = f"commit these first, so that the score belongs to a commit:\n{changed}"
         raise MutationError(message)
-    if status.output:
-        message = f"commit these first, so that the score belongs to a commit:\n{status.output}"
-        raise MutationError(message)
-    return commit.output.strip()
+    return git(root, "rev-parse", "HEAD").strip()
 
 
 def find(sources: Path) -> list[Mutant]:
@@ -260,6 +264,10 @@ def report(results: Sequence[tuple[Mutant, str]], left_out: int) -> bool:
     counts = Counter(outcome for _, outcome in results)
     valid = counts[KILLED] + counts[SURVIVED] + counts[TIMED_OUT]
     print()
+    for file in sorted({mutant.file for mutant, _ in results}):
+        own = Counter(outcome for mutant, outcome in results if mutant.file == file)
+        print(f"{file}: {own[KILLED]} of {own.total() - own[NOT_COMPILED]} killed, {own[NOT_COMPILED]} do not compile")
+    print()
     for outcome in (KILLED, SURVIVED, TIMED_OUT, NOT_COMPILED):
         print(f"{outcome}: {counts[outcome]}")
     for wanted in (SURVIVED, TIMED_OUT):
@@ -275,22 +283,35 @@ def report(results: Sequence[tuple[Mutant, str]], left_out: int) -> bool:
     return 100 * counts[KILLED] >= MINIMUM_SCORE * valid
 
 
-def mutate(workspace: Workspace, chosen: Sequence[Mutant]) -> list[tuple[Mutant, str]]:
-    """Judge each mutant in turn, printing each outcome.
+def mutate(workspace: Workspace, chosen: Sequence[Mutant], record: Path) -> list[tuple[Mutant, str]]:
+    """Judge each mutant in turn, printing each outcome and adding it to ``record``.
+
+    An outcome already in ``record`` is not judged again, so an interrupted run
+    goes on where it stopped.
 
     Raises:
         MutationError: the disk is too full to go on, or an outcome cannot be read.
     """
+    lines = record.read_text(encoding="utf-8").splitlines() if record.exists() else []
+    known = dict(json.loads(line) for line in lines)
+    if known:
+        print(f"{len(known)} outcomes of this commit come from an earlier run: {record}", flush=True)
     results: list[tuple[Mutant, str]] = []
-    for number, mutant in enumerate(chosen, start=1):
-        free = shutil.disk_usage(workspace.folder).free // 1_000_000
-        if free < MINIMUM_FREE_MB:
-            message = f"stopped after {len(results)} of {len(chosen)} mutants: {free} MB of disk free"
-            raise MutationError(message)
-        source = (workspace.sources / mutant.file).read_text(encoding="utf-8")
-        outcome = workspace.outcome(mutant.file, mutant.apply(source))
-        results.append((mutant, outcome))
-        print(f"[{number}/{len(chosen)}] {outcome}: {mutant.id}  {mutant.change}", flush=True)
+    record.parent.mkdir(parents=True, exist_ok=True)
+    with record.open("a", encoding="utf-8") as recorded:
+        for number, mutant in enumerate(chosen, start=1):
+            if mutant.id in known:
+                results.append((mutant, known[mutant.id]))
+                continue
+            free = shutil.disk_usage(workspace.folder).free // processes.MEGABYTE
+            if free < MINIMUM_FREE_MB:
+                message = f"stopped after {len(results)} of {len(chosen)} mutants: {free} MB of disk free"
+                raise MutationError(message)
+            source = (workspace.sources / mutant.file).read_text(encoding="utf-8")
+            outcome = workspace.outcome(mutant.file, mutant.apply(source))
+            results.append((mutant, outcome))
+            print(json.dumps([mutant.id, outcome]), file=recorded, flush=True)
+            print(f"[{number}/{len(chosen)}] {outcome}: {mutant.id}  {mutant.change}", flush=True)
     return results
 
 
@@ -320,11 +341,13 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
             workspace = Workspace(root / PACKAGE, Path(folder))
             workspace.baseline()
             workspace.prove_faults_are_seen()
-            print(f"{MODULE} at {commit}: {workspace.tests} tests pass unmutated, and a deliberate fault fails them")
-            print(f"{len(chosen)} mutants to run; tests limited to {workspace.test_limit:.0f} s each", flush=True)
-            results = mutate(workspace, chosen)
+            print(
+                f"{MODULE} at {commit[:7]}: {workspace.tests} tests pass unmutated, and a deliberate fault fails them"
+            )
+            print(f"{len(chosen)} mutants to run; tests limited to {workspace.test_limits}", flush=True)
+            results = mutate(workspace, chosen, root / RECORDS / f"{commit}.jsonl")
         passed = report(results, len(found) - len(chosen))
-    except MutationError as error:
+    except (MutationError, processes.ProcessError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     print(f"took {(time.monotonic() - started) / 60:.0f} min")

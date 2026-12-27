@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 from unittest import mock
 
 # pytest puts scripts/ci, the directory above this test package, on sys.path.
+from mutation import processes
 from mutation import run as mutation_run
 
 if TYPE_CHECKING:
@@ -45,6 +46,8 @@ if "stop = 41" in code:
     time.sleep(600)
 if "slow = 21" in code:
     time.sleep(600)
+if "cpu = 71" in code:
+    sys.exit("error: Exited with unexpected signal code 24")
 if "crash = 51" in code:
     sys.exit("error: Exited with unexpected signal code 5")
 if "none = 61" in code:
@@ -111,6 +114,8 @@ class Repository:
                 mock.patch.dict(os.environ, {"PATH": f"{self.commands}{os.pathsep}{os.environ['PATH']}"}),
                 mock.patch.object(tempfile, "tempdir", str(self.temporary)),
                 mock.patch.dict(vars(mutation_run), changed),
+                # So that a busy machine does not fail these tests.
+                mock.patch.object(processes, "MINIMUM_AVAILABLE_MB", 0),
                 contextlib.redirect_stdout(out),
                 contextlib.redirect_stderr(err),
             ):
@@ -137,7 +142,7 @@ def refusal(action: Callable[[], object]) -> str:
 
 def test_each_outcome_is_told_apart_and_scored(tmp_path: Path) -> None:
     """A timeout counts against the score and a mutant that does not compile does not count."""
-    text = "let killed = 1\nlet kept = 5\nlet broken = 10\nlet slow = 20\nlet crash = 50\n"
+    text = "let killed = 1\nlet kept = 5\nlet broken = 10\nlet slow = 20\nlet crash = 50\nlet cpu = 70\n"
     result = Repository(tmp_path, text).run()
     for line in (
         "3 tests pass unmutated",
@@ -146,7 +151,9 @@ def test_each_outcome_is_told_apart_and_scored(tmp_path: Path) -> None:
         "does not compile: Sample.swift:3:14:increment-number",
         "  survived: Sample.swift:2:12:increment-number  5 -> 6",
         "  timed out: Sample.swift:4:12:increment-number",
-        "score: 2 of 4 valid mutants killed (50.0%)",
+        "  timed out: Sample.swift:6:11:increment-number",
+        "Sample.swift: 2 of 5 killed, 1 do not compile",
+        "score: 2 of 5 valid mutants killed (40.0%)",
     ):
         expect(line in result.out, f"{line!r} is missing from:\n{result.out}")
     expect(result.status == 1, "a score below 80% must fail")
@@ -194,6 +201,17 @@ def test_an_interrupt_leaves_nothing_behind(tmp_path: Path) -> None:
     expect(result.status == 128 + signal.SIGTERM, f"exit status {result.status}")
 
 
+def test_an_interrupted_run_goes_on_where_it_stopped(tmp_path: Path) -> None:
+    """The second run at the same commit judges only what the first did not."""
+    repository = Repository(tmp_path, "let killed = 1\nlet stop = 40\n")
+    first = repository.run()
+    expect("[1/2] killed" in first.out, first.out)
+    second = repository.run("--only", "Sample.swift:1:")
+    expect("1 outcomes of this commit come from an earlier run" in second.out, second.out)
+    expect("[1/1]" not in second.out, f"judged again:\n{second.out}")
+    expect("score: 1 of 1 valid" in second.out, second.out)
+
+
 def test_a_full_disk_stops_the_run(tmp_path: Path) -> None:
     """The run stops before the next mutant, and says how far it got."""
     everything = shutil.disk_usage(tmp_path).total
@@ -229,13 +247,9 @@ def test_uncommitted_tarotcore_is_refused(tmp_path: Path) -> None:
     # A hook exports GIT_DIR, which would point these commands at the real repository.
     clean = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     with mock.patch.dict(os.environ, clean, clear=True):
-        for arguments in (
-            ["init", "--quiet"],
-            ["add", "Packages"],
-            [*identity, "commit", "--quiet", "--message", "test: a"],
-        ):
-            finished = mutation_run.run(["git", *arguments], tmp_path, 60)
-            expect(finished.status == 0, finished.output)
+        mutation_run.git(tmp_path, "init", "--quiet")
+        mutation_run.git(tmp_path, "add", "Packages")
+        mutation_run.git(tmp_path, *identity, "commit", "--quiet", "--message", "test: a")
         expect(mutation_run.refuse_uncommitted(tmp_path), "no commit named")
         source.with_name("New.swift").write_text("let b = 1\n", encoding="utf-8")
         message = refusal(lambda: mutation_run.refuse_uncommitted(tmp_path))
