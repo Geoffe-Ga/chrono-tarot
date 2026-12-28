@@ -130,6 +130,64 @@ struct ActiveDeckChangeTests {
     #expect(await settings.value(of: .activeDeck) == Self.premium, "the wearer's choice is kept")
   }
 
+  /// The interface's colours follow the deck with nothing but the root's own
+  /// task: Draw's view may not run its load behind another page (DS-6,
+  /// docs/adr/0040).
+  @Test
+  func `choosing a deck, and losing it with the Journal showing, changes the look`() async throws {
+    let entitlements = FakeEntitlementProvider(owned: [Self.premium])
+    let root = Self.root(entitlements: entitlements, settings: InMemorySettingsStore())
+    await root.draw.loadDeck()
+    let free = try #require(root.draw.interfaceLook)
+    await Self.choose(Self.premium, in: root)
+    let chosen = try #require(root.draw.interfaceLook)
+    #expect(chosen != free)
+
+    root.navigation.selectedArea = .journal
+    await root.pageChanged()
+    await entitlements.setOwned([])
+    await root.decks.load()
+    await root.pageChanged()
+    #expect(root.draw.interfaceLook == free)
+  }
+
+  /// A widget's link opens the Journal, perhaps before Draw has read a deck.
+  @Test(arguments: [Area.reference, .journal])
+  func `a page opened before Draw has read its deck still wears the look`(area: Area) async {
+    let root = Self.root(owned: [])
+    root.navigation.selectedArea = area
+    await root.pageChanged()
+    #expect(root.draw.interfaceLook != nil)
+  }
+
+  /// Draw's own view reads its deck, once, and a deck that failed waits for
+  /// the wearer's Retry, or for Draw to be opened again (FR-DRAW-8).
+  @Test
+  func `a change of page reads no deck for Draw's own page, nor one that failed`() async {
+    let root = Self.root(owned: [])
+    await root.pageChanged()
+    #expect(root.draw.interfaceLook == nil, "Draw's view loads it")
+
+    // Its second read would succeed, so a read nobody asked for shows.
+    let source = FailFirstReadDeckSource(wrapping: BundleDeckSource(roots: [Repository.developmentDecks]))
+    let failed = Self.root(owned: [], source: source)
+    await failed.draw.loadDeck()
+    let status = failed.draw.deckStatus
+    failed.navigation.selectedArea = .journal
+    await failed.pageChanged()
+    #expect(status == .failed)
+    #expect(failed.draw.deckStatus == .failed)
+  }
+
+  @Test
+  func `the root view puts the active deck's look on every area`() throws {
+    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/AppShell/RootView.swift")
+    let body = try #require(Repository.block(startingWith: "public var body", in: lines))
+    let look = try #require(body.firstIndex(of: ".deckLook(draw.interfaceLook)"))
+    let notice = try #require(body.firstIndex(of: ".modifier(LostDeckAlert(root: root))"))
+    #expect(look < notice, "outside the look, the notice's button keeps the system's colours")
+  }
+
   /// The root view must run both, or nothing above reaches the screen.
   @Test
   func `the root view follows the entitlements and hands Settings the decks and About`() throws {
@@ -169,20 +227,22 @@ struct ActiveDeckChangeTests {
     owned: Set<String>,
     journal: any JournalStore = InMemoryJournalStore(),
     settings: InMemorySettingsStore = InMemorySettingsStore(),
+    source: any DeckSource = BundleDeckSource(roots: [Repository.developmentDecks]),
   ) -> CompositionRoot {
-    root(entitlements: FakeEntitlementProvider(owned: owned), settings: settings, journal: journal)
+    root(entitlements: FakeEntitlementProvider(owned: owned), settings: settings, journal: journal, source: source)
   }
 
   private static func root(
     entitlements: any EntitlementProvider,
     settings: InMemorySettingsStore,
     journal: any JournalStore = InMemoryJournalStore(),
+    source: any DeckSource = BundleDeckSource(roots: [Repository.developmentDecks]),
   ) -> CompositionRoot {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = .gmt
     return CompositionRoot(
       generator: SeededGenerator(seed: 7),
-      deckSource: BundleDeckSource(roots: [Repository.developmentDecks]),
+      deckSource: source,
       entitlements: entitlements,
       journal: journal,
       settings: settings,

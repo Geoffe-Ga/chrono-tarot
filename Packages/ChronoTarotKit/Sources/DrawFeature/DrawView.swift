@@ -79,7 +79,11 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
     // Once the wearer has put a card away, it is written down, so the
     // swipe hint stays retired at the next launch.
     .task(id: model.isSwipeHintRetired) { await model.rememberSwipeHint() }
+    // The deck's look, inside the sheet's presenter and not on it, so the
+    // sheet's close button stays the system's (docs/adr/0040).
+    .deckLook(screen.look)
     .sheet(item: $model.destination, content: detailSheet)
+    .tint(nil)
     // The haptics are DesignSystem tokens, played as the model's counters
     // rise: once as a draw begins, once as its card lands face up (UX-5).
     .sensoryFeedback(Haptics.draw, trigger: model.drawFeedback)
@@ -103,11 +107,14 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
     switch destination {
     case let .cardDetail(detail):
       CardDetailView(detail: detail, note: model.revealedNote, editNote: editNoteAction, done: model.dismissDetail)
+        .deckLook(model.shownLook)
         // Over detail, so closing the editor returns to it (FR-DRAW-6).
-        .sheet(item: $model.noteEditor, content: noteSheet)
+        .sheet(item: $model.noteEditor) { noteSheet(for: $0).deckLook(model.shownLook) }
 
     case .settings:
-      settings()
+      // Settings tints its own pages, inside its navigation stack, whose
+      // close button would otherwise take the tint (docs/adr/0040).
+      settings().environment(\.deckLook, model.shownLook)
     }
   }
 
@@ -146,7 +153,7 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
     Button(action: model.showSettings) {
       Image(systemName: "gearshape.fill")
         .font(Typography.cardTitle)
-        .foregroundStyle(Palette.secondaryText)
+        .foregroundStyle(Palette.onDeckSecondary)
         .frame(minWidth: Spacing.tapTarget, minHeight: Spacing.tapTarget)
         .contentShape(Rectangle())
     }

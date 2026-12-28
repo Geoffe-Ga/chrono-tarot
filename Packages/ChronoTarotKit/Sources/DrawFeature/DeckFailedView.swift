@@ -51,7 +51,7 @@ struct DeckFailedView: View {
       DrawCopy.deckFailedMessage
         .text
         .font(Typography.body)
-        .foregroundStyle(Palette.secondaryText)
+        .foregroundStyle(Palette.onDeckSecondary)
         .accessibilityIdentifier("draw.deckFailedMessage")
     }
     .fixedSize(horizontal: false, vertical: true)
@@ -59,7 +59,7 @@ struct DeckFailedView: View {
 
   /// Retry, disabled while a Retry runs.
   private var retryButton: some View {
-    Button(action: retry) { screen.retryTitle.text }
+    Button(action: retry) { screen.retryTitle.text.deckLabel(on: .backdrop) }
       .disabled(screen.isRetrying)
       .handGestureShortcut(.primaryAction, isEnabled: answersDoubleTap)
       .accessibilityHint(DrawCopy.retryHint.text)

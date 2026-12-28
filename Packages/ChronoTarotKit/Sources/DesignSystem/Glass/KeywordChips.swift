@@ -3,7 +3,8 @@ public import SwiftUI
 /// A meaning's keywords as glass chips, in one `GlassEffectContainer`, so
 /// chips set close together flow into each other (docs/SPEC.md 6.3, DS-1,
 /// DS-3). They wrap onto as many rows as they need and never truncate
-/// (A11Y-2).
+/// (A11Y-2). They wear the deck's dark surface, not its accent, so their
+/// words read on them (docs/adr/0040).
 ///
 /// Under Reduce Transparency or Increase Contrast, and wherever glass is not
 /// drawn, each chip is an opaque fill wearing an edge (UX-2), the same
@@ -83,7 +84,7 @@ public struct KeywordChips: View {
   private func label(_ keyword: String) -> some View {
     Text(verbatim: keyword)
       .font(Typography.caption)
-      .foregroundStyle(Palette.primaryText)
+      .foregroundStyle(Palette.onDeck)
       .fixedSize(horizontal: false, vertical: true)
       .padding(.horizontal, Spacing.medium)
       .padding(.vertical, Spacing.small)

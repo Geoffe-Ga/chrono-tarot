@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted |
+| **Status** | Accepted; extended by [ADR-0040](0040-the-interface-colours-are-derived-from-the-decks-theme.md), which derives the colours that text lies on |
 | **Date** | 2026-12-03 |
 | **Decided by** | The owner, in the Epic 2 audit (rulings recorded on #6 and #19); the formula and the code are the implementer's of #19 |
 

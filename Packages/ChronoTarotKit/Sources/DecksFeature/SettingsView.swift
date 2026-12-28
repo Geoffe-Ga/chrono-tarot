@@ -25,8 +25,11 @@ public struct SettingsView: View {
 
   public var body: some View {
     NavigationStack {
+      // On each page, not on the stack, whose close button would otherwise
+      // take the tint (docs/adr/0040).
       settings
-        .navigationDestination(item: $decks.openedDeckID) { _ in DeckPageView(model: decks) }
+        .deckLook(look)
+        .navigationDestination(item: $decks.openedDeckID) { _ in DeckPageView(model: decks).deckLook(look) }
         .navigationDestination(isPresented: $about.isOpen) { AboutView(model: about) }
     }
     // On the stack rather than the list, so they run on while a deck's page
@@ -71,6 +74,8 @@ public struct SettingsView: View {
   }
 
   // MARK: Private
+
+  @Environment(\.deckLook) private var look
 
   @Bindable private var decks: DecksModel
   @Bindable private var about: AboutModel

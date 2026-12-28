@@ -34,9 +34,12 @@ public struct JournalView: View {
       list
         .navigationDestination(for: JournalRoute.self) { destination(for: $0) }
     }
+    // Again inside the sheet's presenter, so the tint can be cleared outside
+    // it and the close button stay the system's (docs/adr/0040).
+    .deckLook(look)
     .task(id: model.pageRequest) { await model.loadRequestedPage() }
     .task(id: model.writeNumber) { await model.completeWrite() }
-    .sheet(item: $model.noteEditor) { NoteEditorScreen(model: $0) }
+    .sheet(item: $model.noteEditor) { NoteEditorScreen(model: $0).deckLook(look) }
     .confirmationDialog(
       model.confirmation?.question ?? "",
       isPresented: isConfirming,
@@ -44,6 +47,7 @@ public struct JournalView: View {
       presenting: model.confirmation,
     ) { confirmed in
       Button(role: .destructive) { model.confirm(confirmed) } label: { JournalCopy.delete.text }
+        .tint(Palette.destructive)
       Button(role: .cancel, action: model.cancel) { JournalCopy.cancel.text }
     }
     // A note saved plays the system's success, as the editor closes on it
@@ -52,6 +56,7 @@ public struct JournalView: View {
     // A delete, or the count before Delete All, that failed plays the
     // system's failure, beside the line saying so (UX-5, FR-JRN-9).
     .sensoryFeedback(Haptics.failed, trigger: model.writeFailures)
+    .tint(nil)
   }
 
   // MARK: Internal
@@ -158,6 +163,7 @@ public struct JournalView: View {
     Button(role: .destructive, action: model.requestDeleteSelected) {
       Text(verbatim: JournalCopy.deleteSelected.counting(model.selection.count))
     }
+    .tint(Palette.destructive)
     .disabled(!model.canDeleteSelected)
     .accessibilityIdentifier("journal.deleteSelected")
   }
@@ -165,6 +171,7 @@ public struct JournalView: View {
   /// Delete All, offered while the journal holds an entry.
   var deleteAllControl: some View {
     Button(role: .destructive, action: model.requestDeleteAll) { JournalCopy.deleteAll.text }
+      .tint(Palette.destructive)
       .disabled(!model.canDeleteAll)
       .accessibilityIdentifier("journal.deleteAll")
   }
@@ -207,6 +214,7 @@ public struct JournalView: View {
         Button(role: .destructive) { model.delete(entry) } label: {
           Label { JournalCopy.delete.text } icon: { Image(systemName: "trash") }
         }
+        .tint(Palette.destructive)
         .accessibilityIdentifier("journal.swipeDelete")
       }
     }
@@ -253,6 +261,7 @@ public struct JournalView: View {
   // MARK: Private
 
   @Environment(\.locale) private var locale
+  @Environment(\.deckLook) private var look
 
   @Bindable private var model: JournalModel
 }

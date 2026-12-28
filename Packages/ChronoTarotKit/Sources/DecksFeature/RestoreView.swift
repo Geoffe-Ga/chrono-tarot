@@ -23,6 +23,7 @@ struct RestoreView: View {
         .font(Typography.body)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
+        .deckLabel(on: .backdrop)
     }
     .disabled(!model.canRestore)
     .accessibilityIdentifier(identifier)

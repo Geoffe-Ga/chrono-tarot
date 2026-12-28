@@ -69,21 +69,25 @@ struct RootPageTests {
     #expect(root.journal.entries.isEmpty, "Reference must never record a reading (FR-REF-7)")
   }
 
+  /// Draw reads its deck once when another page opens first, because every
+  /// page wears its colours (docs/adr/0040). Reference reads only when shown.
   @Test
   func `the Reference page reads the deck only while it is shown`() async throws {
     let source = try CountingDeckSource(wrapping: FixtureDeckSource.fixtures("fixture-deck"))
     let root = Self.root(deckSource: source)
-    for area in [Area.draw, .journal] {
-      root.navigation.selectedArea = area
+    await root.pageChanged()
+    #expect(await source.loads == 0, "on Draw, its own view reads the deck")
+    for _ in 1 ... 2 {
+      root.navigation.selectedArea = .journal
       await root.pageChanged()
     }
-    #expect(root.reference.status == .loading)
-    #expect(await source.loads == 0, "a page nobody opened must not read the deck")
+    #expect(root.reference.status == .loading, "a page nobody opened must not read the deck")
+    #expect(await source.loads == 1, "Draw's one read, for the look")
     root.navigation.selectedArea = .reference
     await root.pageChanged()
     #expect(root.reference.status == .ready)
     #expect(!root.draw.isOnScreen, "one call both loads Reference and rests Draw")
-    #expect(await source.loads == 1)
+    #expect(await source.loads == 1, "the library keeps the deck Draw read")
   }
 
   /// The Journal is reloaded at launch and on every page and save, but it

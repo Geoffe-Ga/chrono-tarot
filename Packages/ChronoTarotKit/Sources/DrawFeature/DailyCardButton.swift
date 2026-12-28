@@ -29,7 +29,7 @@ struct DailyCardButton: View {
         words
         symbol
       }
-      .foregroundStyle(Palette.primaryText)
+      .foregroundStyle(Palette.onDeck)
       .frame(minWidth: Spacing.tapTarget, alignment: .leading)
       .frame(height: Spacing.tapTarget)
       .contentShape(Rectangle())
