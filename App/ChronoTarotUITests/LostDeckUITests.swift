@@ -15,7 +15,9 @@ final class LostDeckUITests: XCTestCase {
     let done = app.buttons["OK"].firstMatch
     XCTAssertTrue(done.waitForExistence(timeout: Self.timeout), "the app should tell of the deck lost at launch")
     XCTAssertTrue(app.staticTexts["Deck no longer available"].exists)
-    XCTAssertTrue(app.staticTexts[Self.message].exists, "it should name both decks")
+    // By its label: a query by identifier takes 128 characters at most.
+    let words = app.staticTexts.matching(NSPredicate(format: "label == %@", Self.message)).firstMatch
+    XCTAssertTrue(words.exists, "it should name both decks")
     keepScreenshot(of: app, named: "Lost deck, the notice")
     app.spendFirstTouch()
     app.reach(done, whole: true)
