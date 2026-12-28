@@ -620,6 +620,244 @@
         "stern advice",
         "high expectations"
       ]
+    },
+    "cups.01": {
+      "title": "Ace of Cups",
+      "summary": "A heart filled to overflowing",
+      "upright": "Traditionally associated with love, joy, and feeling that rises of its own accord. Water spills from a brimming cup held on an open palm, a picture of emotional abundance and nourishment.",
+      "reversed": "Reversed, the cup tips: emotion held back or spilled, an unsteady heart, or affection that is more show than substance. Feelings can shift before they can settle.",
+      "uprightKeywords": [
+        "emotional abundance",
+        "joy",
+        "open heart",
+        "nourishment"
+      ],
+      "reversedKeywords": [
+        "instability",
+        "withheld feeling",
+        "insincerity"
+      ]
+    },
+    "cups.02": {
+      "title": "Two of Cups",
+      "summary": "Two hearts meeting as equals",
+      "upright": "Linked in tradition with mutual affection, friendship, and partnership. Two people raise their cups to each other in a scene of attraction met with respect, and of a bond in which each side gives freely.",
+      "reversed": "Reversed, it is read as a bond out of balance: a misunderstanding, affection offered on one side only, or passion that outruns the friendship beneath it.",
+      "uprightKeywords": [
+        "partnership",
+        "mutual affection",
+        "attraction",
+        "friendship"
+      ],
+      "reversedKeywords": [
+        "misunderstanding",
+        "one-sided love",
+        "unruly passion"
+      ]
+    },
+    "cups.03": {
+      "title": "Three of Cups",
+      "summary": "Friends raising a shared toast",
+      "upright": "Three dancers lift their cups together, and the card is associated with friendship, plenty, and a matter brought to a happy close. It speaks of good company, and of joy that grows when it is shared.",
+      "reversed": "Reversed, the card is linked with too much of a good thing: indulgence, gossip, or a party that has outlasted its cheer. Older readings also see a matter swiftly wrapped up.",
+      "uprightKeywords": [
+        "merriment",
+        "good company",
+        "shared joy",
+        "happy outcome"
+      ],
+      "reversedKeywords": [
+        "overindulgence",
+        "gossip",
+        "swift conclusion"
+      ]
+    },
+    "cups.04": {
+      "title": "Four of Cups",
+      "summary": "A gift overlooked in weariness",
+      "upright": "Familiar pleasures have lost their taste in this card. A figure sits beneath a tree, arms folded, while a fourth cup is held out unheeded, and tradition links the scene with apathy, discontent, and brooding thought.",
+      "reversed": "When reversed, it is linked with interest returning: new acquaintances, fresh learning, and a readiness to look up. Some readings see withdrawal going deeper before it lifts.",
+      "uprightKeywords": [
+        "apathy",
+        "discontent",
+        "weariness",
+        "brooding"
+      ],
+      "reversedKeywords": [
+        "renewed interest",
+        "novelty",
+        "new acquaintances"
+      ]
+    },
+    "cups.05": {
+      "title": "Five of Cups",
+      "summary": "Grief, and what still stands",
+      "upright": "Long linked with loss, regret, and disappointed hopes. A cloaked figure gazes at three spilled cups while two remain upright, so the grief is real but is not the whole story.",
+      "reversed": "Reversed, the figure begins a slow turning back toward others: a return, a renewed tie of family or friendship, or the acceptance of a loss. The remaining cups come into view.",
+      "uprightKeywords": [
+        "grief",
+        "regret",
+        "disappointment",
+        "partial loss"
+      ],
+      "reversedKeywords": [
+        "reconnection",
+        "return",
+        "acceptance"
+      ]
+    },
+    "cups.06": {
+      "title": "Six of Cups",
+      "summary": "Memory, innocence, and old kindness",
+      "upright": "Linked with the past: childhood, happy memories, and kindness freely given. Children share cups of flowers in a garden, and the pleasure the card describes comes mostly from looking back.",
+      "reversed": "Reversed, the gaze turns from yesterday to what lies ahead, and the card is linked with renewal and growing up. It can also describe a memory so polished that the present suffers by comparison.",
+      "uprightKeywords": [
+        "nostalgia",
+        "childhood",
+        "innocence",
+        "kindness"
+      ],
+      "reversedKeywords": [
+        "looking ahead",
+        "renewal",
+        "idealised past"
+      ]
+    },
+    "cups.07": {
+      "title": "Seven of Cups",
+      "summary": "Dazzling choices, few of them solid",
+      "upright": "Associated with imagination, daydreams, and wishful thinking. Seven cups hold visions floating on cloud, a wealth of tempting options with little firm ground beneath them.",
+      "reversed": "Reversed, the mist thins, and the card is linked with resolve, a clear desire, and one project chosen from many. It can also point to a choice so wide that nothing is chosen.",
+      "uprightKeywords": [
+        "imagination",
+        "fantasy",
+        "wishful thinking",
+        "many options"
+      ],
+      "reversedKeywords": [
+        "determination",
+        "clear priorities",
+        "choice overload"
+      ]
+    },
+    "cups.08": {
+      "title": "Eight of Cups",
+      "summary": "Walking away to seek more",
+      "upright": "Linked with leaving something behind, even after much care has gone into it. A figure turns from eight stacked cups toward the hills as interest fades, and readers often see in this a search for deeper meaning.",
+      "reversed": "Reversed, it has an older meaning of gladness and feasting. Others read a departure put off: staying from fear, drifting without aim, or coming back to see what was left in a new light.",
+      "uprightKeywords": [
+        "moving on",
+        "fading interest",
+        "deeper search",
+        "disillusionment"
+      ],
+      "reversedKeywords": [
+        "rejoicing",
+        "postponed departure",
+        "aimless drifting"
+      ]
+    },
+    "cups.09": {
+      "title": "Nine of Cups",
+      "summary": "Contentment, and a wish granted",
+      "upright": "Traditionally associated with contentment, satisfaction, and comfort well enjoyed. A host sits before nine cups in an orderly row, and readers often call this the wish card, a picture of desire fulfilled.",
+      "reversed": "Reversed, the readings differ. Some speak of honesty, loyalty, and freedom, while others find small flaws in the pleasure: smugness, or a wish that satisfies less than expected.",
+      "uprightKeywords": [
+        "contentment",
+        "satisfaction",
+        "granted wish",
+        "enjoyment"
+      ],
+      "reversedKeywords": [
+        "honesty",
+        "smugness",
+        "imperfection"
+      ]
+    },
+    "cups.10": {
+      "title": "Ten of Cups",
+      "summary": "Peace at home and in the heart",
+      "upright": "Read as the heart at rest: lasting affection, a sense of belonging, and harmony among people who share a life. A rainbow of cups arches over a home, and the happiness it marks is held in common.",
+      "reversed": "Reversed, the scene shows discord behind a pleasant front: a quarrel, resentment left unspoken, or an ideal of home that real people struggle to match.",
+      "uprightKeywords": [
+        "belonging",
+        "heartfelt peace",
+        "lasting affection",
+        "shared happiness"
+      ],
+      "reversedKeywords": [
+        "resentment",
+        "false harmony",
+        "hidden discord"
+      ]
+    },
+    "cups.11": {
+      "title": "Page of Cups",
+      "summary": "A gentle message from the imagination",
+      "upright": "Associated with a studious, tender imagination and with messages of feeling. The Page of Cups meets the fish in the cup with interest, not disbelief, and stands for openness to odd ideas and willing service.",
+      "reversed": "Reversed, it is linked with moodiness, infatuation, or a wish to please that shades into pretence. Feeling runs ahead of judgement, and a pleasing fancy may be mistaken for the truth.",
+      "uprightKeywords": [
+        "creative wonder",
+        "reflection",
+        "tenderness",
+        "willing service"
+      ],
+      "reversedKeywords": [
+        "infatuation",
+        "moodiness",
+        "self-deception"
+      ]
+    },
+    "cups.12": {
+      "title": "Knight of Cups",
+      "summary": "An invitation, gracefully offered",
+      "upright": "Linked in tradition with arrivals, proposals, and invitations. The Knight of Cups rides at a walk, holding out a cup, and represents romance, courtesy, and an imagination that follows its ideals.",
+      "reversed": "Reversed, the card is read as charm without candour: sweet promises, artful persuasion, or a dream offered in place of the truth. It can also show ideals too delicate for daily use.",
+      "uprightKeywords": [
+        "invitation",
+        "romance",
+        "idealism",
+        "courtesy"
+      ],
+      "reversedKeywords": [
+        "duplicity",
+        "empty promises",
+        "artful persuasion"
+      ]
+    },
+    "cups.13": {
+      "title": "Queen of Cups",
+      "summary": "Empathy guided by inner vision",
+      "upright": "Traditionally associated with compassion, devotion, and intuition put to use. The Queen of Cups studies an ornate, covered cup, and stands for feeling that looks deeply first, then acts with care.",
+      "reversed": "Upside down, the card divides its readers. Some keep its kindness, while others see care without boundaries, moods that colour every judgement, or a devotion that cannot quite be relied upon.",
+      "uprightKeywords": [
+        "empathy",
+        "devotion",
+        "intuition",
+        "compassion"
+      ],
+      "reversedKeywords": [
+        "blurred boundaries",
+        "unreliability",
+        "emotional overwhelm"
+      ]
+    },
+    "cups.14": {
+      "title": "King of Cups",
+      "summary": "Calm command of deep feeling",
+      "upright": "Read as emotional maturity: kindness, fairness, and a steady head above deep water. The King of Cups keeps an even seat on a throne at sea, and is linked with wise counsel, the arts, and an inventive mind.",
+      "reversed": "Reversed, it is linked with double-dealing, manipulation, or feeling concealed until it leaks out sideways. Calm becomes a mask, and influence is used for private ends.",
+      "uprightKeywords": [
+        "emotional maturity",
+        "diplomacy",
+        "wise counsel",
+        "fairness"
+      ],
+      "reversedKeywords": [
+        "double-dealing",
+        "manipulation",
+        "masked feeling"
+      ]
     }
   }
 }
