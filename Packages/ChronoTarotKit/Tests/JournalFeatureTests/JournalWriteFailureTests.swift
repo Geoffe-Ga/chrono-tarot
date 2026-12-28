@@ -142,6 +142,23 @@ struct JournalWriteFailureTests {
     #expect(editor.contains(".sensoryFeedback(Haptics.failed, trigger: model.failureFeedback)"))
   }
 
+  /// An entry's page says a failed delete under its last button, and the
+  /// editor a failed save where Save was, so either could be below the screen
+  /// (UX-5).
+  @Test
+  func `an entry's page and the note editor scroll to the line that says a write failed`() throws {
+    let folder = "Packages/ChronoTarotKit/Sources/JournalFeature"
+    let journal = try Repository.sourceLines("\(folder)/JournalView.swift")
+    #expect(journal.contains(
+      ".reveals(model.deleteFailed(for: id) ? JournalCopy.deleteFailed : nil, after: model.writeFailures)",
+    ))
+    let page = try Repository.sourceLines("\(folder)/JournalEntryDetailView.swift")
+    let editor = try Repository.sourceLines("\(folder)/NoteEditorScreen.swift")
+    #expect(page.contains(".id(failure)"))
+    #expect(editor.contains(".id(failureLine)"))
+    #expect(editor.contains(".reveals(failureLine, after: model.failureFeedback)"))
+  }
+
   // MARK: Private
 
   /// Two entries, oldest first.

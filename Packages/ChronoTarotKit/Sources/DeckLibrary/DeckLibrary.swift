@@ -32,7 +32,7 @@ public import TarotCore
 /// throws ``DeckLibraryError/ownershipUnknown(_:)`` and the stored choice
 /// stays as it is, rather than a deck they paid for reading as locked
 /// (docs/adr/0037).
-public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
+public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckCrediting, DeckLookup {
   // MARK: Lifecycle
 
   /// A library over `source`, which keeps the wearer's choice of deck in
@@ -136,6 +136,10 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
     return try catalog.entries
       .map { entry throws(DeckLibraryError) in try entry.isOwned(having: bought) ? nil : entry.preview }
       .compactMap(\.self)
+  }
+
+  public func attributions() async throws(DeckLibraryError) -> [DeckAttribution] {
+    try await catalog().entries.map { DeckAttribution($0.deck.manifest) }
   }
 
   public func choose(deck id: String) async throws(DeckLibraryError) {

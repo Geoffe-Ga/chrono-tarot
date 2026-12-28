@@ -229,6 +229,7 @@ public struct JournalView: View {
     case let .entry(id):
       detailView(for: route)
         .task(id: id) { await model.findArt(forDetail: id) }
+        .reveals(model.deleteFailed(for: id) ? JournalCopy.deleteFailed : nil, after: model.writeFailures)
     }
   }
 

@@ -96,6 +96,13 @@ public enum Motion {
     }
   }
 
+  /// The animation a page scrolls with to show a line that came in below the
+  /// screen: an even glide, or none for Reduce Motion (UX-2) and while the
+  /// screen is dimmed in Always On (UX-6), when the page is there at once.
+  public static func animation(forScroll style: RevealStyle, isLuminanceReduced: Bool) -> Animation? {
+    style == .crossFade || isLuminanceReduced ? nil : .easeInOut(duration: 0.3)
+  }
+
   // MARK: Internal
 
   /// The bounce of the morph's spring: a little, so the outline settles

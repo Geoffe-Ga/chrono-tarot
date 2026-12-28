@@ -79,6 +79,10 @@ public final class DecksModel {
   /// bought, or a page opens or closes.
   public internal(set) var restoreOutcome: RestoreOutcome?
 
+  /// How many restores and purchases have ended in a line that says how. The
+  /// list and a deck's page scroll to it as this rises (UX-5).
+  public internal(set) var endings = 0
+
   /// The deck whose page is open, or `nil` for the list (ARCH-11). The
   /// navigation stack's binding writes it when the wearer goes back. A page
   /// opens with nothing known of its deck, so the last one never shows on it.
@@ -196,6 +200,10 @@ public final class DecksModel {
   /// What went wrong with the last purchase, and of which deck, until its
   /// page closes or a deck is bought again.
   var lastProblem: (deckID: String, problem: PurchaseProblem)?
+
+  /// The line the last ending said, and the deck whose page was open to say
+  /// it, or `nil` for the list.
+  var lastEnding: (deckID: String?, line: SettingsCopy)?
 
   /// The decks whose purchase waits for approval: until they are owned, or
   /// Settings opens again. The store never says that a request was declined,

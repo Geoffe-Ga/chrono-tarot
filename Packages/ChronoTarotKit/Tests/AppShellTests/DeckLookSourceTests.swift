@@ -44,12 +44,13 @@ struct DeckLookSourceTests {
   }
 
   @Test
-  func `the Settings list and a deck's page wear the look inside their navigation stack`() throws {
+  func `the Settings list, a deck's page and About wear the look inside their navigation stack`() throws {
     let lines = try Self.source("DecksFeature/SettingsView")
     let stack = try #require(Repository.block(startingWith: "NavigationStack", in: lines))
     #expect(stack.contains(".deckLook(look)"))
     #expect(stack.contains { $0.hasSuffix("DeckPageView(model: decks).deckLook(look) }") })
-    #expect(lines.count { $0.contains(".deckLook(") } == 2, "none outside the stack")
+    #expect(stack.contains { $0.hasSuffix("AboutView(model: about).deckLook(look) }") })
+    #expect(lines.count { $0.contains(".deckLook(") } == 3, "none outside the stack")
   }
 
   /// On the tint: Buy, and Flip in the toolbar. In a sheet: every bordered
