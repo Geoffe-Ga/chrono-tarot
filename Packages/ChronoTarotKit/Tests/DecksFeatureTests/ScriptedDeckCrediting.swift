@@ -38,12 +38,6 @@ actor ScriptedDeckCrediting: DeckCrediting {
     isHolding = true
   }
 
-  /// Answers the oldest held request, and stops holding new ones.
-  func release() {
-    isHolding = false
-    gate.releaseOldest()
-  }
-
   // MARK: Private
 
   private var isFailing: Bool
