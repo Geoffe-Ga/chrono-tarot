@@ -27,7 +27,13 @@ actor ScriptedDeckChoosing: DeckChoosing {
   func decks() async throws(DeckLibraryError) -> [CatalogDeck] {
     // What is so now, even if the answer is held.
     let answer = ["free", "bought", "locked"].map { id in
-      CatalogDeck(id: id, name: "The \(id) deck", isOwned: owned.contains(id), isActive: id == active)
+      CatalogDeck(
+        id: id,
+        name: "The \(id) deck",
+        isOwned: owned.contains(id),
+        isActive: id == active,
+        isChosen: id == active,
+      )
     }
     let failing = isFailing
     await wait()

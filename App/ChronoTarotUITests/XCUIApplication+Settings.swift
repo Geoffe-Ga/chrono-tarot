@@ -3,7 +3,8 @@ import XCUIAutomation
 extension XCUIApplication {
   /// Launch arguments that pin every setting off for one launch: reversals,
   /// quick reveal, and the retired swipe hint, every list empty: the cards
-  /// Reference last viewed (QE-8, docs/adr/0022), and every choice unset: the
+  /// Reference last viewed (QE-8, docs/adr/0022) and the lost decks the
+  /// wearer was told of (docs/adr/0039), and every choice unset: the
   /// active deck, so the free deck is in use (docs/adr/0030).
   ///
   /// The app keeps its settings in the App Group's defaults, which outlive
@@ -19,7 +20,7 @@ extension XCUIApplication {
   /// for a setting or `()` for a list or a choice (#124).
   static let settingsOff = [
     "-reversals", "NO", "-quickReveal", "NO", "-swipeHintRetired", "NO", "-recentCards", "()",
-    "-activeDeck", "()",
+    "-toldLostDecks", "()", "-activeDeck", "()",
   ]
 
   /// The launch argument that turns Reduce Motion on below the app's root

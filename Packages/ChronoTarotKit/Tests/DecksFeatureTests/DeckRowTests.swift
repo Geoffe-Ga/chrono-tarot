@@ -82,6 +82,6 @@ struct DeckRowTests {
     isActive: Bool,
     name: String = "Tarot de Marseille by Nicolas Conver (1760)",
   ) -> CatalogDeck {
-    CatalogDeck(id: "deck", name: name, isOwned: isOwned, isActive: isActive)
+    CatalogDeck(id: "deck", name: name, isOwned: isOwned, isActive: isActive, isChosen: isActive)
   }
 }

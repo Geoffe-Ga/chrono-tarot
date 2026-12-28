@@ -97,19 +97,21 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
   ///   packs could not be loaded.
   public func activeDeck() async throws(DeckLibraryError) -> ResolvedDeck {
     let catalog = try await catalog()
-    return try await activeEntry(in: catalog, having: bought(in: catalog)).deck
+    return try await activeEntry(in: catalog, chosen: chosenID(), having: bought(in: catalog)).deck
   }
 
   public func decks() async throws(DeckLibraryError) -> [CatalogDeck] {
     let catalog = try await catalog()
     let bought = await bought(in: catalog)
-    let active = try await activeEntry(in: catalog, having: bought).deck.manifest.id
+    let chosen = await chosenID()
+    let active = try activeEntry(in: catalog, chosen: chosen, having: bought).deck.manifest.id
     let decks = try catalog.entries.map { entry throws(DeckLibraryError) in
       try CatalogDeck(
         id: entry.deck.manifest.id,
         name: entry.deck.manifest.name,
         isOwned: entry.isOwned(having: bought),
         isActive: entry.deck.manifest.id == active,
+        isChosen: entry.deck.manifest.id == chosen,
       )
     }
     return decks.filter(\.isOwned) + decks.filter { !$0.isOwned }
@@ -204,13 +206,19 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
     await entitlements.ownedDecks(among: catalog.products)
   }
 
-  /// The deck of `catalog` in use by a wearer who has bought `bought`. A
-  /// choice that cannot be used is logged, never overwritten.
+  /// The identifier of the deck the wearer last chose, or `nil` before that.
+  private func chosenID() async -> String? {
+    await choices.value(of: .activeDeck)
+  }
+
+  /// The deck of `catalog` in use by a wearer who chose `chosen` and has
+  /// bought `bought`. A choice that cannot be used is logged, never
+  /// overwritten.
   private func activeEntry(
     in catalog: DeckCatalog,
+    chosen: String?,
     having bought: DeckOwnership,
-  ) async throws(DeckLibraryError) -> DeckCatalog.Entry {
-    let chosen = await choices.value(of: .activeDeck)
+  ) throws(DeckLibraryError) -> DeckCatalog.Entry {
     let active = try catalog.activeEntry(chosen: chosen, having: bought)
     if let chosen, active.deck.manifest.id != chosen {
       Self.logger.notice("The chosen deck \(chosen, privacy: .public) is not owned or not here; using the free deck")
