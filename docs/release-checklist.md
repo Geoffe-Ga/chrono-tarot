@@ -11,6 +11,9 @@ On a real watch with watchOS 27, in the sandbox:
 - [ ] Buy a deck. It shows as owned.
 - [ ] Close the app and open it again. The deck is still owned.
 - [ ] Ask to buy a deck and approve the request. The deck becomes owned.
+- [ ] Tap Restore Purchases in Settings. The App Store may ask for the password. The app says the purchases are restored, and the deck is still owned.
+- [ ] Tap it again and cancel the prompt, if there is one. The deck is still owned.
+- [ ] With an account that has bought nothing, tap it. The app says that none were found.
 
 ## Accessibility
 
