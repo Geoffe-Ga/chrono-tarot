@@ -5,12 +5,13 @@ import XCTest
 ///
 /// Every element is found by an identifier keyed on a position or a group,
 /// never by a card's words, so the test holds whichever deck the build
-/// bundles (the development pack in Debug, docs/adr/0016).
+/// bundles (the development pack in Debug, docs/adr/0016). Each page on the way
+/// is audited (`audit(_:_:showing:)`).
 final class ReferenceUITests: XCTestCase {
   // MARK: Internal
 
   @MainActor
-  func testOpenACardFromReference() {
+  func testOpenACardFromReference() throws {
     let app = XCUIApplication()
     app.launchArguments = XCUIApplication.settingsOff
     app.launch()
@@ -27,18 +28,18 @@ final class ReferenceUITests: XCTestCase {
     let majors = app.buttons["reference.group.major"]
     XCTAssertTrue(majors.waitForExistence(timeout: Self.timeout), "Reference should list the deck's groups")
     XCTAssertTrue(majors.waitUntilHittable(timeout: Self.timeout), "the swipe should reach Reference")
-    keepScreenshot(of: app, named: "Reference, groups")
+    try audit(app, "Reference, groups")
 
     majors.tap()
     let fool = app.buttons["reference.card.major.00"]
     XCTAssertTrue(fool.waitForExistence(timeout: Self.timeout), "the Major Arcana should list the Fool")
-    keepScreenshot(of: app, named: "Reference, Major Arcana")
+    try audit(app, "Reference, Major Arcana", showing: fool)
 
     fool.tap()
     let title = app.staticTexts["reference.detail.title"]
     XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "the Fool should open its detail")
     XCTAssertFalse(title.label.isEmpty, "the card's detail should name it")
-    keepScreenshot(of: app, named: "Reference, card detail")
+    try audit(app, "Reference, a card", showing: title)
 
     flip(in: app)
   }
