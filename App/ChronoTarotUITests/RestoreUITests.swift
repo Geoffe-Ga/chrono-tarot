@@ -36,6 +36,8 @@ final class RestoreUITests: XCTestCase {
   private static let timeout: TimeInterval = 10
 
   /// Taps the button and reads the line it brings, with a picture of each.
+  /// The line must be in sight with no scrolling: a haptic alone would be the
+  /// only sign of a failure otherwise (UX-5).
   @MainActor
   private func restore(with identifier: String, in app: XCUIApplication, screen: String) {
     let button = app.buttons[identifier].firstMatch
@@ -46,7 +48,8 @@ final class RestoreUITests: XCTestCase {
     button.tap()
     XCTAssertTrue(line.waitForExistence(timeout: Self.timeout), "\(screen) should say how the restore ended")
     XCTAssertEqual(line.label, "No purchases were found for this Apple Account")
-    app.reach(line)
+    let isWhole = line.waitUntilWhole(timeout: Self.timeout)
+    XCTAssertTrue(isWhole, "\(screen) should show the whole line: \(line.frame) in \(app.frame)")
     keepScreenshot(of: app, named: "Restore, \(screen), nothing found")
   }
 

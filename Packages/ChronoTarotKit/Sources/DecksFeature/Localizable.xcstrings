@@ -182,7 +182,7 @@
       }
     },
     "decks.restore.done" : {
-      "comment" : "Shown under the button once the wearer owns everything they bought.",
+      "comment" : "Shown above the button once the wearer owns everything they bought.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -194,7 +194,7 @@
       }
     },
     "decks.restore.failed" : {
-      "comment" : "Shown under the button when the wearer cancelled the password prompt, or restoring did not work.",
+      "comment" : "Shown above the button when the wearer cancelled the password prompt, or restoring did not work.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -206,7 +206,7 @@
       }
     },
     "decks.restore.nothing" : {
-      "comment" : "Shown under the button when the App Store has no purchase of theirs.",
+      "comment" : "Shown above the button when the App Store has no purchase of theirs.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -218,7 +218,7 @@
       }
     },
     "decks.restore.offline" : {
-      "comment" : "Shown under the button when the App Store could not be reached.",
+      "comment" : "Shown above the button when the App Store could not be reached.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -230,7 +230,7 @@
       }
     },
     "decks.restore.unverified" : {
-      "comment" : "Shown under the button when a purchase was found but could not be proved genuine.",
+      "comment" : "Shown above the button when a purchase was found but could not be proved genuine.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

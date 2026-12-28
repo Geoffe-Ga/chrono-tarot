@@ -76,7 +76,7 @@ enum SettingsCopy: String, CaseIterable {
   /// The same button while they are being restored.
   case restoring = "decks.restoring"
 
-  /// What shows under it once the wearer owns all they bought.
+  /// What shows above it once the wearer owns all they bought.
   case restoreDone = "decks.restore.done"
 
   /// What shows when the App Store has no purchase of theirs.

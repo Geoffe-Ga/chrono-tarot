@@ -13,7 +13,7 @@ struct RestoreViewTests {
   // MARK: Internal
 
   @Test(arguments: [RestoreOutcome.restored, .nothingFound, .cancelled, .failed, .offline, .unverified])
-  func `the line that says how it ended is added under the button and never cut off`(
+  func `the line that says how it ended is added above the button and never cut off`(
     outcome: RestoreOutcome,
   ) async throws {
     let model = await Self.model(FakeEntitlementProvider(restoreOutcome: outcome))
