@@ -61,6 +61,6 @@ A non-consumable for a product this version does not know is finished too. The s
 
 - Two things are not shown by an automated test. A test cannot restart its own process, so the one for an unfinished purchase starts a second provider in the same process; across two processes it was checked once by hand (2026-12-27). And the test store keeps a bad signature for good, so only the scripted store shows that an unverified purchase counts once its signature holds.
 - Asking again after a decline that was really still waiting sends a second request.
-- What is owned is kept in memory only. Keeping it between launches and telling the wearer of a refund are #47's.
+- What is owned is kept in memory only. Keeping it between launches and telling the wearer of a refund are #47's; [ADR-0039](0039-storekits-record-on-the-watch-is-the-ownership-cache.md) decides both.
 - Restore Purchases (#47) added a fifth thing asked of the `DeckStorefront`: to fetch the purchases again. The same rules hold. What is owned is read afterwards, however the call ended, and a whole read stands as after any check, even if it lists fewer decks. A read cut short is not believed: it is never reported as "nothing found", and the listeners are told to ask again.
 - `FreeDeckEntitlementProvider` moves to TestSupport, since no build of the app uses it.

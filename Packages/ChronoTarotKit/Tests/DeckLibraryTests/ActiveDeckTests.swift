@@ -49,6 +49,7 @@ struct ActiveDeckTests {
     let library = try Self.library(owned: ["gone-deck"], settings: settings)
     #expect(try await library.activeDeck().manifest.id == "fixture-deck")
     #expect(try await library.decks().filter(\.isActive).map(\.id) == ["fixture-deck"])
+    #expect(try await library.decks().allSatisfy { !$0.isChosen }, "there is no name to call it by")
     #expect(await settings.value(of: .activeDeck) == "gone-deck")
   }
 
@@ -63,6 +64,20 @@ struct ActiveDeckTests {
     #expect(await settings.value(of: .activeDeck) == "premium-a", "the choice is never overwritten")
     await entitlements.setOwned(["premium-a"])
     #expect(try await library.activeDeck().manifest.id == "premium-a")
+  }
+
+  /// So the app can tell the wearer which deck they lost (IAP-4).
+  @Test
+  func `the catalog marks the deck the wearer chose, whether or not it can be used`() async throws {
+    let settings = InMemorySettingsStore(choices: [.activeDeck: "premium-a"])
+    let entitlements = FakeEntitlementProvider(owned: ["premium-a"])
+    let library = try Self.library(settings: settings, entitlements: entitlements)
+    #expect(try await library.decks().filter(\.isChosen).map(\.id) == ["premium-a"])
+    await entitlements.setOwned([])
+    let lost = try #require(try await library.decks().first(where: \.isChosen))
+    #expect(lost.id == "premium-a")
+    #expect(!lost.isOwned)
+    #expect(!lost.isActive)
   }
 
   @Test
@@ -89,10 +104,10 @@ struct ActiveDeckTests {
   func `the catalog lists owned decks first, then the others, each in the source's order`() async throws {
     let library = try Self.library(owned: ["premium-b"])
     #expect(try await library.decks() == [
-      CatalogDeck(id: "fixture-deck", name: "Fixture Deck", isOwned: true, isActive: true),
-      CatalogDeck(id: "premium-b", name: "Fixture Deck", isOwned: true, isActive: false),
-      CatalogDeck(id: "premium-a", name: "Fixture Deck", isOwned: false, isActive: false),
-      CatalogDeck(id: "premium-c", name: "Fixture Deck", isOwned: false, isActive: false),
+      CatalogDeck(id: "fixture-deck", name: "Fixture Deck", isOwned: true, isActive: true, isChosen: false),
+      CatalogDeck(id: "premium-b", name: "Fixture Deck", isOwned: true, isActive: false, isChosen: false),
+      CatalogDeck(id: "premium-a", name: "Fixture Deck", isOwned: false, isActive: false, isChosen: false),
+      CatalogDeck(id: "premium-c", name: "Fixture Deck", isOwned: false, isActive: false, isChosen: false),
     ])
   }
 
@@ -125,8 +140,8 @@ struct ActiveDeckTests {
       entitlements: entitlements,
     )
     #expect(try await library.decks() == [
-      CatalogDeck(id: "development", name: "Development Deck", isOwned: true, isActive: true),
-      CatalogDeck(id: "premium-test", name: "Premium Test Deck", isOwned: false, isActive: false),
+      CatalogDeck(id: "development", name: "Development Deck", isOwned: true, isActive: true, isChosen: false),
+      CatalogDeck(id: "premium-test", name: "Premium Test Deck", isOwned: false, isActive: false, isChosen: false),
     ])
     await entitlements.setOwned(["premium-test"])
     try await library.choose(deck: "premium-test")

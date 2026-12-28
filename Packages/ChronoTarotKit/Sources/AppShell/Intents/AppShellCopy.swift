@@ -1,6 +1,7 @@
 import Foundation
 
-/// Every line AppShell's intents say, by its key in AppShell's own String
+/// Every line AppShell says itself, in its intents and in the notice of a lost
+/// deck, by its key in AppShell's own String
 /// Catalog, `Localizable.xcstrings` (NFR-7, docs/adr/0019).
 ///
 /// Each answer about a card is one whole line, with places for the card's
@@ -56,6 +57,16 @@ enum AppShellCopy: String, CaseIterable {
 
   /// Why no cards can be listed or searched when the deck cannot be opened.
   case cardsDeckFailed = "intent.card.deckFailed"
+
+  /// The title of the notice that the deck the wearer chose is gone (IAP-4).
+  case lostDeckTitle = "lostDeck.title"
+
+  /// What that notice says: the deck lost, the deck now in use, and how to
+  /// get it back.
+  case lostDeckMessage = "lostDeck.message"
+
+  /// The button that closes that notice.
+  case lostDeckDone = "lostDeck.done"
 
   // MARK: Internal
 

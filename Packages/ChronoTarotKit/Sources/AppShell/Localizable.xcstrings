@@ -180,6 +180,42 @@
           }
         }
       }
+    },
+    "lostDeck.done" : {
+      "comment" : "The one button of that alert, which closes it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "lostDeck.message" : {
+      "comment" : "What that alert says. The first placeholder is the name of the deck that can no longer be used and the second is the name of the deck the app uses now. Draw and Reference are two of the app's pages, Settings is its settings screen, and Restore Purchases is the button there.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is no longer available. Draw and Reference now use %2$@. If you bought it, use Restore Purchases in Settings."
+          }
+        }
+      }
+    },
+    "lostDeck.title" : {
+      "comment" : "The title of an alert that tells the wearer that the deck of cards they chose can no longer be used, for example after a refund.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deck no longer available"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
