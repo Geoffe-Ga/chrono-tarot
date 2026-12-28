@@ -65,10 +65,16 @@ struct RestorePurchasesTests {
     await model.completeRestore()
     #expect(await store.restoreCount == 0)
     #expect(model.canRestore)
+    // Nothing is left for the next opening, whatever it starts first.
+    model.requestRestore()
+    model.dropUnbegunRequests()
+    await model.completeRestore()
+    #expect(await store.restoreCount == 0)
+    #expect(model.canRestore)
   }
 
   @Test
-  func `while it runs a second restore and a purchase are ignored, and Settings opening again changes neither`(
+  func `while it runs a second restore and a purchase are ignored, and Settings closing and opening changes neither`(
   ) async {
     let store = FakeEntitlementProvider(prices: [Self.premium: Self.price])
     let probe = DeckPageProbe()
@@ -82,6 +88,7 @@ struct RestorePurchasesTests {
       probe.model?.requestRestore()
       await probe.model?.completeRestore()
       probe.model?.requestPurchase()
+      probe.model?.dropUnbegunRequests()
       probe.model?.openOnList()
       #expect(probe.model?.canRestore == false)
     })

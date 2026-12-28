@@ -39,13 +39,24 @@ public extension DecksModel {
   }
 
   /// Settings opens on its list, whatever page it was closed on. A deck that
-  /// was waiting for approval can be asked for again (``waitingDeckIDs``). A
-  /// purchase or a restore that was asked for and never begun is dropped:
-  /// the App Store's sheet comes only in answer to a tap (IAP-5).
+  /// was waiting for approval can be asked for again (``waitingDeckIDs``).
+  /// What was asked for and never begun is dropped here as well as on
+  /// closing.
   func openOnList() {
     openedDeckID = nil
     waitingDeckIDs = []
     restoreOutcome = nil
+    dropUnbegunRequests()
+  }
+
+  /// Drops a purchase or a restore that was asked for and never begun: the
+  /// App Store's sheet comes only in answer to a tap (IAP-5). One under way
+  /// goes on.
+  ///
+  /// Settings calls it as it closes, so nothing is left for the next opening
+  /// to begin. SwiftUI does not promise that a view's `onAppear` runs before
+  /// its tasks, so dropping it on opening alone would rest on their order.
+  func dropUnbegunRequests() {
     if !isPurchasing {
       buying = nil
     }
