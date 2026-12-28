@@ -103,6 +103,15 @@ These two rules read text, not types, so some uses get past them. Each case belo
 
 In the closure form the rule reads as the haptic only the value after `in` or `return`, or a branch of a ternary or `??`. So `{ _, new in new == .done ? Haptics.draw : nil }` passes: `.done` is compared, not returned.
 
+### Words outside a String Catalog
+
+Every word the app shows or speaks comes from its module's String Catalog (NFR-7, [ADR-0019](adr/0019-each-package-module-has-its-own-string-catalog.md)). Two tests in the package hold it there, in `scripts/test-package.sh` and on the watch legs, and neither is a lint rule:
+
+- Each module's copy tests, such as `SettingsCopyTests`, hold the catalog to the keys the module's copy type names, in both directions.
+- `CatalogRuleTests` reads the code the app ships, `Live/` and the two app targets included, and fails on a string literal that would be shown as written: one with a letter in it among the arguments of a call such as `Text`, `Button` or `accessibilityLabel`, `verbatim:` included; a localized string resource whose key is not in the catalog; and any literal of two words or more that is not in the log or in an App Shortcut's phrases. `#if DEBUG` branches and `#Preview`s are left out.
+
+It reads text, not types. So a single word handed to a view through a constant or a function of the app's own (`let title = "Settings"`, then `Text(verbatim: title)`) gets past it. Review catches that.
+
 ### SourceKit on Linux
 
 SwiftLint's custom rules need SourceKit. A Mac has it, so there the pinned binary runs directly. On Linux, `scripts/tools/swiftlint.sh` always runs the same binary inside the pinned Swift image. With no Docker daemon it fails and says why; it never skips.
