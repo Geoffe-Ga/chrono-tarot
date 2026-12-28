@@ -32,8 +32,9 @@ struct CutShortCheckTests {
     #expect(await journal.entries().map(\.deckID) == [StoreRoots.premium])
   }
 
-  /// The deck and then the card's picture are each asked for, and each is cut
-  /// short. A draw the wearer asked for goes through all the same.
+  /// What is owned is asked once, for the deck and the card's picture
+  /// together, and that check is cut short. A draw the wearer asked for goes
+  /// through all the same.
   @Test
   func `once the store has answered, a draw cut short is still saved and shown with its picture`() async throws {
     let journal = InMemoryJournalStore()
@@ -42,7 +43,7 @@ struct CutShortCheckTests {
     root.draw.requestDraw()
     let asked = await store.readCount
     try await store.cutShort { await root.draw.completeRequestedDraw() }
-    #expect(await store.readCount == asked + 2, "for the deck, and for the picture")
+    #expect(await store.readCount == asked + 1, "once, for the deck and the picture")
     #expect(await journal.entries().map(\.deckID) == [StoreRoots.premium])
     #expect(root.draw.revealedCard?.imageURL?.pathComponents.contains(StoreRoots.premium) == true)
   }

@@ -42,6 +42,7 @@ public struct SettingsView: View {
     .task(id: decks.purchasesAsked) { await decks.completePurchase() }
     .task(id: decks.restoresAsked) { await decks.completeRestore() }
     .onAppear { decks.openOnList() }
+    .onDisappear { decks.dropUnbegunRequests() }
     // A purchase plays the system's success or failure as the page says how
     // it ended (UX-5). One cancelled, or waiting for approval, plays nothing.
     .sensoryFeedback(Haptics.saved, trigger: decks.purchasesMade)
