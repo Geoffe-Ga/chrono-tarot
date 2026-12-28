@@ -1097,6 +1097,245 @@
         "bad faith",
         "misused intellect"
       ]
+    },
+    "pentacles.01": {
+      "title": "Ace of Pentacles",
+      "summary": "A solid beginning, held in the hand",
+      "upright": "Linked with contentment, comfort, and a promising start in practical matters. A hand holds out a single coin above a garden: opportunity that can be touched, planted, and tended.",
+      "reversed": "Reversed, it is linked with an opening missed, plans on thin soil, or comfort that brings little joy. Older readings ask whether plenty serves its owner or the other way round.",
+      "uprightKeywords": [
+        "opportunity",
+        "material comfort",
+        "practical start",
+        "prosperity"
+      ],
+      "reversedKeywords": [
+        "missed opening",
+        "greed",
+        "shaky foundations"
+      ]
+    },
+    "pentacles.02": {
+      "title": "Two of Pentacles",
+      "summary": "Keeping life’s demands in play",
+      "upright": "Associated with balance in motion, play, and the handling of changing demands. A dancer keeps two coins moving in an endless loop, and the card has an older link with written messages and with worries larger than their cause.",
+      "reversed": "Reversed, the card is read as cheerfulness put on for show, or too many things in the air at once. The rhythm breaks, and what looked easy begins to feel like effort.",
+      "uprightKeywords": [
+        "adaptability",
+        "juggling",
+        "playfulness",
+        "lightness"
+      ],
+      "reversedKeywords": [
+        "forced cheer",
+        "overcommitment",
+        "disorganisation"
+      ]
+    },
+    "pentacles.03": {
+      "title": "Three of Pentacles",
+      "summary": "Skilled work, made with others",
+      "upright": "Read as craft, skilled work, and the respect it earns. A sculptor works on a monastery arch while others consult the plan, and the card is linked with learning, teamwork, and a contribution that is recognised.",
+      "reversed": "Reversed, the card describes work below its maker’s ability, petty rivalry, or effort that pulls in different directions. Skill is there, but care or cooperation is missing.",
+      "uprightKeywords": [
+        "skilled work",
+        "teamwork",
+        "learning",
+        "earned respect"
+      ],
+      "reversedKeywords": [
+        "mediocrity",
+        "pettiness",
+        "poor cooperation"
+      ]
+    },
+    "pentacles.04": {
+      "title": "Four of Pentacles",
+      "summary": "Holding fast to what is owned",
+      "upright": "Traditionally associated with security, possession, and a firm hold on what has been gained. The seated figure hugs one coin, pins two underfoot, and balances another: a safe position, but one with little room to move.",
+      "reversed": "Reversed, the card is linked with delay, opposition, and uncertainty over what is held. It can also show the grip loosening, whether through generosity or through a tired hand.",
+      "uprightKeywords": [
+        "security",
+        "possession",
+        "thrift",
+        "firm grip"
+      ],
+      "reversedKeywords": [
+        "suspense",
+        "obstruction",
+        "letting go"
+      ]
+    },
+    "pentacles.05": {
+      "title": "Five of Pentacles",
+      "summary": "Hardship outside a lit window",
+      "upright": "Linked with hardship, want, and the feeling of being left out in the cold. Two figures pass a glowing window in the snow. It is a hard season, yet one in which companionship, and help close by, still matter.",
+      "reversed": "When reversed, it has an older meaning of disorder and discord. Many readers now find a hard spell easing instead: a door noticed at last, or help accepted after a long time alone.",
+      "uprightKeywords": [
+        "hardship",
+        "exclusion",
+        "scarcity",
+        "companionship"
+      ],
+      "reversedKeywords": [
+        "disorder",
+        "accepted help",
+        "gradual easing"
+      ]
+    },
+    "pentacles.06": {
+      "title": "Six of Pentacles",
+      "summary": "Giving and receiving in fair measure",
+      "upright": "Associated with generosity, gifts, and help offered while there is something to give. A figure holding balanced scales shares out coins, and the card is read as kindness guided by fairness on both sides.",
+      "reversed": "Reversed, the exchange is clouded by envy, unmet desire, or gifts with strings attached. Giving becomes a way to keep the upper hand, and the scales no longer hang level.",
+      "uprightKeywords": [
+        "generosity",
+        "gifts",
+        "sharing",
+        "fair exchange"
+      ],
+      "reversedKeywords": [
+        "envy",
+        "conditional giving",
+        "unequal power"
+      ]
+    },
+    "pentacles.07": {
+      "title": "Seven of Pentacles",
+      "summary": "Patience beside a growing crop",
+      "upright": "A pause to take stock of long effort is the heart of this card. A gardener leans on a staff and studies a laden vine, and the meaning turns on patience, slow growth, and deciding where further care belongs.",
+      "reversed": "Reversed, the wait brings impatience, unease over material matters, or work that seems to give little back. Attention strays to what is owed rather than what is growing.",
+      "uprightKeywords": [
+        "patience",
+        "taking stock",
+        "slow growth",
+        "perseverance"
+      ],
+      "reversedKeywords": [
+        "impatience",
+        "apprehension",
+        "unrewarded effort"
+      ]
+    },
+    "pentacles.08": {
+      "title": "Eight of Pentacles",
+      "summary": "Skill built one piece at a time",
+      "upright": "Linked with craftsmanship, steady work, and skill gained through practice. An artisan cuts one coin after another and hangs each on display, showing devotion to doing a thing well.",
+      "reversed": "Reversed, the card is read as ambition run dry, vanity about small results, or careless repetition. Cleverness turns to scheming when the love of the work has gone.",
+      "uprightKeywords": [
+        "craftsmanship",
+        "diligence",
+        "practice",
+        "attention to detail"
+      ],
+      "reversedKeywords": [
+        "vanity",
+        "stalled ambition",
+        "scheming"
+      ]
+    },
+    "pentacles.09": {
+      "title": "Nine of Pentacles",
+      "summary": "Ease and plenty, quietly earned",
+      "upright": "Traditionally associated with accomplishment, discernment, and enjoyment of one’s own company. A figure stands among ripe vines with a bird on one hand, and the card is read as self-reliance in comfortable surroundings.",
+      "reversed": "Reversed, it is linked with a project that comes to nothing, a promise not kept in good faith, or comfort that depends on others. What looks settled may be less secure than it seems.",
+      "uprightKeywords": [
+        "self-reliance",
+        "accomplishment",
+        "discernment",
+        "refinement"
+      ],
+      "reversedKeywords": [
+        "broken promise",
+        "abandoned project",
+        "dependence"
+      ]
+    },
+    "pentacles.10": {
+      "title": "Ten of Pentacles",
+      "summary": "A household built to last",
+      "upright": "Associated with family, inheritance, and lasting security. An elder, a couple, a child, and two dogs gather by an archway. Together they show the riches of a household in the widest sense: home, history, and things handed down.",
+      "reversed": "Reversed, the card is linked with chance, family disputes, or an inheritance that proves a burden. What was built over many years feels less certain, or its customs feel too tight.",
+      "uprightKeywords": [
+        "family",
+        "legacy",
+        "permanence",
+        "shared roots"
+      ],
+      "reversedKeywords": [
+        "chance",
+        "family dispute",
+        "restrictive customs"
+      ]
+    },
+    "pentacles.11": {
+      "title": "Page of Pentacles",
+      "summary": "Close study of something real",
+      "upright": "Linked with study, concentration, and a willingness to learn by doing. The Page of Pentacles holds up a coin as though nothing else were in view, and stands for patient attention and news of practical matters.",
+      "reversed": "Reversed, it is linked with wasted resources, neglected study, or news that disappoints. Interest flickers from one thing to the next, and good plans stay on paper.",
+      "uprightKeywords": [
+        "study",
+        "concentration",
+        "practical learning",
+        "careful management"
+      ],
+      "reversedKeywords": [
+        "wastefulness",
+        "neglected study",
+        "disappointing news"
+      ]
+    },
+    "pentacles.12": {
+      "title": "Knight of Pentacles",
+      "summary": "Slow, steady, and dependable",
+      "upright": "Read as reliability, patience, and useful work done thoroughly. The Knight of Pentacles sits on a heavy, unhurried horse, and represents responsibility, honest habits, and progress measured furrow by furrow.",
+      "reversed": "Reversed, the slow pace becomes inertia, idleness, or routine that has lost its purpose. Steadiness sets into stubbornness, and caution becomes a reason to stay put.",
+      "uprightKeywords": [
+        "reliability",
+        "usefulness",
+        "thoroughness",
+        "steady progress"
+      ],
+      "reversedKeywords": [
+        "inertia",
+        "idleness",
+        "dull routine",
+        "stubbornness"
+      ]
+    },
+    "pentacles.13": {
+      "title": "Queen of Pentacles",
+      "summary": "Generous care, rooted in the earth",
+      "upright": "Traditionally associated with generosity, security, and a large heart. The Queen of Pentacles considers her coin with a thoughtful eye, and stands for practical care, resourcefulness, and comfort made to be shared.",
+      "reversed": "Reversed, it is linked with mistrust, anxious caretaking, or generosity that has run short. Worry over what might be lost crowds out enjoyment of what is here.",
+      "uprightKeywords": [
+        "practical care",
+        "groundedness",
+        "resourcefulness",
+        "hospitality"
+      ],
+      "reversedKeywords": [
+        "mistrust",
+        "anxious caretaking",
+        "insecurity"
+      ]
+    },
+    "pentacles.14": {
+      "title": "King of Pentacles",
+      "summary": "Steady mastery of practical things",
+      "upright": "Linked with practical intelligence, courage, and enterprise built up with patience. The King of Pentacles stands for dependable leadership, a head for figures, and plenty managed for the good of others.",
+      "reversed": "Reversed, the card is read as corruption, stubborn materialism, or worth measured only by possessions. Strength settles into heaviness, and ability serves appetite instead of purpose.",
+      "uprightKeywords": [
+        "practical wisdom",
+        "dependability",
+        "business sense",
+        "stewardship"
+      ],
+      "reversedKeywords": [
+        "corruption",
+        "materialism",
+        "misplaced worth"
+      ]
     }
   }
 }
