@@ -40,6 +40,8 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+CHECK_ALL = ROOT / "scripts" / "check-all.sh"
+STRICT_BUILD = ROOT / "scripts" / "strict-build.sh"
 # Every case finishes in about a second; one that runs this long did not stop.
 CASE_TIMEOUT_SECONDS = 60
 
@@ -774,6 +776,11 @@ STORE_NOT_RUN = (
 # What the scripts say when asked for them there.
 STORE_REFUSAL = ("store-tests runs on watchOS 26 only", "docs/adr/0036", "#253")
 STORE_VERDICT = "Run nowhere: the StoreKit tests on watchOS 27 (#253)."
+# The jobs that run what Linux cannot, both of the strict build's among them (ADR-0041).
+MACOS_JOBS = (
+    'CI runs them in the "Domain tests", "Package tests and strict build (macOS)", "Strict build (watchOS 27)", '
+    '"Test (watchOS 27)" and "Test (watchOS 26)" jobs; scripts/test-package.sh runs the domain tests here in Docker.'
+)
 
 
 def verdict_after_not_run(*, not_run: tuple[str, ...], verdict: tuple[str, ...]) -> Callable[[Result], list[str]]:
@@ -2893,6 +2900,7 @@ CASES = [
                 "NOT RUN on Linux: the package tests, the strict build and the watch tests need macOS.",
                 # The verdict names the archive, so a NOT RUN line must too (#102).
                 'NOT RUN: the archive itself (scripts/archive-guard.sh). CI runs it in the "Archive guard" job.',
+                MACOS_JOBS,
                 STORE_NOT_RUN,
             ),
             verdict=(
@@ -2952,8 +2960,14 @@ REQUIRED_JOBS = {
         "name: Strict build (watchOS 27)",
         "runs-on: xcode-27",
         "run: scripts/generate-project.sh --check\n",
+        "run: scripts/strict-build.sh --part watch\n",
+    ],
+    # The package's half of the strict build, and the coverage gate's only source (docs/adr/0041).
+    "package-macos": [
+        "name: Package tests and strict build (macOS)",
+        "runs-on: xcode-27",
         "run: scripts/test-package.sh\n",
-        "run: scripts/strict-build.sh\n",
+        "run: scripts/strict-build.sh --part package\n",
     ],
     "build-for-testing-watchos-27": [
         "name: Build for testing (watchOS 27)",
@@ -3037,6 +3051,7 @@ def check_jobs(blocks: dict[str, str]) -> list[str]:
 # moving default.
 XCODE_PINS = {
     "strict-build-watchos-27": "27",
+    "package-macos": "27",
     "build-for-testing-watchos-27": "27",
     "test-watchos-27": "27",
     "build-for-testing-watchos-26": "27",
@@ -3090,6 +3105,37 @@ def check_watch_jobs(blocks: dict[str, str]) -> list[str]:
     return problems
 
 
+def strict_build_parts() -> list[str]:
+    """The parts scripts/strict-build.sh runs with no argument, from its own list."""
+    listed = re.search(r"(?m)^readonly PARTS=\(([^)]*)\)$", STRICT_BUILD.read_text(encoding="utf-8"))
+    return listed[1].split() if listed else []
+
+
+def check_strict_build(text: str) -> list[str]:
+    """Check that CI runs every part of the strict build, each in one job, and that the gate runs them all (ADR-0041).
+
+    A part no job runs would leave its checks to the Macs, and CI green without
+    them. The step's whole text is matched, so an ``if:`` on it, or anything
+    after the command that could swallow its failure, fails here.
+    """
+    parts = strict_build_parts()
+    if not parts:
+        return ["strict-build.sh must list its parts as `readonly PARTS=(...)`"]
+    problems: list[str] = []
+    runs = re.findall(r"(?m)^ +(?:- )?run: scripts/strict-build\.sh.*$", text)
+    for part in parts:
+        step = rf"(?m)^      - name: .*\n        run: scripts/strict-build\.sh --part {re.escape(part)}$"
+        if len(re.findall(step, text)) != 1:
+            problems.append(
+                f"ci.yml: one job must run `scripts/strict-build.sh --part {part}`, as an unconditional step"
+            )
+    if len(runs) != len(parts):
+        problems.append(f"ci.yml: {len(runs)} steps run scripts/strict-build.sh, expected one for each of {parts}")
+    if '"${ROOT}/scripts/strict-build.sh"' not in CHECK_ALL.read_text(encoding="utf-8").splitlines():
+        problems.append("check-all.sh must run scripts/strict-build.sh with no argument: every part")
+    return problems
+
+
 def check_gate_small_screen() -> list[str]:
     """Check that check-all.sh runs the UI tests on the 40 mm screen in its watchOS 26 leg, as CI does (#36, #175)."""
     text = CHECK_ALL.read_text(encoding="utf-8")
@@ -3123,9 +3169,6 @@ def check_gate_store_tests() -> list[str]:
     return []
 
 
-CHECK_ALL = ROOT / "scripts" / "check-all.sh"
-
-
 def check_gate_ending() -> list[str]:
     """Check that check-all.sh ends, on each platform, with gate-verdict.sh: NOT RUN lines, then the verdict (#74)."""
     text = CHECK_ALL.read_text(encoding="utf-8")
@@ -3156,6 +3199,7 @@ def check_workflow() -> list[str]:
     blocks = {job: job_block(text, job) for job in REQUIRED_JOBS}
     problems += check_jobs(blocks)
     problems += check_watch_jobs(blocks)
+    problems += check_strict_build(text)
     # The archive guard exists to catch a pull request that drops the container
     # or the embed phase, so it runs on every pull request and on every push to main.
     if not re.search(r"(?m)^  pull_request:", text) or not re.search(r"(?m)^  push:\n    branches: \[main\]", text):

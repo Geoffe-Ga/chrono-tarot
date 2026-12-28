@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Build every Swift file once, from clean, and hold the build to the strict
-# rules of docs/SPEC.md 12.2. scripts/check-all.sh runs it on a Mac, and CI's
-# "Strict build (watchOS 27)" job runs it on Xcode 27.
+# rules of docs/SPEC.md 12.2. scripts/check-all.sh runs it on a Mac, and CI
+# runs it on Xcode 27, a part in each of two jobs (docs/adr/0041).
 #
-# Usage: scripts/strict-build.sh [--changed]
+# Usage: scripts/strict-build.sh [--changed | --part package | --part watch]
 #
-# With no argument it builds the watch scheme for testing (the app, the package
-# for watchOS and the UI tests), the StoreKit tests with their host app, which
-# have a scheme of their own (docs/adr/0036), and the package's own tests for
-# macOS, then fails unless:
+# With no argument it runs every part, which is the whole strict build. It
+# builds the package's own tests for macOS, the watch scheme for testing (the
+# app, the package for watchOS and the UI tests), and the StoreKit tests with
+# their host app, which have a scheme of their own (docs/adr/0036), and fails
+# unless:
 #   1. no build reported a warning of any kind. The asset and string
 #      catalog compilers have no warnings-as-errors setting (QE-2);
 #   2. every Swift module was compiled with -swift-version 6,
@@ -18,6 +19,12 @@
 #      the repository's Swift files, that log has no compile error, so
 #      analyze never passes over code the compiler did not build, and analyze
 #      printed no error line but the known SourceKit noise (QE-5, #161, #165).
+#
+# --part runs one part: "package" builds the package for macOS and holds it to
+# 1 and 2; "watch" does the other builds, holds them to 1 and 2, and does all of
+# 3. analyze needs nothing from the package's log: SwiftLint takes the first
+# command that names a file, and the watch part compiles every Swift file.
+# scripts/ci/scripts_selftest.py fails if a part has no CI job.
 #
 # Logs and result bundles stay in .build/strict; the DerivedData it builds into
 # is removed at the end, so the disk does not fill up.
@@ -43,8 +50,18 @@ die() {
   exit 1
 }
 
-case "$#:${1:-}" in
-  0:) OUT="${ROOT}/.build/strict" ;;
+# Every part of the strict build. Each has a function, run_<part>_part.
+readonly PARTS=(package watch)
+
+case "$#:$*" in
+  0:)
+    OUT="${ROOT}/.build/strict"
+    selected=("${PARTS[@]}")
+    ;;
+  "2:--part package" | "2:--part watch")
+    OUT="${ROOT}/.build/strict"
+    selected=("$2")
+    ;;
   1:--changed) OUT="${ROOT}/.build/changed" ;;
   *)
     sed -n '6p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -145,34 +162,81 @@ analyze_changed() {
   echo "${#files[@]} changed Swift file(s) analyzed clean. NOT RUN: unused_declaration and the rest of the strict build."
 }
 
-if [[ $# -ne 0 ]]; then
+if [[ ${1:-} == "--changed" ]]; then
   analyze_changed
   exit 0
 fi
 
-rm -rf "${OUT}"
-mkdir -p "${OUT}"
-trap 'rm -rf "${DERIVED_DATA}"' EXIT
+# Fails unless the builds named reported no warning.
+check_warnings() {
+  local name documents=()
+  for name in "$@"; do
+    documents+=("${OUT}/${name}-build-results.json")
+  done
+  echo "==> No warnings from any tool (QE-2): $*"
+  python3 "${CHECK}" warnings "${documents[@]}"
+}
 
-xcodebuild -version
-build_watch
-build_store
-# A package's schemes are found from its own directory. With more than one
-# product (AppShell and Widgets, docs/adr/0028) Xcode names the scheme that
-# builds every target ChronoTarotKit-Package.
-(cd "${PACKAGE}" && build package xcodebuild build-for-testing -scheme ChronoTarotKit-Package -destination "platform=macOS")
-cat "${OUT}/watch.log" "${OUT}/store.log" "${OUT}/package.log" >"${OUT}/build.log"
+# Fails unless a compiler log holds every module of the package, and any more
+# named with --module, each compiled with the strict flags.
+check_flags() {
+  local log="$1"
+  shift
+  echo "==> The strict compiler flags on every Swift module (QE-1 to QE-3): $(basename "${log}")"
+  swift package --package-path "${PACKAGE}" dump-package >"${OUT}/package.json"
+  python3 "${CHECK}" flags "${log}" --package "${OUT}/package.json" --manifest "${PACKAGE}/Package.swift" "$@"
+}
 
-echo "==> No warnings from any tool (QE-2)"
-python3 "${CHECK}" warnings "${OUT}/watch-build-results.json" "${OUT}/store-build-results.json" "${OUT}/package-build-results.json"
+# The analyzer rules of .swiftlint.yml, in two halves that take about as long.
+# swiftlint analyze uses one core, so the halves run side by side. The rules
+# are split, never the files: unused_declaration looks for uses in the files it
+# is given. scripts/ci/tests/test_strict_build_parts.py fails if a configured
+# rule is in neither half.
+readonly IMPORT_RULES=(unused_import)
+readonly DECLARATION_RULES=(unused_declaration capture_variable typesafe_array_init)
+analyze_pids=()
+analyze_failed=()
 
-echo "==> The strict compiler flags on every Swift module (QE-1 to QE-3)"
-swift package --package-path "${PACKAGE}" dump-package >"${OUT}/package.json"
-python3 "${CHECK}" flags "${OUT}/build.log" --package "${OUT}/package.json" \
-  --manifest "${PACKAGE}/Package.swift" --module ChronoTarot_Watch_App --module ChronoTarotUITests \
-  --module StoreTestHost --module StoreKitTests
+# start_analysis <name> <rule>...: starts swiftlint analyze with those rules on
+# every file, in the background, into analyze-<name>.txt. The process is
+# SwiftLint itself, with no pipe, so stopping it leaves nothing running.
+start_analysis() {
+  local name="$1" rule only=()
+  shift
+  for rule in "$@"; do
+    only+=(--only-rule "${rule}")
+  done
+  "${ROOT}/scripts/tools/swiftlint.sh" analyze --strict --compiler-log-path "${OUT}/build.log" "${only[@]}" \
+    >"${OUT}/analyze-${name}.txt" 2>&1 &
+  analyze_pids+=("$!")
+}
 
-echo "==> swiftlint analyze (QE-5)"
+# Stops the analyses when the script is stopped: bash starts a background
+# command with Ctrl-C ignored, so they would run on.
+stop_analyses() {
+  kill "${analyze_pids[@]}" 2>/dev/null || true
+  exit 130
+}
+
+# finish_analysis <name> <pid>: waits for one analysis, shows what it found, and
+# notes it as failed unless it exited 0 having analyzed every Swift file.
+finish_analysis() {
+  local name="$1" pid="$2" status=0 output="${OUT}/analyze-$1.txt"
+  wait "${pid}" || status=$?
+  echo "==> swiftlint analyze: ${name}"
+  sed -E '/^(Analyzing|Collecting) /d' "${output}"
+  if [[ ${status} -ne 0 ]]; then
+    echo "strict-build.sh: swiftlint analyze (${name}) failed (exit ${status}); its output is in ${output}" >&2
+    if [[ ${status} -gt 128 ]]; then
+      tail -n 1 "${output}" >&2
+      echo "strict-build.sh: it crashed; the line above names the file, docs/linting.md the known causes" >&2
+    fi
+    analyze_failed+=("${name}")
+  elif ! python3 "${CHECK}" analyzed "${output}" --files "${swift_files}" --log "${OUT}/build.log"; then
+    analyze_failed+=("${name}")
+  fi
+}
+
 # On Xcode 26 analyze prints "CardFrame.swift:39:58: error: value of type
 # 'GeometryProxy' has no member 'concentricCornerRadii'", and SourceKit's
 # "source location isn't inside this buffer", and still finds nothing. Neither
@@ -181,14 +245,60 @@ echo "==> swiftlint analyze (QE-5)"
 # the watchOS 27 call inside the block that ADR-0017's guard switches off. The
 # SDK plays no part: a `#if false` there prints the same line. The file is still
 # analysed: an unused private function or import planted in CardFrame.swift is
-# reported (#161). The check below fails on any other error line in analyze's
+# reported (#161). The check above fails on any other error line in analyze's
 # output and names it: KNOWN_ANALYZE_ERRORS in strict_build.py holds the one
 # known line, keyed to its file, position and message (#165). It also fails on
 # a compile error in the log, which would leave code unanalysed, and on fewer
 # files than the repository has.
-# Every Swift file but the package manifest, which no target compiles.
-swift_files="$(cd "${ROOT}" && git ls-files --cached --others --exclude-standard -- '*.swift' ':!:**/Package.swift' | wc -l | tr -d ' ')"
-analyze "${OUT}/build.log"
-python3 "${CHECK}" analyzed "${OUT}/analyze.txt" --files "${swift_files}" --log "${OUT}/build.log"
+analyze_every_file() {
+  # Every Swift file but the package manifest, which no target compiles.
+  swift_files="$(cd "${ROOT}" && git ls-files --cached --others --exclude-standard -- '*.swift' ':!:**/Package.swift' | wc -l | tr -d ' ')"
+  echo "==> swiftlint analyze on all ${swift_files} Swift files (QE-5)"
+  # Installs the pinned SwiftLint if it is missing, once, before two runs could.
+  "${ROOT}/scripts/tools/swiftlint.sh" version
+  trap stop_analyses INT TERM HUP
+  start_analysis imports "${IMPORT_RULES[@]}"
+  start_analysis declarations "${DECLARATION_RULES[@]}"
+  # Both are waited for, so one failure never hides the other's findings.
+  finish_analysis imports "${analyze_pids[0]}"
+  finish_analysis declarations "${analyze_pids[1]}"
+  trap - INT TERM HUP
+  [[ ${#analyze_failed[@]} -eq 0 ]] || die "swiftlint analyze did not pass: ${analyze_failed[*]}"
+}
 
-echo "Strict build passed: no warnings, the strict flags on every module, and a clean swiftlint analyze."
+run_package_part() {
+  # A package's schemes are found from its own directory. With more than one
+  # product (AppShell and Widgets, docs/adr/0028) Xcode names the scheme that
+  # builds every target ChronoTarotKit-Package.
+  (cd "${PACKAGE}" && build package xcodebuild build-for-testing -scheme ChronoTarotKit-Package -destination "platform=macOS")
+  check_warnings package
+  check_flags "${OUT}/package.log"
+}
+
+run_watch_part() {
+  build_watch
+  build_store
+  cat "${OUT}/watch.log" "${OUT}/store.log" >"${OUT}/build.log"
+  check_warnings watch store
+  check_flags "${OUT}/build.log" --module ChronoTarot_Watch_App --module ChronoTarotUITests \
+    --module StoreTestHost --module StoreKitTests
+  analyze_every_file
+}
+
+rm -rf "${OUT}"
+mkdir -p "${OUT}"
+trap 'rm -rf "${DERIVED_DATA}"' EXIT
+
+xcodebuild -version
+for part in "${selected[@]}"; do
+  "run_${part}_part"
+done
+
+if [[ ${#selected[@]} -eq ${#PARTS[@]} ]]; then
+  echo "Strict build passed: no warnings, the strict flags on every module, and a clean swiftlint analyze."
+  exit 0
+fi
+for part in "${PARTS[@]}"; do
+  [[ ${part} == "${selected[0]}" ]] || echo "NOT RUN: the ${part} part of the strict build (scripts/strict-build.sh --part ${part})."
+done
+echo "The ${selected[0]} part of the strict build passed."

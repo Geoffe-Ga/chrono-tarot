@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Accepted; the owner may reverse it |
+| **Status** | Accepted; amended by [ADR-0041](0041-split-the-strict-build-by-platform-and-analyze-by-rule.md), which splits the strict build's job in two. The owner may reverse it |
 | **Date** | 2026-12-12 |
 | **Decided by** | The implementer, on the owner's standing instruction to make the watchOS 27 leg fit its budget without weakening any check |
 | **Amends** | [ADR-0013](0013-test-watchos-26-on-the-macos-26-image.md) and [ADR-0017](0017-build-the-watchos-26-unit-tests-with-xcode-26.md), which left the watchOS 27 leg as one job |
