@@ -159,13 +159,17 @@ public actor LibraryDrawService: CardDrawing, DailyCardDrawing {
     at instant: @Sendable () -> Date,
     in zone: @Sendable () -> TimeZone,
   ) async throws(DrawServiceError) -> CardDraw {
-    let deck = try await activeDeck()
+    // One read, so a refund while the card is drawn cannot part the deck from
+    // its art and lose the draw.
+    let (deck, images) = try await fromLibrary { library throws(DeckLibraryError) in
+      try await library.activeDeckWithImages()
+    }
     let reversals = await settings.isOn(.reversals)
     let drawn = DrawEngine.draw(reversals: reversals, using: &generator)
     let card = deck.card(drawn.position)
     // Found before the save, so a draw that is saved can always be shown.
-    let imageURL = try await fromLibrary { library throws(DeckLibraryError) in
-      try await library.imageURL(.card, at: card.position, inDeck: deck.manifest.id)
+    let imageURL = try await fromLibrary { _ throws(DeckLibraryError) in
+      try images.requiredURL(.card, at: card.position, inDeck: deck.manifest.id)
     }
     let drawnAt = instant()
     let entryID = makeID()
