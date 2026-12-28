@@ -31,7 +31,7 @@ struct LockedDeckRootTests {
     await root.decks.loadPage()
     root.decks.requestPurchase()
     await root.decks.completePurchase()
-    #expect(await entitlements.ownedDecks() == [Self.premium])
+    #expect(await entitlements.ownedDecks(among: []) == .known([Self.premium]))
     #expect(root.pageKey != keys.0, "the root view's task is keyed on it")
     #expect(root.journalReloadKey != keys.1, "and the Journal's on this")
     await root.pageChanged()

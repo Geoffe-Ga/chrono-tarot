@@ -74,7 +74,8 @@ let modules: [(name: String, dependencies: [String])] = [
 
 /// The modules whose test targets link TestSupport.
 let testSupported: Set = [
-  "DeckLibrary", "DrawService", "DesignSystem", "DrawFeature", "ReferenceFeature", "JournalFeature", "DecksFeature",
+  "DeckStore", "DeckLibrary", "DrawService", "DesignSystem", "DrawFeature", "ReferenceFeature", "JournalFeature",
+  "DecksFeature",
   "AppShell", "Widgets",
 ]
 

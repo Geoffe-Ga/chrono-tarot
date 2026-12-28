@@ -29,8 +29,15 @@ public actor FakeEntitlementProvider: EntitlementProvider {
     listeners.count
   }
 
-  public func ownedDecks() -> Set<String> {
-    owned
+  /// The decks owned, whatever is for sale: a test need not name a product
+  /// to own a deck.
+  public func ownedDecks(among _: [DeckProduct]) -> DeckOwnership {
+    .known(owned)
+  }
+
+  /// Returns at once: only ``setOwned(_:)`` and a purchase change anything.
+  public func listen() {
+    // Nothing arrives.
   }
 
   /// A stream of the changes ``setOwned(_:)`` makes from now on. Changes

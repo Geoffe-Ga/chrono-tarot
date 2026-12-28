@@ -1,28 +1,16 @@
 import Testing
 @testable import DeckStore
 
-/// The two providers (IAP-2, IAP-7, IAP-11, docs/adr/0030): the one Release
-/// runs on owns nothing to buy, for ever, and the fake owns what it is told.
+/// The provider tests and Debug builds use, which owns what it is told
+/// (IAP-11, docs/adr/0030).
 @Suite(.timeLimit(.minutes(1)))
 struct EntitlementProviderTests {
   // MARK: Internal
 
   @Test
-  func `the provider Release runs on owns no bought deck, and says nothing will change`() async {
-    let provider: any EntitlementProvider = FreeDeckEntitlementProvider()
-    #expect(await provider.ownedDecks().isEmpty)
-    var heard = 0
-    // Ends at once, or this test would wait for ever.
-    for await _ in await provider.changes() {
-      heard += 1
-    }
-    #expect(heard == 0)
-  }
-
-  @Test
   func `the fake owns nothing unless it is told to`() async {
-    #expect(await FakeEntitlementProvider().ownedDecks().isEmpty)
-    #expect(await FakeEntitlementProvider(owned: ["premium-test"]).ownedDecks() == ["premium-test"])
+    #expect(await FakeEntitlementProvider().ownedDecks(among: []) == .known([]))
+    #expect(await FakeEntitlementProvider(owned: ["premium-test"]).ownedDecks(among: []) == .known(["premium-test"]))
   }
 
   @Test
@@ -33,18 +21,13 @@ struct EntitlementProviderTests {
     await provider.setOwned([])
     #expect(await first.next() != nil)
     #expect(await second.next() != nil)
-    #expect(await provider.ownedDecks().isEmpty, "a refund takes the deck away")
+    #expect(await provider.ownedDecks(among: []) == .known([]), "a refund takes the deck away")
     #expect(await provider.listenerCount == 2)
+    // Nothing arrives on its own, so this returns.
+    await provider.listen()
     await provider.finish()
     #expect(await first.next() == nil)
     #expect(await second.next() == nil)
-  }
-
-  @Test
-  func `the provider Release runs on sells nothing`() async {
-    let store: any DeckSelling = FreeDeckEntitlementProvider()
-    #expect(await store.price(of: Self.product) == nil)
-    #expect(await store.buy(Self.product) == .failed)
   }
 
   @Test
@@ -55,15 +38,15 @@ struct EntitlementProviderTests {
     var changes = await provider.changes().makeAsyncIterator()
     #expect(await provider.buy(Self.product) == .bought)
     #expect(await changes.next() != nil)
-    #expect(await provider.ownedDecks() == ["premium-test"])
+    #expect(await provider.ownedDecks(among: []) == .known(["premium-test"]))
     #expect(await provider.purchases == [Self.product])
   }
 
-  @Test(arguments: [PurchaseOutcome.cancelled, .failed])
+  @Test(arguments: [PurchaseOutcome.cancelled, .failed, .pending, .offline, .unverified])
   func `a purchase from the fake that does not go through leaves the deck not owned`(outcome: PurchaseOutcome) async {
     let provider = FakeEntitlementProvider(outcome: outcome)
     #expect(await provider.buy(Self.product) == outcome)
-    #expect(await provider.ownedDecks().isEmpty)
+    #expect(await provider.ownedDecks(among: []) == .known([]))
   }
 
   // MARK: Private

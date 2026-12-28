@@ -11,8 +11,8 @@ public struct DeckPreview: Hashable, Sendable, Identifiable {
   // MARK: Lifecycle
 
   /// What `deck` shows before it is bought, with `images`, which name its
-  /// preview cards' files.
-  init(deck: ResolvedDeck, images: DeckImages) {
+  /// preview cards' files, sold as `product`.
+  init(deck: ResolvedDeck, images: DeckImages, product: DeckProduct?) {
     let manifest = deck.manifest
     self.id = manifest.id
     self.name = manifest.name
@@ -21,11 +21,7 @@ public struct DeckPreview: Hashable, Sendable, Identifiable {
     self.aspectRatio = manifest.aspectRatio
     self.cards = manifest.previewCards.map(deck.card)
     self.images = images
-    self.product =
-      switch manifest.access {
-      case .free: nil
-      case let .premium(productID): DeckProduct(deckID: manifest.id, productID: productID)
-      }
+    self.product = product
   }
 
   // MARK: Public

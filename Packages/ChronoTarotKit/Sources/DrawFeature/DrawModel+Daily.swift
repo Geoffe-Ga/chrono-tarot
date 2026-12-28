@@ -135,8 +135,16 @@ extension DrawModel {
   /// Shows `card`: turning over if this request drew it, face up at once if
   /// it was drawn before. One the journal could not save is on show and said
   /// not to be saved, and today still has no card: the invitation stays.
+  ///
+  /// A card drawn before is not shown by a cancelled task that could not have
+  /// its art: what the wearer owns may not be known to one (docs/adr/0037),
+  /// and the card would lie there without it. The next tap shows it.
   private func show(_ card: DailyCard, quickly: Bool, deckUnchanged: Bool) {
     noteDaily(card.saved ? .drawn(card.moonPhase) : .invitation)
+    guard card.isNew || card.deck != nil || !Task.isCancelled else {
+      return
+    }
+
     let shown = ShownCard(
       detail: CardDetail(daily: card),
       resolved: nil,

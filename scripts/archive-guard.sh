@@ -28,7 +28,7 @@
 # out of the watch app, a copy without each bundle's privacy manifest, a copy
 # whose widget extension names NSURLSession, a copy with the development pack added
 # to the watch app, a copy with each development pack copied into Decks/, a
-# copy holding each of the seven UI-test hooks' launch arguments, a copy that
+# copy holding each of the eight UI-test hooks' launch arguments, a copy that
 # names the fake entitlements, a copy with a .storekit file in the watch app, and, with the real-deck check armed, a copy
 # without Decks/, must each fail with their own message (docs/adr/0016).
 #
@@ -186,6 +186,9 @@ expect_deck_failure() {
     "with the owned-deck hook added")
       printf '%s' "-ChronoTarotUITestOwnPremiumTestDeck" >"${watch}/UITestHook"
       ;;
+    "with the StoreKit hook added")
+      printf '%s' "-ChronoTarotUITestStoreKit" >"${watch}/UITestHook"
+      ;;
     "with the fake entitlements added")
       # What a Release that compiled the fake in would name in its binary.
       printf '%s' "FakeEntitlementProvider" >"${watch}/Entitlements"
@@ -239,6 +242,8 @@ expect_deck_failure "with the open-on hook added" \
   "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestOpenOn in ['UITestHook']; Release must compile it out (QE-8)"
 expect_deck_failure "with the owned-deck hook added" \
   "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestOwnPremiumTestDeck in ['UITestHook']; Release must compile it out (QE-8)"
+expect_deck_failure "with the StoreKit hook added" \
+  "archive-guard: the watch app holds the Debug-only UI-test hook -ChronoTarotUITestStoreKit in ['UITestHook']; Release must compile it out (QE-8)"
 expect_deck_failure "with the fake entitlements added" \
   "archive-guard: the watch app names the Debug-only FakeEntitlementProvider in ['Entitlements']; Release must compile it out, or a deck could be owned without a purchase (docs/adr/0030)"
 expect_deck_failure "with networking in the widget extension" \

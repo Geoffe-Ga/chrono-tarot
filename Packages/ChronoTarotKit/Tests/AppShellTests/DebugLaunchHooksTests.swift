@@ -41,6 +41,7 @@ struct DebugLaunchHooksTests {
     #expect(DebugLaunchHooks.reduceMotion.utf8.count > 15)
     #expect(DebugLaunchHooks.openOn.utf8.count > 15)
     #expect(DebugLaunchHooks.ownPremiumTestDeck.utf8.count > 15)
+    #expect(DebugLaunchHooks.storeKit.utf8.count > 15)
   }
 
   @Test(arguments: [("reference", Area.reference), ("draw", .draw), ("journal", .journal)])
@@ -61,13 +62,22 @@ struct DebugLaunchHooksTests {
   /// asks to own it (IAP-11).
   @Test
   func `the wearer owns the premium test deck only with its argument`() async {
-    #expect(await DebugLaunchHooks.entitlements(arguments: ["ChronoTarot"]).ownedDecks().isEmpty)
+    #expect(await DebugLaunchHooks.entitlements(arguments: ["ChronoTarot"]).ownedDecks(among: []) == .known([]))
     let owning = DebugLaunchHooks.entitlements(arguments: ["ChronoTarot", DebugLaunchHooks.ownPremiumTestDeck])
-    #expect(await owning.ownedDecks() == ["premium-test"])
+    #expect(await owning.ownedDecks(among: []) == .known(["premium-test"]))
+  }
+
+  /// A Debug build charges nobody unless a launch asks for the App Store
+  /// (IAP-9), which wins over a deck owned without a purchase.
+  @Test
+  func `a Debug build buys from StoreKit only with its argument`() {
+    #expect(DebugLaunchHooks.entitlements(arguments: ["ChronoTarot"]) is FakeEntitlementProvider)
+    let arguments = ["ChronoTarot", DebugLaunchHooks.ownPremiumTestDeck, DebugLaunchHooks.storeKit]
+    #expect(DebugLaunchHooks.entitlements(arguments: arguments) is StoreKitEntitlementProvider)
   }
 
   /// So a Debug build shows a price on the test deck's page, which the app
-  /// got from a store, as it will from StoreKit (#46).
+  /// got from a store, as Release gets its own from StoreKit.
   @Test
   func `the premium test deck has a price in a Debug build`() async {
     let store = DebugLaunchHooks.entitlements(arguments: ["ChronoTarot"])

@@ -243,10 +243,17 @@ public final class CompositionRoot {
   /// ``journalReloadKey`` change with it, and the page on screen reads again.
   /// Nobody is told what is owned: the deck library asks on every read
   /// (docs/adr/0030, docs/adr/0035).
+  ///
+  /// Beside it the provider takes what arrives from the store, such as an
+  /// approval or a refund, for as long. The stream is opened first, so
+  /// nothing the store hands over is told to nobody (docs/adr/0037).
   public func followEntitlements() async {
-    for await _ in await entitlements.changes() {
+    let changes = await entitlements.changes()
+    async let listening: Void = entitlements.listen()
+    for await _ in changes {
       await decks.load()
     }
+    await listening
   }
 
   /// Has Draw ask the journal again whether today has a card each time the
