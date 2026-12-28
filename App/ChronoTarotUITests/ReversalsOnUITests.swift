@@ -14,19 +14,25 @@ import XCTest
 /// (`DrawSettingsTests`); how the Journal shows a reversed entry is proved
 /// on every run by `JournalReversedUITests`, on fixed entries; and that Settings
 /// shows a setting pinned on as on, by `AppGroupUITests`.
+///
+/// It runs at the largest text size, because nothing on its way scrolls, so
+/// the words that must show there are checked with no gesture more: Draw opens
+/// on the orb and the beginning of its words, and "Reversed" is one whole word
+/// (A11Y-2, A11Y-4, re: #58).
 final class ReversalsOnUITests: XCTestCase {
   // MARK: Internal
 
   @MainActor
   func testADrawWithReversalsOnIsRecordedInTheOrientationItWasDrawn() throws {
     let app = XCUIApplication()
-    app.launchArguments = XCUIApplication.inMemoryJournal + Self.reversalsOn
+    app.launchArguments = XCUIApplication.inMemoryJournal + Self.reversalsOn + Self.largestText
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
     let drawButton = app.buttons["draw.button"]
     XCTAssertTrue(drawButton.waitForExistence(timeout: Self.timeout), "the app should open on Draw")
     app.spendFirstTouch()
     XCTAssertTrue(drawButton.isHittable, "the first-touch tap should leave Draw on screen")
+    checkDrawOpensOnItsFirstWords(app)
 
     drawButton.tap()
     let card = app.buttons["draw.card"]
@@ -40,14 +46,7 @@ final class ReversalsOnUITests: XCTestCase {
     let orientation = try XCTUnwrap(fields.dropFirst().first, "the card's label should name its orientation")
     XCTAssertTrue(["Upright", "Reversed"].contains(orientation), "the orientation should be named: \(cardLabel)")
     let reversed = orientation == "Reversed"
-    // The "Reversed" caption is drawn exactly when the card lies reversed,
-    // whichever way this draw came up. XCUITest lists it although it is
-    // hidden from VoiceOver.
-    XCTAssertEqual(
-      app.staticTexts["draw.reversed"].exists,
-      reversed,
-      "Draw should show the caption exactly when the card reads as reversed: \(cardLabel)",
-    )
+    checkTheCaption(app, reversed: reversed)
     keepScreenshot(of: app, named: "Draw, reversals on, \(orientation)")
 
     app.swipeLeft()
@@ -68,12 +67,42 @@ final class ReversalsOnUITests: XCTestCase {
 
   private static let timeout: TimeInterval = 10
 
+  /// The system's largest accessibility text size, for one launch.
+  private static let largestText = [
+    "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+  ]
+
+  /// The height, in points, of a line of the deck's name at that size.
+  private static let lineOfLargestText: CGFloat = 24
+
   /// Every setting pinned off and every list empty except reversals, which
   /// is on for the launch (QE-8), and quick reveal, so the card shows at once
   /// and needs no tap to skip its turn, which `SmokeUITests` tests.
   @MainActor
   private static var reversalsOn: [String] {
     XCUIApplication.settingsOff(turningOn: "reversals", "quickReveal")
+  }
+
+  /// On the 40 mm watch the page scrolls at this size. It opened on the end of
+  /// the words, with the deck's name above the screen (re: #58).
+  @MainActor
+  private func checkDrawOpensOnItsFirstWords(_ app: XCUIApplication) {
+    let name = app.staticTexts["draw.deckName"].frame
+    XCTAssertTrue(
+      name.minY > app.frame.minY && name.minY + Self.lineOfLargestText <= app.frame.maxY,
+      "Draw should open with its first words on screen: \(name) in \(app.frame)",
+    )
+    keepScreenshot(of: app, named: "Draw, the largest text size")
+  }
+
+  /// The "Reversed" caption is drawn exactly when the card lies reversed,
+  /// whichever way this draw came up, and is one word on one line. XCUITest
+  /// lists it although it is hidden from VoiceOver.
+  @MainActor
+  private func checkTheCaption(_ app: XCUIApplication, reversed: Bool) {
+    let caption = app.staticTexts["draw.reversed"].frameIfPresent
+    XCTAssertEqual(caption != nil, reversed, "Draw should show the caption exactly when the card reads as reversed")
+    XCTAssertTrue(caption.map { $0.width > $0.height } ?? true, "it should be one line: \(String(describing: caption))")
   }
 
   /// Keeps a screenshot in the test results, pass or fail.
