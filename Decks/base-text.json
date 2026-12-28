@@ -858,6 +858,245 @@
         "manipulation",
         "masked feeling"
       ]
+    },
+    "swords.01": {
+      "title": "Ace of Swords",
+      "summary": "A clear idea, keenly grasped",
+      "upright": "Traditionally associated with clarity, truth, and the force of a decisive idea. A single upright sword wears a crown at its point, a sign of triumph won by a power that needs careful handling.",
+      "reversed": "Reversed, the same force is read as misdirected: muddled thinking, harsh words, or a triumph pushed to excess. The blade still cuts, but not where it was aimed.",
+      "uprightKeywords": [
+        "clarity",
+        "triumph",
+        "mental force",
+        "breakthrough"
+      ],
+      "reversedKeywords": [
+        "confusion",
+        "misused force",
+        "harsh words"
+      ]
+    },
+    "swords.02": {
+      "title": "Two of Swords",
+      "summary": "An uneasy truce, a choice postponed",
+      "upright": "Linked with balance under tension, a truce, or a decision held in suspense. A blindfolded figure steadies two crossed swords, and older readings add friendship and courage between people who remain armed.",
+      "reversed": "Reversed, the card is read as a truce undone by falsehood or divided loyalty. It can also show a stalemate breaking, as facts long avoided come into plain sight.",
+      "uprightKeywords": [
+        "truce",
+        "stalemate",
+        "equilibrium",
+        "suspended choice"
+      ],
+      "reversedKeywords": [
+        "falsehood",
+        "divided loyalty",
+        "exposed facts"
+      ]
+    },
+    "swords.03": {
+      "title": "Three of Swords",
+      "summary": "Heartache given its true name",
+      "upright": "Associated with heartbreak, separation, and words or events that wound. Three swords pierce a heart under a rainy sky. The image is one of sorrow admitted plainly, which is where comfort can begin.",
+      "reversed": "Reversed, the card speaks of grief turned inward, scattered thoughts, or a hurt that lingers because it goes unspoken. Many readers also see pain easing and room for forgiveness.",
+      "uprightKeywords": [
+        "heartbreak",
+        "separation",
+        "sorrow",
+        "absence"
+      ],
+      "reversedKeywords": [
+        "inward grief",
+        "distraction",
+        "forgiveness"
+      ]
+    },
+    "swords.04": {
+      "title": "Four of Swords",
+      "summary": "Rest and retreat after strain",
+      "upright": "Read in tradition as rest, retreat, and solitude chosen for a purpose. A carved knight lies in stillness, hands joined in prayer, and the card is linked with a pause from struggle rather than an ending.",
+      "reversed": "Reversed, the card is read as a careful return to activity, with prudence and good management. It can also point to restlessness, or to rest refused when it is needed.",
+      "uprightKeywords": [
+        "rest",
+        "retreat",
+        "solitude",
+        "respite"
+      ],
+      "reversedKeywords": [
+        "prudent return",
+        "restlessness",
+        "caution"
+      ]
+    },
+    "swords.05": {
+      "title": "Five of Swords",
+      "summary": "A victory that leaves a bitter taste",
+      "upright": "Linked with conflict, defeat, and winning at too high a price. One figure gathers the swords as two others walk away, and the dishonour or loss touches everyone on the field.",
+      "reversed": "Reversed, the older meaning is much the same: loss, and sorrow over what a quarrel has cost. Later readers add a wish to make amends, or an old grudge that is hard to put down.",
+      "uprightKeywords": [
+        "defeat",
+        "hollow victory",
+        "dishonour",
+        "conflict"
+      ],
+      "reversedKeywords": [
+        "remorse",
+        "making amends",
+        "lingering grudge"
+      ]
+    },
+    "swords.06": {
+      "title": "Six of Swords",
+      "summary": "Passage to calmer water",
+      "upright": "Associated with transition, travel, and a gradual move away from difficulty. A ferry carries its passengers over smooth water, swords and all, so the crossing is one made with help.",
+      "reversed": "Reversed, the crossing is delayed, or trouble comes along as baggage. Older readings add a confession: something kept quiet that is openly declared.",
+      "uprightKeywords": [
+        "passage",
+        "transition",
+        "travel",
+        "moving away"
+      ],
+      "reversedKeywords": [
+        "confession",
+        "delayed crossing",
+        "old baggage"
+      ]
+    },
+    "swords.07": {
+      "title": "Seven of Swords",
+      "summary": "A quiet plan, not fully trusted",
+      "upright": "Read as strategy, secrecy, and plans that may not hold. A figure slips from a camp with five swords, leaving two behind, and tradition links the card with cunning, hope, and confidence that outpaces the facts.",
+      "reversed": "Reversed, the card is linked with sound counsel, the return of something taken, or a secret owned up to. Loose talk and slander belong to it too, and good advice may go unheeded.",
+      "uprightKeywords": [
+        "strategy",
+        "secrecy",
+        "risky plan",
+        "cunning"
+      ],
+      "reversedKeywords": [
+        "sound counsel",
+        "slander",
+        "owning up"
+      ]
+    },
+    "swords.08": {
+      "title": "Eight of Swords",
+      "summary": "Bound for now, but not forever",
+      "upright": "Associated with restriction, criticism, and a crisis that seems to have no exit. The figure is blindfolded and tied, yet the ring of swords has gaps. Tradition treats this as a confinement that does not last.",
+      "reversed": "Reversed, it is linked with bonds loosening and a wider view of the choices at hand. Older readings are more uneasy, and speak of opposition, disquiet, and events no one saw coming.",
+      "uprightKeywords": [
+        "restriction",
+        "crisis",
+        "powerlessness",
+        "temporary bind"
+      ],
+      "reversedKeywords": [
+        "loosening bonds",
+        "disquiet",
+        "unforeseen setback"
+      ]
+    },
+    "swords.09": {
+      "title": "Nine of Swords",
+      "summary": "The long worries of the night",
+      "upright": "Linked with sorrow, disappointment, and sleepless hours. A figure sits up in bed, face in hands, with a distress that weighs most when it is carried alone.",
+      "reversed": "Reversed, the card is linked with doubt, shame, or a fear that has some reason behind it. Many readers also find worry beginning to ease once it is spoken aloud or seen by daylight.",
+      "uprightKeywords": [
+        "worry",
+        "sleeplessness",
+        "anguish",
+        "disappointment"
+      ],
+      "reversedKeywords": [
+        "shame",
+        "suspicion",
+        "spoken fear"
+      ]
+    },
+    "swords.10": {
+      "title": "Ten of Swords",
+      "summary": "The lowest point, and dawn beyond",
+      "upright": "Traditionally associated with a painful ending and the exhaustion of a struggle. The card is not usually read as a literal death. It marks the lowest point of a trouble, with a pale light on the horizon.",
+      "reversed": "Reversed, it is linked with relief, slow rebuilding, or an advantage that may be brief. The worst of a trouble has been survived, and strength returns a little at a time.",
+      "uprightKeywords": [
+        "painful ending",
+        "low point",
+        "sadness",
+        "exhaustion"
+      ],
+      "reversedKeywords": [
+        "relief",
+        "brief advantage",
+        "slow rebuilding"
+      ]
+    },
+    "swords.11": {
+      "title": "Page of Swords",
+      "summary": "Keen eyes and quick questions",
+      "upright": "Associated with vigilance, careful observation, and a mind that is always scanning the horizon. The Page of Swords stands for quick questions, light feet, and the tact needed with other people’s secrets.",
+      "reversed": "Reversed, keen attention turns to prying, suspicion, or sharp remarks made before thinking. Alertness frays into nerves, and an unexpected turn finds quick wits unprepared.",
+      "uprightKeywords": [
+        "vigilance",
+        "observation",
+        "quick wits",
+        "discretion"
+      ],
+      "reversedKeywords": [
+        "prying",
+        "unpreparedness",
+        "careless remarks"
+      ]
+    },
+    "swords.12": {
+      "title": "Knight of Swords",
+      "summary": "Courage charging straight ahead",
+      "upright": "Linked with bravery, skill, and direct action in defence of a cause. The Knight of Swords rides flat out into the wind, and represents quick thinking, blunt speech, and opposition met head-on.",
+      "reversed": "Reversed, the card is read as imprudence: a charge without a plan, force spent wastefully, or arguments begun for their own sake. Speed exposes what preparation would have covered.",
+      "uprightKeywords": [
+        "bravery",
+        "skill",
+        "direct action",
+        "swift thinking"
+      ],
+      "reversedKeywords": [
+        "imprudence",
+        "squandered force",
+        "tactlessness"
+      ]
+    },
+    "swords.13": {
+      "title": "Queen of Swords",
+      "summary": "Clear sight earned through sorrow",
+      "upright": "Read in tradition as a card of sorrow known at first hand: absence, separation, and solitude borne with dignity. The Queen of Swords is also linked with honesty, independence, and clear judgement.",
+      "reversed": "Reversed, it is linked with bitterness, narrow views, or candour sharpened into unkindness. Old hurt becomes armour, and distance is mistaken for strength.",
+      "uprightKeywords": [
+        "past sorrow",
+        "perceptiveness",
+        "dignity",
+        "independence",
+        "candour"
+      ],
+      "reversedKeywords": [
+        "bitterness",
+        "narrow-mindedness",
+        "coldness"
+      ]
+    },
+    "swords.14": {
+      "title": "King of Swords",
+      "summary": "Judgement weighed and delivered",
+      "upright": "Traditionally associated with authority, law, and judgement reached by clear reasoning. The King of Swords stands for command guided by principle, firm decisions, and a mind trained to weigh evidence.",
+      "reversed": "Reversed, the card is read as authority turned harsh: cruelty, cold argument, or rules bent to serve an unkind purpose. The mind stays sharp while conscience falls silent.",
+      "uprightKeywords": [
+        "impartial judgement",
+        "authority",
+        "reasoning",
+        "command"
+      ],
+      "reversedKeywords": [
+        "cruelty",
+        "bad faith",
+        "misused intellect"
+      ]
     }
   }
 }
