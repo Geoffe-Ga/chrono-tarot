@@ -1,5 +1,4 @@
 import DesignSystem
-import TarotCore
 
 /// What the Draw area shows for the model's state (FR-DRAW-1, FR-DRAW-4,
 /// FR-DRAW-5, FR-DRAW-8).
@@ -30,12 +29,7 @@ struct DrawScreen: Equatable {
     self.showsDailyUnreadable = model.showsDailyUnreadable
     let stagePhase = Self.stage(of: screen)
     self.stage = stagePhase
-    // The deck's colours once it has loaded (DS-6); until then the orb
-    // wears the neutral token, on which a light glyph reads.
-    let accent = model.shownTheme?.accent
-    self.orbTint = accent.map(DeckTint.init)
-    self.orbForeground = accent.map { OrbForeground(Contrast.readableShade(on: $0)) } ?? .light
-    self.gradient = model.shownTheme?.gradient.map(DeckTint.init) ?? []
+    self.look = model.shownLook
     // The gradient drifts only where someone can see it move. It holds
     // still behind the card, which covers the stage once it shows; in Always
     // On, where nothing moves (UX-6); behind a sheet; and while another page
@@ -99,16 +93,8 @@ struct DrawScreen: Equatable {
   /// deck-failure screen, which replaces the stage.
   let stage: DrawStagePhase?
 
-  /// The orb's tint: the deck's accent, or `nil` for the neutral token
-  /// before the deck has loaded.
-  let orbTint: DeckTint?
-
-  /// The shade of the orb's glyph that reads at 4.5:1 on its tint (A11Y-3).
-  let orbForeground: OrbForeground
-
-  /// The stops of the gradient behind the orb, in the deck's colours; none
-  /// before the deck has loaded.
-  let gradient: [DeckTint]
+  /// The deck's look (DS-6), or `nil` before the deck has loaded.
+  let look: DeckLook?
 
   /// Whether the gradient drifts: behind the orb and the outline, not behind
   /// the card, a sheet or another page, and not in Always On.
@@ -118,6 +104,24 @@ struct DrawScreen: Equatable {
   /// runs, while the card is on its way, while a Retry runs, and while a
   /// sheet is up, which has controls of its own.
   let doubleTap: DoubleTap?
+
+  /// The orb's tint, or `nil` for the neutral token before the deck has
+  /// loaded.
+  var orbTint: DeckTint? {
+    look?.tint
+  }
+
+  /// The shade of the orb's glyph that reads at 4.5:1 on its tint (A11Y-3):
+  /// light on the neutral token.
+  var orbForeground: OrbForeground {
+    look?.onTint ?? .light
+  }
+
+  /// The stops of the gradient behind the orb; none before the deck has
+  /// loaded.
+  var gradient: [DeckTint] {
+    look?.backdrop ?? []
+  }
 
   // MARK: Private
 

@@ -1,7 +1,8 @@
 import XCTest
 
 /// Choosing a deck in Settings changes the deck Draw uses, at once and after
-/// a relaunch (FR-DECK-1, FR-DECK-2, docs/adr/0030).
+/// a relaunch (FR-DECK-1, FR-DECK-2, docs/adr/0030), and Reference opens in
+/// its colours (DS-6), which the screenshots keep for a person to look at.
 ///
 /// The launches use the Debug-only argument that makes the wearer own the
 /// generated premium deck, because nothing can be bought yet (IAP-11). The
@@ -28,6 +29,10 @@ final class DecksUITests: XCTestCase {
     expectDraw(app, shows: Self.premiumName)
     keepScreenshot(of: app, named: "Draw, the chosen deck after a relaunch")
     app.terminate()
+
+    launch(app, extra: XCUIApplication.openOn(.reference))
+    openTheFool(app)
+    app.terminate()
   }
 
   // MARK: Private
@@ -45,10 +50,29 @@ final class DecksUITests: XCTestCase {
   private static let ownPremiumTestDeck = "-ChronoTarotUITestOwnPremiumTestDeck"
 
   @MainActor
-  private func launch(_ app: XCUIApplication) {
-    app.launchArguments = [Self.ownPremiumTestDeck] + XCUIApplication.settingsOff(except: "activeDeck")
+  private func launch(_ app: XCUIApplication, extra: [String] = []) {
+    app.launchArguments = [Self.ownPremiumTestDeck] + XCUIApplication.settingsOff(except: "activeDeck") + extra
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
+  }
+
+  /// Opens Reference's first card, keeping a screenshot of each page on the way.
+  @MainActor
+  private func openTheFool(_ app: XCUIApplication) {
+    let majors = app.buttons["reference.group.major"]
+    XCTAssertTrue(majors.waitForExistence(timeout: Self.timeout), "Reference should list the deck's groups")
+    app.spendFirstTouch()
+    XCTAssertTrue(majors.waitUntilHittable(timeout: Self.timeout), "the groups should be on screen")
+    keepScreenshot(of: app, named: "Reference, groups in the premium test deck's colours")
+    majors.tap()
+    let fool = app.buttons["reference.card.major.00"]
+    XCTAssertTrue(fool.waitForExistence(timeout: Self.timeout), "the Major Arcana should list the Fool")
+    fool.tap()
+    XCTAssertTrue(
+      app.staticTexts["reference.detail.title"].waitForExistence(timeout: Self.timeout),
+      "the Fool should open its detail",
+    )
+    keepScreenshot(of: app, named: "Reference, a card in the premium test deck's colours")
   }
 
   @MainActor

@@ -150,7 +150,7 @@ Liquid Glass belongs to the control layer, which floats over content. Card art i
 - **DS-3.** Custom glass uses `glassEffect(_:in:)`, grouped in a `GlassEffectContainer`, applied after other appearance modifiers. Keep the number of containers on screen small.
 - **DS-4.** Do not stack glass on glass.
 - **DS-5.** Clear glass over art (`Glass.clear`) always has a dimming layer beneath it so text stays legible.
-- **DS-6.** Tint carries meaning. The active deck supplies the accent, so each deck recolours the interface.
+- **DS-6.** Tint carries meaning. The active deck supplies the accent, so each deck recolours the interface. Text must read on the deck's colours, so the interface wears them darkened or lightened as far as that takes, and no further ([ADR-0040](adr/0040-the-interface-colours-are-derived-from-the-decks-theme.md)). Destructive buttons stay red and warnings orange with every deck.
 - **DS-7.** Every colour, type style, spacing value, duration, and haptic is a DesignSystem token. Features contain no literals.
 
 ### 6.3 Where the app shows off
@@ -162,9 +162,9 @@ Liquid Glass belongs to the control layer, which floats over content. Card art i
 | Reveal | The card turns over in 3D with a light sweep and a haptic | `rotation3DEffect`, `sensoryFeedback(_:trigger:)` |
 | Behind the orb | A slow gradient in the deck's colours, drifting over 20 s and at rest under Reduce Motion | `MeshGradient` |
 | Card detail | Art extends under the toolbar; controls blur content at the scroll edge | `backgroundExtensionEffect()`, `scrollEdgeEffectStyle(_:for:)` |
-| Keywords | Glass chips that flow and merge when close | `GlassEffectContainer(spacing:)` |
+| Keywords | Glass chips in the deck's dark surface colour, that flow and merge when close | `GlassEffectContainer(spacing:)` |
 | Card frames | Corners concentric with the display | `GeometryProxy.concentricCornerRadii` on watchOS 27; a DesignSystem corner token on watchOS 26 |
-| Changing decks | The whole interface retints | DesignSystem tokens driven by the deck manifest |
+| Changing decks | The whole interface retints at once, with no animation | `tint(_:)` and DesignSystem's `DeckLook` in the environment, derived from the deck manifest (ADR-0040) |
 
 A zoom transition from a list thumbnail to the full card (`matchedTransitionSource` with `navigationTransition`) was wanted if the zoom style is available on watchOS. Verified in #36: the watchOS 26.2 SDK declares `NavigationTransition.zoom(sourceID:in:)` from watchOS 11, and it compiles, but on the watchOS 26.2 simulator a card opened from a group's row with it still slides in as the plain push, the list blurring behind it; it never grows out of the row. Reference therefore uses the plain push. Try again on a device or a later runtime before adding it.
 
@@ -813,6 +813,15 @@ Also open, for the owner: what a deck the wearer does not own shows (7.2, 7.4, #
 - **A deck bought while its preview is open in Reference.** The deck leaves the list and its preview pages close.
 - **A refund with something open.** A card on show in Draw and an open journal entry keep their art until they are closed. Everything read after the refund follows the rule.
 - **Debug builds.** The price for the premium test deck is "$0.00", and buying it lasts until the app closes.
+
+Also open, for the owner: how the interface wears the active deck's colours (DS-6, #44). It shipped on these defaults, which the owner may revise ([ADR-0040](adr/0040-the-interface-colours-are-derived-from-the-decks-theme.md)):
+
+- **Chips.** Keyword chips take the deck's dark surface colour, the lightest of its gradient, and not its accent, so white words read on them.
+- **A locked deck's page.** It wears the active deck's colours, Buy included, and does not preview its own.
+- **Colours that cannot carry text.** They are adjusted in the interface, and the deck is not rejected. Neither development deck needs it.
+- **Toggles.** They follow the deck, and are no longer the system's green.
+- **Widgets.** The widgets, the complications and the control do not follow the deck, so FR-DECK-2 does not apply to their colours. They show no deck's name or art.
+- **What stays the system's.** A sheet's close button, back buttons and the page dots. The close button's cross is always white, which cannot be read on a light accent.
 
 Also open, for the owner: Restore Purchases (IAP-5, #47). It shipped on these defaults, which the owner may revise:
 

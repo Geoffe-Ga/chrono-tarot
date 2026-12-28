@@ -1,4 +1,5 @@
 import DecksFeature
+import DesignSystem
 import DrawFeature
 import JournalFeature
 import ReferenceFeature
@@ -29,6 +30,9 @@ public struct RootView: View {
     #if os(watchOS)
     .tabViewStyle(.page)
     #endif
+    // Every area wears the active deck's look, from this one value (DS-6,
+    // docs/adr/0040). Draw wears its shown card's in place of it.
+    .deckLook(draw.interfaceLook)
     // Reload the journal on every change of page and on every draw saved
     // (docs/SPEC.md 6.1). The wearer can swipe away while a draw is still
     // being saved, and the platform may report the swipe before the save

@@ -77,6 +77,33 @@ public enum Rendered {
     )
   }
 
+  /// The colour in the middle of `view`, drawn in a frame of `width` by
+  /// `height`, as sRGB red, green and blue from 0 to 255; empty if it draws
+  /// nothing. The middle must be opaque.
+  public static func middleColor(of view: some View, width: Double = 20, height: Double = 20) -> [UInt8] {
+    let renderer = ImageRenderer(content: view.frame(width: width, height: height))
+    guard let image = renderer.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB) else {
+      return []
+    }
+
+    var pixel = [UInt8](repeating: 0, count: 4)
+    pixel.withUnsafeMutableBytes { buffer in
+      let context = CGContext(
+        data: buffer.baseAddress,
+        width: 1,
+        height: 1,
+        bitsPerComponent: 8,
+        bytesPerRow: 4,
+        space: space,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue,
+      )
+      // At its own size, moved so that its middle pixel is the one kept.
+      let origin = CGPoint(x: -image.width / 2, y: -image.height / 2)
+      context?.draw(image, in: CGRect(origin: origin, size: CGSize(width: image.width, height: image.height)))
+    }
+    return Array(pixel.prefix(3))
+  }
+
   // MARK: Internal
 
   /// The least alpha of a pixel `drawnBox(of:width:height:)` counts as the

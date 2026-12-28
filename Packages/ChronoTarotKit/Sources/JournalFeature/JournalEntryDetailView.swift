@@ -101,6 +101,7 @@ struct JournalEntryDetailView: View {
     Button(role: .destructive, action: delete) {
       Label { JournalCopy.deleteEntry.text } icon: { Image(systemName: "trash") }
     }
+    .tint(Palette.destructive)
     .accessibilityIdentifier("journal.detail.delete")
     if let failure {
       failure
