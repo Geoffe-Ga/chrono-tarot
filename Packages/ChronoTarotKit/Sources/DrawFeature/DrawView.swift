@@ -108,13 +108,16 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
     case let .cardDetail(detail):
       CardDetailView(detail: detail, note: model.revealedNote, editNote: editNoteAction, done: model.dismissDetail)
         .deckLook(model.shownLook)
+        .sheetGround(model.shownLook)
         // Over detail, so closing the editor returns to it (FR-DRAW-6).
-        .sheet(item: $model.noteEditor) { noteSheet(for: $0).deckLook(model.shownLook) }
+        .sheet(item: $model.noteEditor) { editor in
+          noteSheet(for: editor).deckLook(model.shownLook).sheetGround(model.shownLook)
+        }
 
     case .settings:
       // Settings tints its own pages, inside its navigation stack, whose
       // close button would otherwise take the tint (docs/adr/0040).
-      settings().environment(\.deckLook, model.shownLook)
+      settings().environment(\.deckLook, model.shownLook).sheetGround(model.shownLook)
     }
   }
 

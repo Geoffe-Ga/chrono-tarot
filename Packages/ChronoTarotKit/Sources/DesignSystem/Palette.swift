@@ -7,6 +7,8 @@ public import SwiftUI
 /// rather than the system's semantic colours, so their contrast can be
 /// computed (docs/adr/0040).
 public enum Palette {
+  // MARK: Public
+
   /// Text that carries the content, such as a card's title.
   public static let primaryText = Color.primary
 
@@ -64,4 +66,13 @@ public enum Palette {
   public static let onAccentDark = Color.black
 
   // MARK: Internal
+
+  /// What a sheet lies on under its deck's gradient, so nothing behind the
+  /// sheet shows through.
+  static let sheetBase = Color(.sRGB, white: 0)
+
+  /// The dimming of the deck's gradient behind a sheet. It is about as dark as
+  /// the system's own ground, and the system's grey words, and a button's
+  /// label on its tinted ground, read on it.
+  static let sheetDim = Color(.sRGB, white: 0, opacity: 0.6)
 }

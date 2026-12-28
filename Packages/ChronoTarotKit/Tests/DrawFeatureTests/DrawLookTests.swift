@@ -1,5 +1,4 @@
 import DesignSystem
-import Foundation
 import Testing
 import TestSupport
 @testable import DrawFeature
@@ -30,18 +29,12 @@ struct DrawLookTests {
   /// not look as its manifest says. This names it.
   @Test
   func `the packs in the repository keep their own colours`() throws {
-    let manifests = try [Repository.developmentDecks, Repository.root.appending(path: "Decks")].flatMap { decks in
-      try FileManager.default
-        .contentsOfDirectory(at: decks, includingPropertiesForKeys: nil)
-        .map { $0.appending(path: "deck.json") }
-        .filter { FileManager.default.fileExists(atPath: $0.path) }
-    }
-    #expect(manifests.count >= 2)
-    for file in manifests {
-      let theme = try JSONDecoder().decode(ManifestDocument.self, from: Data(contentsOf: file)).manifest.theme
+    let themes = try RepositoryThemes.all()
+    #expect(themes.count >= 2)
+    for (pack, theme) in themes {
       let colors = InterfaceColors(theme)
-      #expect(colors.tint == theme.accent, "\(file.path)")
-      #expect(colors.backdrop == theme.gradient, "\(file.path)")
+      #expect(colors.tint == theme.accent, "\(pack)")
+      #expect(colors.backdrop == theme.gradient, "\(pack)")
     }
   }
 
@@ -84,8 +77,8 @@ struct DrawLookTests {
     #expect(look < sheet && sheet < clear)
     let sheets = try #require(Repository.block(startingWith: "func detailSheet(", in: lines))
     #expect(sheets.contains(".deckLook(model.shownLook)"))
-    #expect(sheets.contains(".sheet(item: $model.noteEditor) { noteSheet(for: $0).deckLook(model.shownLook) }"))
-    #expect(sheets.contains("settings().environment(\\.deckLook, model.shownLook)"))
+    #expect(sheets.contains("noteSheet(for: editor).deckLook(model.shownLook).sheetGround(model.shownLook)"))
+    #expect(sheets.contains("settings().environment(\\.deckLook, model.shownLook).sheetGround(model.shownLook)"))
   }
 
   /// The system's semantic colours have no fixed value, so nothing laid on

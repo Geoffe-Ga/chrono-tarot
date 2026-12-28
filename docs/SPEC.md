@@ -822,6 +822,7 @@ Also open, for the owner: how the interface wears the active deck's colours (DS-
 - **Colours that cannot carry text.** They are adjusted in the interface, and the deck is not rejected. Neither development deck needs it.
 - **Toggles.** They follow the deck, and are no longer the system's green.
 - **Widgets.** The widgets, the complications and the control do not follow the deck, so FR-DECK-2 does not apply to their colours. They show no deck's name or art.
+- **Behind a sheet.** The active deck's gradient, dimmed and opaque, in Settings, Draw's card detail and the note editors. The system's ground let a pale card or the orb show through, and grey words and button labels over them fell below 4.5:1 (A11Y-3, #58).
 - **What stays the system's.** A sheet's close button, back buttons and the page dots. The close button's cross is always white, which cannot be read on a light accent.
 
 Also open, for the owner: Restore Purchases (IAP-5, #47). It shipped on these defaults, which the owner may revise:

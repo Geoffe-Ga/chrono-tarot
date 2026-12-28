@@ -50,7 +50,89 @@ struct DeckContrastTests {
     #expect(lines.contains(".foregroundStyle(Palette.onDeck, Palette.scrim)"), "the info button's symbol")
   }
 
+  /// A sheet's ground is opaque, so nothing behind the sheet, a white card or
+  /// a bright orb, changes what its words lie on (re: #58).
+  @Test
+  func `nothing behind a sheet shows through its ground`() {
+    let ground = SheetGround(stops: [DeckTint(red: 0x3B, green: 0x2A, blue: 0x7A)])
+    let bare = SheetGround(stops: [])
+    let overWhite = Rendered.middleColor(of: ZStack { Palette.onDeck; ground })
+    #expect(!overWhite.isEmpty)
+    #expect(overWhite == Rendered.middleColor(of: ZStack { Palette.warning; ground }))
+    #expect(Rendered.middleColor(of: ZStack { Palette.onDeck; bare }) == [0, 0, 0])
+  }
+
+  /// A sheet's words, on the ground of every pack in the repository and of the
+  /// lightest gradient a deck can have: the system's own two greys, the
+  /// warning, and a button's white label where the system lays the tint on the
+  /// ground. Each is drawn, as the screen mixes them.
+  @Test
+  func `words read at 4.5 to 1 on a sheet's ground, in every deck`() throws {
+    let palest = DeckTheme(accent: Self.white, gradient: [Self.white])
+    let themes = try RepositoryThemes.all().merging(["a white deck": palest]) { pack, _ in pack }
+    #expect(themes.count >= 3)
+    for (pack, theme) in themes {
+      let look = DeckLook(theme)
+      for stop in look.backdrop {
+        let ground = SheetGround(stops: [stop])
+        let button = ZStack { ground; look.tint.color.opacity(Self.buttonShare) }
+        for (name, ratio) in try [
+          ("primary", Self.ratio(of: Palette.primaryText, on: ground)),
+          ("secondary", Self.ratio(of: Palette.secondaryText, on: ground)),
+          ("warning", Self.ratio(of: Palette.warning, on: ground)),
+          ("a button's label", Self.ratio(of: Palette.onDeck, on: button)),
+        ] {
+          #expect(ratio >= Contrast.minimumTextRatio, "\(name) reaches \(ratio) in \(pack)")
+        }
+      }
+    }
+  }
+
+  /// Every sheet the app presents lays its content on that ground. A new one
+  /// fails here until it does and is counted.
+  @Test
+  func `every sheet has the ground`() throws {
+    let sources = Repository.root.appending(path: "Packages/ChronoTarotKit/Sources")
+    let files = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+    var grounds: [String: Int] = [:]
+    for case let file as URL in files where file.pathExtension == "swift" {
+      let lines = try Repository.lines(of: String(contentsOf: file, encoding: .utf8)).filter { !$0.hasPrefix("//") }
+      // It stops a pushed page's `scrollTo`, and the line saying how a restore
+      // or a purchase ended is then never scrolled to.
+      #expect(!lines.contains { $0.contains("presentationBackground") }, "\(file.lastPathComponent)")
+      if lines.contains(where: { $0.contains(".sheet(") || $0.contains(".fullScreenCover(") }) {
+        grounds[file.lastPathComponent] = lines.count { $0.contains(".sheetGround(") }
+      }
+    }
+    // Draw's card detail, its note editor and Settings; the Journal's editor.
+    #expect(grounds == ["DrawView.swift": 3, "JournalView.swift": 1])
+  }
+
   // MARK: Private
+
+  /// The share of the tint in the ground the system gives a bordered button,
+  /// a little more than measured on watchOS 26.2.
+  private static let buttonShare = 0.3
+
+  private static let white = ThemeColor(red: 255, green: 255, blue: 255)
+
+  /// The lightest backdrop: what white is darkened to.
+  private static let lightest = InterfaceColors(DeckTheme(
+    accent: ThemeColor(red: 0, green: 0, blue: 0),
+    gradient: [ThemeColor(red: 255, green: 255, blue: 255)],
+  )).surface
+
+  /// The contrast of words in `color` as drawn on `ground`.
+  private static func ratio(of color: Color, on ground: some View) throws -> Double {
+    try Contrast.ratio(drawn(ZStack { ground; color }), drawn(ground))
+  }
+
+  /// The colour `view` draws, in the dark scheme every watch screen has.
+  private static func drawn(_ view: some View) throws -> ThemeColor {
+    let channels = Rendered.middleColor(of: view.environment(\.colorScheme, .dark))
+    try #require(channels.count == 3)
+    return ThemeColor(red: channels[0], green: channels[1], blue: channels[2])
+  }
 
   /// What `cover`, a colour seen through, makes of a white ground, mixed in
   /// sRGB as the screen mixes it.
