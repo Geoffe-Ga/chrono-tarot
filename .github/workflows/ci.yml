@@ -74,11 +74,13 @@ jobs:
   strict-build-watchos-27:
     name: Strict build (watchOS 27)
     runs-on: xcode-27
-    # Measured on the 14 green runs before the split (48962588443 to
-    # 49008767434): host tests 1.3 to 2.5 min, strict build and analyze 6.7 to
-    # 11.4 min, so 8.5 to 14 min with set-up. 30 is twice the slowest, so a
-    # slow runner still finishes and a hung build does not hold a runner.
-    timeout-minutes: 30
+    # The cap ends a hung build; it is no measure of quality. Measured on the 24
+    # green runs from 52099398057 to 52241526406: 13.4 to 28.5 min, median
+    # 25.4, of which host tests 1.9 to 4.3 and strict build and analyze 11.2 to
+    # 24.2. It was 30 when the slowest took 14, and cancelled run 52248144042 at
+    # 30.2 min with every check passed. 60 is about twice the slowest again.
+    # The time grows with the code: ADR-0023 has the split to make next.
+    timeout-minutes: 60
     permissions:
       contents: read # check out the repository
     env:
@@ -274,10 +276,11 @@ jobs:
     name: Test (watchOS 26)
     needs: build-for-testing-watchos-26
     runs-on: macos-26
-    # Build the package tests, boot, install, and run them and the UI test.
-    # Generous, so a slow first boot still finishes and a hung simulator does
-    # not hold a runner.
-    timeout-minutes: 35
+    # Build the package tests, boot, install, and run them, the UI tests and
+    # the StoreKit tests. The cap ends a hung simulator. Measured on the 20
+    # green runs from 52099398057 to 52241526406: 23.9 to 34.2 min, median
+    # 29.2, so 35 left no room. 70 is about twice the slowest.
+    timeout-minutes: 70
     permissions:
       contents: read # check out the repository
     env:
