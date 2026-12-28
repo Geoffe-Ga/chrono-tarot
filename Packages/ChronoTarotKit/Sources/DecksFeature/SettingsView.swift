@@ -5,8 +5,8 @@ public import SwiftUI
 /// Settings (FR-SET-1): the reversals and quick reveal toggles, both off on
 /// a first launch, and below them the decks, of which the wearer chooses the
 /// active one (FR-DECK-1, FR-DECK-2). A deck they do not own opens a page of
-/// its own (FR-DECK-3). Draw presents it as a sheet from its
-/// gear; Restore Purchases (#47) and About (#60) join it later.
+/// its own (FR-DECK-3), and Restore Purchases ends the list (IAP-5). Draw
+/// presents it as a sheet from its gear; About (#60) joins it later.
 ///
 /// Every word comes from DecksFeature's String Catalog through
 /// `SettingsCopy` (NFR-7, docs/adr/0019).
@@ -40,11 +40,16 @@ public struct SettingsView: View {
     .task { await decks.load() }
     .task(id: decks.choicesAsked) { await decks.completeChoice() }
     .task(id: decks.purchasesAsked) { await decks.completePurchase() }
+    .task(id: decks.restoresAsked) { await decks.completeRestore() }
     .onAppear { decks.openOnList() }
     // A purchase plays the system's success or failure as the page says how
     // it ended (UX-5). One cancelled, or waiting for approval, plays nothing.
     .sensoryFeedback(Haptics.saved, trigger: decks.purchasesMade)
     .sensoryFeedback(Haptics.failed, trigger: decks.purchaseFailures)
+    // So does a restore. One that finds nothing, or is cancelled, plays
+    // nothing.
+    .sensoryFeedback(Haptics.saved, trigger: decks.restoresMade)
+    .sensoryFeedback(Haptics.failed, trigger: decks.restoreFailures)
   }
 
   // MARK: Internal

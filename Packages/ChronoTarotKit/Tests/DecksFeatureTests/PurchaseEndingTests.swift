@@ -107,6 +107,40 @@ struct PurchaseEndingTests {
     #expect(Self.offer(of: model) == .forSale(price: Self.price))
   }
 
+  /// Settings closed between the tap and the view's task. Opening it again
+  /// starts that task, and the App Store's sheet must not come up by itself.
+  @Test
+  func `a purchase never begun is dropped when Settings opens again, and can be asked for anew`() async {
+    let entitlements = FakeEntitlementProvider(prices: [Self.premium: Self.price])
+    let model = await Self.opened(entitlements, store: entitlements)
+    model.requestPurchase()
+    model.openOnList()
+    await model.completePurchase()
+    #expect(await entitlements.purchases.isEmpty)
+    model.open(Self.premium)
+    await model.loadPage()
+    #expect(Self.offer(of: model) == .forSale(price: Self.price))
+  }
+
+  @Test
+  func `a purchase under way goes on when Settings opens again, and no other is begun`() async {
+    let entitlements = FakeEntitlementProvider(prices: [Self.premium: Self.price])
+    let probe = DeckPageProbe()
+    let store = HookedDeckStore(store: entitlements, whileBuying: {
+      probe.model?.openOnList()
+      probe.model?.open(Self.premium)
+      await probe.model?.loadPage()
+      probe.offers.append(Self.offer(of: probe.model))
+    })
+    let model = await Self.opened(entitlements, store: store)
+    probe.model = model
+    model.requestPurchase()
+    await model.completePurchase()
+    #expect(probe.offers == [.buying])
+    #expect(await entitlements.purchases.count == 1)
+    #expect(Self.offer(of: model) == .owned)
+  }
+
   /// The view plays them, and calls `openOnList()`: nothing above reaches
   /// the wrist otherwise.
   @Test
@@ -145,8 +179,8 @@ struct PurchaseEndingTests {
     return model
   }
 
-  private static func offer(of model: DecksModel) -> DeckOffer? {
-    guard case let .ready(_, offer) = model.page else {
+  private static func offer(of model: DecksModel?) -> DeckOffer? {
+    guard case let .ready(_, offer) = model?.page else {
       return nil
     }
 

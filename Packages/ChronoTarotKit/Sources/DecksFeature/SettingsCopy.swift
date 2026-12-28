@@ -70,6 +70,29 @@ enum SettingsCopy: String, CaseIterable {
   /// What a deck's page says while the deck is active.
   case deckInUse = "decks.inUse"
 
+  /// The button that restores purchases (IAP-5).
+  case restore = "decks.restore"
+
+  /// The same button while they are being restored.
+  case restoring = "decks.restoring"
+
+  /// What shows above it once the wearer owns all they bought.
+  case restoreDone = "decks.restore.done"
+
+  /// What shows when the App Store has no purchase of theirs.
+  case restoreNothing = "decks.restore.nothing"
+
+  /// What shows when the App Store could not be reached.
+  case restoreOffline = "decks.restore.offline"
+
+  /// What shows after a restore that was cancelled, or failed otherwise.
+  /// StoreKit may say "cancelled" of one that had no connection, so it is not
+  /// passed over in silence.
+  case restoreFailed = "decks.restore.failed"
+
+  /// What shows when a purchase's signature does not hold.
+  case restoreUnverified = "decks.restore.unverified"
+
   /// What shows when the decks cannot be read (ARCH-9).
   case decksFailed = "decks.failed"
 

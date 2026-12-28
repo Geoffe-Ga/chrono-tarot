@@ -110,6 +110,44 @@ struct DecksModelTests {
   }
 
   @Test
+  func `an older load that answers after a newer one failed does not hide the failure`() async throws {
+    let library = ScriptedDeckChoosing()
+    let model = DecksModel(library: library)
+    await library.hold()
+    async let older: Void = model.load()
+    try await waitUntil("a request is held") { await library.heldCount >= 1 }
+    await library.setFailing(true)
+    async let newer: Void = model.load()
+    try await waitUntil("two requests are held") { await library.heldCount >= 2 }
+    await library.releaseNewest()
+    await newer
+    await library.releaseOldest()
+    await older
+    #expect(model.status == .failed)
+  }
+
+  /// A purchase and a restore read the list as they end, while the app reads
+  /// it too because the provider told it to. Whoever finishes shows what it
+  /// read: the ending would otherwise be said over a list from before it.
+  @Test
+  func `an older load that answers first is shown, and the newer one replaces it`() async throws {
+    let library = ScriptedDeckChoosing()
+    let model = DecksModel(library: library)
+    await library.hold()
+    async let older: Void = model.load()
+    try await waitUntil("a request is held") { await library.heldCount >= 1 }
+    await library.setOwned(["free"])
+    async let newer: Void = model.load()
+    try await waitUntil("two requests are held") { await library.heldCount >= 2 }
+    await library.releaseOldest()
+    await older
+    #expect(model.ownedDeckIDs == ["free", "bought"])
+    await library.releaseOldest()
+    await newer
+    #expect(model.ownedDeckIDs == ["free"])
+  }
+
+  @Test
   func `a load cancelled as the sheet closes is not a failure`() async throws {
     let library = ScriptedDeckChoosing(failing: true)
     let model = DecksModel(library: library)

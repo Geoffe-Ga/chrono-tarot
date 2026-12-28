@@ -5,7 +5,7 @@ import SwiftUI
 /// The page of a deck the wearer does not own (FR-DECK-3): its name, its
 /// preview cards, what it is, and its price on a Buy button. The model
 /// decides what is offered (ARCH-12), so the page follows a purchase while
-/// it is open.
+/// it is open. While the deck is not owned, Restore Purchases is below (IAP-5).
 ///
 /// It scrolls and never truncates (A11Y-2). VoiceOver reads each preview
 /// card by its name.
@@ -52,9 +52,13 @@ struct DeckPageView: View {
       DeckOfferView(
         offer: offer,
         problem: model.purchaseProblem,
+        canBuy: !model.isRestoring,
         buy: model.requestPurchase,
         use: { model.requestChoice(of: preview.id) },
       )
+      if !offer.isOwned {
+        RestoreView(model: model, identifier: "deck.restore")
+      }
     }
   }
 }

@@ -49,6 +49,23 @@ struct EntitlementProviderTests {
     #expect(await provider.ownedDecks(among: []) == .known([]))
   }
 
+  @Test
+  func `the fake gives back what it is told restoring finds, and tells every listener`() async {
+    let provider = FakeEntitlementProvider(restorable: ["premium-test"])
+    var changes = await provider.changes().makeAsyncIterator()
+    #expect(await provider.restore() == .restored)
+    #expect(await changes.next() != nil)
+    #expect(await provider.ownedDecks(among: []) == .known(["premium-test"]))
+  }
+
+  @Test
+  func `the fake finds nothing for a wearer who bought nothing, or ends a restore as it is told`() async {
+    let provider = FakeEntitlementProvider()
+    #expect(await provider.restore() == .nothingFound)
+    #expect(await provider.restoreCount == 1)
+    #expect(await FakeEntitlementProvider(restoreOutcome: .offline).restore() == .offline)
+  }
+
   // MARK: Private
 
   private static let product = DeckProduct(deckID: "premium-test", productID: "com.example.premium-test")

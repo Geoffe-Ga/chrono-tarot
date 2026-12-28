@@ -59,24 +59,37 @@ extension XCUIElement {
   /// Waits until the element is on screen and hittable, and returns whether
   /// it was in time.
   func waitUntilHittable(timeout: TimeInterval) -> Bool {
-    wait(untilHittable: true, timeout: timeout)
+    wait(timeout: timeout) { isHittableOnScreen }
   }
 
   /// Waits until the element is off screen, covered or gone, and returns
   /// whether it was in time.
   func waitUntilNotHittable(timeout: TimeInterval) -> Bool {
-    wait(untilHittable: false, timeout: timeout)
+    wait(timeout: timeout) { !isHittableOnScreen }
   }
 
-  /// Asks until the answer is `expected` or the time is up. The clock is read
+  /// Waits until none of the element is beyond the screen's edge, and returns
+  /// whether it was in time. It compares frames, so it can be asked of text,
+  /// and says nothing of whether something covers the element.
+  func waitUntilWhole(timeout: TimeInterval) -> Bool {
+    wait(timeout: timeout) {
+      guard let frame = frameIfPresent, !frame.isEmpty else {
+        return false
+      }
+
+      return XCUIApplication().frame.contains(frame)
+    }
+  }
+
+  /// Asks until the answer is yes or the time is up. The clock is read
   /// only between questions, so the last one is answered in full, and its
   /// answer counts. Each question waits for the app to reply, so this does not
   /// spin.
-  private func wait(untilHittable expected: Bool, timeout: TimeInterval) -> Bool {
+  private func wait(timeout: TimeInterval, until isSo: () -> Bool) -> Bool {
     let clock = ContinuousClock()
     let deadline = clock.now + .seconds(timeout)
     repeat {
-      if isHittableOnScreen == expected {
+      if isSo() {
         return true
       }
     } while clock.now < deadline

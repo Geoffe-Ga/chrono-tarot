@@ -49,6 +49,14 @@ public actor ScriptedStorefront: DeckStorefront {
   /// How many times this store has been asked what is owned.
   public private(set) var readCount = 0
 
+  /// How many times this store was asked to fetch the purchases again.
+  public private(set) var syncCount = 0
+
+  /// Whether a sync is being held.
+  public var isSyncHeld: Bool {
+    syncGate.isHeld
+  }
+
   /// Whether the finishing of a transaction is being held.
   public var isFinishHeld: Bool {
     finishGate.isHeld
@@ -77,6 +85,25 @@ public actor ScriptedStorefront: DeckStorefront {
   /// Has every price fail with `error`.
   public func failPrices(_ error: any Error) {
     priceError = error
+  }
+
+  /// Has each sync from now on find `found`, bought before and not listed
+  /// until then, and then fail with `error`, if there is one.
+  public func endSyncs(finding found: [String] = [], failing error: (any Error)? = nil) {
+    syncFinds = found
+    syncError = error
+  }
+
+  /// Holds each sync from now on, even once its task is cancelled, as
+  /// StoreKit's goes on. Make it through ``Call``.
+  public func holdSyncs() {
+    isHoldingSyncs = true
+  }
+
+  /// Lets the syncs held go, and holds no more.
+  public func releaseSyncs() {
+    isHoldingSyncs = false
+    syncGate.release()
   }
 
   /// Holds each purchase from now on, even once its task is cancelled, as
@@ -203,6 +230,17 @@ public actor ScriptedStorefront: DeckStorefront {
     }
   }
 
+  public func sync() async throws {
+    syncCount += 1
+    if isHoldingSyncs {
+      await syncGate.hold(pastCancellation: true)
+    }
+    owned += syncFinds
+    if let syncError {
+      throw syncError
+    }
+  }
+
   public func entitlements() async -> [StoreTransaction] {
     readCount += 1
     let read = owned.map { transaction($0) } + worthless
@@ -224,6 +262,7 @@ public actor ScriptedStorefront: DeckStorefront {
 
   private let purchaseGate = Gate()
   private let readGate = Gate()
+  private let syncGate = Gate()
   private let finishGate = Gate()
   private let prices: [String: String]
   private var owned: [String]
@@ -232,6 +271,9 @@ public actor ScriptedStorefront: DeckStorefront {
   private var priceError: (any Error)?
   private var isHoldingPurchases = false
   private var isHoldingReads = false
+  private var isHoldingSyncs = false
+  private var syncFinds: [String] = []
+  private var syncError: (any Error)?
   private var isHoldingFinishes = false
   private var followers: [Int: @Sendable (StoreTransaction) async -> Void] = [:]
   private var nextFollower = 0

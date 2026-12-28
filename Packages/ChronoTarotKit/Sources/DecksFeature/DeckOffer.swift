@@ -23,4 +23,20 @@ public enum DeckOffer: Hashable, Sendable {
 
   /// The wearer owns the deck, and the app uses it.
   case inUse
+
+  // MARK: Internal
+
+  /// Whether the deck is the wearer's.
+  var isOwned: Bool {
+    switch self {
+    case .inUse,
+         .owned: true
+
+    case .buying,
+         .findingPrice,
+         .forSale,
+         .noPrice,
+         .waitingForApproval: false
+    }
+  }
 }
