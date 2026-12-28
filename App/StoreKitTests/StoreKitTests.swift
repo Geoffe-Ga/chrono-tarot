@@ -5,5 +5,7 @@ import Testing
 ///
 /// The time limit ends a wait for something that never comes, because each
 /// wait here ends when its task is cancelled (#228).
-@Suite(.serialized, .timeLimit(.minutes(1)))
+///
+/// The store's certificate is made before the first of them, whichever that is.
+@Suite(.serialized, .timeLimit(.minutes(1)), .signingCertificate)
 struct StoreKitTests {}
