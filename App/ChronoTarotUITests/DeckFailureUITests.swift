@@ -7,13 +7,18 @@ import XCTest
 /// Debug-only argument that makes the app's deck source fail its first read
 /// and serve the bundled decks after that (QE-8). Release builds compile the
 /// argument out, and the archive guard fails an archive that contains it.
+///
+/// The card drawn after Retry shows the recovered deck works: it turns over by
+/// itself, and the info button opens its detail, which takes a note (FR-DRAW-5,
+/// FR-DRAW-6). The journal is in memory, so the draw is saved and leaves nothing
+/// behind. Each screen on the way is audited (`audit(_:_:showing:)`).
 final class DeckFailureUITests: XCTestCase {
   // MARK: Internal
 
   @MainActor
-  func testRetryRecoversADeckThatFailedToLoad() {
+  func testRetryRecoversADeckThatFailedToLoad() throws {
     let app = XCUIApplication()
-    app.launchArguments = [Self.failFirstDeckLoad] + XCUIApplication.settingsOff
+    app.launchArguments = [Self.failFirstDeckLoad] + XCUIApplication.inMemoryJournal + XCUIApplication.settingsOff
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
 
@@ -26,7 +31,7 @@ final class DeckFailureUITests: XCTestCase {
     XCTAssertTrue(retry.isHittable, "Retry should be on screen and hittable before the first-touch tap")
     app.spendFirstTouch()
     XCTAssertTrue(heading.exists, "the first-touch tap should leave the failure screen in place")
-    keepScreenshot(of: app, named: "Deck failed")
+    try audit(app, "Deck failed", showing: retry)
 
     retry.tap()
     let drawButton = app.buttons["draw.button"]
@@ -39,12 +44,10 @@ final class DeckFailureUITests: XCTestCase {
     // The reveal ends by itself; the info button appears once it has.
     let info = app.buttons["draw.info"]
     XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "the drawn card should finish turning over")
-    keepScreenshot(of: app, named: "Drawn after Retry")
+    try audit(app, "A revealed card", showing: info)
 
     info.tap()
-    let title = app.staticTexts["draw.detail.title"]
-    XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "the drawn card should open its detail")
-    XCTAssertFalse(title.label.isEmpty, "the card drawn from the recovered deck should have a name")
+    try auditDetailAndNoteEditor(in: app)
   }
 
   // MARK: Private
@@ -54,12 +57,18 @@ final class DeckFailureUITests: XCTestCase {
 
   private static let timeout: TimeInterval = 10
 
-  /// Keeps a screenshot in the test results, pass or fail.
+  /// Audits the drawn card's detail, from its name to its note action, and the
+  /// note editor that opens from it.
   @MainActor
-  private func keepScreenshot(of app: XCUIApplication, named name: String) {
-    let attachment = XCTAttachment(screenshot: app.screenshot())
-    attachment.name = name
-    attachment.lifetime = .keepAlways
-    add(attachment)
+  private func auditDetailAndNoteEditor(in app: XCUIApplication) throws {
+    let title = app.staticTexts["draw.detail.title"]
+    XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "the drawn card should open its detail")
+    XCTAssertFalse(title.label.isEmpty, "the card drawn from the recovered deck should have a name")
+    try audit(app, "Card detail", showing: title)
+    let note = app.buttons["draw.detail.note"]
+    app.reach(note, whole: true)
+    try audit(app, "Card detail, its foot")
+    note.tap()
+    try audit(app, "Note editor", showing: app.descendants(matching: .any)["note.field"])
   }
 }

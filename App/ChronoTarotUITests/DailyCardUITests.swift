@@ -13,8 +13,9 @@ final class DailyCardUITests: XCTestCase {
   @MainActor
   func testTheInvitationDrawsAStampedCardTheJournalKeeps() {
     let app = XCUIApplication()
-    app.launchArguments = ["-ChronoTarotUITestHoldReveal"] + XCUIApplication.inMemoryJournal
-      + XCUIApplication.settingsOff
+    // Quick reveal on, so the card shows at once and needs no tap to skip its
+    // turn, which `SmokeUITests` tests.
+    app.launchArguments = XCUIApplication.inMemoryJournal + XCUIApplication.settingsOff(turningOn: "quickReveal")
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
 
@@ -35,8 +36,7 @@ final class DailyCardUITests: XCTestCase {
     invitation.tap()
     let card = app.buttons["draw.card"]
     XCTAssertTrue(card.waitForExistence(timeout: Self.timeout), "the invitation should draw a card")
-    card.tap()
-    XCTAssertTrue(app.buttons["draw.info"].waitForExistence(timeout: Self.timeout), "a tap should skip the turn")
+    XCTAssertTrue(app.buttons["draw.info"].waitForExistence(timeout: Self.timeout), "quick reveal shows the card")
     let label = card.label
     XCTAssertTrue(label.contains(", card of the day, "), "the card should be read with its stamp: \(label)")
     keepScreenshot(of: app, named: "Card of the day, revealed")

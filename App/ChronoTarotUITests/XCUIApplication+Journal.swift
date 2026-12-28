@@ -18,17 +18,22 @@ extension XCUIApplication {
   /// ChronoTarotKit, and the entries are its `reversedJournalFixtures`.
   static let reversedJournalEntry = ["-ChronoTarotUITestReversedJournalEntry"]
 
-  /// ``settingsOff`` with `key` turned on instead: every other setting stays
-  /// pinned off and every list empty, so only `key` differs from a pinned
+  /// ``settingsOff`` with `keys` turned on instead: every other setting stays
+  /// pinned off and every list empty, so only `keys` differ from a pinned
   /// launch (QE-8).
-  static func settingsOff(turningOn key: String) -> [String] {
-    settingsOff(except: key) + ["-\(key)", "YES"]
+  static func settingsOff(turningOn keys: String...) -> [String] {
+    unpinned(keys) + keys.flatMap { ["-\($0)", "YES"] }
   }
 
   /// ``settingsOff`` with a pin taken out for each of `keys`: the key and the
   /// value after it. The setting then reads what the App Group's defaults
   /// hold.
   static func settingsOff(except keys: String...) -> [String] {
+    unpinned(keys)
+  }
+
+  /// ``settingsOff`` with no pin for any of `keys`.
+  private static func unpinned(_ keys: [String]) -> [String] {
     var arguments = settingsOff
     for key in keys {
       if let index = arguments.firstIndex(of: "-\(key)") {

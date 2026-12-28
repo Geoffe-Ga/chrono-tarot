@@ -1,8 +1,13 @@
 import XCTest
 
 /// The tracer's end-to-end path: launch on Draw, draw a card, skip its reveal,
-/// open its detail, close it, swipe to the Journal, and find the same card
-/// there.
+/// open its detail, close it, put the card away, swipe to the Journal, and find
+/// the same card there, once.
+///
+/// The detail is opened by a tap on the swipe hint, and the card put away by a
+/// swipe that starts on it: what is written over the revealed card never stands
+/// between the wearer and the card (#121). The hint takes no touches, so both
+/// land on the card itself, as the tap that skips its turn does.
 ///
 /// It launches with `-ChronoTarotUITestHoldReveal`, which Debug builds answer by
 /// letting the orb's morph run and then holding the card's turn until it is
@@ -18,7 +23,7 @@ final class SmokeUITests: XCTestCase {
   // MARK: Internal
 
   @MainActor
-  func testADrawShowsUpInTheJournal() {
+  func testADrawShowsUpInTheJournal() throws {
     let app = XCUIApplication()
     app.launchArguments = ["-ChronoTarotUITestHoldReveal"] + XCUIApplication.inMemoryJournal
       + XCUIApplication.settingsOff
@@ -27,14 +32,7 @@ final class SmokeUITests: XCTestCase {
 
     let drawButton = app.buttons["draw.button"]
     XCTAssertTrue(drawButton.waitForExistence(timeout: Self.timeout), "the app should open on Draw")
-    // The orb lies whole on the screen and above the page indicator, where a
-    // tap would turn the page instead of drawing, on every watch (S2, #175).
-    let indicator = app.otherElements.matching(NSPredicate(format: "value BEGINSWITH 'page '")).firstMatch
-    XCTAssertTrue(indicator.exists, "Draw's page should show the page indicator")
-    XCTAssertTrue(
-      drawButton.frame.minY >= app.frame.minY && drawButton.frame.maxY <= indicator.frame.minY,
-      "the orb should be on screen, above the page indicator: \(drawButton.frame), \(indicator.frame)",
-    )
+    checkTheOrbLiesAboveThePageIndicator(drawButton, in: app)
 
     // `exists` stays true while Draw is on a neighbouring page, so the spent
     // tap is checked with `isHittable`: Draw must be on screen and tappable
@@ -44,6 +42,7 @@ final class SmokeUITests: XCTestCase {
     app.spendFirstTouch()
     XCTAssertTrue(drawButton.isHittable, "the first-touch tap should leave Draw on screen and hittable")
     XCTAssertFalse(revealed.exists, "the first-touch tap should not draw")
+    try audit(app, "Draw at rest")
 
     drawButton.tap()
     guard revealed.waitForExistence(timeout: Self.timeout) else {
@@ -61,22 +60,21 @@ final class SmokeUITests: XCTestCase {
     revealed.tap()
     XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "a tap should skip to the revealed card")
     XCTAssertFalse(app.staticTexts["draw.detail.title"].exists, "the skipping tap must not also open card detail")
-    XCTAssertTrue(app.staticTexts["draw.swipeHint"].exists, "the first revealed card should say how to draw again")
+    let hint = app.staticTexts["draw.swipeHint"]
+    XCTAssertTrue(hint.exists, "the first revealed card should say how to draw again")
     keepScreenshot(of: app, named: "Draw, revealed")
 
     let cardLabel = revealed.label
-    let cardName = nameFromDetail(app: app, card: revealed, info: info)
+    let cardName = nameFromDetail(app: app, card: revealed, opening: hint)
+    XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "Done should return to the revealed card")
+
+    // A swipe up that starts on the hint reaches the card, which goes away.
+    hint.swipeUp()
+    XCTAssertTrue(revealed.waitForNonExistence(timeout: Self.timeout), "a swipe on the hint should put the card away")
+    XCTAssertTrue(drawButton.waitForExistence(timeout: Self.timeout), "the draw control should come back")
 
     app.swipeLeft()
-
-    let entry = app.staticTexts.matching(identifier: "journal.entry").firstMatch
-    XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "the Journal should list the draw")
-    // VoiceOver reads the entry as Draw read the card: its name, its
-    // orientation and its deck (owner ruling 3 on #29, #171). Reversals are
-    // pinned off here, so it lies upright.
-    XCTAssertTrue(entry.label.hasPrefix("\(cardName), Upright, "), "the entry should read as upright: \(entry.label)")
-    XCTAssertEqual(entry.label, cardLabel, "the entry should read as the drawn card did, deck and all")
-    keepScreenshot(of: app, named: "Journal")
+    checkTheJournalLists(cardName, readAs: cardLabel, in: app)
   }
 
   // MARK: Private
@@ -85,6 +83,38 @@ final class SmokeUITests: XCTestCase {
 
   /// The height, in points, of a meaning's first line of text.
   private static let firstLine: CGFloat = 40
+
+  /// The orb lies whole on the screen and above the page indicator, where a
+  /// tap would turn the page instead of drawing, on every watch (S2, #175).
+  @MainActor
+  private func checkTheOrbLiesAboveThePageIndicator(_ drawButton: XCUIElement, in app: XCUIApplication) {
+    let indicator = app.otherElements.matching(NSPredicate(format: "value BEGINSWITH 'page '")).firstMatch
+    XCTAssertTrue(indicator.exists, "Draw's page should show the page indicator")
+    XCTAssertTrue(
+      drawButton.frame.minY >= app.frame.minY && drawButton.frame.maxY <= indicator.frame.minY,
+      "the orb should be on screen, above the page indicator: \(drawButton.frame), \(indicator.frame)",
+    )
+  }
+
+  /// The Journal lists the one draw, read as Draw read its card.
+  ///
+  /// One, because the taps and the swipe reached the card and nothing under it:
+  /// Double Tap's draw-again sits beneath the card, and had it taken a tap the
+  /// journal would hold a second draw. Counted in the journal, not by the card's
+  /// name, which a second draw could turn up again (re: #146).
+  @MainActor
+  private func checkTheJournalLists(_ cardName: String, readAs cardLabel: String, in app: XCUIApplication) {
+    let entries = app.staticTexts.matching(identifier: "journal.entry")
+    let entry = entries.firstMatch
+    XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "the Journal should list the draw")
+    XCTAssertEqual(entries.count, 1, "a tap or a swipe on the card or its hint must not draw again")
+    // VoiceOver reads the entry as Draw read the card: its name, its
+    // orientation and its deck (owner ruling 3 on #29, #171). Reversals are
+    // pinned off here, so it lies upright.
+    XCTAssertTrue(entry.label.hasPrefix("\(cardName), Upright, "), "the entry should read as upright: \(entry.label)")
+    XCTAssertEqual(entry.label, cardLabel, "the entry should read as the drawn card did, deck and all")
+    keepScreenshot(of: app, named: "Journal")
+  }
 
   /// Fails the test because a tap on Draw revealed no card, and records what
   /// a second tap shows about the cause (#87).
@@ -114,14 +144,14 @@ final class SmokeUITests: XCTestCase {
     XCTFail("a draw should reveal a card. \(cause)\nAccessibility hierarchy after the first tap:\n\(hierarchy)")
   }
 
-  /// Opens the revealed card's detail with a tap, reads the card's name from
-  /// it, and closes it with Done, back to the revealed card.
+  /// Opens the revealed card's detail with a tap on the swipe hint, which
+  /// reaches the card, reads the card's name from it, and closes it with Done.
   @MainActor
-  private func nameFromDetail(app: XCUIApplication, card: XCUIElement, info: XCUIElement) -> String {
+  private func nameFromDetail(app: XCUIApplication, card: XCUIElement, opening hint: XCUIElement) -> String {
     let cardLabel = card.label
-    card.tap()
+    hint.tap()
     let title = app.staticTexts["draw.detail.title"]
-    XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "a tap on the revealed card should open its detail")
+    XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "a tap on the swipe hint should open card detail")
     let cardName = title.label
     XCTAssertFalse(cardName.isEmpty)
     XCTAssertTrue(cardLabel.hasPrefix(cardName), "the card's label should start with its name: \(cardLabel)")
@@ -136,10 +166,8 @@ final class SmokeUITests: XCTestCase {
       "the meaning should be on screen as detail opens: meaning at \(meaning.frame), screen \(app.frame)",
     )
 
-    // Done returns to the revealed card.
     app.buttons["draw.detail.done"].tap()
     XCTAssertTrue(title.waitForNonExistence(timeout: Self.timeout), "Done should close card detail")
-    XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "Done should return to the revealed card")
     return cardName
   }
 
