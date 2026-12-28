@@ -774,13 +774,13 @@ STORE_NOT_RUN = (
     "(docs/adr/0036). CI does not run them either (#253)."
 )
 # What the scripts say when asked for them there.
+STORE_REFUSAL = ("store-tests runs on watchOS 26 only", "docs/adr/0036", "#253")
+STORE_VERDICT = "Run nowhere: the StoreKit tests on watchOS 27 (#253)."
 # The jobs that run what Linux cannot, both of the strict build's among them (ADR-0041).
 MACOS_JOBS = (
     'CI runs them in the "Domain tests", "Package tests and strict build (macOS)", "Strict build (watchOS 27)", '
     '"Test (watchOS 27)" and "Test (watchOS 26)" jobs; scripts/test-package.sh runs the domain tests here in Docker.'
 )
-STORE_REFUSAL = ("store-tests runs on watchOS 26 only", "docs/adr/0036", "#253")
-STORE_VERDICT = "Run nowhere: the StoreKit tests on watchOS 27 (#253)."
 
 
 def verdict_after_not_run(*, not_run: tuple[str, ...], verdict: tuple[str, ...]) -> Callable[[Result], list[str]]:
