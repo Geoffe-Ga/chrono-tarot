@@ -25,4 +25,8 @@ struct HookedDeckStore: DeckSelling {
     await whileBuying()
     return await store.buy(product)
   }
+
+  func restore() async -> RestoreOutcome {
+    await store.restore()
+  }
 }

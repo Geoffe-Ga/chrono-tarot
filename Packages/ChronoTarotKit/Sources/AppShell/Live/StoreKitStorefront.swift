@@ -39,6 +39,10 @@ actor StoreKitStorefront: DeckStorefront {
     }
   }
 
+  func sync() async throws {
+    try await AppStore.sync()
+  }
+
   func entitlements() async -> [StoreTransaction] {
     var owned: [StoreTransaction] = []
     for await result in Transaction.currentEntitlements {

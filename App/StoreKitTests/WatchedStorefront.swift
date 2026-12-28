@@ -35,6 +35,10 @@ struct WatchedStorefront: DeckStorefront {
     return .bought(watched(transaction))
   }
 
+  func sync() async throws {
+    try await store.sync()
+  }
+
   func entitlements() async -> [StoreTransaction] {
     await store.entitlements()
   }

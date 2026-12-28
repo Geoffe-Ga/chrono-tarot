@@ -13,6 +13,7 @@ struct FreeDeckEntitlementProviderTests {
     #expect(await provider.ownedDecks(among: [product]) == .known([]))
     #expect(await provider.price(of: product) == nil)
     #expect(await provider.buy(product) == .failed)
+    #expect(await provider.restore() == .nothingFound)
     // Both end at once, or this test would wait for ever.
     await provider.listen()
     var heard = 0

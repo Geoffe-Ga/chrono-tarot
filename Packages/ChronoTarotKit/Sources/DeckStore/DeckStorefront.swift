@@ -1,4 +1,4 @@
-/// The four things ``StoreKitEntitlementProvider`` asks of the App Store
+/// The five things ``StoreKitEntitlementProvider`` asks of the App Store
 /// (docs/adr/0037).
 ///
 /// It decides nothing. The rules are the provider's, so `swift test` checks
@@ -16,6 +16,12 @@ public protocol DeckStorefront: Sendable {
   ///
   /// - Throws: Why it could not be bought.
   func purchase(productID: String) async throws -> StorefrontAnswer
+
+  /// Has the store fetch the wearer's purchases again, which may ask for their
+  /// password. It says nothing of what it found.
+  ///
+  /// - Throws: Why it could not.
+  func sync() async throws
 
   /// Every purchase the wearer has now. Asked in a cancelled task, StoreKit
   /// answers with none, or with only some of them, and does not say so.

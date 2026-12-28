@@ -11,17 +11,29 @@ public actor FakeEntitlementProvider: EntitlementProvider {
   // MARK: Lifecycle
 
   /// A provider whose wearer owns `owned`, which sells each deck in `prices`
-  /// at that price, and whose purchases end as `outcome` says.
-  public init(owned: Set<String> = [], prices: [String: String] = [:], outcome: PurchaseOutcome = .bought) {
+  /// at that price, whose purchases end as `outcome` says, and who gets
+  /// `restorable` back by restoring, which ends as `restoreOutcome` says.
+  public init(
+    owned: Set<String> = [],
+    prices: [String: String] = [:],
+    outcome: PurchaseOutcome = .bought,
+    restorable: Set<String> = [],
+    restoreOutcome: RestoreOutcome? = nil,
+  ) {
     self.owned = owned
     self.prices = prices
     self.outcome = outcome
+    self.restorable = restorable
+    self.restoreOutcome = restoreOutcome
   }
 
   // MARK: Public
 
   /// Every product asked to be bought, in order.
   public private(set) var purchases: [DeckProduct] = []
+
+  /// How many times the wearer's purchases were asked for again.
+  public private(set) var restoreCount = 0
 
   /// How many streams ``changes()`` has made, so a test can wait until the
   /// app listens before it changes anything.
@@ -72,6 +84,15 @@ public actor FakeEntitlementProvider: EntitlementProvider {
     return outcome
   }
 
+  /// Gives back what it was told restoring finds, tells every listener, and
+  /// ends as it was told to, or else as the App Store would: with nothing
+  /// found if nothing is owned.
+  public func restore() -> RestoreOutcome {
+    restoreCount += 1
+    setOwned(owned.union(restorable))
+    return restoreOutcome ?? (owned.isEmpty ? .nothingFound : .restored)
+  }
+
   /// Ends every stream, as a provider with nothing more to say would.
   public func finish() {
     for listener in listeners {
@@ -84,6 +105,8 @@ public actor FakeEntitlementProvider: EntitlementProvider {
 
   private let prices: [String: String]
   private let outcome: PurchaseOutcome
+  private let restorable: Set<String>
+  private let restoreOutcome: RestoreOutcome?
   private var owned: Set<String>
   private var listeners: [AsyncStream<Void>.Continuation] = []
 }
