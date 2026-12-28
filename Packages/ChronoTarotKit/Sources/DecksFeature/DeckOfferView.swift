@@ -47,7 +47,7 @@ struct DeckOfferView: View {
 
     case .owned:
       DeckPageLine(.deckOwned)
-      Button(action: use) { title(SettingsCopy.useDeck.string) }
+      Button(action: use) { title(SettingsCopy.useDeck.string).deckLabel(on: .backdrop) }
         .accessibilityHint(SettingsCopy.deckHint.text)
         .accessibilityIdentifier("deck.use")
         .frame(maxWidth: .infinity)
@@ -66,7 +66,7 @@ struct DeckOfferView: View {
   // MARK: Private
 
   private func buyButton(_ text: String, isEnabled: Bool) -> some View {
-    Button(action: buy) { title(text) }
+    Button(action: buy) { title(text).deckLabel(on: .tint) }
       .disabled(!isEnabled)
       .accessibilityIdentifier("deck.buy")
       // Glass buttons exist on watchOS 26, but not on the macOS that runs

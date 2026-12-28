@@ -105,15 +105,16 @@ public struct NoteEditorScreen: View {
   /// Save, Delete Note and Cancel, one under another.
   @ViewBuilder
   private var actions: some View {
-    Button(action: model.requestSave) { JournalCopy.saveNote.text }
+    Button(action: model.requestSave) { JournalCopy.saveNote.text.deckLabel(on: .backdrop) }
       .disabled(!model.canSave)
       .accessibilityIdentifier("note.save")
     if model.stored != nil {
       Button(role: .destructive, action: model.requestDelete) { JournalCopy.deleteNote.text }
+        .tint(Palette.destructive)
         .disabled(!model.canDelete)
         .accessibilityIdentifier("note.delete")
     }
-    Button { dismiss() } label: { JournalCopy.cancel.text }
+    Button { dismiss() } label: { JournalCopy.cancel.text.deckLabel(on: .backdrop) }
       .accessibilityIdentifier("note.cancel")
   }
 }

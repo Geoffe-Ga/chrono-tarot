@@ -23,6 +23,10 @@ public enum Palette {
   /// a fixed orange, whatever the deck.
   public static let warning = Color(.sRGB, red: 1, green: 159.0 / 255, blue: 10.0 / 255)
 
+  /// A button that deletes: the system's red, whatever the deck. The deck's
+  /// tint would otherwise beat the button's role (docs/adr/0040).
+  public static let destructive = Color.red
+
   /// The back of every card, the same for every deck (owner ruling on #27):
   /// a neutral dark ground.
   public static let cardBack = Color(white: 0.16)
