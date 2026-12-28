@@ -166,11 +166,9 @@ jobs:
     name: Test (watchOS 27)
     needs: build-for-testing-watchos-27
     runs-on: xcode-27
-    # Before the split, building and running these tests took 5.4 to 10.6 min
-    # on the 14 green runs, and over 10.7 min on the run that hit the cap;
-    # test-watchos-26, which runs the same two steps, took 7.8 to 11.6 min. 35,
-    # as test-watchos-26 has, is three times the slowest, so a slow first boot
-    # still finishes and a hung simulator does not hold a runner.
+    # The cap ends a hung simulator. Measured on the 25 green runs from
+    # 52099398057 to 52248144042: 12.2 to 19.6 min, median 17.4. 35 is 1.8
+    # times the slowest, so a slow first boot still finishes.
     timeout-minutes: 35
     permissions:
       contents: read # check out the repository
