@@ -36,7 +36,7 @@ readonly STORE_VERDICT="Run nowhere: the StoreKit tests on watchOS 27 (#253)."
 echo
 if [[ ${PLATFORM} == "linux" ]]; then
   echo "NOT RUN on Linux: the package tests, the strict build and the watch tests need macOS."
-  echo 'CI runs them in the "Domain tests", "Strict build (watchOS 27)", "Test (watchOS 27)" and "Test (watchOS 26)" jobs; scripts/test-package.sh runs the domain tests here in Docker.'
+  echo 'CI runs them in the "Domain tests", "Package tests and strict build (macOS)", "Strict build (watchOS 27)", "Test (watchOS 27)" and "Test (watchOS 26)" jobs; scripts/test-package.sh runs the domain tests here in Docker.'
   echo "${ARCHIVE_NOT_RUN}"
   echo "${STORE_NOT_RUN}"
   echo "All static checks passed. Not run here: the package tests, the strict build, the archive, and the watch tests on watchOS 26 and 27. ${STORE_VERDICT}"
