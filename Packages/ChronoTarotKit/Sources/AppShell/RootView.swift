@@ -118,3 +118,8 @@ public struct RootView: View {
   RootView(root: CompositionRoot.live())
     .environment(\.isLuminanceReduced, true)
 }
+
+#Preview("The largest text size") {
+  RootView(root: CompositionRoot.live())
+    .dynamicTypeSize(.accessibility5)
+}

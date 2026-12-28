@@ -78,8 +78,9 @@ struct OrbStageFitTests {
   /// In a stage 200 wide and 150 high, under words 40 high: fitted, the
   /// area left is 150 - 40 - 8 = 102 high, the orb 90 across (0.45 of 200),
   /// centred, so its top is 40 + 8 + 6 = 54. Compact, the area is 106 and
-  /// the orb's top 40 + 4 + 8 = 52. Scrolling, the smallest orb sits right
-  /// under the words.
+  /// the orb's top 40 + 4 + 8 = 52. Scrolling, the smallest orb is at the
+  /// top, so the page opens on it, whole, with the words' beginning under it
+  /// rather than their end above it (re: #58).
   @Test
   func `the orb is centred in the height the words leave`() {
     let fitted = OrbStageFit.fitted.orb(width: 200, height: 150, words: 40)
@@ -89,6 +90,6 @@ struct OrbStageFitTests {
     let short = OrbStageFit.tight.orb(width: 200, height: 100, words: 40)
     #expect(short.top == 44 && short.diameter == 56)
     let scrolling = OrbStageFit.scrolling.orb(width: 200, height: 150, words: 40)
-    #expect(scrolling.top == 48 && scrolling.diameter == OrbMetrics.minimumDiameter)
+    #expect(scrolling.top == 0 && scrolling.diameter == OrbMetrics.minimumDiameter)
   }
 }

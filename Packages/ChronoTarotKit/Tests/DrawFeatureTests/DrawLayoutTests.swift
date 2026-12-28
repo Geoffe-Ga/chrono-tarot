@@ -74,6 +74,20 @@ struct DrawLayoutTests {
     #expect(try #require(unreadable[.compact]) > compact, "so does the card of the day's line")
   }
 
+  /// Where the page scrolls, only the first words show as it opens, so what
+  /// went wrong is read before the deck's name and the prompt (re: #58).
+  @Test
+  func `what went wrong comes first where the page scrolls, and last elsewhere`() throws {
+    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DrawFeature/DrawWords.swift")
+    let body = try #require(Repository.block(startingWith: "var body", in: lines))
+    let first = try #require(body.firstIndex(of: "if fit.scrolls {"))
+    let name = try #require(body.firstIndex(of: "if let deckName {"))
+    let prompt = try #require(body.firstIndex(of: "if fit.showsPrompt {"))
+    let last = try #require(body.firstIndex(of: "if !fit.scrolls {"))
+    #expect(first < name && name < prompt && prompt < last)
+    #expect(body[first + 1] == "problems" && body[last + 1] == "problems")
+  }
+
   /// Offered less height than its words and Retry need together, as on the
   /// 40 mm watch, the deck-failure screen keeps to that height: the words
   /// scroll and Retry stays below them, on the page, rather than the whole

@@ -19,8 +19,9 @@ public enum OrbStageFit: CaseIterable, Hashable, Sendable {
   case compact
 
   /// Where even the deck's name leaves less than ``minimumOrbHeight``, at
-  /// large Dynamic Type, every word and the smallest orb scroll instead,
-  /// opening at the orb, so it is on the page and reachable from the start.
+  /// large Dynamic Type, the smallest orb and every word scroll instead, the
+  /// orb first, so it is on the page and reachable from the start, and the
+  /// words under it, so they are read from their beginning (re: #58).
   case scrolling
 
   // MARK: Public
@@ -65,15 +66,14 @@ public enum OrbStageFit: CaseIterable, Hashable, Sendable {
     scrolls ? .zero : words + spacing + minimumOrbHeight
   }
 
-  /// The orb in a stage `width` by `height` under words `words` points high:
+  /// The orb in a stage `width` by `height` with words `words` points high:
   /// its top, from the stage's top, and its diameter. A fitted orb is
-  /// centred in the height the words and the gap leave; a scrolling one sits
-  /// right under the words.
+  /// centred in the height the words above it and the gap leave; a scrolling
+  /// one is at the top, above the words.
   public func orb(width: Double, height: Double, words: Double) -> (top: Double, diameter: Double) {
     let room = height - words - spacing
     let diameter = orbDiameter(width: width, height: room)
-    let slack = scrolls ? .zero : (room - diameter) / 2
-    return (words + spacing + slack, diameter)
+    return (scrolls ? .zero : words + spacing + (room - diameter) / 2, diameter)
   }
 
   // MARK: Internal

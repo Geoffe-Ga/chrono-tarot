@@ -65,9 +65,6 @@ struct DrawStageTests {
     // the same height, and the shorter ones are never taken (#175).
     ("Glass/DrawStage.swift", "VStack(spacing: fit.spacing) {"),
     ("Glass/DrawStage.swift", "prompt(fit)"),
-    // A scrolling stage opens at the orb, so it is on the page from the
-    // start (#175).
-    ("Glass/DrawStage.swift", ".defaultScrollAnchor(.bottom)"),
     // The opaque surface's edge, which reaches 3:1 against the screen.
     ("Glass/StageSurface.swift", "shape.strokeBorder(edge.color, lineWidth: edge.width)"),
     // Always On's say in the finish: glass stops answering touch when dim.
@@ -108,6 +105,19 @@ struct DrawStageTests {
     let lines = try Self.lines(of: "Glass/DrawStage.swift")
     #expect(lines.count { $0 == "VStack(spacing: fit.spacing) {" } == 2)
     #expect(lines.count { $0 == "prompt(fit)" } == 2)
+  }
+
+  /// The scrolling layout opens at its top: the orb, whole, and the beginning
+  /// of the words under it. With the words first, a page that opens at the
+  /// orb shows only how they end, such as "a card" of the prompt (re: #58).
+  @Test
+  func `the scrolling layout puts the orb first and opens at its top`() throws {
+    let lines = try Self.lines(of: "Glass/DrawStage.swift")
+    let scrolling = try #require(Repository.block(startingWith: "if fit.scrolls {", in: lines))
+    let orb = try #require(scrolling.firstIndex { $0.hasPrefix("orbButton(") })
+    let words = try #require(scrolling.firstIndex(of: "prompt(fit)"))
+    #expect(orb < words)
+    #expect(!lines.contains { $0.contains("defaultScrollAnchor") })
   }
 
   // MARK: Private
