@@ -25,12 +25,15 @@ extension XCUIApplication {
     settingsOff(except: key) + ["-\(key)", "YES"]
   }
 
-  /// ``settingsOff`` with one pin taken out: `key` and the value after it.
-  /// The setting then reads what the App Group's defaults hold.
-  static func settingsOff(except key: String) -> [String] {
+  /// ``settingsOff`` with a pin taken out for each of `keys`: the key and the
+  /// value after it. The setting then reads what the App Group's defaults
+  /// hold.
+  static func settingsOff(except keys: String...) -> [String] {
     var arguments = settingsOff
-    if let index = arguments.firstIndex(of: "-\(key)") {
-      arguments.removeSubrange(index ... index + 1)
+    for key in keys {
+      if let index = arguments.firstIndex(of: "-\(key)") {
+        arguments.removeSubrange(index ... index + 1)
+      }
     }
     return arguments
   }
