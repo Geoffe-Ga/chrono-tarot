@@ -18,10 +18,16 @@ public final class DecksModel {
   // MARK: Lifecycle
 
   /// A model over `library`, whose decks `store` sells. Nothing is read
-  /// until ``load()``.
-  public init(library: any DeckChoosing, store: any DeckSelling) {
+  /// until ``load()``. `announce` tells a VoiceOver user how a restore ended:
+  /// it posts to VoiceOver unless a test records it instead.
+  public init(
+    library: any DeckChoosing,
+    store: any DeckSelling,
+    announce: @escaping @MainActor (RestoreAnnouncement) -> Void = { $0.post() },
+  ) {
     self.library = library
     self.store = store
+    self.announceRestore = announce
   }
 
   // MARK: Public
@@ -53,6 +59,26 @@ public final class DecksModel {
   /// view plays the system's failure as it rises (UX-5).
   public internal(set) var purchaseFailures = 0
 
+  /// How many times the wearer has asked to restore their purchases. The
+  /// view's task that does it is keyed on it (ARCH-8).
+  public internal(set) var restoresAsked = 0
+
+  /// How many restores ended with what was bought owned. The view plays the
+  /// system's success as it rises (UX-5).
+  public internal(set) var restoresMade = 0
+
+  /// How many restores ended in a problem. The view plays the system's
+  /// failure as it rises (UX-5).
+  public internal(set) var restoreFailures = 0
+
+  /// Whether purchases are being restored, from the tap until the list has
+  /// been read again.
+  public internal(set) var isRestoring = false
+
+  /// How the last restore ended, until another is asked for, a deck is
+  /// bought, or a page opens or closes.
+  public internal(set) var restoreOutcome: RestoreOutcome?
+
   /// The deck whose page is open, or `nil` for the list (ARCH-11). The
   /// navigation stack's binding writes it when the wearer goes back. A page
   /// opens with nothing known of its deck, so the last one never shows on it.
@@ -63,6 +89,7 @@ public final class DecksModel {
         previewFailed = false
         price = .finding
         lastProblem = nil
+        restoreOutcome = nil
       }
     }
   }
@@ -76,18 +103,21 @@ public final class DecksModel {
   /// Reads the catalog. The view calls it each time the list appears, and
   /// AppShell each time what the wearer owns may have changed.
   ///
-  /// Only the newest load shows what it read, so an older answer never
-  /// replaces a newer one. A read that failed because its task was cancelled,
-  /// as when the sheet closes, is not a failure to show.
+  /// A load shows what it read unless a newer one has answered, so an older
+  /// answer never replaces a newer one, and whoever waited for a load finds
+  /// the list read. Only the newest load can fail the list. A read that
+  /// failed because its task was cancelled, as when the sheet closes, is not
+  /// a failure to show.
   public func load() async {
     loads += 1
     let load = loads
     do {
       let read = try await library.decks()
-      guard load == loads else {
+      guard load > shownLoad else {
         return
       }
 
+      shownLoad = load
       decks = read
       activeDeckID = read.first(where: \.isActive)?.id
       waitingDeckIDs.subtract(ownedDeckIDs)
@@ -98,6 +128,7 @@ public final class DecksModel {
       }
 
       Self.logger.error("The decks could not be listed: \(String(describing: error), privacy: .public)")
+      shownLoad = load
       decks = []
       status = .failed
     }
@@ -174,6 +205,12 @@ public final class DecksModel {
   /// Whether ``completePurchase()`` is running.
   @ObservationIgnored var isPurchasing = false
 
+  /// Tells a VoiceOver user how a restore ended.
+  let announceRestore: @MainActor (RestoreAnnouncement) -> Void
+
+  /// Whether ``completeRestore()`` is running.
+  @ObservationIgnored var isRunningRestore = false
+
   // MARK: Private
 
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "DecksFeature")
@@ -186,4 +223,7 @@ public final class DecksModel {
 
   /// How many loads have begun, so an older one can tell it was overtaken.
   @ObservationIgnored private var loads = 0
+
+  /// The newest load whose answer the list has shown.
+  @ObservationIgnored private var shownLoad = 0
 }

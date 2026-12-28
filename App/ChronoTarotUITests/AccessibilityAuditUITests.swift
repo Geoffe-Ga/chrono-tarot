@@ -36,9 +36,12 @@ final class AccessibilityAuditUITests: XCTestCase {
     try audit(app, "Settings, Decks")
     lockedDeck.tap()
     try audit(app, "A deck not owned", showing: app.staticTexts["deck.name"])
-    app.reach(app.buttons["deck.buy"].firstMatch, whole: true)
+    app.reach(app.buttons["deck.restore"].firstMatch, whole: true)
     try audit(app, "A deck not owned, its foot")
     app.buttons["BackButton"].firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["deck.name"].waitForNonExistence(timeout: Self.timeout), "Back should close the page")
+    app.reach(app.buttons["decks.restore"].firstMatch, whole: true)
+    try audit(app, "Settings, its foot")
     app.buttons["Close"].firstMatch.tap()
 
     XCTAssertTrue(drawButton.waitUntilHittable(timeout: Self.timeout), "Close should return to Draw")
