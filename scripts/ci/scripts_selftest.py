@@ -512,11 +512,19 @@ else:
 
 FAKE_UNAME = "#!/bin/sh\necho Darwin\n"
 
-FAKE_VM_STAT = """#!/bin/sh
-echo 'Mach Virtual Memory Statistics: (page size of 16384 bytes)'
-echo 'Pages free:                              1000000.'
-echo 'Pages inactive:                          1000000.'
-echo 'Pages speculative:                             0.'
+# Memory is plentiful, unless the case gives "memory_mb", what is available with
+# no simulator booted: each booted one then takes BOOTED_MB of it.
+BOOTED_MB = 1300
+FAKE_VM_STAT = f"""#!/usr/bin/env python3
+import json, os
+with open(os.environ["FAKE_STATE"], encoding="utf-8") as handle:
+    state = json.load(handle)
+booted = sum(d["state"] == "Booted" for devices in state["devices"].values() for d in devices)
+free = (state["memory_mb"] - {BOOTED_MB} * booted) * 64 if "memory_mb" in state else 2000000
+print("Mach Virtual Memory Statistics: (page size of 16384 bytes)")
+print(f"Pages free:                              {{free}}.")
+print("Pages inactive:                                0.")
+print("Pages speculative:                             0.")
 """
 
 
@@ -923,6 +931,16 @@ def ran_targets(targets: list[str]) -> Callable[[Result], list[str]]:
     def check(result: Result) -> list[str]:
         ran = result.state["tested_targets"]
         return [] if [sorted(run) for run in ran] == [sorted(targets)] else [f"ran {ran}, expected [{targets}]"]
+
+    return check
+
+
+def shut_down_only(*device_ids: str) -> Callable[[Result], list[str]]:
+    """Check that the script shut down exactly these simulators, each once."""
+
+    def check(result: Result) -> list[str]:
+        found = result.state["shutdown"]
+        return [] if sorted(found) == sorted(device_ids) else [f"shut down {found}, expected {sorted(device_ids)}"]
 
     return check
 
@@ -2280,6 +2298,85 @@ CASES = [
         ["scripts/watch-sim.sh", "build-for-testing"],
         expect(status="nonzero", contains=("not enough free disk", "clean", "this checkout's simulators"), tests=0),
         env={"WATCH_SIM_MIN_FREE_MB": "999999999"},
+    ),
+    # The gate's watch tests leave the 46 mm simulator booted, and the memory it
+    # held once stopped the StoreKit step that came next.
+    Case(
+        "short of memory, a step shuts down the simulator an earlier step left booted, and boots it again to test",
+        ["scripts/test-watch.sh", "26", "--store-tests"],
+        all_of(
+            expect(
+                status="zero", contains=(f"Shut down simulator {sim(MAIN, 26)}", "available memory 4000 MB"), tests=1
+            ),
+            shut_down_only(PINNED_26_ID),
+            booted_before_test(PINNED_26_ID),
+            created_nothing,
+        ),
+        runtimes=[WATCH_26],
+        extra_state={
+            **XCODE_26,
+            "executed_tests": {"StoreKitTests": 5},
+            "memory_mb": 4000,
+            "devices": {WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID, "Booted")]},
+        },
+    ),
+    Case(
+        "short of memory, a build shuts down this checkout's booted simulators and no other",
+        ["scripts/watch-sim.sh", "--os", "26", "build-for-testing"],
+        all_of(
+            expect(status="zero", contains=("available memory 4300 MB",), tests=0),
+            shut_down_only(SMALL_26_ID, DEFAULT_27_ID),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={
+            "memory_mb": 5600,
+            "devices": {
+                WATCH_26["identifier"]: [
+                    simulator(sim(MAIN, 26), PINNED_26_ID),
+                    simulator(sim(MAIN, 26, "40mm"), SMALL_26_ID, "Booted"),
+                    simulator("WW Large", ELSEWHERE_26_ID, "Booted"),
+                ],
+                WATCH_27_2["identifier"]: [simulator(sim(MAIN, 27), DEFAULT_27_ID, "Booted")],
+            },
+        },
+    ),
+    Case(
+        "short of memory with its own simulator shut down, a step still refuses to build",
+        ["scripts/test-watch.sh", "26", "--store-tests"],
+        all_of(
+            expect(status="nonzero", contains=("available memory 3000 MB", "not enough available memory"), tests=0),
+            shut_down_only(PINNED_26_ID),
+        ),
+        runtimes=[WATCH_26],
+        extra_state={
+            **XCODE_26,
+            "memory_mb": 3000,
+            "devices": {WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID, "Booted")]},
+        },
+    ),
+    Case(
+        "short of memory, a simulator that will not shut down is reported, and the step refuses to build",
+        ["scripts/test-watch.sh", "26", "--store-tests"],
+        expect(status="nonzero", contains=("could not shut down simulator", "not enough available memory"), tests=0),
+        runtimes=[WATCH_26],
+        extra_state={
+            **XCODE_26,
+            "shutdown_status": 1,
+            "memory_mb": 4000,
+            "devices": {WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID, "Booted")]},
+        },
+    ),
+    Case(
+        "with memory to spare, a step uses the simulator an earlier step left booted",
+        ["scripts/test-watch.sh", "26", "--store-tests"],
+        all_of(expect(status="zero", tests=1), never_shut_down),
+        runtimes=[WATCH_26],
+        extra_state={
+            **XCODE_26,
+            "executed_tests": {"StoreKitTests": 5},
+            "memory_mb": 6000,
+            "devices": {WATCH_26["identifier"]: [simulator(sim(MAIN, 26), PINNED_26_ID, "Booted")]},
+        },
     ),
     Case(
         "a simulator that fails to boot fails the script before any test runs",
