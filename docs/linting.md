@@ -149,7 +149,7 @@ On Xcode 26, `swiftlint analyze` prints `CardFrame.swift:39:58: error: value of 
 
 The strict build fails on any other `error:` line in analyze's output and names it (#165). The known line is the one entry in `KNOWN_ANALYZE_ERRORS` in `scripts/ci/strict_build.py`, keyed to its file, line and column, and message, so a new error in `CardFrame.swift`, or the same message anywhere else, still fails. The entry goes when the `compiler(>=6.4)` guard does. If the call moves, the step fails and names its new position. The "buffer" lines hold no `error:` and need no entry.
 
-`swiftlint analyze` can crash SourceKit (a segfault, exit 139) on a test file that holds a `@Test` suite and a second declaration, such as a probe type beside the suite. It happened with a `@MainActor` suite and a probe store in `SettingsModelTests.swift` (re: #141). Give each test double a file of its own, as `ProbeSettingsStore.swift` and `HeldSettingsStore.swift` have. It also crashed every time on a test double that called `#require` in an actor's `init` (`SwitchingDrawService.swift`, #43), and stopped when a plain `guard` that throws took its place. The last `Collecting` line in `.build/strict/analyze.txt` names the file.
+`swiftlint analyze` can crash SourceKit (a segfault, exit 139) on a test file that holds a `@Test` suite and a second declaration, such as a probe type beside the suite. It happened with a `@MainActor` suite and a probe store in `SettingsModelTests.swift` (re: #141). Give each test double a file of its own, as `ProbeSettingsStore.swift` and `HeldSettingsStore.swift` have. It also crashed every time on a test double that called `#require` in an actor's `init` (`SwitchingDrawService.swift`, #43), and stopped when a plain `guard` that throws took its place. The last line of `.build/strict/analyze-declarations.txt` or `.build/strict/analyze-imports.txt` names the file; the step prints it.
 
 ### Before the gate: the changed files only
 
@@ -175,7 +175,7 @@ What it does differently from the full step, and why:
 
 `scripts/ci/tests/test_changed_files.py` tests all of this, the shell script included.
 
-The strict build runs in `scripts/check-all.sh` on a Mac and in CI's "Strict build (watchOS 27)" job, where it runs on Xcode 27.
+The strict build runs whole in `scripts/check-all.sh` on a Mac. CI runs it on Xcode 27 in two jobs, a part in each ([ADR-0041](adr/0041-split-the-strict-build-by-platform-and-analyze-by-rule.md)): `--part watch` in "Strict build (watchOS 27)", with all of `swiftlint analyze`, and `--part package` in "Package tests and strict build (macOS)". Analyze runs as two processes side by side, split by rule: `unused_import` in one, the other three rules in the other, each over every file. `scripts/ci/tests/test_strict_build_parts.py` tests the parts, and fails if an analyzer rule is in neither process.
 
 ## Deck packs
 
@@ -220,11 +220,12 @@ The tool names each failure by the rule identifier TarotCore uses (`DeckDecoding
 
 On Linux the gate stays static and prints `NOT RUN` for the tests and the archive. The `NOT RUN` lines come before the verdict, and the verdict, the last line, names what did not run (`scripts/ci/gate-verdict.sh`). CI runs them in its own jobs, and `scripts/test-package.sh` runs the domain tests on Linux in Docker if you want them there.
 
-CI (`.github/workflows/ci.yml`) has eight jobs, none of which retries, sleeps or continues on error (QE-11):
+CI (`.github/workflows/ci.yml`) has nine jobs, none of which retries, sleeps or continues on error (QE-11):
 
 - **Static checks** (`ubuntu-latest`): `scripts/check-all.sh`.
 - **Domain tests** (`ubuntu-latest`): `scripts/test-package.sh`, which runs `swift test` inside the pinned Swift image. Where SwiftUI cannot be imported, `Package.swift` declares only TarotCore, so nothing that needs SwiftUI, SwiftData or StoreKit is built. SwiftPM builds every declared test target into one bundle, which is why `--filter` alone would not do.
-- **Strict build (watchOS 27)** (`xcode-27`, Xcode 27.2 pinned with `DEVELOPER_DIR`): `scripts/generate-project.sh --check`, `scripts/test-package.sh` and `scripts/strict-build.sh`. `scripts/test-package.sh` runs the package's unit tests on the Mac host for one reason: `swift test --enable-code-coverage` writes the report the coverage gate reads. It runs in this job only.
+- **Strict build (watchOS 27)** (`xcode-27`, Xcode 27.2 pinned with `DEVELOPER_DIR`): `scripts/generate-project.sh --check` and `scripts/strict-build.sh --part watch`.
+- **Package tests and strict build (macOS)** (`xcode-27`, Xcode 27.2 pinned): `scripts/test-package.sh` and `scripts/strict-build.sh --part package`, which ran in the job above until it reached 28 minutes ([ADR-0041](adr/0041-split-the-strict-build-by-platform-and-analyze-by-rule.md)). `scripts/test-package.sh` runs the package's unit tests on the Mac host for one reason: `swift test --enable-code-coverage` writes the report the coverage gate reads. It runs in this job only.
 - **Build for testing (watchOS 27)** (`xcode-27`, Xcode 27.2 pinned): `scripts/watch-sim.sh build-for-testing`, as for watchOS 26, and the job hands the build products, packed in a tar, to the next job.
 - **Test (watchOS 27)** (`xcode-27`, Xcode 27.2 pinned): `scripts/test-watch.sh 27 --package-tests` builds and runs the package's test targets with Xcode 27.2 from the package's own scheme, then `scripts/test-watch.sh 27 --without-building` runs the UI tests from the handed-over products, on the image's newest watchOS 27 simulator. It does not run the StoreKit tests ([#253](https://github.com/Geoffe-Ga/chrono-tarot/issues/253)). The leg was one job until it outgrew its 25-minute timeout ([ADR-0023](adr/0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md)).
 - **Build for testing (watchOS 26)** (`xcode-27`, Xcode 27.2 pinned): `scripts/watch-sim.sh build-for-testing` builds the app and the watch scheme's tests with the watchOS 27 SDK, fails if the `.xctestrun` file leaves any of them out, and the job hands the build products, packed in a tar, to the next job.

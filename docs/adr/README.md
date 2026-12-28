@@ -26,7 +26,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0020](0020-settings-live-in-their-own-module.md) | Settings live in their own module, in the standard defaults for now | Accepted; amended by ADR-0022 and ADR-0024 |
 | [0021](0021-reference-reads-decks-through-deck-browsing.md) | Reference reads decks through DeckLibrary's read-only DeckBrowsing protocol | Accepted; extended by ADR-0035 |
 | [0022](0022-list-settings-sit-beside-the-bool-settings.md) | List settings sit beside the Bool settings, and Reference reads only them | Accepted; extended by ADR-0030; the owner may revise it |
-| [0023](0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md) | Split the watchOS 27 leg into build, test and strict-build jobs | Accepted; the owner may reverse it |
+| [0023](0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md) | Split the watchOS 27 leg into build, test and strict-build jobs | Accepted; amended by ADR-0041; the owner may reverse it |
 | [0024](0024-the-journal-and-settings-live-in-the-app-group.md) | The journal is a versioned SwiftData store in the App Group, and the settings move there with a one-time copy | Accepted; the owner may revise it; amended by ADR-0033 |
 | [0025](0025-journal-reads-decks-through-deck-lookup.md) | The Journal reads decks through DeckLibrary's read-only DeckLookup protocol | Accepted; the owner may revise it |
 | [0026](0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md) | Draw edits notes through the Journal's editor, which AppShell hands in, and the store owns the note rules | Accepted; the owner may revise it |
@@ -44,6 +44,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0038](0038-later-card-text-ships-without-the-owners-review.md) | Later card text ships without the owner's review | Accepted |
 | [0039](0039-storekits-record-on-the-watch-is-the-ownership-cache.md) | StoreKit's record on the watch is the ownership cache | Accepted, on a check on a real watch before the first release |
 | [0040](0040-the-interface-colours-are-derived-from-the-decks-theme.md) | The interface's colours are derived from the deck's theme, and carried in the environment | Accepted; extends ADR-0014; the owner has not ruled on it and may reverse it |
+| [0041](0041-split-the-strict-build-by-platform-and-analyze-by-rule.md) | Split the strict build by platform, and `swiftlint analyze` by rule | Accepted; amends ADR-0023; the owner has not ruled on it and may reverse it |
 
 ADRs 0001 to 0008 were decided by the owner on 2026-12-02, on a decision sheet that laid out the options, trade-offs, costs, and risks for each. Its source is [`../decisions/2026-12-02-chronotarot-scope.json`](../decisions/2026-12-02-chronotarot-scope.json); `.claude/skills/decide/scripts/build.py` turns it back into the page.
 

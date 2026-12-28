@@ -62,25 +62,25 @@ jobs:
       - name: Run the domain tests
         run: scripts/test-package.sh
 
-  # The watchOS 27 leg, in three jobs on the xcode-27 image, whose watchOS 27
-  # simulators are preinstalled, all with the watchOS 27 SDK (ADR-0001) and
-  # Xcode 27.2. It was one job, "Build and test (watchOS 27)", until its
-  # 15 to 23 minutes ran into its 25-minute cap mid-test (run 49012740314).
-  # Now the build and the tests are split as the watchOS 26 leg's are, and
-  # the strict build runs beside them (ADR-0023).
+  # The watchOS 27 leg, on the xcode-27 image, whose watchOS 27 simulators are
+  # preinstalled, all with the watchOS 27 SDK (ADR-0001) and Xcode 27.2. It was
+  # one job, "Build and test (watchOS 27)", until its 15 to 23 minutes ran into
+  # its 25-minute cap mid-test (run 49012740314). Now the build and the tests
+  # are split as the watchOS 26 leg's are (ADR-0023), and the strict build runs
+  # beside them in two jobs, a part of scripts/strict-build.sh in each: this one
+  # and package-macos (ADR-0041). scripts_selftest.py fails if a part has no job.
   #
-  # The strict build, the host tests that feed the coverage gate, and the
-  # project check.
+  # The project check, and the strict build of everything built for watchOS with
+  # swiftlint analyze on every Swift file.
   strict-build-watchos-27:
     name: Strict build (watchOS 27)
     runs-on: xcode-27
-    # The cap ends a hung build; it is no measure of quality. Measured on the 24
-    # green runs from 52099398057 to 52241526406: 13.4 to 28.5 min, median
-    # 25.4, of which host tests 1.9 to 4.3 and strict build and analyze 11.2 to
-    # 24.2. It was 30 when the slowest took 14, and cancelled run 52248144042 at
-    # 30.2 min with every check passed. 60 is about twice the slowest again.
-    # The time grows with the code: ADR-0023 has the split to make next.
-    timeout-minutes: 60
+    # The cap ends a hung build; it is no measure of quality. Expected 9 to 16
+    # min: on the 14 green runs from 52199601823 to 52328857059 the builds here
+    # took 2.6 to 5.6 min and analyze, then one process, 8.9 to 16.6. Its two
+    # halves side by side took 0.63 of that on a Mac. 35 is about twice the
+    # slowest expected. If it nears 20 min, ADR-0041 has the split to make next.
+    timeout-minutes: 35
     permissions:
       contents: read # check out the repository
     env:
@@ -99,6 +99,33 @@ jobs:
       - name: Check the Xcode project matches App/project.yml
         run: scripts/generate-project.sh --check
 
+      # A clean build of every Swift file for watchOS: no warnings from any tool
+      # (QE-2), the strict compiler flags on every module, which confirms the
+      # setting names on Xcode 27 (QE-1 to QE-3), and swiftlint analyze (QE-5).
+      - name: Strict build for watchOS and swiftlint analyze
+        run: scripts/strict-build.sh --part watch
+
+  # The package on macOS: its unit tests with the coverage gate, and its part of
+  # the strict build.
+  package-macos:
+    name: Package tests and strict build (macOS)
+    runs-on: xcode-27
+    # The sum of these steps on the same 14 runs, when they ran in the strict
+    # build's job: 3.7 to 7.5 min. 15 is twice the slowest.
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the repository
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show the toolchain
+        run: xcodebuild -version
+
       # The package's unit tests on the Mac host, with coverage. Fails below a
       # module's coverage threshold (docs/SPEC.md 12.3, QE-9). The same tests
       # run again on each watchOS simulator, from the package's own scheme
@@ -108,11 +135,11 @@ jobs:
       - name: Run the package tests on the Mac host, with the coverage gate
         run: scripts/test-package.sh
 
-      # A clean build of every Swift file: no warnings from any tool (QE-2),
-      # the strict compiler flags on every module, which confirms the setting
-      # names on Xcode 27 (QE-1 to QE-3), and swiftlint analyze (QE-5).
-      - name: Strict build and swiftlint analyze
-        run: scripts/strict-build.sh
+      # A clean build of the package and its tests for macOS: no warnings from
+      # any tool (QE-2) and the strict compiler flags on every module (QE-1 to
+      # QE-3).
+      - name: Strict build of the package for macOS
+        run: scripts/strict-build.sh --part package
 
   # Builds the app and its UI tests for any watchOS simulator, as
   # build-for-testing-watchos-26 does, and hands the test products to
