@@ -96,8 +96,8 @@ struct DecksBaseTextTests {
 
   // MARK: Private
 
-  /// The limits docs/content-style-guide.md proposes, in characters
-  /// (grapheme clusters), which the owner approves with the guide.
+  /// The limits docs/content-style-guide.md sets, in characters (grapheme
+  /// clusters). The owner approved them with the guide on 2026-12-27.
   private enum Limit {
     static let title = 20
     static let summary = 40
