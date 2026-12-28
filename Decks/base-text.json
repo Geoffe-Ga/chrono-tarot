@@ -376,6 +376,966 @@
         "lack of closure",
         "delay"
       ]
+    },
+    "wands.01": {
+      "title": "Ace of Wands",
+      "summary": "A spark ready to be lit",
+      "upright": "Traditionally associated with creation, invention, and the first spark of an idea. A hand offers a living branch in leaf: raw energy looking for something to begin.",
+      "reversed": "Reversed, the spark struggles to catch: a false start, enthusiasm that burns low, or a good idea that never finds its footing. Joy is present, but something clouds it.",
+      "uprightKeywords": [
+        "inspiration",
+        "creative spark",
+        "potential",
+        "invention"
+      ],
+      "reversedKeywords": [
+        "false start",
+        "fading enthusiasm",
+        "lost momentum"
+      ]
+    },
+    "wands.02": {
+      "title": "Two of Wands",
+      "summary": "The wide view before a choice",
+      "upright": "Long linked with ambition, personal power, and plans still being weighed. A figure on the battlements holds a globe and looks out to sea, with much already won and a restless sense that it is not enough.",
+      "reversed": "Reversed, the card is read as plans unsettled by surprise, or a fear of leaving familiar ground. The horizon can still stir wonder, but the first step is put off.",
+      "uprightKeywords": [
+        "ambition",
+        "planning",
+        "dominion",
+        "restlessness"
+      ],
+      "reversedKeywords": [
+        "surprise",
+        "unsettled plans",
+        "postponed step"
+      ]
+    },
+    "wands.03": {
+      "title": "Three of Wands",
+      "summary": "Ships sent out, horizons widening",
+      "upright": "Associated with enterprise under way: trade, discovery, and effort that travels further than its maker. A figure on a cliff watches ships at sea, and the card also speaks of partners who lend able help.",
+      "reversed": "Upside down, it has an older meaning of trouble easing and hard toil coming to rest. Later readers find delays, plans that fall short of their reach, or help that is slow to arrive.",
+      "uprightKeywords": [
+        "enterprise",
+        "expansion",
+        "foresight",
+        "collaboration"
+      ],
+      "reversedKeywords": [
+        "easing troubles",
+        "delays",
+        "limited reach"
+      ]
+    },
+    "wands.04": {
+      "title": "Four of Wands",
+      "summary": "A garland raised for homecoming",
+      "upright": "Read in tradition as a card of celebration, harmony, and the welcome of home. A garland hangs between four tall staves, marking work brought to a happy stage and people gathered to enjoy it.",
+      "reversed": "Reversed, the card keeps its brightness, and older readings hardly change it. It can also be linked with a quieter, more private happiness, or a gathering where harmony takes some effort.",
+      "uprightKeywords": [
+        "celebration",
+        "homecoming",
+        "harmony",
+        "community"
+      ],
+      "reversedKeywords": [
+        "quiet contentment",
+        "private joy",
+        "strained welcome"
+      ]
+    },
+    "wands.05": {
+      "title": "Five of Wands",
+      "summary": "Rivalry, half game and half fight",
+      "upright": "Linked with competition, clashing opinions, and the rough-and-tumble of everyone striving at once. Five youths cross staves in what may be play or quarrel, a contest that tests more than it harms.",
+      "reversed": "Reversed, it is read as a contest soured by trickery and cross purposes, or as conflict avoided rather than settled. Some readings find a quarrel turned to good use.",
+      "uprightKeywords": [
+        "competition",
+        "rivalry",
+        "lively debate",
+        "striving"
+      ],
+      "reversedKeywords": [
+        "soured contest",
+        "cross purposes",
+        "trickery",
+        "avoided conflict"
+      ]
+    },
+    "wands.06": {
+      "title": "Six of Wands",
+      "summary": "Good news carried home in triumph",
+      "upright": "Traditionally associated with victory, recognition, and welcome news. A figure on horseback, wreathed in laurel, passes through the crowd: hopes fulfilled and effort honoured in public.",
+      "reversed": "When reversed, it is linked with success delayed, praise that rings hollow, or a wary sense that allies may not hold firm. Pride and doubt sit close together.",
+      "uprightKeywords": [
+        "victory",
+        "recognition",
+        "good news",
+        "public honour"
+      ],
+      "reversedKeywords": [
+        "delayed success",
+        "disloyalty",
+        "hollow praise",
+        "apprehension"
+      ]
+    },
+    "wands.07": {
+      "title": "Seven of Wands",
+      "summary": "Holding the high ground",
+      "upright": "A card of courage under challenge: one figure on a rocky height holds off six raised staves. It is linked with conviction, spirited argument, and the advantage of a well-chosen position.",
+      "reversed": "Reversed, the high ground feels less sure: a sense of being outnumbered, second-guessing a stand already taken, or defending a point out of habit. Anxiety grows where a decision is left hanging.",
+      "uprightKeywords": [
+        "valour",
+        "conviction",
+        "standing firm",
+        "advantage"
+      ],
+      "reversedKeywords": [
+        "perplexity",
+        "anxiety",
+        "defensiveness",
+        "wavering"
+      ]
+    },
+    "wands.08": {
+      "title": "Eight of Wands",
+      "summary": "Swift movement toward its mark",
+      "upright": "Eight staves fly over open land, and the card is linked with speed, messages, and events already in motion. Traditional readings include eager hope, quick progress, and love that arrives at a run.",
+      "reversed": "Reversed, the rush is read as friction: jealousy, sharp words, or crossed messages at home. Haste scatters what speed was meant to carry, and an uneasy conscience may be part of it.",
+      "uprightKeywords": [
+        "speed",
+        "messages",
+        "momentum",
+        "eagerness"
+      ],
+      "reversedKeywords": [
+        "jealousy",
+        "crossed messages",
+        "domestic friction",
+        "rushing"
+      ]
+    },
+    "wands.09": {
+      "title": "Nine of Wands",
+      "summary": "Weary, watchful, and still standing",
+      "upright": "Associated with resilience, readiness, and strength that shows itself under pressure. A guarded figure leans on one staff with eight more ranged behind, pausing, but prepared to hold the line again.",
+      "reversed": "Reversed, watchfulness has its cost: obstacles that wear resolve thin, guardedness that shuts out help, or a defence kept up after the danger has passed.",
+      "uprightKeywords": [
+        "resilience",
+        "persistence",
+        "readiness",
+        "inner reserves"
+      ],
+      "reversedKeywords": [
+        "obstacles",
+        "frayed resolve",
+        "guardedness"
+      ]
+    },
+    "wands.10": {
+      "title": "Ten of Wands",
+      "summary": "The weight of too many successes",
+      "upright": "Long linked with burdens, responsibility, and the strain of carrying too much at once. Ten staves fill the arms of one bent figure, and the card is often read as success that has itself become a load.",
+      "reversed": "Reversed, it is read as difficulty made worse by intrigue, or by a refusal to share the work. It can also mark the moment a load is set down, handed on, or seen to be unnecessary.",
+      "uprightKeywords": [
+        "burden",
+        "responsibility",
+        "overwork",
+        "strain"
+      ],
+      "reversedKeywords": [
+        "intrigue",
+        "complications",
+        "refused help",
+        "released load"
+      ]
+    },
+    "wands.11": {
+      "title": "Page of Wands",
+      "summary": "A messenger with surprising news",
+      "upright": "Linked with a bright, faithful spirit and with news worth hearing. The Page of Wands announces something new and stands behind it, with curiosity, candour, and enthusiasm that is finding its voice.",
+      "reversed": "Reversed, the messenger brings unwelcome news, idle stories, or enthusiasm that changes direction every day. Indecision keeps a promising message from being delivered.",
+      "uprightKeywords": [
+        "enthusiasm",
+        "faithfulness",
+        "curiosity",
+        "tidings"
+      ],
+      "reversedKeywords": [
+        "unwelcome news",
+        "indecision",
+        "idle stories"
+      ]
+    },
+    "wands.12": {
+      "title": "Knight of Wands",
+      "summary": "Setting out in high spirits",
+      "upright": "Associated with departure, adventure, and a change of scene. The Knight of Wands has the temper of a spirited, rearing horse: warm, bold, quick to act, and readier to trust momentum than maps.",
+      "reversed": "Upside down, it is linked with journeys interrupted, sudden breaks, and quarrels sparked by impatience. Fire without direction leaves projects half begun and companions far behind.",
+      "uprightKeywords": [
+        "departure",
+        "adventure",
+        "boldness",
+        "passion"
+      ],
+      "reversedKeywords": [
+        "interruption",
+        "discord",
+        "rash action",
+        "abrupt break"
+      ]
+    },
+    "wands.13": {
+      "title": "Queen of Wands",
+      "summary": "Warmth that draws others in",
+      "upright": "Read in tradition as warmth, confidence, and a friendly kind of authority. The Queen of Wands combines loyalty with practical sense, and her magnetism comes from real interest in other people.",
+      "reversed": "Reversed, the good qualities often remain in a thriftier, more dutiful form: helpful, capable, and sparing with warmth. The card can also point to opposition, jealousy, or a confidence that needs an audience.",
+      "uprightKeywords": [
+        "warmth",
+        "magnetism",
+        "confidence",
+        "loyalty"
+      ],
+      "reversedKeywords": [
+        "opposition",
+        "possessiveness",
+        "guarded affection"
+      ]
+    },
+    "wands.14": {
+      "title": "King of Wands",
+      "summary": "Honest leadership with a warm heart",
+      "upright": "Traditionally associated with honesty, conscience, and leadership people follow gladly. The King of Wands stands for vision joined to integrity, with enough fire to begin things and enough steadiness to see them through.",
+      "reversed": "Reversed, the King’s manner grows stricter: high standards, stern advice, and a temper held on a short rein. The intentions are good, though impatience can make them hard to hear.",
+      "uprightKeywords": [
+        "integrity",
+        "vision",
+        "honest leadership",
+        "conscience"
+      ],
+      "reversedKeywords": [
+        "severity",
+        "stern advice",
+        "high expectations"
+      ]
+    },
+    "cups.01": {
+      "title": "Ace of Cups",
+      "summary": "A heart filled to overflowing",
+      "upright": "Traditionally associated with love, joy, and feeling that rises of its own accord. Water spills from a brimming cup held on an open palm, a picture of emotional abundance and nourishment.",
+      "reversed": "Reversed, the cup tips: emotion held back or spilled, an unsteady heart, or affection that is more show than substance. Feelings can shift before they can settle.",
+      "uprightKeywords": [
+        "emotional abundance",
+        "joy",
+        "open heart",
+        "nourishment"
+      ],
+      "reversedKeywords": [
+        "instability",
+        "withheld feeling",
+        "insincerity"
+      ]
+    },
+    "cups.02": {
+      "title": "Two of Cups",
+      "summary": "Two hearts meeting as equals",
+      "upright": "Linked in tradition with mutual affection, friendship, and partnership. Two people raise their cups to each other in a scene of attraction met with respect, and of a bond in which each side gives freely.",
+      "reversed": "Reversed, it is read as a bond out of balance: a misunderstanding, affection offered on one side only, or passion that outruns the friendship beneath it.",
+      "uprightKeywords": [
+        "partnership",
+        "mutual affection",
+        "attraction",
+        "friendship"
+      ],
+      "reversedKeywords": [
+        "misunderstanding",
+        "one-sided love",
+        "unruly passion"
+      ]
+    },
+    "cups.03": {
+      "title": "Three of Cups",
+      "summary": "Friends raising a shared toast",
+      "upright": "Three dancers lift their cups together, and the card is associated with friendship, plenty, and a matter brought to a happy close. It speaks of good company, and of joy that grows when it is shared.",
+      "reversed": "Reversed, the card is linked with too much of a good thing: indulgence, gossip, or a party that has outlasted its cheer. Older readings also see a matter swiftly wrapped up.",
+      "uprightKeywords": [
+        "merriment",
+        "good company",
+        "shared joy",
+        "happy outcome"
+      ],
+      "reversedKeywords": [
+        "overindulgence",
+        "gossip",
+        "swift conclusion"
+      ]
+    },
+    "cups.04": {
+      "title": "Four of Cups",
+      "summary": "A gift overlooked in weariness",
+      "upright": "Familiar pleasures have lost their taste in this card. A figure sits beneath a tree, arms folded, while a fourth cup is held out unheeded, and tradition links the scene with apathy, discontent, and brooding thought.",
+      "reversed": "When reversed, it is linked with interest returning: new acquaintances, fresh learning, and a readiness to look up. Some readings see withdrawal going deeper before it lifts.",
+      "uprightKeywords": [
+        "apathy",
+        "discontent",
+        "weariness",
+        "brooding"
+      ],
+      "reversedKeywords": [
+        "renewed interest",
+        "novelty",
+        "new acquaintances"
+      ]
+    },
+    "cups.05": {
+      "title": "Five of Cups",
+      "summary": "Grief, and what still stands",
+      "upright": "Long linked with loss, regret, and disappointed hopes. A cloaked figure gazes at three spilled cups while two remain upright, so the grief is real but is not the whole story.",
+      "reversed": "Reversed, the figure begins a slow turning back toward others: a return, a renewed tie of family or friendship, or the acceptance of a loss. The remaining cups come into view.",
+      "uprightKeywords": [
+        "grief",
+        "regret",
+        "disappointment",
+        "partial loss"
+      ],
+      "reversedKeywords": [
+        "reconnection",
+        "return",
+        "acceptance"
+      ]
+    },
+    "cups.06": {
+      "title": "Six of Cups",
+      "summary": "Memory, innocence, and old kindness",
+      "upright": "Linked with the past: childhood, happy memories, and kindness freely given. Children share cups of flowers in a garden, and the pleasure the card describes comes mostly from looking back.",
+      "reversed": "Reversed, the gaze turns from yesterday to what lies ahead, and the card is linked with renewal and growing up. It can also describe a memory so polished that the present suffers by comparison.",
+      "uprightKeywords": [
+        "nostalgia",
+        "childhood",
+        "innocence",
+        "kindness"
+      ],
+      "reversedKeywords": [
+        "looking ahead",
+        "renewal",
+        "idealised past"
+      ]
+    },
+    "cups.07": {
+      "title": "Seven of Cups",
+      "summary": "Dazzling choices, few of them solid",
+      "upright": "Associated with imagination, daydreams, and wishful thinking. Seven cups hold visions floating on cloud, a wealth of tempting options with little firm ground beneath them.",
+      "reversed": "Reversed, the mist thins, and the card is linked with resolve, a clear desire, and one project chosen from many. It can also point to a choice so wide that nothing is chosen.",
+      "uprightKeywords": [
+        "imagination",
+        "fantasy",
+        "wishful thinking",
+        "many options"
+      ],
+      "reversedKeywords": [
+        "determination",
+        "clear priorities",
+        "choice overload"
+      ]
+    },
+    "cups.08": {
+      "title": "Eight of Cups",
+      "summary": "Walking away to seek more",
+      "upright": "Linked with leaving something behind, even after much care has gone into it. A figure turns from eight stacked cups toward the hills as interest fades, and readers often see in this a search for deeper meaning.",
+      "reversed": "Reversed, it has an older meaning of gladness and feasting. Others read a departure put off: staying from fear, drifting without aim, or coming back to see what was left in a new light.",
+      "uprightKeywords": [
+        "moving on",
+        "fading interest",
+        "deeper search",
+        "disillusionment"
+      ],
+      "reversedKeywords": [
+        "rejoicing",
+        "postponed departure",
+        "aimless drifting"
+      ]
+    },
+    "cups.09": {
+      "title": "Nine of Cups",
+      "summary": "Contentment, and a wish granted",
+      "upright": "Traditionally associated with contentment, satisfaction, and comfort well enjoyed. A host sits before nine cups in an orderly row, and readers often call this the wish card, a picture of desire fulfilled.",
+      "reversed": "Reversed, the readings differ. Some speak of honesty, loyalty, and freedom, while others find small flaws in the pleasure: smugness, or a wish that satisfies less than expected.",
+      "uprightKeywords": [
+        "contentment",
+        "satisfaction",
+        "granted wish",
+        "enjoyment"
+      ],
+      "reversedKeywords": [
+        "honesty",
+        "smugness",
+        "imperfection"
+      ]
+    },
+    "cups.10": {
+      "title": "Ten of Cups",
+      "summary": "Peace at home and in the heart",
+      "upright": "Read as the heart at rest: lasting affection, a sense of belonging, and harmony among people who share a life. A rainbow of cups arches over a home, and the happiness it marks is held in common.",
+      "reversed": "Reversed, the scene shows discord behind a pleasant front: a quarrel, resentment left unspoken, or an ideal of home that real people struggle to match.",
+      "uprightKeywords": [
+        "belonging",
+        "heartfelt peace",
+        "lasting affection",
+        "shared happiness"
+      ],
+      "reversedKeywords": [
+        "resentment",
+        "false harmony",
+        "hidden discord"
+      ]
+    },
+    "cups.11": {
+      "title": "Page of Cups",
+      "summary": "A gentle message from the imagination",
+      "upright": "Associated with a studious, tender imagination and with messages of feeling. The Page of Cups meets the fish in the cup with interest, not disbelief, and stands for openness to odd ideas and willing service.",
+      "reversed": "Reversed, it is linked with moodiness, infatuation, or a wish to please that shades into pretence. Feeling runs ahead of judgement, and a pleasing fancy may be mistaken for the truth.",
+      "uprightKeywords": [
+        "creative wonder",
+        "reflection",
+        "tenderness",
+        "willing service"
+      ],
+      "reversedKeywords": [
+        "infatuation",
+        "moodiness",
+        "self-deception"
+      ]
+    },
+    "cups.12": {
+      "title": "Knight of Cups",
+      "summary": "An invitation, gracefully offered",
+      "upright": "Linked in tradition with arrivals, proposals, and invitations. The Knight of Cups rides at a walk, holding out a cup, and represents romance, courtesy, and an imagination that follows its ideals.",
+      "reversed": "Reversed, the card is read as charm without candour: sweet promises, artful persuasion, or a dream offered in place of the truth. It can also show ideals too delicate for daily use.",
+      "uprightKeywords": [
+        "invitation",
+        "romance",
+        "idealism",
+        "courtesy"
+      ],
+      "reversedKeywords": [
+        "duplicity",
+        "empty promises",
+        "artful persuasion"
+      ]
+    },
+    "cups.13": {
+      "title": "Queen of Cups",
+      "summary": "Empathy guided by inner vision",
+      "upright": "Traditionally associated with compassion, devotion, and intuition put to use. The Queen of Cups studies an ornate, covered cup, and stands for feeling that looks deeply first, then acts with care.",
+      "reversed": "Upside down, the card divides its readers. Some keep its kindness, while others see care without boundaries, moods that colour every judgement, or a devotion that cannot quite be relied upon.",
+      "uprightKeywords": [
+        "empathy",
+        "devotion",
+        "intuition",
+        "compassion"
+      ],
+      "reversedKeywords": [
+        "blurred boundaries",
+        "unreliability",
+        "emotional overwhelm"
+      ]
+    },
+    "cups.14": {
+      "title": "King of Cups",
+      "summary": "Calm command of deep feeling",
+      "upright": "Read as emotional maturity: kindness, fairness, and a steady head above deep water. The King of Cups keeps an even seat on a throne at sea, and is linked with wise counsel, the arts, and an inventive mind.",
+      "reversed": "Reversed, it is linked with double-dealing, manipulation, or feeling concealed until it leaks out sideways. Calm becomes a mask, and influence is used for private ends.",
+      "uprightKeywords": [
+        "emotional maturity",
+        "diplomacy",
+        "wise counsel",
+        "fairness"
+      ],
+      "reversedKeywords": [
+        "double-dealing",
+        "manipulation",
+        "masked feeling"
+      ]
+    },
+    "swords.01": {
+      "title": "Ace of Swords",
+      "summary": "A clear idea, keenly grasped",
+      "upright": "Traditionally associated with clarity, truth, and the force of a decisive idea. A single upright sword wears a crown at its point, a sign of triumph won by a power that needs careful handling.",
+      "reversed": "Reversed, the same force is read as misdirected: muddled thinking, harsh words, or a triumph pushed to excess. The blade still cuts, but not where it was aimed.",
+      "uprightKeywords": [
+        "clarity",
+        "triumph",
+        "mental force",
+        "breakthrough"
+      ],
+      "reversedKeywords": [
+        "confusion",
+        "misused force",
+        "harsh words"
+      ]
+    },
+    "swords.02": {
+      "title": "Two of Swords",
+      "summary": "An uneasy truce, a choice postponed",
+      "upright": "Linked with balance under tension, a truce, or a decision held in suspense. A blindfolded figure steadies two crossed swords, and older readings add friendship and courage between people who remain armed.",
+      "reversed": "Reversed, the card is read as a truce undone by falsehood or divided loyalty. It can also show a stalemate breaking, as facts long avoided come into plain sight.",
+      "uprightKeywords": [
+        "truce",
+        "stalemate",
+        "equilibrium",
+        "suspended choice"
+      ],
+      "reversedKeywords": [
+        "falsehood",
+        "divided loyalty",
+        "exposed facts"
+      ]
+    },
+    "swords.03": {
+      "title": "Three of Swords",
+      "summary": "Heartache given its true name",
+      "upright": "Associated with heartbreak, separation, and words or events that wound. Three swords pierce a heart under a rainy sky. The image is one of sorrow admitted plainly, which is where comfort can begin.",
+      "reversed": "Reversed, the card speaks of grief turned inward, scattered thoughts, or a hurt that lingers because it goes unspoken. Many readers also see pain easing and room for forgiveness.",
+      "uprightKeywords": [
+        "heartbreak",
+        "separation",
+        "sorrow",
+        "absence"
+      ],
+      "reversedKeywords": [
+        "inward grief",
+        "distraction",
+        "forgiveness"
+      ]
+    },
+    "swords.04": {
+      "title": "Four of Swords",
+      "summary": "Rest and retreat after strain",
+      "upright": "Read in tradition as rest, retreat, and solitude chosen for a purpose. A carved knight lies in stillness, hands joined in prayer, and the card is linked with a pause from struggle rather than an ending.",
+      "reversed": "Reversed, the card is read as a careful return to activity, with prudence and good management. It can also point to restlessness, or to rest refused when it is needed.",
+      "uprightKeywords": [
+        "rest",
+        "retreat",
+        "solitude",
+        "respite"
+      ],
+      "reversedKeywords": [
+        "prudent return",
+        "restlessness",
+        "caution"
+      ]
+    },
+    "swords.05": {
+      "title": "Five of Swords",
+      "summary": "A victory that leaves a bitter taste",
+      "upright": "Linked with conflict, defeat, and winning at too high a price. One figure gathers the swords as two others walk away, and the dishonour or loss touches everyone on the field.",
+      "reversed": "Reversed, the older meaning is much the same: loss, and sorrow over what a quarrel has cost. Later readers add a wish to make amends, or an old grudge that is hard to put down.",
+      "uprightKeywords": [
+        "defeat",
+        "hollow victory",
+        "dishonour",
+        "conflict"
+      ],
+      "reversedKeywords": [
+        "remorse",
+        "making amends",
+        "lingering grudge"
+      ]
+    },
+    "swords.06": {
+      "title": "Six of Swords",
+      "summary": "Passage to calmer water",
+      "upright": "Associated with transition, travel, and a gradual move away from difficulty. A ferry carries its passengers over smooth water, swords and all, so the crossing is one made with help.",
+      "reversed": "Reversed, the crossing is delayed, or trouble comes along as baggage. Older readings add a confession: something kept quiet that is openly declared.",
+      "uprightKeywords": [
+        "passage",
+        "transition",
+        "travel",
+        "moving away"
+      ],
+      "reversedKeywords": [
+        "confession",
+        "delayed crossing",
+        "old baggage"
+      ]
+    },
+    "swords.07": {
+      "title": "Seven of Swords",
+      "summary": "A quiet plan, not fully trusted",
+      "upright": "Read as strategy, secrecy, and plans that may not hold. A figure slips from a camp with five swords, leaving two behind, and tradition links the card with cunning, hope, and confidence that outpaces the facts.",
+      "reversed": "Reversed, the card is linked with sound counsel, the return of something taken, or a secret owned up to. Loose talk and slander belong to it too, and good advice may go unheeded.",
+      "uprightKeywords": [
+        "strategy",
+        "secrecy",
+        "risky plan",
+        "cunning"
+      ],
+      "reversedKeywords": [
+        "sound counsel",
+        "slander",
+        "owning up"
+      ]
+    },
+    "swords.08": {
+      "title": "Eight of Swords",
+      "summary": "Bound for now, but not forever",
+      "upright": "Associated with restriction, criticism, and a crisis that seems to have no exit. The figure is blindfolded and tied, yet the ring of swords has gaps. Tradition treats this as a confinement that does not last.",
+      "reversed": "Reversed, it is linked with bonds loosening and a wider view of the choices at hand. Older readings are more uneasy, and speak of opposition, disquiet, and events no one saw coming.",
+      "uprightKeywords": [
+        "restriction",
+        "crisis",
+        "powerlessness",
+        "temporary bind"
+      ],
+      "reversedKeywords": [
+        "loosening bonds",
+        "disquiet",
+        "unforeseen setback"
+      ]
+    },
+    "swords.09": {
+      "title": "Nine of Swords",
+      "summary": "The long worries of the night",
+      "upright": "Linked with sorrow, disappointment, and sleepless hours. A figure sits up in bed, face in hands, with a distress that weighs most when it is carried alone.",
+      "reversed": "Reversed, the card is linked with doubt, shame, or a fear that has some reason behind it. Many readers also find worry beginning to ease once it is spoken aloud or seen by daylight.",
+      "uprightKeywords": [
+        "worry",
+        "sleeplessness",
+        "anguish",
+        "disappointment"
+      ],
+      "reversedKeywords": [
+        "shame",
+        "suspicion",
+        "spoken fear"
+      ]
+    },
+    "swords.10": {
+      "title": "Ten of Swords",
+      "summary": "The lowest point, and dawn beyond",
+      "upright": "Traditionally associated with a painful ending and the exhaustion of a struggle. The card is not usually read as a literal death. It marks the lowest point of a trouble, with a pale light on the horizon.",
+      "reversed": "Reversed, it is linked with relief, slow rebuilding, or an advantage that may be brief. The worst of a trouble has been survived, and strength returns a little at a time.",
+      "uprightKeywords": [
+        "painful ending",
+        "low point",
+        "sadness",
+        "exhaustion"
+      ],
+      "reversedKeywords": [
+        "relief",
+        "brief advantage",
+        "slow rebuilding"
+      ]
+    },
+    "swords.11": {
+      "title": "Page of Swords",
+      "summary": "Keen eyes and quick questions",
+      "upright": "Associated with vigilance, careful observation, and a mind that is always scanning the horizon. The Page of Swords stands for quick questions, light feet, and the tact needed with other people’s secrets.",
+      "reversed": "Reversed, keen attention turns to prying, suspicion, or sharp remarks made before thinking. Alertness frays into nerves, and an unexpected turn finds quick wits unprepared.",
+      "uprightKeywords": [
+        "vigilance",
+        "observation",
+        "quick wits",
+        "discretion"
+      ],
+      "reversedKeywords": [
+        "prying",
+        "unpreparedness",
+        "careless remarks"
+      ]
+    },
+    "swords.12": {
+      "title": "Knight of Swords",
+      "summary": "Courage charging straight ahead",
+      "upright": "Linked with bravery, skill, and direct action in defence of a cause. The Knight of Swords rides flat out into the wind, and represents quick thinking, blunt speech, and opposition met head-on.",
+      "reversed": "Reversed, the card is read as imprudence: a charge without a plan, force spent wastefully, or arguments begun for their own sake. Speed exposes what preparation would have covered.",
+      "uprightKeywords": [
+        "bravery",
+        "skill",
+        "direct action",
+        "swift thinking"
+      ],
+      "reversedKeywords": [
+        "imprudence",
+        "squandered force",
+        "tactlessness"
+      ]
+    },
+    "swords.13": {
+      "title": "Queen of Swords",
+      "summary": "Clear sight earned through sorrow",
+      "upright": "Read in tradition as a card of sorrow known at first hand: absence, separation, and solitude borne with dignity. The Queen of Swords is also linked with honesty, independence, and clear judgement.",
+      "reversed": "Reversed, it is linked with bitterness, narrow views, or candour sharpened into unkindness. Old hurt becomes armour, and distance is mistaken for strength.",
+      "uprightKeywords": [
+        "past sorrow",
+        "perceptiveness",
+        "dignity",
+        "independence",
+        "candour"
+      ],
+      "reversedKeywords": [
+        "bitterness",
+        "narrow-mindedness",
+        "coldness"
+      ]
+    },
+    "swords.14": {
+      "title": "King of Swords",
+      "summary": "Judgement weighed and delivered",
+      "upright": "Traditionally associated with authority, law, and judgement reached by clear reasoning. The King of Swords stands for command guided by principle, firm decisions, and a mind trained to weigh evidence.",
+      "reversed": "Reversed, the card is read as authority turned harsh: cruelty, cold argument, or rules bent to serve an unkind purpose. The mind stays sharp while conscience falls silent.",
+      "uprightKeywords": [
+        "impartial judgement",
+        "authority",
+        "reasoning",
+        "command"
+      ],
+      "reversedKeywords": [
+        "cruelty",
+        "bad faith",
+        "misused intellect"
+      ]
+    },
+    "pentacles.01": {
+      "title": "Ace of Pentacles",
+      "summary": "A solid beginning, held in the hand",
+      "upright": "Linked with contentment, comfort, and a promising start in practical matters. A hand holds out a single coin above a garden: opportunity that can be touched, planted, and tended.",
+      "reversed": "Reversed, it is linked with an opening missed, plans on thin soil, or comfort that brings little joy. Older readings ask whether plenty serves its owner or the other way round.",
+      "uprightKeywords": [
+        "opportunity",
+        "material comfort",
+        "practical start",
+        "prosperity"
+      ],
+      "reversedKeywords": [
+        "missed opening",
+        "greed",
+        "shaky foundations"
+      ]
+    },
+    "pentacles.02": {
+      "title": "Two of Pentacles",
+      "summary": "Keeping life’s demands in play",
+      "upright": "Associated with balance in motion, play, and the handling of changing demands. A dancer keeps two coins moving in an endless loop, and the card has an older link with written messages and with worries larger than their cause.",
+      "reversed": "Reversed, the card is read as cheerfulness put on for show, or too many things in the air at once. The rhythm breaks, and what looked easy begins to feel like effort.",
+      "uprightKeywords": [
+        "adaptability",
+        "juggling",
+        "playfulness",
+        "lightness"
+      ],
+      "reversedKeywords": [
+        "forced cheer",
+        "overcommitment",
+        "disorganisation"
+      ]
+    },
+    "pentacles.03": {
+      "title": "Three of Pentacles",
+      "summary": "Skilled work, made with others",
+      "upright": "Read as craft, skilled work, and the respect it earns. A sculptor works on a monastery arch while others consult the plan, and the card is linked with learning, teamwork, and a contribution that is recognised.",
+      "reversed": "Reversed, the card describes work below its maker’s ability, petty rivalry, or effort that pulls in different directions. Skill is there, but care or cooperation is missing.",
+      "uprightKeywords": [
+        "skilled work",
+        "teamwork",
+        "learning",
+        "earned respect"
+      ],
+      "reversedKeywords": [
+        "mediocrity",
+        "pettiness",
+        "poor cooperation"
+      ]
+    },
+    "pentacles.04": {
+      "title": "Four of Pentacles",
+      "summary": "Holding fast to what is owned",
+      "upright": "Traditionally associated with security, possession, and a firm hold on what has been gained. The seated figure hugs one coin, pins two underfoot, and balances another: a safe position, but one with little room to move.",
+      "reversed": "Reversed, the card is linked with delay, opposition, and uncertainty over what is held. It can also show the grip loosening, whether through generosity or through a tired hand.",
+      "uprightKeywords": [
+        "security",
+        "possession",
+        "thrift",
+        "firm grip"
+      ],
+      "reversedKeywords": [
+        "suspense",
+        "obstruction",
+        "letting go"
+      ]
+    },
+    "pentacles.05": {
+      "title": "Five of Pentacles",
+      "summary": "Hardship outside a lit window",
+      "upright": "Linked with hardship, want, and the feeling of being left out in the cold. Two figures pass a glowing window in the snow. It is a hard season, yet one in which companionship, and help close by, still matter.",
+      "reversed": "When reversed, it has an older meaning of disorder and discord. Many readers now find a hard spell easing instead: a door noticed at last, or help accepted after a long time alone.",
+      "uprightKeywords": [
+        "hardship",
+        "exclusion",
+        "scarcity",
+        "companionship"
+      ],
+      "reversedKeywords": [
+        "disorder",
+        "accepted help",
+        "gradual easing"
+      ]
+    },
+    "pentacles.06": {
+      "title": "Six of Pentacles",
+      "summary": "Giving and receiving in fair measure",
+      "upright": "Associated with generosity, gifts, and help offered while there is something to give. A figure holding balanced scales shares out coins, and the card is read as kindness guided by fairness on both sides.",
+      "reversed": "Reversed, the exchange is clouded by envy, unmet desire, or gifts with strings attached. Giving becomes a way to keep the upper hand, and the scales no longer hang level.",
+      "uprightKeywords": [
+        "generosity",
+        "gifts",
+        "sharing",
+        "fair exchange"
+      ],
+      "reversedKeywords": [
+        "envy",
+        "conditional giving",
+        "unequal power"
+      ]
+    },
+    "pentacles.07": {
+      "title": "Seven of Pentacles",
+      "summary": "Patience beside a growing crop",
+      "upright": "A pause to take stock of long effort is the heart of this card. A gardener leans on a staff and studies a laden vine, and the meaning turns on patience, slow growth, and deciding where further care belongs.",
+      "reversed": "Reversed, the wait brings impatience, unease over material matters, or work that seems to give little back. Attention strays to what is owed rather than what is growing.",
+      "uprightKeywords": [
+        "patience",
+        "taking stock",
+        "slow growth",
+        "perseverance"
+      ],
+      "reversedKeywords": [
+        "impatience",
+        "apprehension",
+        "unrewarded effort"
+      ]
+    },
+    "pentacles.08": {
+      "title": "Eight of Pentacles",
+      "summary": "Skill built one piece at a time",
+      "upright": "Linked with craftsmanship, steady work, and skill gained through practice. An artisan cuts one coin after another and hangs each on display, showing devotion to doing a thing well.",
+      "reversed": "Reversed, the card is read as ambition run dry, vanity about small results, or careless repetition. Cleverness turns to scheming when the love of the work has gone.",
+      "uprightKeywords": [
+        "craftsmanship",
+        "diligence",
+        "practice",
+        "attention to detail"
+      ],
+      "reversedKeywords": [
+        "vanity",
+        "stalled ambition",
+        "scheming"
+      ]
+    },
+    "pentacles.09": {
+      "title": "Nine of Pentacles",
+      "summary": "Ease and plenty, quietly earned",
+      "upright": "Traditionally associated with accomplishment, discernment, and enjoyment of one’s own company. A figure stands among ripe vines with a bird on one hand, and the card is read as self-reliance in comfortable surroundings.",
+      "reversed": "Reversed, it is linked with a project that comes to nothing, a promise not kept in good faith, or comfort that depends on others. What looks settled may be less secure than it seems.",
+      "uprightKeywords": [
+        "self-reliance",
+        "accomplishment",
+        "discernment",
+        "refinement"
+      ],
+      "reversedKeywords": [
+        "broken promise",
+        "abandoned project",
+        "dependence"
+      ]
+    },
+    "pentacles.10": {
+      "title": "Ten of Pentacles",
+      "summary": "A household built to last",
+      "upright": "Associated with family, inheritance, and lasting security. An elder, a couple, a child, and two dogs gather by an archway. Together they show the riches of a household in the widest sense: home, history, and things handed down.",
+      "reversed": "Reversed, the card is linked with chance, family disputes, or an inheritance that proves a burden. What was built over many years feels less certain, or its customs feel too tight.",
+      "uprightKeywords": [
+        "family",
+        "legacy",
+        "permanence",
+        "shared roots"
+      ],
+      "reversedKeywords": [
+        "chance",
+        "family dispute",
+        "restrictive customs"
+      ]
+    },
+    "pentacles.11": {
+      "title": "Page of Pentacles",
+      "summary": "Close study of something real",
+      "upright": "Linked with study, concentration, and a willingness to learn by doing. The Page of Pentacles holds up a coin as though nothing else were in view, and stands for patient attention and news of practical matters.",
+      "reversed": "Reversed, it is linked with wasted resources, neglected study, or news that disappoints. Interest flickers from one thing to the next, and good plans stay on paper.",
+      "uprightKeywords": [
+        "study",
+        "concentration",
+        "practical learning",
+        "careful management"
+      ],
+      "reversedKeywords": [
+        "wastefulness",
+        "neglected study",
+        "disappointing news"
+      ]
+    },
+    "pentacles.12": {
+      "title": "Knight of Pentacles",
+      "summary": "Slow, steady, and dependable",
+      "upright": "Read as reliability, patience, and useful work done thoroughly. The Knight of Pentacles sits on a heavy, unhurried horse, and represents responsibility, honest habits, and progress measured furrow by furrow.",
+      "reversed": "Reversed, the slow pace becomes inertia, idleness, or routine that has lost its purpose. Steadiness sets into stubbornness, and caution becomes a reason to stay put.",
+      "uprightKeywords": [
+        "reliability",
+        "usefulness",
+        "thoroughness",
+        "steady progress"
+      ],
+      "reversedKeywords": [
+        "inertia",
+        "idleness",
+        "dull routine",
+        "stubbornness"
+      ]
+    },
+    "pentacles.13": {
+      "title": "Queen of Pentacles",
+      "summary": "Generous care, rooted in the earth",
+      "upright": "Traditionally associated with generosity, security, and a large heart. The Queen of Pentacles considers her coin with a thoughtful eye, and stands for practical care, resourcefulness, and comfort made to be shared.",
+      "reversed": "Reversed, it is linked with mistrust, anxious caretaking, or generosity that has run short. Worry over what might be lost crowds out enjoyment of what is here.",
+      "uprightKeywords": [
+        "practical care",
+        "groundedness",
+        "resourcefulness",
+        "hospitality"
+      ],
+      "reversedKeywords": [
+        "mistrust",
+        "anxious caretaking",
+        "insecurity"
+      ]
+    },
+    "pentacles.14": {
+      "title": "King of Pentacles",
+      "summary": "Steady mastery of practical things",
+      "upright": "Linked with practical intelligence, courage, and enterprise built up with patience. The King of Pentacles stands for dependable leadership, a head for figures, and plenty managed for the good of others.",
+      "reversed": "Reversed, the card is read as corruption, stubborn materialism, or worth measured only by possessions. Strength settles into heaviness, and ability serves appetite instead of purpose.",
+      "uprightKeywords": [
+        "practical wisdom",
+        "dependability",
+        "business sense",
+        "stewardship"
+      ],
+      "reversedKeywords": [
+        "corruption",
+        "materialism",
+        "misplaced worth"
+      ]
     }
   }
 }
