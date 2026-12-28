@@ -59,6 +59,9 @@ public struct RootView: View {
     // (docs/adr/0033). The link is followed in a task, so it is structured.
     .onOpenURL { root.open($0) }
     .task(id: navigation.linksOpened) { await root.followLink() }
+    // Over every page, the wearer is told once that the deck they chose is
+    // gone (IAP-4, docs/adr/0039).
+    .modifier(LostDeckAlert(root: root))
     // A Debug build launched by a UI test with
     // `-ChronoTarotUITestReduceMotion` turns Reduce Motion on for every page,
     // through the environment the features read (QE-8, UX-2). The

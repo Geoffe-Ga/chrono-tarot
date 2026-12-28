@@ -90,7 +90,7 @@ struct StoreKitEntitlementProviderTests {
     #expect(await store.followerCount == 0)
   }
 
-  /// A refund (IAP-4). Telling the wearer is #47's.
+  /// A refund (IAP-4). AppShell tells the wearer (docs/adr/0039).
   @Test
   func `a purchase taken back is finished, told, and no longer owned, even to a check cut short`() async throws {
     let store = ScriptedStorefront(owned: [Self.product.productID])

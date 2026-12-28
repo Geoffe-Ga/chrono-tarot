@@ -18,6 +18,15 @@ public enum RevealPhase: Hashable, Sendable {
   /// opens its detail.
   case revealed
 
+  // MARK: Public
+
+  /// Whether the card is on its way: the orb morphing or the card turning
+  /// over. A draw then is ignored (FR-DRAW-7), and a tap skips to the end.
+  /// The notice of a lost deck waits for it too (docs/adr/0039).
+  public var isUnderway: Bool {
+    wait != nil
+  }
+
   // MARK: Internal
 
   /// How long this phase lasts before the next begins, waited out on the
@@ -29,11 +38,5 @@ public enum RevealPhase: Hashable, Sendable {
     case .idle,
          .revealed: nil
     }
-  }
-
-  /// Whether the card is on its way: the orb morphing or the card turning
-  /// over. A draw then is ignored (FR-DRAW-7), and a tap skips to the end.
-  var isUnderway: Bool {
-    wait != nil
   }
 }
