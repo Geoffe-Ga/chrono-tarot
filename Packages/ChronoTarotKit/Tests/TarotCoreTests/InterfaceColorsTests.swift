@@ -7,6 +7,14 @@ import Testing
 struct InterfaceColorsTests {
   // MARK: Internal
 
+  /// A theme and the colours it comes out in, each written `0xRRGGBB`.
+  struct Case {
+    let accent: Int
+    let gradient: [Int]
+    let tint: Int
+    let backdrop: [Int]
+  }
+
   /// Every colour of a grid over sRGB, as an accent and as a stop: the four
   /// ratios the interface relies on (A11Y-3, WCAG 1.4.3 and 1.4.11).
   @Test
@@ -76,27 +84,41 @@ struct InterfaceColorsTests {
 
   /// Themes the manifest check passes, or once held, that words could not be
   /// read on.
-  @Test(arguments: [
-    // The spec's first example, a violet accent.
-    (0x7B5CD6, [0x2A1B5E], 0x9C85E1, [0x2A1B5E]),
-    // Dark sepia on cream: valid at 3:1.
-    (0x5A3E00, [0xF5E6C8], 0xA2926E, [0x49453C]),
-    // Gold and teal, the two development packs: unchanged.
-    (0xC9A227, [0x1B1030, 0x2A1B5E, 0x3B2A7A], 0xC9A227, [0x1B1030, 0x2A1B5E, 0x3B2A7A]),
-    (0x7FD1C7, [0x0B1F1E, 0x12302E, 0x1B4542], 0x7FD1C7, [0x0B1F1E, 0x12302E, 0x1B4542]),
-    // Black on white, and a grey between black and white.
-    (0x000000, [0xFFFFFF], 0x939393, [0x454545]),
-    (0x777777, [0x000000, 0xFFFFFF], 0x939393, [0x000000, 0x454545]),
-    // Each a single step outside its limit.
-    (0x0097F5, [0x0003EA], 0x0198F6, [0x0002E9]),
-  ])
-  func `a theme comes out in readable colours`(accent: Int, gradient: [Int], tint: Int, backdrop: [Int]) {
-    let colors = Self.colors(accent: Self.color(accent), gradient: gradient.map(Self.color))
-    #expect(colors.tint == Self.color(tint))
-    #expect(colors.backdrop == backdrop.map(Self.color))
+  @Test(arguments: readableCases)
+  func `a theme comes out in readable colours`(_ expected: Case) {
+    let colors = Self.colors(accent: Self.color(expected.accent), gradient: expected.gradient.map(Self.color))
+    #expect(colors.tint == Self.color(expected.tint))
+    #expect(colors.backdrop == expected.backdrop.map(Self.color))
   }
 
   // MARK: Private
+
+  /// Typed, and not written in the attribute: CI's compilers give up on
+  /// working out the type of so many bare literals there.
+  private static let readableCases: [Case] = [
+    // The spec's first example, a violet accent.
+    Case(accent: 0x7B5CD6, gradient: [0x2A1B5E], tint: 0x9C85E1, backdrop: [0x2A1B5E]),
+    // Dark sepia on cream: valid at 3:1.
+    Case(accent: 0x5A3E00, gradient: [0xF5E6C8], tint: 0xA2926E, backdrop: [0x49453C]),
+    // Gold and teal, the two development packs: unchanged.
+    Case(
+      accent: 0xC9A227,
+      gradient: [0x1B1030, 0x2A1B5E, 0x3B2A7A],
+      tint: 0xC9A227,
+      backdrop: [0x1B1030, 0x2A1B5E, 0x3B2A7A],
+    ),
+    Case(
+      accent: 0x7FD1C7,
+      gradient: [0x0B1F1E, 0x12302E, 0x1B4542],
+      tint: 0x7FD1C7,
+      backdrop: [0x0B1F1E, 0x12302E, 0x1B4542],
+    ),
+    // Black on white, and a grey between black and white.
+    Case(accent: 0x000000, gradient: [0xFFFFFF], tint: 0x939393, backdrop: [0x454545]),
+    Case(accent: 0x777777, gradient: [0x000000, 0xFFFFFF], tint: 0x939393, backdrop: [0x000000, 0x454545]),
+    // Each a single step outside its limit.
+    Case(accent: 0x0097F5, gradient: [0x0003EA], tint: 0x0198F6, backdrop: [0x0002E9]),
+  ]
 
   private static let white = grey(255)
   private static let black = grey(0)
