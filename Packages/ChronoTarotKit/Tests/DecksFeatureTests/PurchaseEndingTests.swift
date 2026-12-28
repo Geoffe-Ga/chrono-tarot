@@ -122,6 +122,36 @@ struct PurchaseEndingTests {
     #expect(Self.offer(of: model) == .forSale(price: Self.price))
   }
 
+  /// The order in which the view opens and starts its tasks is SwiftUI's, so
+  /// nothing may be left for them once Settings has closed.
+  @Test
+  func `a purchase never begun is dropped as Settings closes, before anything can begin it`() async {
+    let entitlements = FakeEntitlementProvider(prices: [Self.premium: Self.price])
+    let model = await Self.opened(entitlements, store: entitlements)
+    model.requestPurchase()
+    model.dropUnbegunRequests()
+    await model.completePurchase()
+    #expect(await entitlements.purchases.isEmpty)
+    #expect(Self.offer(of: model) == .forSale(price: Self.price))
+  }
+
+  @Test
+  func `a purchase under way goes on when Settings closes`() async {
+    let entitlements = FakeEntitlementProvider(prices: [Self.premium: Self.price])
+    let probe = DeckPageProbe()
+    let store = HookedDeckStore(store: entitlements, whileBuying: {
+      probe.model?.dropUnbegunRequests()
+      probe.offers.append(Self.offer(of: probe.model))
+    })
+    let model = await Self.opened(entitlements, store: store)
+    probe.model = model
+    model.requestPurchase()
+    await model.completePurchase()
+    #expect(probe.offers == [.buying])
+    #expect(await entitlements.purchases.count == 1)
+    #expect(Self.offer(of: model) == .owned)
+  }
+
   @Test
   func `a purchase under way goes on when Settings opens again, and no other is begun`() async {
     let entitlements = FakeEntitlementProvider(prices: [Self.premium: Self.price])
@@ -141,14 +171,15 @@ struct PurchaseEndingTests {
     #expect(Self.offer(of: model) == .owned)
   }
 
-  /// The view plays them, and calls `openOnList()`: nothing above reaches
-  /// the wrist otherwise.
+  /// The view plays them, and calls the model as it opens and closes:
+  /// nothing above reaches the wrist otherwise.
   @Test
-  func `the Settings screen plays both and opens on its list`() throws {
+  func `the Settings screen plays both, opens on its list, and drops what was never begun as it closes`() throws {
     let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DecksFeature/SettingsView.swift")
     #expect(lines.contains(".sensoryFeedback(Haptics.saved, trigger: decks.purchasesMade)"))
     #expect(lines.contains(".sensoryFeedback(Haptics.failed, trigger: decks.purchaseFailures)"))
     #expect(lines.contains(".onAppear { decks.openOnList() }"))
+    #expect(lines.contains(".onDisappear { decks.dropUnbegunRequests() }"))
   }
 
   // MARK: Private

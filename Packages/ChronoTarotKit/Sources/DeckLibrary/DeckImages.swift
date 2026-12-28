@@ -34,6 +34,23 @@ public struct DeckImages: Hashable, Sendable {
       .appending(path: "\(position.rawValue).heic")
   }
 
+  /// The same file, for a caller with nothing to show without it. `id` is the
+  /// deck's identifier, which the error names.
+  ///
+  /// - Throws: ``DeckLibraryError/deckNotOwned(_:)`` if the wearer may not see
+  ///   that card.
+  public func requiredURL(
+    _ image: CardImage,
+    at position: CardPosition,
+    inDeck id: String,
+  ) throws(DeckLibraryError) -> URL {
+    guard let url = url(image, at: position) else {
+      throw .deckNotOwned(id)
+    }
+
+    return url
+  }
+
   // MARK: Private
 
   /// The pack's directory.

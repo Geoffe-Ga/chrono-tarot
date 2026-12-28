@@ -29,7 +29,7 @@ Issue #45 shows a deck the wearer does not own by its preview cards: in Decks wi
 | Reference's groups, search, recent cards, card detail and Flip | They show the active deck, which is an owned one. If it is lost between two reads, a card with no file is not listed, found or opened |
 | Reference's locked decks: list, card detail and Flip | They are built from `DeckPreview` |
 | The Decks list and a deck's page | The list has no art. The page is built from `DeckPreview` |
-| A draw, and its card detail | A draw uses the active deck. If it is lost before the art is found, the draw fails with the deck-unavailable screen and saves nothing |
+| A draw, and its card detail | A draw takes the active deck and its art from one answer about what is owned (`activeDeckWithImages()`). A refund that lands during a draw applies to the next one, so no draw is lost (#47). Until then such a draw failed with the deck-unavailable screen and saved nothing |
 | The card of the day, read back later | The library refuses the file, so the card shows its saved words with no art |
 | The Journal's rows and entry detail | The library names no file, so a row has a plain placeholder and detail has one in the deck's colours |
 | A widget's link | It opens the Journal's entry or Draw's card of the day, above |

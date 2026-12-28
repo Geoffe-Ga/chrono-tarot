@@ -1,4 +1,5 @@
 import DeckStore
+import Foundation
 import Settings
 import TarotCore
 import Testing
@@ -77,6 +78,26 @@ struct ActiveDeckTests {
     #expect(lost.id == "premium-a")
     #expect(!lost.isOwned)
     #expect(!lost.isActive)
+  }
+
+  @Test
+  func `the active deck comes with every card's image, all of that deck, before and after a refund`() async throws {
+    let settings = InMemorySettingsStore(choices: [.activeDeck: "premium-test"])
+    let entitlements = FakeEntitlementProvider(owned: ["premium-test"])
+    let library = DeckLibrary(
+      source: BundleDeckSource(roots: [Repository.developmentDecks]),
+      choices: settings,
+      entitlements: entitlements,
+    )
+    for id in ["premium-test", "development"] {
+      let active = try await library.activeDeckWithImages()
+      #expect(active.deck.manifest.id == id)
+      for position in CardPosition.allCases {
+        let url = active.images.url(.card, at: position)
+        #expect(url?.pathComponents.suffix(3) == [id, "cards", "\(position.rawValue).heic"])
+      }
+      await entitlements.setOwned([])
+    }
   }
 
   @Test
