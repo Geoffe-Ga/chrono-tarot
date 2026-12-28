@@ -66,7 +66,7 @@ final class DecksUITests: XCTestCase {
   @MainActor
   private func choose(_ deck: String, in app: XCUIApplication) {
     let row = app.buttons[deck].firstMatch
-    app.reach(row)
+    app.scrollUntilExists(row)
     if !row.isSelected {
       row.tap()
     }
