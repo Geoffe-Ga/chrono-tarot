@@ -1,7 +1,7 @@
 import XCTest
 
 /// Every screen the UI tests reach passes the system's accessibility audit
-/// (A11Y-5): Draw, Settings, its decks and the page of one not owned, a
+/// (A11Y-5): Draw, Settings, its decks and the page of one not owned, About, a
 /// revealed card, its detail, the note editor, Reference, the Journal, and the
 /// deck-failure screen.
 ///
@@ -41,7 +41,14 @@ final class AccessibilityAuditUITests: XCTestCase {
     app.buttons["BackButton"].firstMatch.tap()
     XCTAssertTrue(app.staticTexts["deck.name"].waitForNonExistence(timeout: Self.timeout), "Back should close the page")
     app.reach(app.buttons["decks.restore"].firstMatch, whole: true)
+    try audit(app, "Settings, Restore Purchases")
+    let about = app.buttons["settings.about"].firstMatch
+    app.reach(about, whole: true)
     try audit(app, "Settings, its foot")
+    about.tap()
+    try audit(app, "About", showing: app.staticTexts["about.title"])
+    app.buttons["BackButton"].firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["about.title"].waitForNonExistence(timeout: Self.timeout), "Back should close About")
     app.buttons["Close"].firstMatch.tap()
 
     XCTAssertTrue(drawButton.waitUntilHittable(timeout: Self.timeout), "Close should return to Draw")

@@ -46,7 +46,8 @@ public final class CompositionRoot {
   /// long as it runs. By default nothing says so, and only a change of page
   /// asks the journal again. `reloadWidgets` has the card-of-the-day widget
   /// read the journal again; by default there is no widget
-  /// (docs/adr/0033).
+  /// (docs/adr/0033). `version` is the app's, which About shows; by default
+  /// it is not known, and About leaves it out.
   public init(
     generator: any RandomNumberGenerator & Sendable,
     deckSource: any DeckSource,
@@ -65,6 +66,7 @@ public final class CompositionRoot {
     reloadWidgets: @escaping @Sendable () -> Void = {
       // No widget to reload.
     },
+    version: String? = nil,
   ) {
     let store = WidgetReloadingJournalStore(wrapping: saved, reload: reloadWidgets)
     let library = DeckLibrary(source: deckSource, choices: settings, entitlements: entitlements)
@@ -97,6 +99,7 @@ public final class CompositionRoot {
     )
     self.settings = SettingsModel(store: settings)
     self.decks = DecksModel(library: library, store: entitlements)
+    self.about = AboutModel(version: version, library: library)
     self.lostDeck = LostDeckNotice(library: library, store: settings)
     self.entitlements = entitlements
     self.intents = IntentDraws(service: service)
@@ -129,6 +132,9 @@ public final class CompositionRoot {
 
   /// The Decks list's model, which the Settings screen shows.
   public let decks: DecksModel
+
+  /// About's model, which the Settings screen shows.
+  public let about: AboutModel
 
   /// What the Journal reloads on: the page on screen, the draws saved from
   /// Draw and by an intent, the notes saved from Draw, and the decks the

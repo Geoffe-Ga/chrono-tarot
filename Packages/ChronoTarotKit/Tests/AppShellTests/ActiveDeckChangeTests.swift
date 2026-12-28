@@ -190,10 +190,10 @@ struct ActiveDeckChangeTests {
 
   /// The root view must run both, or nothing above reaches the screen.
   @Test
-  func `the root view follows the entitlements and hands Settings the decks`() throws {
+  func `the root view follows the entitlements and hands Settings the decks and About`() throws {
     let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/AppShell/RootView.swift")
     #expect(lines.contains(".task { await root.followEntitlements() }"))
-    #expect(lines.contains("SettingsView(model: settings, decks: decks)"))
+    #expect(lines.contains("SettingsView(model: settings, decks: decks, about: root.about)"))
   }
 
   // MARK: Private

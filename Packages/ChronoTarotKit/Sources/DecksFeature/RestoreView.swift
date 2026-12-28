@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The button that restores purchases, and above it how the last restore
 /// ended (IAP-5): two rows in Settings, and two lines on a deck's page. The
-/// button is the last thing on both, so a line below it would come in beyond
+/// button is near the end of both, so a line below it would come in beyond
 /// the screen's edge.
 struct RestoreView: View {
   /// The decks' state, which holds the one restore.

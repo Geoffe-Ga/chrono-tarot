@@ -96,6 +96,31 @@ enum SettingsCopy: String, CaseIterable {
   /// What shows when the decks cannot be read (ARCH-9).
   case decksFailed = "decks.failed"
 
+  /// The row that opens About, and its heading (FR-SET-1).
+  case aboutTitle = "about.title"
+
+  /// The app's version: a format whose placeholder takes it.
+  case aboutVersion = "about.version"
+
+  /// What the app is for (docs/SPEC.md 6.6).
+  case aboutPurpose = "about.purpose"
+
+  /// That no draw remembers another (docs/adr/0003).
+  case aboutShuffle = "about.shuffle"
+
+  /// The heading over the privacy statement.
+  case aboutPrivacyTitle = "about.privacy.title"
+
+  /// The privacy statement (NFR-5, REL-4). It says only what the app does: it
+  /// claims nothing about the watch's own backups.
+  case aboutPrivacy = "about.privacy"
+
+  /// The heading over the decks' attributions (REL-6).
+  case aboutArtTitle = "about.art.title"
+
+  /// What shows in their place when the decks cannot be read (ARCH-9).
+  case aboutArtFailed = "about.art.failed"
+
   // MARK: Internal
 
   /// The bundle that holds DecksFeature's String Catalog.
