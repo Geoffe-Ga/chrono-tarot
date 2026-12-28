@@ -13,6 +13,10 @@ struct DeckOfferView: View {
   /// What went wrong with the last purchase, if anything did.
   let problem: PurchaseProblem?
 
+  /// Whether a deck for sale can be bought now: not while purchases are being
+  /// restored.
+  let canBuy: Bool
+
   /// Buys the deck.
   let buy: @MainActor () -> Void
 
@@ -33,7 +37,7 @@ struct DeckOfferView: View {
       if let problem {
         DeckPageLine(problem.copy, color: Palette.warning)
       }
-      buyButton(Self.buyTitle(price: price, format: SettingsCopy.buy.string), isEnabled: true)
+      buyButton(Self.buyTitle(price: price, format: SettingsCopy.buy.string), isEnabled: canBuy)
 
     case .buying:
       buyButton(SettingsCopy.buying.string, isEnabled: false)
@@ -88,7 +92,7 @@ struct DeckOfferView: View {
         [DeckOffer.findingPrice, .noPrice, .forSale(price: "0.00"), .buying, .waitingForApproval, .owned, .inUse],
         id: \.self,
       ) { offer in
-        DeckOfferView(offer: offer, problem: .failed) {
+        DeckOfferView(offer: offer, problem: .failed, canBuy: true) {
           // The preview buys nothing.
         } use: {
           // The preview changes no deck.

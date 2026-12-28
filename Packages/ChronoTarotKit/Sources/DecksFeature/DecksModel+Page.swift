@@ -40,13 +40,17 @@ public extension DecksModel {
 
   /// Settings opens on its list, whatever page it was closed on. A deck that
   /// was waiting for approval can be asked for again (``waitingDeckIDs``). A
-  /// purchase that was asked for and never begun is dropped: the App Store's
-  /// sheet comes only in answer to a tap.
+  /// purchase or a restore that was asked for and never begun is dropped:
+  /// the App Store's sheet comes only in answer to a tap (IAP-5).
   func openOnList() {
     openedDeckID = nil
     waitingDeckIDs = []
+    restoreOutcome = nil
     if !isPurchasing {
       buying = nil
+    }
+    if !isRunningRestore {
+      isRestoring = false
     }
   }
 
@@ -84,14 +88,15 @@ public extension DecksModel {
   }
 
   /// The wearer taps Buy. Ignored unless the open deck is for sale, so a
-  /// second tap buys nothing twice. The view answers it with
-  /// ``completePurchase()``.
+  /// second tap buys nothing twice, and while purchases are being restored.
+  /// The view answers it with ``completePurchase()``.
   func requestPurchase() {
-    guard case let .ready(preview, .forSale) = page, let product = preview.product, buying == nil else {
+    guard case let .ready(preview, .forSale) = page, let product = preview.product, buying == nil, !isRestoring else {
       return
     }
 
     lastProblem = nil
+    restoreOutcome = nil
     buying = product
     purchasesAsked += 1
   }

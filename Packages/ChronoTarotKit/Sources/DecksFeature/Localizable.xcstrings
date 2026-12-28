@@ -169,6 +169,90 @@
         }
       }
     },
+    "decks.restore" : {
+      "comment" : "The button that asks the App Store again for every card deck the wearer has bought.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore Purchases"
+          }
+        }
+      }
+    },
+    "decks.restore.done" : {
+      "comment" : "Shown under the button once the wearer owns everything they bought.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your purchases are restored"
+          }
+        }
+      }
+    },
+    "decks.restore.failed" : {
+      "comment" : "Shown under the button when the wearer cancelled the password prompt, or restoring did not work.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchases were not restored. Check your connection and your Apple Account, then try again."
+          }
+        }
+      }
+    },
+    "decks.restore.nothing" : {
+      "comment" : "Shown under the button when the App Store has no purchase of theirs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No purchases were found for this Apple Account"
+          }
+        }
+      }
+    },
+    "decks.restore.offline" : {
+      "comment" : "Shown under the button when the App Store could not be reached.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restoring purchases needs an internet connection. Connect, then try again."
+          }
+        }
+      }
+    },
+    "decks.restore.unverified" : {
+      "comment" : "Shown under the button when a purchase was found but could not be proved genuine.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store could not confirm a purchase. Close the app, then open it to check again."
+          }
+        }
+      }
+    },
+    "decks.restoring" : {
+      "comment" : "The same button while the App Store is being asked. It cannot be tapped then.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restoring…"
+          }
+        }
+      }
+    },
     "decks.title" : {
       "comment" : "The heading of the list of card decks on the Settings screen.",
       "extractionState" : "manual",
