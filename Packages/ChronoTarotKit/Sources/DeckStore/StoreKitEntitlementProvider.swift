@@ -69,7 +69,9 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
 
   public func listen() async {
     let (toFinish, finisher) = AsyncStream.makeStream(of: StoreTransaction.self)
-    finishers.append(finisher)
+    let turn = listensBegun
+    listensBegun += 1
+    finishers[turn] = finisher
     for transaction in unfinished {
       finisher.yield(transaction)
     }
@@ -83,6 +85,7 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
         group.addTask { await transaction.finish() }
       }
     }
+    finishers[turn] = nil
   }
 
   public func price(of product: DeckProduct) async -> String? {
@@ -117,6 +120,12 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
     }
   }
 
+  // MARK: Internal
+
+  /// Where each ``listen()`` still running takes the transactions to finish,
+  /// by the turn it began in.
+  private(set) var finishers: [Int: AsyncStream<StoreTransaction>.Continuation] = [:]
+
   // MARK: Private
 
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "DeckStore")
@@ -139,8 +148,8 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
 
   private var listeners: [AsyncStream<Void>.Continuation] = []
 
-  /// Where each ``listen()`` takes the transactions to finish.
-  private var finishers: [AsyncStream<StoreTransaction>.Continuation] = []
+  /// How many times ``listen()`` has begun.
+  private var listensBegun = 0
 
   /// The transactions to finish once something listens.
   private var unfinished: [StoreTransaction] = []
@@ -172,13 +181,12 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
   }
 
   /// Has the latest ``listen()`` still running finish `transaction`, or the
-  /// next one if none is.
+  /// next one if none is. One that is ending takes no more.
   private func finish(_ transaction: StoreTransaction) {
-    while let finisher = finishers.last {
+    for (_, finisher) in finishers.sorted(by: { $0.key > $1.key }) {
       if case .enqueued = finisher.yield(transaction) {
         return
       }
-      finishers.removeLast()
     }
     unfinished.append(transaction)
   }

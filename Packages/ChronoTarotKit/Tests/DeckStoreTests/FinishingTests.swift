@@ -67,6 +67,20 @@ struct FinishingTests {
     #expect(await store.finished == [Self.product.productID, Self.product.productID])
   }
 
+  /// Or the provider would hold on to one more for each time the app opens.
+  @Test
+  func `the provider keeps nothing of a listener that has gone`() async throws {
+    let store = ScriptedStorefront()
+    let provider = StoreKitEntitlementProvider(storefront: store)
+    for _ in 1 ... 2 {
+      let listening = try await Self.listen(provider, store)
+      #expect(await provider.finishers.count == 1)
+      listening.cancel()
+      try await listening.value("the provider has stopped listening")
+      #expect(await provider.finishers.isEmpty)
+    }
+  }
+
   // MARK: Private
 
   private static let product = DeckProduct(deckID: "premium", productID: "com.example.premium")
