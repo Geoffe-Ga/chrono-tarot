@@ -78,11 +78,7 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
     at position: CardPosition,
     inDeck id: String,
   ) async throws(DeckLibraryError) -> URL {
-    guard let url = try await images(inDeck: id).url(image, at: position) else {
-      throw .deckNotOwned(id)
-    }
-
-    return url
+    try await images(inDeck: id).requiredURL(image, at: position, inDeck: id)
   }
 
   /// The deck the app shows and draws from: the one the wearer chose, while
@@ -98,6 +94,19 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
   public func activeDeck() async throws(DeckLibraryError) -> ResolvedDeck {
     let catalog = try await catalog()
     return try await activeEntry(in: catalog, having: bought(in: catalog)).deck
+  }
+
+  /// The active deck, as ``activeDeck()`` has it, and where its images are,
+  /// from one answer about what the wearer owns. Asked for one after the
+  /// other, a refund between the two would leave a card of a deck whose art
+  /// is refused. The active deck is owned, so every card's image is named.
+  ///
+  /// - Throws: what ``activeDeck()`` does.
+  public func activeDeckWithImages() async throws(DeckLibraryError) -> (deck: ResolvedDeck, images: DeckImages) {
+    let catalog = try await catalog()
+    let bought = await bought(in: catalog)
+    let active = try await activeEntry(in: catalog, having: bought)
+    return try (active.deck, active.images(having: bought))
   }
 
   public func decks() async throws(DeckLibraryError) -> [CatalogDeck] {
