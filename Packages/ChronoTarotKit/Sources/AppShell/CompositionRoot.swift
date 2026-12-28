@@ -322,6 +322,11 @@ public final class CompositionRoot {
     draw.noteOnScreen(navigation.selectedArea == .draw)
     if isNewDeck || (navigation.selectedArea != .draw && draw.deckStatus == .loading) {
       await draw.loadDeck()
+      // Cut short: the page's next task does all of this again, and asking
+      // the store once more now would have the Decks list read once too often.
+      guard !Task.isCancelled else {
+        return
+      }
     }
     if navigation.selectedArea == .draw {
       await readDrawnNote()
