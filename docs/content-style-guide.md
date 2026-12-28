@@ -91,7 +91,7 @@ Card text is licensed CC BY 4.0, as recorded separately (#105).
 
 The owner approved the Major Arcana text. Later text does not wait for the owner ([ADR-0038](adr/0038-later-card-text-ships-without-the-owners-review.md)).
 
-1. The text for one group (one suit, or one deck's overrides) arrives in one pull request, drafted to this guide.
+1. The text for a group (one suit, or one deck's overrides) arrives in a pull request, drafted to this guide. A pull request may hold more than one group, with a commit for each.
 2. The pull request lists every card with its source note.
 3. A reviewer who did not draft the text checks each card against its sources and this guide. The pull request says what the review changed.
 4. The pull request merges once that review and every check pass.
