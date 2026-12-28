@@ -1,7 +1,7 @@
 import DesignSystem
 import SwiftUI
 
-/// A small line of text on a deck's page, which wraps and never truncates
+/// A small line of text on a deck's page or in About, which wraps and never truncates
 /// (A11Y-2). Its identifier for UI tests is its key in the catalog.
 struct DeckPageLine: View {
   // MARK: Lifecycle

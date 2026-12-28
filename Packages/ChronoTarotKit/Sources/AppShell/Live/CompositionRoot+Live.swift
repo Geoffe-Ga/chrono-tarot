@@ -39,11 +39,13 @@ public extension CompositionRoot {
   /// rather than opening the App Group container of the machine running it.
   /// `settingsSuite` names the defaults the settings are kept in, the App
   /// Group's; a test hands in a suite of its own and removes it afterwards,
-  /// so no host test writes the machine's App Group defaults (#206).
+  /// so no host test writes the machine's App Group defaults (#206). `bundle`
+  /// is the app's, whose Info.plist names the version About shows.
   internal static func live(
     arguments: [String],
     journalOnDisk: @MainActor () -> any JournalStore = appGroupJournal,
     settingsSuite: String = appGroup,
+    bundle: Bundle = .main,
   ) -> CompositionRoot {
     let launch = LiveLaunch(arguments: arguments, journalOnDisk: journalOnDisk)
     let root = CompositionRoot(
@@ -60,6 +62,7 @@ public extension CompositionRoot {
       calendar: .autoupdatingCurrent,
       dayChanges: { await DayChanges.follow(on: .default, $0) },
       reloadWidgets: WidgetReload.cardOfTheDay,
+      version: version(of: bundle),
     )
     // A Debug build launched by a UI test may turn Reduce Motion on below
     // the root, and open on a page other than Draw (QE-8); Release has no
@@ -72,6 +75,15 @@ public extension CompositionRoot {
   }
 
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "AppShell")
+
+  /// The version the app in `bundle` was built as, such as 1.0.
+  private static func version(of bundle: Bundle) -> String? {
+    let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    if version == nil {
+      logger.error("The app's Info.plist names no version")
+    }
+    return version
+  }
 
   /// The journal in the App Group container, or one that cannot be opened.
   private static func appGroupJournal() -> any JournalStore {

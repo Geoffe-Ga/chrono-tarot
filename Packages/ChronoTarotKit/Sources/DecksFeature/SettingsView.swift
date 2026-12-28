@@ -5,25 +5,29 @@ public import SwiftUI
 /// Settings (FR-SET-1): the reversals and quick reveal toggles, both off on
 /// a first launch, and below them the decks, of which the wearer chooses the
 /// active one (FR-DECK-1, FR-DECK-2). A deck they do not own opens a page of
-/// its own (FR-DECK-3), and Restore Purchases ends the list (IAP-5). Draw
-/// presents it as a sheet from its gear; About (#60) joins it later.
+/// its own (FR-DECK-3), and Restore Purchases ends them (IAP-5). About is the
+/// last row and opens a page too. Draw presents Settings as a sheet from its
+/// gear.
 ///
 /// Every word comes from DecksFeature's String Catalog through
 /// `SettingsCopy` (NFR-7, docs/adr/0019).
 public struct SettingsView: View {
   // MARK: Lifecycle
 
-  /// Creates the view over the settings' model and the decks'.
-  public init(model: SettingsModel, decks: DecksModel) {
+  /// Creates the view over the settings' model, the decks' and About's.
+  public init(model: SettingsModel, decks: DecksModel, about: AboutModel) {
     self.model = model
     self.decks = decks
+    self.about = about
   }
 
   // MARK: Public
 
   public var body: some View {
     NavigationStack {
-      settings.navigationDestination(item: $decks.openedDeckID) { _ in DeckPageView(model: decks) }
+      settings
+        .navigationDestination(item: $decks.openedDeckID) { _ in DeckPageView(model: decks) }
+        .navigationDestination(isPresented: $about.isOpen) { AboutView(model: about) }
     }
     // On the stack rather than the list, so they run on while a deck's page
     // covers it.
@@ -42,6 +46,7 @@ public struct SettingsView: View {
     .task(id: decks.purchasesAsked) { await decks.completePurchase() }
     .task(id: decks.restoresAsked) { await decks.completeRestore() }
     .onAppear { decks.openOnList() }
+    .onAppear { about.openOnList() }
     .onDisappear { decks.dropUnbegunRequests() }
     // A purchase plays the system's success or failure as the page says how
     // it ended (UX-5). One cancelled, or waiting for approval, plays nothing.
@@ -68,10 +73,11 @@ public struct SettingsView: View {
   // MARK: Private
 
   @Bindable private var decks: DecksModel
+  @Bindable private var about: AboutModel
 
   private let model: SettingsModel
 
-  /// The switches, and the decks below them.
+  /// The switches, the decks below them, and About.
   private var settings: some View {
     List {
       Section {
@@ -89,6 +95,7 @@ public struct SettingsView: View {
       }
       .disabled(!SettingsScreen(model: model).isEnabled)
       DecksSection(model: decks)
+      AboutRow(open: about.open)
     }
     .accessibilityIdentifier("settings")
   }

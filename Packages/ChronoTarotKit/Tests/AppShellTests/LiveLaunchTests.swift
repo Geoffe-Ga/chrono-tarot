@@ -194,6 +194,19 @@ final class LiveLaunchTests {
     #expect(CompositionRoot.appGroup == "group.com.creekmasons.ChronoTarot")
   }
 
+  /// About names the version the app was built as, read from the bundle in
+  /// `Live/` and nowhere else.
+  @Test
+  func `the version About shows is the one in the app's Info.plist, and none if that has none`() throws {
+    let bundle = try Self.bundle(version: "9.8.7")
+    defer { Self.remove(bundle) }
+    #expect(root(Self.inMemory, bundle: bundle).about.version == "9.8.7")
+
+    let unnamed = try Self.bundle(version: nil)
+    defer { Self.remove(unnamed) }
+    #expect(root(Self.inMemory, bundle: unnamed).about.version == nil)
+  }
+
   // MARK: Private
 
   /// The program's own name, which the arguments always start with.
@@ -208,6 +221,28 @@ final class LiveLaunchTests {
   /// The journal on disk the tests hand in: one no hook builds.
   private static func onDisk() -> any JournalStore {
     UnavailableJournalStore()
+  }
+
+  /// A bundle in a directory of its own, whose Info.plist gives `version`.
+  private static func bundle(version: String?) throws -> Bundle {
+    let directory = FileManager.default
+      .temporaryDirectory
+      .appending(path: "LiveLaunch-\(UUID().uuidString).bundle", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    var info = ["CFBundleIdentifier": "com.creekmasons.ChronoTarotTests.\(UUID().uuidString)"]
+    info["CFBundleShortVersionString"] = version
+    let plist = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+    try plist.write(to: directory.appending(path: "Info.plist"))
+    return try #require(Bundle(url: directory))
+  }
+
+  /// Deletes a bundle ``bundle(version:)`` made.
+  private static func remove(_ bundle: Bundle) {
+    do {
+      try FileManager.default.removeItem(at: bundle.bundleURL)
+    } catch {
+      Issue.record("the test's bundle was left behind: \(error)")
+    }
   }
 
   /// The parts the app launched with `arguments` is built from.
@@ -237,8 +272,13 @@ final class LiveLaunchTests {
 
   /// The root the app launched with `arguments` runs on, its settings in
   /// this test's own suite.
-  private func root(_ arguments: [String]) -> CompositionRoot {
-    CompositionRoot.live(arguments: arguments, journalOnDisk: Self.onDisk, settingsSuite: settingsSuite)
+  private func root(_ arguments: [String], bundle: Bundle = .main) -> CompositionRoot {
+    CompositionRoot.live(
+      arguments: arguments,
+      journalOnDisk: Self.onDisk,
+      settingsSuite: settingsSuite,
+      bundle: bundle,
+    )
   }
 }
 #endif

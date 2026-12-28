@@ -29,6 +29,11 @@ Switch the paired iPhone off or leave it out of range, so the watch cannot use i
 - [ ] Refund the deck while the app is closed. Connect, then open the app. The free deck is in use, and "Deck no longer available" appears once: tap OK, close the app and open it again, and it does not come back.
 - [ ] Buy the deck again, delete the app and install it again. Write down what the first launch shows online, and what it shows offline.
 
+## About
+
+- [ ] Read the privacy statement in Settings, About. Every sentence is still true of this version (NFR-5, REL-4).
+- [ ] Every deck in the app is credited, and each credit names the work and where its scans came from (REL-6).
+
 ## Accessibility
 
 The UI tests run the system's accessibility audit on every screen they reach (A11Y-5, `AccessibilityAuditUITests`). On watchOS 26.2 the audit finds only two kinds of fault: a button with neither label nor value, and a button under about 20 points across. It found nothing when a control with a value and no label, low contrast, fixed-size text, clipped text, text hidden from VoiceOver, and wrong traits were planted (#57). It also misses whatever is off screen, and in a scrolling screen a control that lies wholly in the safe area at its foot. The checks below cover what it misses.
@@ -36,7 +41,7 @@ The UI tests run the system's accessibility audit on every screen they reach (A1
 Go through these screens, scrolling each to its end:
 
 - Draw: at rest, a revealed card, a revealed reversed card, card detail, the note editor, and the deck-failure screen
-- Settings and its decks
+- Settings, its decks and About
 - Reference: the groups, a group's cards, search, and a card, upright and flipped
 - Journal: the list, an entry, its delete question, and the empty state
 - The card-of-the-day widget, in each family

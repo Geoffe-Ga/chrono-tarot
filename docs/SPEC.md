@@ -231,7 +231,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 - **FR-DECK-1.** Decks lists every deck in the catalog: the decks the wearer owns first, then the others, with the active one marked. It is part of the Settings screen. A deck that is not owned says so, and opens its page (FR-DECK-3).
 - **FR-DECK-2.** Selecting an owned deck makes it active. The choice persists and applies to Draw, Reference, intents, and widgets. If the chosen deck is no longer owned or no longer in the app, the free deck is used and the choice stays stored, so the deck is active again if it returns. The wearer is told once when it is no longer owned (IAP-4). A card on show in Draw and every journal entry keep their own deck ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 - **FR-DECK-3.** A deck that is not owned shows its preview cards, description, price, and a buy button. The price comes from the store and is never written in the app; while it is not known, and when it cannot be had, the page says so and nothing can be bought ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)).
-- **FR-SET-1.** Settings: reversals (off by default), quick reveal (off by default), Restore Purchases, and About (version, attributions, the privacy statement, and the reflection-and-entertainment notice).
+- **FR-SET-1.** Settings: reversals (off by default), quick reveal (off by default), Restore Purchases, and About, its last row: the version, the reflection-and-entertainment notice, that every draw is a fresh shuffle (ADR-0003), the privacy statement, and every deck's attribution (REL-6).
 
 ### 7.5 Card of the day
 
@@ -397,7 +397,7 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `Settings` | The settings store: the small values kept between launches (DATA-5), such as reversals and quick reveal ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), and the lists beside them, such as recently viewed cards ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)), and the single choices, such as the active deck ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)) | Foundation |
 | `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets. It reads reversals from `Settings` on every draw | `TarotCore`, `DeckLibrary`, `Journal`, `Settings` |
 | `DesignSystem` | Tokens, glass components, the card view and its image decoder (DATA-3), motion, haptics | SwiftUI, ImageIO |
-| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)), `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)), and `DeckChoosing` for Decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)), which buys through DeckStore's `DeckSelling` ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)). Draw presents the Journal's note editor, which AppShell hands in ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)) |
+| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)), `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)), and `DeckChoosing` for Decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)) with `DeckCrediting` for About (REL-6), which buys through DeckStore's `DeckSelling` ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)). Draw presents the Journal's note editor, which AppShell hands in ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)) |
 | `AppShell` | Root navigation, the composition root, `Live/` implementations, and the App Intents (`Intents/`); their App Shortcuts are in the app target (ADR-0031) | everything |
 | `Widgets` | The widget extension's timeline, entries, views and configuration, and the draw control's intent and label ([ADR-0034](adr/0034-the-draw-control-opens-the-app-and-asks-draw-to-draw.md)). The extension links it alone ([ADR-0028](adr/0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)). It reads the journal and cannot write it ([ADR-0033](adr/0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md)) | `TarotCore`, `Journal`, `DesignSystem`, WidgetKit |
 | `TestSupport` | The doubles the test targets share, such as the seeded generator, the immediate and recording clocks, and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckStore`, `Settings`, `DeckLibrary`, `Journal` |
@@ -574,7 +574,7 @@ The store listing avoids the words "fortune" and "prediction" and describes a re
 
 - **REL-4.** The privacy label is "Data Not Collected".
 - **REL-5.** The app uses only the operating system's cryptography, so the export compliance answer is the standard exemption.
-- **REL-6.** Attribution for each deck's art appears in About, taken from the deck's provenance record.
+- **REL-6.** Attribution for each deck's art appears in About, taken from the deck's provenance record: the work, then the source of the scans. Every deck in the app is credited, owned or not, because its art ships in the app either way (ADR-0006).
 
 ### 13.4 In-app purchase review
 
@@ -829,6 +829,15 @@ Also open, for the owner: the notice that the deck in use is gone (IAP-4, #47). 
 - **When.** After the card has landed and whatever is open has closed. It comes back at the next launch until "OK" is tapped, and then not again for that loss.
 - **A deck not in use.** Losing it brings no notice. Decks lists it as not owned.
 - **A chosen deck that leaves the app in an update.** No notice either, because its name is no longer known.
+
+Also open, for the owner: About (FR-SET-1, REL-6, #60). It shipped on these defaults, which the owner may revise:
+
+- **Where.** The last row of Settings, "About", which opens a page.
+- **Words.** "About". "Version 1.0", the version alone with no build number. "ChronoTarot is for reflection and entertainment. The meanings are traditional associations, not predictions or advice." "Every draw is a fresh shuffle of the whole deck, so the same card can come up twice in a row." Under "Privacy": "ChronoTarot collects no data about you and makes no network requests of its own. Purchases go through Apple's App Store. Your journal and settings are kept on this watch, and ChronoTarot does not upload or sync them." Under "Deck Art", each deck's name, work and source. "The credits could not be loaded. Open About again to retry." when the decks cannot be read.
+- **What the privacy statement leaves out.** Backups. The app does not keep its journal out of the backups watchOS makes, and nobody has checked whether one holds it, so the statement says only what the app itself does.
+- **Which decks.** Every deck in the app, owned or not, in the order the app finds its packs.
+- **What of the provenance.** The work and the source, in the manifest's own words and language. The rights basis is not shown.
+- **Web addresses.** Plain text that wraps, not a link, because watchOS has no browser to open one in. VoiceOver reads the whole address.
 
 ## 16. Suggested epics
 

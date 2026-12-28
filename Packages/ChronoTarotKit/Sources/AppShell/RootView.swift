@@ -95,7 +95,7 @@ public struct RootView: View {
       // detail; the screens are DecksFeature's and JournalFeature's, so they
       // are handed in here (ARCH-1, docs/adr/0026).
       DrawView(model: draw) {
-        SettingsView(model: settings, decks: decks)
+        SettingsView(model: settings, decks: decks, about: root.about)
       } noteEditor: { target, saved in
         NoteEditorScreen(model: root.noteEditor(for: target, saved: saved))
       }
