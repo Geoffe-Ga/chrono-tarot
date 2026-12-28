@@ -31,6 +31,7 @@ On each screen, check:
 
 - [ ] **VoiceOver (A11Y-1).** Every control and image has a spoken label that says what it is or does, toggles and the card's Flip button included. A drawn card reads as name, orientation, and deck. Nothing visible is skipped, and nothing is read twice.
 - [ ] **Text size (A11Y-2).** At the largest accessibility size (AX5), on the smallest and the largest watch, all text grows, and no meaning is cut off or ends in an ellipsis once scrolled.
-- [ ] **Contrast (A11Y-3).** Text over art or glass reaches 4.5:1, measured from a screenshot, with Increase Contrast off and on.
+- [ ] **Contrast (A11Y-3).** Text over art or glass reaches 4.5:1, measured from a screenshot, with Increase Contrast off and on, and with each deck active. Include the keyword chips, Buy, Restore Purchases, Flip, and the buttons in Draw's card detail over a light card. Unit tests prove the ratios for opaque colours only ([ADR-0040](adr/0040-the-interface-colours-are-derived-from-the-decks-theme.md)).
+- [ ] **Deck colours (DS-6).** With each deck active, delete buttons are red and warnings are orange. Choosing another deck in Settings changes the toggles at once.
 - [ ] **Colour (A11Y-4).** With the Grayscale colour filter on, nothing is lost. A reversed card still says so.
 - [ ] **Traits.** VoiceOver calls each button a button and each heading a heading, and calls nothing else either.
