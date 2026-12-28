@@ -6,19 +6,17 @@ import Testing
 /// docs/SPEC.md 6.6, 8.2 and 8.5 and the measurable rules of
 /// docs/content-style-guide.md.
 ///
-/// Text arrives a group at a time (ADR-0004), so the file holds exactly the
-/// groups in ``drafted``. A pack cannot be validated against it until all 78
-/// positions are there; until then this suite is what checks it, running the
-/// same ``CardTextRules`` a pack's cards meet.
+/// The file holds an entry for all 78 positions (docs/SPEC.md 8.5). No pack is
+/// layered on it yet, so this suite is what checks it, running the same
+/// ``CardTextRules`` a pack's cards meet.
 struct DecksBaseTextTests {
   // MARK: Internal
 
   @Test
-  func `the base text holds exactly the positions of the drafted groups`() throws {
+  func `the base text holds exactly the 78 positions`() throws {
     let base = try Self.baseText()
-    let expected = CardPosition.allCases.filter { Self.drafted.contains($0.group) }
-    #expect(expected.count == 22)
-    #expect(base.entries.keys.sorted { $0.rawValue < $1.rawValue } == expected)
+    #expect(Self.positions.count == 78)
+    #expect(Set(base.entries.keys) == Set(Self.positions))
   }
 
   @Test
@@ -26,6 +24,13 @@ struct DecksBaseTextTests {
     let base = try Self.baseText()
     let titles = CardPosition.allCases.filter { $0.group == .major }.map { base.entry(for: $0)?.title }
     #expect(titles == Self.majorTitles)
+  }
+
+  @Test
+  func `each Minor Arcana title is its rank and suit, in standard order`() throws {
+    let base = try Self.baseText()
+    let titles = CardPosition.allCases.filter { $0.group != .major }.map { base.entry(for: $0)?.title }
+    #expect(titles == Self.minorTitles)
   }
 
   @Test(arguments: positions)
@@ -57,6 +62,7 @@ struct DecksBaseTextTests {
     #expect(entry.summary.first?.isUppercase == true)
     for meaning in [entry.upright, entry.reversed] {
       #expect(meaning.hasSuffix("."))
+      #expect(!meaning.contains { $0 == "!" || $0 == "?" }, "every sentence ends with a full stop: \(meaning)")
     }
     #expect(entry.upright != entry.reversed)
     for keyword in entry.uprightKeywords + entry.reversedKeywords {
@@ -68,6 +74,12 @@ struct DecksBaseTextTests {
       #expect(!text.contains("  "), "one space between words: \(text)")
       #expect(!text.contains { Self.forbiddenMarks.contains($0) }, "no quotation marks: \(text)")
     }
+  }
+
+  @Test(arguments: positions)
+  func `each reversed meaning starts by marking the orientation`(position: CardPosition) throws {
+    let reversed = try Self.entry(position).reversed
+    #expect(Self.reversedOpenings.contains { reversed.hasPrefix($0) }, "\(reversed)")
   }
 
   @Test(arguments: positions)
@@ -94,11 +106,7 @@ struct DecksBaseTextTests {
     static let keyword = 20
   }
 
-  /// The groups whose text has been drafted. Each group's pull request adds
-  /// its own (ADR-0004).
-  private static let drafted: Set<CardGroup> = [.major]
-
-  private static let positions = CardPosition.allCases.filter { drafted.contains($0.group) }
+  private static let positions = CardPosition.allCases
 
   private static let majorTitles: [String?] = [
     "The Fool", "The Magician", "The High Priestess", "The Empress", "The Emperor",
@@ -108,26 +116,43 @@ struct DecksBaseTextTests {
     "Judgement", "The World",
   ]
 
+  /// Spelt out rather than built from `Rank` and `CardGroup`, so a mistake
+  /// there cannot hide itself.
+  private static let minorTitles: [String?] = ["Wands", "Cups", "Swords", "Pentacles"].flatMap { suit in
+    [
+      "Ace", "Two", "Three", "Four", "Five", "Six", "Seven",
+      "Eight", "Nine", "Ten", "Page", "Knight", "Queen", "King",
+    ].map { rank in "\(rank) of \(suit)" }
+  }
+
+  /// The openings docs/content-style-guide.md gives for a reversed meaning.
+  private static let reversedOpenings = ["Reversed, ", "When reversed, ", "Upside down, "]
+
   /// Letters, the space, the hyphen and the typographic apostrophe.
   private static let keywordScalars = CharacterSet.lowercaseLetters.union(CharacterSet(charactersIn: " -’"))
 
   /// Quotation marks of any kind, and the straight apostrophe, which the
   /// guide replaces with ’. Card text never quotes a source.
-  private static let forbiddenMarks: Set<Character> = ["\"", "'", "“", "”", "„", "«", "»"]
+  private static let forbiddenMarks: Set<Character> = ["\"", "'", "‘", "“", "”", "„", "«", "»"]
 
-  /// Second person, prediction, and health and money claims. The text
-  /// describes the card; it never addresses the reader or tells what will
-  /// happen (docs/SPEC.md 6.6). "Rider" is never part of a name (ADR-0007).
+  /// Second person, the future tense, prediction, health and money claims,
+  /// and disability as a metaphor. The text describes the card; it never
+  /// addresses the reader or tells what will happen (docs/SPEC.md 6.6 and
+  /// docs/content-style-guide.md). "Rider" is never part of a name (ADR-0007).
   private static let forbiddenWords: Set<String> = [
-    "you", "your", "yours", "yourself", "you’ll", "you’re", "will", "shall", "destined", "fated",
-    "predict", "predicts", "foretell", "foretells", "guarantee", "guarantees", "certainly",
-    "cure", "cures", "medical", "medicine", "invest", "investment", "investments", "lottery",
+    "you", "your", "yours", "yourself", "you’re", "will", "won’t", "shall", "shalt", "destined", "fated",
+    "predict", "predicts", "foretell", "foretells", "guarantee", "guarantees", "guaranteed", "certainly",
+    "cure", "cures", "medical", "medicine", "illness", "illnesses", "sickness", "disease",
+    "invest", "investment", "investments", "lottery", "winnings",
+    "lame", "crippled", "crazy", "insane",
     "rider",
   ]
 
-  /// Fortune-telling, and health and money claims beyond the words above
-  /// (docs/SPEC.md 6.6).
-  private static let forbiddenPhrases = ["fortune-telling", "fortune telling", "diagnos", "get rich"]
+  /// What the words above miss: the future tense ("’ll" in any contraction),
+  /// fortune-telling, health and money claims, and disability as a metaphor.
+  private static let forbiddenPhrases = [
+    "’ll", "going to", "fortune-telling", "fortune telling", "diagnos", "get rich", "blind to",
+  ]
 
   private static func url() -> URL {
     URL(fileURLWithPath: #filePath)
@@ -156,6 +181,6 @@ struct DecksBaseTextTests {
   }
 
   private func sentences(in text: String) -> Int {
-    text.split(separator: ". ").count
+    text.replacing("! ", with: ". ").replacing("? ", with: ". ").split(separator: ". ").count
   }
 }
