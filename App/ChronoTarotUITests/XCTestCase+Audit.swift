@@ -8,8 +8,9 @@ import XCTest
 /// - `SmokeUITests`: Draw at rest
 /// - `DeckFailureUITests`: the deck-failure screen, a revealed card, its detail
 ///   to its foot, and the note editor
-/// - `DeckPageUITests`: Settings to its foot, and the page of a deck not owned
-///   to its foot
+/// - `DeckPageUITests`: Settings to Restore Purchases, and the page of a deck
+///   not owned to its foot
+/// - `AboutUITests`: Settings' foot, and About
 /// - `ReferenceUITests`: Reference's groups, a group's cards, and a card
 /// - `JournalDeleteUITests`: the Journal to its foot, an entry to its foot, the
 ///   note editor's foot, and the delete question

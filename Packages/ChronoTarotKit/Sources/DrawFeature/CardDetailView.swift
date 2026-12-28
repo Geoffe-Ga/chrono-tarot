@@ -117,7 +117,7 @@ struct CardDetailView: View {
   /// nested wrappers that each take its identifier, so it would not be one
   /// element to find or to focus.
   private var doneAction: some View {
-    Button(action: done) { DrawCopy.detailDone.text }
+    Button(action: done) { DrawCopy.detailDone.text.deckLabel(on: .backdrop) }
       .accessibilityIdentifier("draw.detail.done")
   }
 
@@ -139,6 +139,7 @@ struct CardDetailView: View {
       editNote?()
     } label: {
       Label { noteActionCopy.text } icon: { Image(systemName: "square.and.pencil") }
+        .deckLabel(on: .backdrop)
     }
     .disabled(editNote == nil)
     .accessibilityHint(noteHint)

@@ -46,7 +46,8 @@ public final class CompositionRoot {
   /// long as it runs. By default nothing says so, and only a change of page
   /// asks the journal again. `reloadWidgets` has the card-of-the-day widget
   /// read the journal again; by default there is no widget
-  /// (docs/adr/0033).
+  /// (docs/adr/0033). `version` is the app's, which About shows; by default
+  /// it is not known, and About leaves it out.
   public init(
     generator: any RandomNumberGenerator & Sendable,
     deckSource: any DeckSource,
@@ -65,6 +66,7 @@ public final class CompositionRoot {
     reloadWidgets: @escaping @Sendable () -> Void = {
       // No widget to reload.
     },
+    version: String? = nil,
   ) {
     let store = WidgetReloadingJournalStore(wrapping: saved, reload: reloadWidgets)
     let library = DeckLibrary(source: deckSource, choices: settings, entitlements: entitlements)
@@ -97,6 +99,7 @@ public final class CompositionRoot {
     )
     self.settings = SettingsModel(store: settings)
     self.decks = DecksModel(library: library, store: entitlements)
+    self.about = AboutModel(version: version, library: library)
     self.lostDeck = LostDeckNotice(library: library, store: settings)
     self.entitlements = entitlements
     self.intents = IntentDraws(service: service)
@@ -129,6 +132,9 @@ public final class CompositionRoot {
 
   /// The Decks list's model, which the Settings screen shows.
   public let decks: DecksModel
+
+  /// About's model, which the Settings screen shows.
+  public let about: AboutModel
 
   /// What the Journal reloads on: the page on screen, the draws saved from
   /// Draw and by an intent, the notes saved from Draw, and the decks the
@@ -294,6 +300,11 @@ public final class CompositionRoot {
   ///   it (FR-DECK-2). The first time the Decks list is read counts as one:
   ///   what they show then is read again, which changes nothing unless their
   ///   first read had failed.
+  /// - Draw then reads the deck, whichever page is on screen, because every
+  ///   area wears its look (docs/adr/0040): Draw's own view may not run its
+  ///   load while another page covers it. So it does on another page before it
+  ///   has read any, as when a widget's link opens the Journal. This is
+  ///   Draw's own read, so a failure meant for it still shows there.
   /// - Draw is told whether its page is on screen, so its gradient freezes
   ///   while another page shows (re: #134).
   /// - Coming back on screen, Draw reads the note of the card it shows as
@@ -309,12 +320,21 @@ public final class CompositionRoot {
   ///   meant for Draw's first read, such as the UI tests' failing deck
   ///   source (QE-8), is never used up by Reference.
   public func pageChanged() async {
-    if toldDeckID != decks.activeDeckID {
+    let isNewDeck = toldDeckID != decks.activeDeckID
+    if isNewDeck {
       toldDeckID = decks.activeDeckID
       draw.activeDeckChanged()
       reference.activeDeckChanged()
     }
     draw.noteOnScreen(navigation.selectedArea == .draw)
+    if isNewDeck || (navigation.selectedArea != .draw && draw.deckStatus == .loading) {
+      await draw.loadDeck()
+      // Cut short: the page's next task does all of this again, and asking
+      // the store once more now would have the Decks list read once too often.
+      guard !Task.isCancelled else {
+        return
+      }
+    }
     if navigation.selectedArea == .draw {
       await readDrawnNote()
       await draw.refreshCardOfTheDay()

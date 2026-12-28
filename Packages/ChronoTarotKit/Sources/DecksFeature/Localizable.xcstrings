@@ -1,6 +1,102 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "about.art.failed" : {
+      "comment" : "Shown on the About screen in place of the credits for the decks' art when they could not be read. About is the name of the screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The credits could not be loaded. Open About again to retry."
+          }
+        }
+      }
+    },
+    "about.art.title" : {
+      "comment" : "A heading on the About screen, over the credits for each card deck's art.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deck Art"
+          }
+        }
+      }
+    },
+    "about.privacy" : {
+      "comment" : "The privacy statement on the About screen. Every part of it must stay true of the app. ChronoTarot is the app's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChronoTarot collects no data about you and makes no network requests of its own. Purchases go through Apple's App Store. Your journal and settings are kept on this watch, and ChronoTarot does not upload or sync them."
+          }
+        }
+      }
+    },
+    "about.privacy.title" : {
+      "comment" : "A heading on the About screen, over the privacy statement.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy"
+          }
+        }
+      }
+    },
+    "about.purpose" : {
+      "comment" : "On the About screen. ChronoTarot is the app's name. The meanings are those of tarot cards.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChronoTarot is for reflection and entertainment. The meanings are traditional associations, not predictions or advice."
+          }
+        }
+      }
+    },
+    "about.shuffle" : {
+      "comment" : "On the About screen: each card is drawn from all 78, whatever was drawn before.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every draw is a fresh shuffle of the whole deck, so the same card can come up twice in a row."
+          }
+        }
+      }
+    },
+    "about.title" : {
+      "comment" : "The last row of Settings, which opens the screen about the app, and that screen's heading.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About"
+          }
+        }
+      }
+    },
+    "about.version" : {
+      "comment" : "Under the heading of the About screen. %@ is the app's version, such as 1.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@"
+          }
+        }
+      }
+    },
     "decks.buy" : {
       "comment" : "The button that buys a card deck. %@ is the price as the App Store writes it, with its currency.",
       "extractionState" : "manual",

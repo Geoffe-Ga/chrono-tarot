@@ -16,8 +16,7 @@ final class DeckPageUITests: XCTestCase {
   /// and buying it there turns the open page from Buy to Use This Deck.
   ///
   /// The restores come before the purchase, so there is nothing for them to
-  /// find. Each button is tapped where it lies, which scrolls it up, so the
-  /// audits after it see the screen's foot.
+  /// find.
   @MainActor
   func testADeckNotOwnedOpensItsPageWhereItIsRestoredAndBought() throws {
     let app = XCUIApplication()
@@ -81,22 +80,24 @@ final class DeckPageUITests: XCTestCase {
   /// The premium deck's name, from its manifest under DevelopmentDecks/.
   private static let premiumName = "Premium Test Deck"
 
-  /// Taps the Restore Purchases button `identifier` at the foot of `screen`,
-  /// reads the line it brings, and audits the foot with both on it. The line
-  /// must be in sight with no scrolling: a haptic alone would be the only sign
-  /// of a failure otherwise (UX-5).
+  /// Audits the Restore Purchases button `identifier` whole on the screen, taps
+  /// it and reads the line it brings. The line must be in sight with no
+  /// scrolling: a haptic alone would be the only sign of a failure otherwise
+  /// (UX-5). So the button is dragged only just onto the screen, not scrolled
+  /// to by its tap, and the line comes in where the app has to show it.
   @MainActor
   private func restore(with identifier: String, in app: XCUIApplication, screen: String) throws {
     let button = app.buttons[identifier].firstMatch
+    app.reach(button, whole: true)
+    try audit(app, "\(screen), Restore Purchases")
     let line = app.staticTexts["decks.restore.nothing"].firstMatch
     XCTAssertFalse(line.exists, "\(screen) should say nothing before it is asked")
-    app.scrollAndTap(button)
+    button.tap()
     XCTAssertTrue(line.waitForExistence(timeout: Self.timeout), "\(screen) should say how the restore ended")
     XCTAssertEqual(line.label, "No purchases were found for this Apple Account")
     let isWhole = line.waitUntilWhole(timeout: Self.timeout)
     XCTAssertTrue(isWhole, "\(screen) should show the whole line: \(line.frame) in \(app.frame)")
-    app.reach(button, whole: true)
-    try audit(app, "\(screen), its foot")
+    keepScreenshot(of: app, named: "\(screen), nothing found to restore")
   }
 
   /// Buys the deck whose page is open, which then offers to use it.

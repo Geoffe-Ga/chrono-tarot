@@ -155,6 +155,27 @@ struct CutShortCheckTests {
     #expect(await journal.entries().map(\.deckID) == [StoreRoots.premium])
   }
 
+  /// The page's task is cancelled whenever what is owned or active changes,
+  /// so it may be cut short just as Draw reads the new deck for its colours
+  /// (docs/adr/0040). The task that follows it is not told of a new deck, so
+  /// this read has to find it, from what the store said last.
+  @Test
+  func `a new deck's look is read though the page's task is cut short`() async throws {
+    let (root, store) = StoreRoots.launch()
+    root.navigation.selectedArea = .journal
+    await root.decks.load()
+    root.decks.requestChoice(of: "development")
+    await root.decks.completeChoice()
+    await root.pageChanged()
+    let free = try #require(root.draw.interfaceLook)
+
+    root.decks.requestChoice(of: StoreRoots.premium)
+    await root.decks.completeChoice()
+    try await store.cutShort { await root.pageChanged() }
+    let look = try #require(root.draw.interfaceLook)
+    #expect(look != free)
+  }
+
   /// What the list says changes ``CompositionRoot/pageKey``, which cancels the
   /// page's own read. That read tells nobody, so it ends there.
   @Test
@@ -171,7 +192,7 @@ struct CutShortCheckTests {
     // Ends once it has dealt with everything it was told.
     following.cancel()
     try await following.value("the root has stopped following")
-    #expect(await store.readCount == 4, "the page's alone, for the deck and for its art")
+    #expect(await store.readCount == 3, "Draw's alone, for the look: the page's next task reads Reference")
     #expect(root.reference.status == .loading)
     await root.pageChanged()
     #expect(root.reference.status == .ready)

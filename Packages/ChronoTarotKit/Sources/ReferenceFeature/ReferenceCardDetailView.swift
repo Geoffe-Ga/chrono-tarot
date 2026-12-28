@@ -79,7 +79,9 @@ struct ReferenceCardDetailView: View {
   /// Flip, labelled in words, whose value is the way the card lies now.
   private var flipAction: some View {
     Button(action: flip) {
+      // The toolbar fills the button with the deck's tint.
       Label { ReferenceCopy.flip.text } icon: { Image(systemName: "arrow.up.arrow.down") }
+        .deckLabel(on: .tint)
     }
     .accessibilityValue(detail.orientationCopy.text)
     .accessibilityHint(ReferenceCopy.flipHint.text)

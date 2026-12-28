@@ -42,6 +42,10 @@ public struct DeckGradient: View {
           height: MeshDrift.rows,
           points: MeshDrift.points(of: drift, at: time, isResting: isResting),
           colors: colors,
+          // Straight mixes only, none lighter than the lighter of two
+          // stops, so words that read on the stops read between them
+          // (docs/adr/0040).
+          smoothsColors: false,
         )
         // The drift pauses at the timeline's last frame, which is what the
         // wearer sees, and its run resumes from the first frame after. The

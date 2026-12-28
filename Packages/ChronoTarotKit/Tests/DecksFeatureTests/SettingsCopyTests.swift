@@ -91,6 +91,21 @@ struct SettingsCopyTests {
     .restoreOffline: "Restoring purchases needs an internet connection. Connect, then try again.",
     .restoreFailed: "Purchases were not restored. Check your connection and your Apple Account, then try again.",
     .restoreUnverified: "The App Store could not confirm a purchase. Close the app, then open it to check again.",
+    .aboutTitle: "About",
+    .aboutVersion: "Version %@",
+    .aboutPurpose: """
+    ChronoTarot is for reflection and entertainment. The meanings are traditional associations, not \
+    predictions or advice.
+    """,
+    .aboutShuffle: "Every draw is a fresh shuffle of the whole deck, so the same card can come up twice in a row.",
+    .aboutPrivacyTitle: "Privacy",
+    .aboutPrivacy: """
+    ChronoTarot collects no data about you and makes no network requests of its own. Purchases go \
+    through Apple's App Store. Your journal and settings are kept on this watch, and ChronoTarot does \
+    not upload or sync them.
+    """,
+    .aboutArtTitle: "Deck Art",
+    .aboutArtFailed: "The credits could not be loaded. Open About again to retry.",
   ]
 
   /// What DecksFeature's catalog holds.

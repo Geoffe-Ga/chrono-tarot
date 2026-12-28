@@ -39,6 +39,7 @@ public struct NoteEditorScreen: View {
     // As it opens, the editor reads the note as the journal holds it, so a
     // copy another editor changed since is never put back by a Save.
     .task { await model.loadStored() }
+    .reveals(failureLine, after: model.failureFeedback)
     .sensoryFeedback(Haptics.failed, trigger: model.failureFeedback)
     .accessibilityIdentifier("note.editor")
   }
@@ -99,21 +100,23 @@ public struct NoteEditorScreen: View {
         .foregroundStyle(Palette.warning)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("note.failure")
+        .id(failureLine)
     }
   }
 
   /// Save, Delete Note and Cancel, one under another.
   @ViewBuilder
   private var actions: some View {
-    Button(action: model.requestSave) { JournalCopy.saveNote.text }
+    Button(action: model.requestSave) { JournalCopy.saveNote.text.deckLabel(on: .backdrop) }
       .disabled(!model.canSave)
       .accessibilityIdentifier("note.save")
     if model.stored != nil {
       Button(role: .destructive, action: model.requestDelete) { JournalCopy.deleteNote.text }
+        .tint(Palette.destructive)
         .disabled(!model.canDelete)
         .accessibilityIdentifier("note.delete")
     }
-    Button { dismiss() } label: { JournalCopy.cancel.text }
+    Button { dismiss() } label: { JournalCopy.cancel.text.deckLabel(on: .backdrop) }
       .accessibilityIdentifier("note.cancel")
   }
 }

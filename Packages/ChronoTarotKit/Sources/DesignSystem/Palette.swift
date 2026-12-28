@@ -2,9 +2,10 @@ public import SwiftUI
 
 /// Colour tokens (DS-7). DesignSystem is the only place that names a colour.
 ///
-/// These are the system's semantic colours for now. The active deck's accent
-/// tints the draw orb through ``DeckTint``; the rest of the interface retints
-/// with #44 (DS-6).
+/// The deck's own colours are not here: they reach the interface as a
+/// ``DeckLook`` (DS-6). The colours of words laid on them are, in fixed sRGB
+/// rather than the system's semantic colours, so their contrast can be
+/// computed (docs/adr/0040).
 public enum Palette {
   /// Text that carries the content, such as a card's title.
   public static let primaryText = Color.primary
@@ -12,8 +13,19 @@ public enum Palette {
   /// Text that explains or labels, such as a prompt.
   public static let secondaryText = Color.secondary
 
-  /// A message that something went wrong, such as a draw that was not saved.
-  public static let warning = Color.orange
+  /// Words on the deck's backdrop or on a chip that carry the content.
+  public static let onDeck = Color(.sRGB, white: 1)
+
+  /// Words on the deck's backdrop that explain or label: 80% white.
+  public static let onDeckSecondary = Color(.sRGB, white: 0.8)
+
+  /// A message that something went wrong, such as a draw that was not saved:
+  /// a fixed orange, whatever the deck.
+  public static let warning = Color(.sRGB, red: 1, green: 159.0 / 255, blue: 10.0 / 255)
+
+  /// A button that deletes: the system's red, whatever the deck. The deck's
+  /// tint would otherwise beat the button's role (docs/adr/0040).
+  public static let destructive = Color.red
 
   /// The back of every card, the same for every deck (owner ruling on #27):
   /// a neutral dark ground.
@@ -37,8 +49,8 @@ public enum Palette {
   /// (WCAG 1.4.11).
   public static let orbEdge = cardBackEdge
 
-  /// A keyword chip's fill where glass falls back to opaque (UX-2): the card
-  /// back's neutral ground, on which primary text reaches well over 4.5:1
+  /// A keyword chip's opaque fill (UX-2) before a deck's look is known: the
+  /// card back's neutral ground, on which its words reach well over 4.5:1
   /// (A11Y-3).
   public static let chipFill = cardBack
 

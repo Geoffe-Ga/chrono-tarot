@@ -167,9 +167,16 @@ public extension DecksModel {
     if outcome == .pending {
       waitingDeckIDs.insert(id)
     }
-    if let problem = PurchaseProblem(outcome), openedDeckID == id {
+    guard openedDeckID == id else {
+      return
+    }
+
+    if let problem = PurchaseProblem(outcome) {
       lastProblem = (id, problem)
       purchaseFailures += 1
+      noteEnding(problem.copy)
+    } else if outcome != .cancelled {
+      noteEnding(outcome == .pending ? .waitingForApproval : .deckOwned)
     }
   }
 

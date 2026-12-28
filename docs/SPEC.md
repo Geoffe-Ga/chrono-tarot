@@ -150,7 +150,7 @@ Liquid Glass belongs to the control layer, which floats over content. Card art i
 - **DS-3.** Custom glass uses `glassEffect(_:in:)`, grouped in a `GlassEffectContainer`, applied after other appearance modifiers. Keep the number of containers on screen small.
 - **DS-4.** Do not stack glass on glass.
 - **DS-5.** Clear glass over art (`Glass.clear`) always has a dimming layer beneath it so text stays legible.
-- **DS-6.** Tint carries meaning. The active deck supplies the accent, so each deck recolours the interface.
+- **DS-6.** Tint carries meaning. The active deck supplies the accent, so each deck recolours the interface. Text must read on the deck's colours, so the interface wears them darkened or lightened as far as that takes, and no further ([ADR-0040](adr/0040-the-interface-colours-are-derived-from-the-decks-theme.md)). Destructive buttons stay red and warnings orange with every deck.
 - **DS-7.** Every colour, type style, spacing value, duration, and haptic is a DesignSystem token. Features contain no literals.
 
 ### 6.3 Where the app shows off
@@ -162,9 +162,9 @@ Liquid Glass belongs to the control layer, which floats over content. Card art i
 | Reveal | The card turns over in 3D with a light sweep and a haptic | `rotation3DEffect`, `sensoryFeedback(_:trigger:)` |
 | Behind the orb | A slow gradient in the deck's colours, drifting over 20 s and at rest under Reduce Motion | `MeshGradient` |
 | Card detail | Art extends under the toolbar; controls blur content at the scroll edge | `backgroundExtensionEffect()`, `scrollEdgeEffectStyle(_:for:)` |
-| Keywords | Glass chips that flow and merge when close | `GlassEffectContainer(spacing:)` |
+| Keywords | Glass chips in the deck's dark surface colour, that flow and merge when close | `GlassEffectContainer(spacing:)` |
 | Card frames | Corners concentric with the display | `GeometryProxy.concentricCornerRadii` on watchOS 27; a DesignSystem corner token on watchOS 26 |
-| Changing decks | The whole interface retints | DesignSystem tokens driven by the deck manifest |
+| Changing decks | The whole interface retints at once, with no animation | `tint(_:)` and DesignSystem's `DeckLook` in the environment, derived from the deck manifest (ADR-0040) |
 
 A zoom transition from a list thumbnail to the full card (`matchedTransitionSource` with `navigationTransition`) was wanted if the zoom style is available on watchOS. Verified in #36: the watchOS 26.2 SDK declares `NavigationTransition.zoom(sourceID:in:)` from watchOS 11, and it compiles, but on the watchOS 26.2 simulator a card opened from a group's row with it still slides in as the plain push, the list blurring behind it; it never grows out of the row. Reference therefore uses the plain push. Try again on a device or a later runtime before adding it.
 
@@ -231,7 +231,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 - **FR-DECK-1.** Decks lists every deck in the catalog: the decks the wearer owns first, then the others, with the active one marked. It is part of the Settings screen. A deck that is not owned says so, and opens its page (FR-DECK-3).
 - **FR-DECK-2.** Selecting an owned deck makes it active. The choice persists and applies to Draw, Reference, intents, and widgets. If the chosen deck is no longer owned or no longer in the app, the free deck is used and the choice stays stored, so the deck is active again if it returns. The wearer is told once when it is no longer owned (IAP-4). A card on show in Draw and every journal entry keep their own deck ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 - **FR-DECK-3.** A deck that is not owned shows its preview cards, description, price, and a buy button. The price comes from the store and is never written in the app; while it is not known, and when it cannot be had, the page says so and nothing can be bought ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)).
-- **FR-SET-1.** Settings: reversals (off by default), quick reveal (off by default), Restore Purchases, and About (version, attributions, the privacy statement, and the reflection-and-entertainment notice).
+- **FR-SET-1.** Settings: reversals (off by default), quick reveal (off by default), Restore Purchases, and About, its last row: the version, the reflection-and-entertainment notice, that every draw is a fresh shuffle (ADR-0003), the privacy statement, and every deck's attribution (REL-6).
 
 ### 7.5 Card of the day
 
@@ -397,7 +397,7 @@ schemas/                        JSON Schemas for deck files (8.4)
 | `Settings` | The settings store: the small values kept between launches (DATA-5), such as reversals and quick reveal ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), and the lists beside them, such as recently viewed cards ([ADR-0022](adr/0022-list-settings-sit-beside-the-bool-settings.md)), and the single choices, such as the active deck ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)) | Foundation |
 | `DrawService` | Draw, then save: the one path used by the interface, intents, and widgets. It reads reversals from `Settings` on every draw | `TarotCore`, `DeckLibrary`, `Journal`, `Settings` |
 | `DesignSystem` | Tokens, glass components, the card view and its image decoder (DATA-3), motion, haptics | SwiftUI, ImageIO |
-| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)), `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)), and `DeckChoosing` for Decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)), which buys through DeckStore's `DeckSelling` ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)). Draw presents the Journal's note editor, which AppShell hands in ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)) |
+| `DrawFeature`, `ReferenceFeature`, `JournalFeature`, `DecksFeature` | One area each: views and an `@Observable` model | `TarotCore`, `DesignSystem`, service protocols, such as DeckLibrary's read-only `DeckBrowsing` for Reference ([ADR-0021](adr/0021-reference-reads-decks-through-deck-browsing.md)), `DeckLookup` for the Journal ([ADR-0025](adr/0025-journal-reads-decks-through-deck-lookup.md)), and `DeckChoosing` for Decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)) with `DeckCrediting` for About (REL-6), which buys through DeckStore's `DeckSelling` ([ADR-0035](adr/0035-the-deck-library-hands-out-a-locked-decks-preview-cards-alone.md)). Draw presents the Journal's note editor, which AppShell hands in ([ADR-0026](adr/0026-draw-edits-notes-through-the-journal-editor-appshell-hands-in.md)) |
 | `AppShell` | Root navigation, the composition root, `Live/` implementations, and the App Intents (`Intents/`); their App Shortcuts are in the app target (ADR-0031) | everything |
 | `Widgets` | The widget extension's timeline, entries, views and configuration, and the draw control's intent and label ([ADR-0034](adr/0034-the-draw-control-opens-the-app-and-asks-draw-to-draw.md)). The extension links it alone ([ADR-0028](adr/0028-the-widget-extension-is-a-thin-target-over-a-widgets-module.md)). It reads the journal and cannot write it ([ADR-0033](adr/0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md)) | `TarotCore`, `Journal`, `DesignSystem`, WidgetKit |
 | `TestSupport` | The doubles the test targets share, such as the seeded generator, the immediate and recording clocks, and the fixture and counting deck sources. Linked by test targets only, never by the app ([ADR-0012](adr/0012-features-save-through-journal-and-tests-share-a-support-target.md)) | `TarotCore`, `DeckStore`, `Settings`, `DeckLibrary`, `Journal` |
@@ -495,7 +495,7 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 ### 12.2 Compiler
 
 - **QE-1.** Swift 6 language mode in every target: `SWIFT_VERSION = 6` for the app's targets and `swiftLanguageModes: [.v6]` for the package's.
-- **QE-2.** Warnings are errors, in Swift and in the asset and string catalogs. Swift has a setting for it (`SWIFT_TREAT_WARNINGS_AS_ERRORS`, and `.treatAllWarnings(as: .error)` in the package). The asset catalog and String Catalog compilers have none: Xcode 26.3's build specifications offer only switches that turn their warnings on or off. So `scripts/strict-build.sh` builds everything from clean and fails if the build reports a warning from any tool, catalogs included. On Xcode 26.3 a missing image in an asset catalog fails it this way. Malformed String Catalogs produced no warning to test against.
+- **QE-2.** Warnings are errors, in Swift and in the asset and string catalogs. Swift has a setting for it (`SWIFT_TREAT_WARNINGS_AS_ERRORS`, and `.treatAllWarnings(as: .error)` in the package). The asset catalog and String Catalog compilers have none: Xcode 26.3's build specifications offer only switches that turn their warnings on or off. So `scripts/strict-build.sh` builds everything from clean and fails if the build reports a warning from any tool, catalogs included. On Xcode 26.3 a missing image in an asset catalog fails it this way. Malformed String Catalogs produced no warning to test against. Nor does the compiler warn of words written in a view and missing from every catalog, so the package's tests hold the code to the catalogs instead (NFR-7, [`docs/linting.md`](linting.md#words-outside-a-string-catalog)).
 - **QE-3.** The stricter upcoming features are on: explicit `any` for existentials, internal imports by default, and member import visibility. The settings are `SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY`, `SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT` and `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY` in the xcconfig, and `.enableUpcomingFeature` with `ExistentialAny`, `InternalImportsByDefault` and `MemberImportVisibility` in the package. Swift 6 mode does not turn them on by itself. #15 proved each one active with a violating line that failed the build, and `scripts/strict-build.sh` confirms the names on every CI run on Xcode 27: it fails unless every Swift module was compiled with the matching flags.
 - **QE-4.** Settings live in shared `.xcconfig` files and the package manifest, not in the project file. One exception: the StoreKit tests pass one fixed Swift flag, because a header in Apple's StoreKitTest uses a type Apple has deprecated. `scripts/xcodeproj/check.py` allows that value on that target only ([ADR-0036](adr/0036-storekit-tests-run-in-a-host-app-of-their-own.md)).
 - **QE-5.** `swiftlint analyze` runs in the macOS job for unused imports and declarations, on the compiler log of `scripts/strict-build.sh`'s clean build, and fails unless it analyzed every Swift file.
@@ -574,7 +574,7 @@ The store listing avoids the words "fortune" and "prediction" and describes a re
 
 - **REL-4.** The privacy label is "Data Not Collected".
 - **REL-5.** The app uses only the operating system's cryptography, so the export compliance answer is the standard exemption.
-- **REL-6.** Attribution for each deck's art appears in About, taken from the deck's provenance record.
+- **REL-6.** Attribution for each deck's art appears in About, taken from the deck's provenance record: the work, then the source of the scans. Every deck in the app is credited, owned or not, because its art ships in the app either way (ADR-0006).
 
 ### 13.4 In-app purchase review
 
@@ -814,6 +814,15 @@ Also open, for the owner: what a deck the wearer does not own shows (7.2, 7.4, #
 - **A refund with something open.** A card on show in Draw and an open journal entry keep their art until they are closed. Everything read after the refund follows the rule.
 - **Debug builds.** The price for the premium test deck is "$0.00", and buying it lasts until the app closes.
 
+Also open, for the owner: how the interface wears the active deck's colours (DS-6, #44). It shipped on these defaults, which the owner may revise ([ADR-0040](adr/0040-the-interface-colours-are-derived-from-the-decks-theme.md)):
+
+- **Chips.** Keyword chips take the deck's dark surface colour, the lightest of its gradient, and not its accent, so white words read on them.
+- **A locked deck's page.** It wears the active deck's colours, Buy included, and does not preview its own.
+- **Colours that cannot carry text.** They are adjusted in the interface, and the deck is not rejected. Neither development deck needs it.
+- **Toggles.** They follow the deck, and are no longer the system's green.
+- **Widgets.** The widgets, the complications and the control do not follow the deck, so FR-DECK-2 does not apply to their colours. They show no deck's name or art.
+- **What stays the system's.** A sheet's close button, back buttons and the page dots. The close button's cross is always white, which cannot be read on a light accent.
+
 Also open, for the owner: Restore Purchases (IAP-5, #47). It shipped on these defaults, which the owner may revise:
 
 - **Where.** The last row of Decks in Settings, and below Buy on the page of a deck that is not owned. Reference lists such decks too, but sells nothing, so it has no button.
@@ -829,6 +838,15 @@ Also open, for the owner: the notice that the deck in use is gone (IAP-4, #47). 
 - **When.** After the card has landed and whatever is open has closed. It comes back at the next launch until "OK" is tapped, and then not again for that loss.
 - **A deck not in use.** Losing it brings no notice. Decks lists it as not owned.
 - **A chosen deck that leaves the app in an update.** No notice either, because its name is no longer known.
+
+Also open, for the owner: About (FR-SET-1, REL-6, #60). It shipped on these defaults, which the owner may revise:
+
+- **Where.** The last row of Settings, "About", which opens a page.
+- **Words.** "About". "Version 1.0", the version alone with no build number. "ChronoTarot is for reflection and entertainment. The meanings are traditional associations, not predictions or advice." "Every draw is a fresh shuffle of the whole deck, so the same card can come up twice in a row." Under "Privacy": "ChronoTarot collects no data about you and makes no network requests of its own. Purchases go through Apple's App Store. Your journal and settings are kept on this watch, and ChronoTarot does not upload or sync them." Under "Deck Art", each deck's name, work and source. "The credits could not be loaded. Open About again to retry." when the decks cannot be read.
+- **What the privacy statement leaves out.** Backups. The app does not keep its journal out of the backups watchOS makes, and nobody has checked whether one holds it, so the statement says only what the app itself does.
+- **Which decks.** Every deck in the app, owned or not, in the order the app finds its packs.
+- **What of the provenance.** The work and the source, in the manifest's own words and language. The rights basis is not shown.
+- **Web addresses.** Plain text that wraps, not a link, because watchOS has no browser to open one in. VoiceOver reads the whole address.
 
 ## 16. Suggested epics
 
