@@ -97,6 +97,7 @@ public final class CompositionRoot {
     )
     self.settings = SettingsModel(store: settings)
     self.decks = DecksModel(library: library, store: entitlements)
+    self.lostDeck = LostDeckNotice(library: library, store: settings)
     self.entitlements = entitlements
     self.intents = IntentDraws(service: service)
     self.lookups = IntentLookups(decks: library)
@@ -340,6 +341,9 @@ public final class CompositionRoot {
   }
 
   // MARK: Internal
+
+  /// Which lost deck the wearer has still to be told of.
+  let lostDeck: LostDeckNotice
 
   /// The draws the App Intents make, through the same draw service as Draw.
   let intents: IntentDraws

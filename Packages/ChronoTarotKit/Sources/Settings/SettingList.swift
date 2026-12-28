@@ -12,4 +12,9 @@ public enum SettingList: String, CaseIterable, Sendable {
   /// The cards last viewed in Reference, most recent first, as card position
   /// identifiers such as `major.13` (FR-REF-6). Never a journal entry.
   case recentCards
+
+  /// The decks whose loss the wearer has been told of, as deck identifiers
+  /// (IAP-4, docs/adr/0039). A deck is taken out once it is owned again, so
+  /// a second loss is told too.
+  case toldLostDecks
 }

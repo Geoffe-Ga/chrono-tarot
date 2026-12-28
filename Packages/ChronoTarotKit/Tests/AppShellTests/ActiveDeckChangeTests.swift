@@ -108,8 +108,8 @@ struct ActiveDeckChangeTests {
   }
 
   /// A refund while the app runs: the deck in use is taken away, and every
-  /// area is back on the free deck with no relaunch (IAP-4; telling the
-  /// wearer is #47's).
+  /// area is back on the free deck with no relaunch (IAP-4). The
+  /// wearer is told too (``LostDeckRootTests``).
   @Test
   func `losing the active deck while the app runs brings back the free deck`() async throws {
     let entitlements = FakeEntitlementProvider(owned: [Self.premium])

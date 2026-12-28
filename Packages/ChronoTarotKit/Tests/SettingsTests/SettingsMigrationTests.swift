@@ -34,7 +34,9 @@ struct SettingsMigrationTests {
 
   @Test
   func `the keys copied are every setting's, every list's and every choice's`() {
-    #expect(SettingsMigration.keys == ["reversals", "quickReveal", "swipeHintRetired", "recentCards", "activeDeck"])
+    #expect(SettingsMigration.keys == [
+      "reversals", "quickReveal", "swipeHintRetired", "recentCards", "toldLostDecks", "activeDeck",
+    ])
     #expect(!SettingsMigration.keys.contains(SettingsMigration.doneKey))
   }
 

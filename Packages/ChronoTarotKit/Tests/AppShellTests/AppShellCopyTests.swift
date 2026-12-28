@@ -3,13 +3,13 @@ import Testing
 import TestSupport
 @testable import AppShell
 
-/// The intents' words come from AppShell's own String Catalog
+/// The words of the intents and the lost deck's notice come from AppShell's own String Catalog
 /// (NFR-7, docs/adr/0019), and the catalog holds exactly the lines it uses.
 struct AppShellCopyTests {
   // MARK: Internal
 
   @Test
-  func `the catalog holds exactly the lines the intents use, each explained for translators`() throws {
+  func `the catalog holds exactly the lines AppShell uses, each explained for translators`() throws {
     let catalog = try Self.catalog()
     #expect(catalog.sourceLanguage == "en")
     #expect(Set(catalog.english.keys) == Set(AppShellCopy.allCases.map(\.rawValue)))
@@ -81,6 +81,11 @@ struct AppShellCopyTests {
     .noSuchCard: "That card is no longer in ChronoTarot. Choose another card.",
     .cardType: "Card",
     .cardsDeckFailed: "The deck could not be opened. Try again.",
+    .lostDeckTitle: "Deck no longer available",
+    .lostDeckMessage: """
+    %1$@ is no longer available. Draw and Reference now use %2$@. If you bought it, use Restore Purchases in Settings.
+    """,
+    .lostDeckDone: "OK",
   ]
 
   /// What AppShell's catalog holds.

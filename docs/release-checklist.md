@@ -15,6 +15,20 @@ On a real watch with watchOS 27, in the sandbox:
 - [ ] Tap it again and cancel the prompt, if there is one. The deck is still owned.
 - [ ] With an account that has bought nothing, tap it. The app says that none were found.
 
+### Offline: this blocks the release
+
+The app relies on StoreKit's own record on the watch and keeps no copy ([ADR-0039](adr/0039-storekits-record-on-the-watch-is-the-ownership-cache.md), IAP-3). Apple does not say that it answers offline, and no automated test can show it. **If an owned deck is ever locked in these steps before the refund, do not release.** Build the stored copy that ADR-0039 describes, then start again.
+
+Switch the paired iPhone off or leave it out of range, so the watch cannot use its connection. Write down the watch model, the watchOS version and the date.
+
+- [ ] Buy a deck in the sandbox, tap Use This Deck, and close the app.
+- [ ] Turn on Airplane Mode, and check that Wi-Fi is off too. Open the app. Draw and Reference use the deck, and no notice appears.
+- [ ] Close the app, restart the watch still in Airplane Mode, and open the app. The same holds.
+- [ ] Leave the watch in Airplane Mode overnight, then open the app. The same holds.
+- [ ] Still offline, tap Restore Purchases. The app says that it could not restore, and the deck stays owned.
+- [ ] Refund the deck while the app is closed. Connect, then open the app. The free deck is in use, and "Deck no longer available" appears once: tap OK, close the app and open it again, and it does not come back.
+- [ ] Buy the deck again, delete the app and install it again. Write down what the first launch shows online, and what it shows offline.
+
 ## Accessibility
 
 The UI tests run the system's accessibility audit on every screen they reach (A11Y-5, `AccessibilityAuditUITests`). On watchOS 26.2 the audit finds only two kinds of fault: a button with neither label nor value, and a button under about 20 points across. It found nothing when a control with a value and no label, low contrast, fixed-size text, clipped text, text hidden from VoiceOver, and wrong traits were planted (#57). It also misses whatever is off screen, and in a scrolling screen a control that lies wholly in the safe area at its foot. The checks below cover what it misses.
