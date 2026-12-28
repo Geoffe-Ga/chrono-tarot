@@ -23,11 +23,10 @@ struct CardOverlayTests {
   // MARK: Internal
 
   /// Stacked, the "Reversed" label sits on a line of its own above the info
-  /// button, across the card's full width, so a reversed card's foot is
-  /// exactly the label's height plus the button's. Side by side the two
-  /// share a line, the label in the width the button leaves, so the foot is
-  /// exactly the taller of the two. Either way the button keeps its 44 pt
-  /// target.
+  /// button, so a reversed card's foot is exactly the label's height plus the
+  /// button's. Side by side the two share a line, so the foot is exactly the
+  /// taller of the two; a card too narrow for that stacks them. Either way
+  /// the button keeps its 44 pt target.
   @Test
   func `stacked, the label sits above the info button, which keeps its 44 pt target`() async throws {
     let reversed = try await Self.revealed(reversed: true)
@@ -45,13 +44,26 @@ struct CardOverlayTests {
       let uprightFoot = try Double(#require(Self.size(of: upright, foot: foot)).height)
       #expect(uprightFoot == Self.footAbove + buttonHeight, "an upright card's foot is the button alone, \(foot)")
     }
-    let fullWidth = try Double(#require(Self.measure(overlay.reversedLabel)).height)
-    let besideWidth = Self.width - Double(button.width)
-    let besideButton = try Double(#require(Self.measure(overlay.reversedLabel, width: besideWidth)).height)
+    let label = try Double(#require(Self.measure(overlay.reversedLabel)).height)
     let stacked = try Double(#require(Self.size(of: reversed, foot: .stacked)).height)
-    let beside = try Double(#require(Self.size(of: reversed, foot: .beside)).height)
-    #expect(stacked == Self.footAbove + fullWidth + buttonHeight, "stacked, the label takes a line of its own")
-    #expect(beside == Self.footAbove + max(besideButton, buttonHeight), "side by side, the two share a line")
+    let narrow = try Double(#require(Self.size(of: reversed, foot: .beside)).height)
+    let beside = try Double(#require(Self.size(of: reversed, foot: .beside, width: 400)).height)
+    #expect(stacked == Self.footAbove + label + buttonHeight, "stacked, the label takes a line of its own")
+    #expect(narrow == stacked, "a card too narrow for the two side by side stacks them")
+    #expect(beside == Self.footAbove + max(label, buttonHeight), "side by side, the two share a line")
+  }
+
+  /// "Reversed" is what tells a reversed card without colour (A11Y-4), so it
+  /// is a word at any width: beside the info button on the 40 mm watch it had
+  /// about 20 pt, and was set one letter to a line (re: #58).
+  @Test
+  func `the Reversed label is one whole word however narrow the card`() async throws {
+    let overlay = try await CardOverlay(reveal: Self.revealed(reversed: true), showsNotSaved: false, foot: .beside) {
+      // A layout test opens nothing.
+    }
+    let roomy = try #require(Self.measure(overlay.reversedLabel, width: 400))
+    let narrow = try #require(Self.measure(overlay.reversedLabel, width: 20))
+    #expect(narrow == roomy, "\(narrow) against \(roomy)")
   }
 
   /// Offered too little height, as on a 40 mm watch at the largest text
@@ -59,12 +71,29 @@ struct CardOverlayTests {
   /// overlay is as tall squeezed as it wants to be.
   @Test(arguments: [CardFoot.beside, .stacked])
   func `squeezed, the notices keep every line rather than truncate`(foot: CardFoot) async throws {
-    let screen = try await Self.revealed(reversed: false, showsSwipeHint: true)
-    #expect(screen.showsSwipeHint)
+    let screen = try await Self.revealed(reversed: true)
     let ideal = try #require(Self.size(of: screen, foot: foot, showsNotSaved: true))
     let squeezed = try #require(Self.size(of: screen, foot: foot, showsNotSaved: true, height: 1))
     #expect(ideal.height > Spacing.tapTarget, "the notices take room of their own")
     #expect(squeezed.height >= ideal.height, "a notice truncated: \(squeezed) against \(ideal)")
+  }
+
+  /// Where the swipe hint does not fit the card with what else is over it, the
+  /// hint gives way whole and the rest keeps every word. With the not-saved
+  /// line they ran off the top of the 40 mm screen at the largest text size,
+  /// and with "Reversed" the info button hung off the card (re: #58).
+  @Test(arguments: [CardFoot.beside, .stacked], [false, true])
+  func `the swipe hint gives way where it does not fit with the rest`(foot: CardFoot, reversed: Bool) async throws {
+    let hinting = try await Self.revealed(reversed: reversed, showsSwipeHint: true)
+    #expect(hinting.showsSwipeHint)
+    let retired = try await Self.revealed(reversed: reversed)
+    let both = try #require(Self.size(of: hinting, foot: foot, showsNotSaved: !reversed)).height
+    let rest = try #require(Self.size(of: retired, foot: foot, showsNotSaved: !reversed)).height
+    #expect(both > rest, "with room for all, all show")
+    let tight = try #require(Self.size(of: hinting, foot: foot, showsNotSaved: !reversed, height: Double(both) - 1))
+    #expect(tight.height < both, "a point short of all, the hint gave way: \(tight) against \(both)")
+    let none = try #require(Self.size(of: hinting, foot: foot, showsNotSaved: !reversed, height: 1)).height
+    #expect(abs(none - rest) < 0.5, "the rest alone, whole: \(none) against \(rest)")
   }
 
   /// A card of the day wears its moon-phase stamp over its art, and an
@@ -150,11 +179,13 @@ struct CardOverlayTests {
   }
 
   /// The overlay's size over `screen` with `foot`, at the largest text size,
-  /// offered the narrow card's width and `height`, or its ideal height.
+  /// offered `width`, the narrow card's unless given, and `height`, or its
+  /// ideal height.
   private static func size(
     of screen: RevealScreen,
     foot: CardFoot,
     showsNotSaved: Bool = false,
+    width: Double = width,
     height: Double? = nil,
   ) -> CGSize? {
     let overlay = CardOverlay(reveal: screen, showsNotSaved: showsNotSaved, foot: foot) {
