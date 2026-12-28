@@ -82,7 +82,7 @@ public enum Rendered {
   /// nothing. The middle must be opaque.
   public static func middleColor(of view: some View, width: Double = 20, height: Double = 20) -> [UInt8] {
     let renderer = ImageRenderer(content: view.frame(width: width, height: height))
-    guard let image = renderer.cgImage else {
+    guard let image = renderer.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB) else {
       return []
     }
 
@@ -94,7 +94,7 @@ public enum Rendered {
         height: 1,
         bitsPerComponent: 8,
         bytesPerRow: 4,
-        space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+        space: space,
         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue,
       )
       // At its own size, moved so that its middle pixel is the one kept.
