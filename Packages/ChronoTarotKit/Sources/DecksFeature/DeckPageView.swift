@@ -21,6 +21,7 @@ struct DeckPageView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, Spacing.small)
     }
+    .reveals(model.endingLine(on: model.openedDeckID), after: model.endings)
     .accessibilityIdentifier("deck.page")
     .task { await model.loadPage() }
   }

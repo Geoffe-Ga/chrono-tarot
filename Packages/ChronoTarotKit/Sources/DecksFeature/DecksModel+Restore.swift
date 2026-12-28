@@ -50,6 +50,7 @@ public extension DecksModel {
     }
 
     restoreOutcome = outcome
+    noteEnding(outcome.copy)
     if outcome == .restored {
       restoresMade += 1
     }
