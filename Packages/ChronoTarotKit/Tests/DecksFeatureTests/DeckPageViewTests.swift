@@ -75,7 +75,7 @@ struct DeckPageViewTests {
   private static let narrowest = 140.0
 
   private static func offer(_ offer: DeckOffer, problem: PurchaseProblem?) -> some View {
-    DeckOfferView(offer: offer, problem: problem) {
+    DeckOfferView(offer: offer, problem: problem, canBuy: true) {
       // A layout test buys nothing.
     } use: {
       // And changes no deck.

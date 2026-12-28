@@ -38,21 +38,9 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
   /// answer and no more to tell. An answer that a purchase or a refund
   /// overtook is asked for again here.
   public func ownedDecks(among products: [DeckProduct]) async -> DeckOwnership {
-    var asked: Int
-    var found: Set<String>
-    repeat {
-      asked = changesMade
-      found = await Set(storefront.entitlements().filter(\.grantsDeck).map(\.productID))
-      guard !Task.isCancelled else {
-        if !isBoughtKnown {
-          tellListeners()
-        }
-        return ownership(among: products)
-      }
-    } while asked != changesMade
-
-    bought = found
-    isBoughtKnown = true
+    if await readBought() == .cutShort, !isBoughtKnown {
+      tellListeners()
+    }
     return ownership(among: products)
   }
 
@@ -120,6 +108,38 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
     }
   }
 
+  /// What is owned afterwards decides the outcome, not how the call ended,
+  /// since a deck may arrive although the store says it failed. The listeners
+  /// are told however it ends: the wearer may have closed Settings, which
+  /// cancels this task, and then only they can ask what is owned.
+  public func restore() async -> RestoreOutcome {
+    let before = isBoughtKnown ? bought : nil
+    var problem: RestoreOutcome?
+    do {
+      try await storefront.sync()
+    } catch {
+      Self.logger.error("Purchases were not restored: \(String(describing: error), privacy: .public)")
+      problem = RestoreOutcome(error)
+    }
+    let read = await readBought()
+    tellListeners()
+    guard read != .cutShort else {
+      return .failed
+    }
+
+    if let before, !bought.isSubset(of: before) {
+      return .restored
+    }
+    if let problem {
+      return problem
+    }
+    guard read == .whole else {
+      return .unverified
+    }
+
+    return bought.isEmpty ? .nothingFound : .restored
+  }
+
   // MARK: Internal
 
   /// Where each ``listen()`` still running takes the transactions to finish,
@@ -127,6 +147,18 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
   private(set) var finishers: [Int: AsyncStream<StoreTransaction>.Continuation] = [:]
 
   // MARK: Private
+
+  /// How a read of what is owned ended.
+  private enum Read {
+    /// It is all the store has, and every signature holds.
+    case whole
+
+    /// It is all the store has, and some of it could not be verified.
+    case wholeWithUnverified
+
+    /// The task was cancelled, so what the store said is not believed.
+    case cutShort
+  }
 
   private static let logger = Logger(subsystem: "com.creekmasons.ChronoTarot", category: "DeckStore")
 
@@ -153,6 +185,24 @@ public actor StoreKitEntitlementProvider: EntitlementProvider {
 
   /// The transactions to finish once something listens.
   private var unfinished: [StoreTransaction] = []
+
+  /// Reads what is owned, again if a purchase or a refund overtook the read,
+  /// and keeps it. A read cut short changes nothing.
+  private func readBought() async -> Read {
+    var asked: Int
+    var listed: [StoreTransaction]
+    repeat {
+      asked = changesMade
+      listed = await storefront.entitlements()
+      guard !Task.isCancelled else {
+        return .cutShort
+      }
+    } while asked != changesMade
+
+    bought = Set(listed.filter(\.grantsDeck).map(\.productID))
+    isBoughtKnown = true
+    return listed.allSatisfy(\.isVerified) ? .whole : .wholeWithUnverified
+  }
 
   /// Which of `products` are bought, as last known.
   private func ownership(among products: [DeckProduct]) -> DeckOwnership {

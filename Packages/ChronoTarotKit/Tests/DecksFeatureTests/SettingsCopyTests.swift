@@ -84,6 +84,13 @@ struct SettingsCopyTests {
     .deckOwned: "You own this deck",
     .useDeck: "Use This Deck",
     .deckInUse: "Draw and Reference use this deck",
+    .restore: "Restore Purchases",
+    .restoring: "Restoring…",
+    .restoreDone: "Your purchases are restored",
+    .restoreNothing: "No purchases were found for this Apple Account",
+    .restoreOffline: "Restoring purchases needs an internet connection. Connect, then try again.",
+    .restoreFailed: "Purchases were not restored. Check your connection and your Apple Account, then try again.",
+    .restoreUnverified: "The App Store could not confirm a purchase. Close the app, then open it to check again.",
   ]
 
   /// What DecksFeature's catalog holds.

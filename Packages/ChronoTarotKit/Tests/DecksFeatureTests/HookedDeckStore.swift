@@ -16,6 +16,11 @@ struct HookedDeckStore: DeckSelling {
     // Nothing, unless the test says so.
   }
 
+  /// Runs while purchases are being restored.
+  var whileRestoring: @MainActor @Sendable () async -> Void = {
+    // Nothing, unless the test says so.
+  }
+
   func price(of product: DeckProduct) async -> String? {
     await whilePricing()
     return await store.price(of: product)
@@ -24,5 +29,10 @@ struct HookedDeckStore: DeckSelling {
   func buy(_ product: DeckProduct) async -> PurchaseOutcome {
     await whileBuying()
     return await store.buy(product)
+  }
+
+  func restore() async -> RestoreOutcome {
+    await whileRestoring()
+    return await store.restore()
   }
 }

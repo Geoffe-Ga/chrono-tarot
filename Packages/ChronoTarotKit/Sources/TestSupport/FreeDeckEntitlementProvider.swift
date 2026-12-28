@@ -39,4 +39,9 @@ public struct FreeDeckEntitlementProvider: EntitlementProvider {
   public func buy(_: DeckProduct) -> PurchaseOutcome {
     .failed
   }
+
+  /// Nothing was bought, so nothing is found.
+  public func restore() -> RestoreOutcome {
+    .nothingFound
+  }
 }
