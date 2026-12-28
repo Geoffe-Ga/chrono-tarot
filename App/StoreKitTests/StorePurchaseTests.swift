@@ -20,14 +20,14 @@ extension StoreKitTests {
     @Test
     func `a deck bought is owned, told, and finished`() async throws {
       let app = try AppPurchases(TestStore())
-      var changes = await app.provider.changes().makeAsyncIterator()
-      var finished = app.storefront.finished.makeAsyncIterator()
+      let changes = await app.provider.changes()
+      let finished = app.storefront.finished
 
       try await app.whileListening {
         #expect(await app.provider.buy(AppPurchases.deck) == .bought)
-        await changes.next()
+        await changes.nextElement()
         #expect(await app.owned() == .known(["premium-test"]))
-        #expect(await finished.next()?.productID == TestStore.deckID)
+        #expect(await finished.nextElement()?.productID == TestStore.deckID)
       }
 
       #expect(await app.unfinished().isEmpty)
@@ -85,8 +85,8 @@ extension StoreKitTests {
     func `a purchase that waits is owned once it is approved`() async throws {
       let app = try AppPurchases(TestStore())
       app.store.session.askToBuyEnabled = true
-      var changes = await app.provider.changes().makeAsyncIterator()
-      var finished = app.storefront.finished.makeAsyncIterator()
+      let changes = await app.provider.changes()
+      let finished = app.storefront.finished
 
       try await app.whileListening {
         #expect(await app.provider.buy(AppPurchases.deck) == .pending)
@@ -94,10 +94,10 @@ extension StoreKitTests {
 
         let waiting = try #require(app.store.session.allTransactions().first)
         try app.store.session.approveAskToBuyTransaction(identifier: waiting.identifier)
-        await changes.next()
+        await changes.nextElement()
 
         #expect(await app.owned() == .known(["premium-test"]))
-        #expect(await finished.next()?.productID == TestStore.deckID)
+        #expect(await finished.nextElement()?.productID == TestStore.deckID)
       }
       #expect(await app.unfinished().isEmpty)
     }
@@ -105,11 +105,11 @@ extension StoreKitTests {
     @Test
     func `a deck bought on another device arrives`() async throws {
       let app = try AppPurchases(TestStore())
-      var changes = await app.provider.changes().makeAsyncIterator()
+      let changes = await app.provider.changes()
 
       try await app.whileListening {
         try await app.store.session.buyProduct(identifier: TestStore.deckID)
-        await changes.next()
+        await changes.nextElement()
 
         #expect(await app.owned() == .known(["premium-test"]))
       }
@@ -118,19 +118,19 @@ extension StoreKitTests {
     @Test
     func `a deck refunded is owned no longer`() async throws {
       let app = try AppPurchases(TestStore())
-      var finished = app.storefront.finished.makeAsyncIterator()
+      let finished = app.storefront.finished
 
       try await app.whileListening {
         #expect(await app.provider.buy(AppPurchases.deck) == .bought)
-        #expect(await finished.next()?.isRevoked == false)
+        #expect(await finished.nextElement()?.isRevoked == false)
 
         let bought = try #require(app.store.session.allTransactions().first)
         try app.store.session.refundTransaction(identifier: bought.identifier)
 
         // The purchase may be handed over once more before the refund is.
-        var refund = await finished.next()
+        var refund = await finished.nextElement()
         while refund?.isRevoked == false {
-          refund = await finished.next()
+          refund = await finished.nextElement()
         }
         #expect(refund?.productID == TestStore.deckID)
         #expect(await app.owned() == .known([]))
@@ -148,11 +148,11 @@ extension StoreKitTests {
       #expect(await earlier.unfinished() == [TestStore.deckID])
 
       let app = AppPurchases(earlier.store)
-      var changes = await app.provider.changes().makeAsyncIterator()
-      var finished = app.storefront.finished.makeAsyncIterator()
+      let changes = await app.provider.changes()
+      let finished = app.storefront.finished
       try await app.whileListening {
-        await changes.next()
-        #expect(await finished.next()?.productID == TestStore.deckID)
+        await changes.nextElement()
+        #expect(await finished.nextElement()?.productID == TestStore.deckID)
       }
 
       #expect(await app.unfinished().isEmpty)
@@ -163,10 +163,10 @@ extension StoreKitTests {
     func `a deck bought on another device while nobody listened is dealt with once somebody does`() async throws {
       let app = try AppPurchases(TestStore())
       try await app.store.session.buyProduct(identifier: TestStore.deckID)
-      var finished = app.storefront.finished.makeAsyncIterator()
+      let finished = app.storefront.finished
 
       try await app.whileListening {
-        #expect(await finished.next()?.productID == TestStore.deckID)
+        #expect(await finished.nextElement()?.productID == TestStore.deckID)
       }
 
       #expect(await app.owned() == .known(["premium-test"]))

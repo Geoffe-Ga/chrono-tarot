@@ -45,9 +45,7 @@ struct WatchedStorefront: DeckStorefront {
 
   /// Returns once StoreKit's updates are followed, whatever comes after.
   func untilFollowing() async {
-    for await _ in followings {
-      break
-    }
+    _ = await followings.nextElement()
     await store.takeTurn()
   }
 
