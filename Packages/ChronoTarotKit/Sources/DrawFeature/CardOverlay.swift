@@ -33,7 +33,7 @@ struct CardOverlay: View {
         cardNotice(NotSavedLine())
       }
       if reveal.showsSwipeHint {
-        cardNotice(DrawCopy.swipeHint.text.foregroundStyle(Palette.primaryText))
+        cardNotice(DrawCopy.swipeHint.text)
           .accessibilityIdentifier("draw.swipeHint")
       }
       if let stamp = reveal.stamp {
@@ -50,7 +50,7 @@ struct CardOverlay: View {
   /// card detail, and at the foot of the card here, where the reveal shows
   /// the art and no name (owner ruling on #29). Not colour alone (A11Y-4).
   var reversedLabel: some View {
-    cardNotice(DrawCopy.reversed.text.foregroundStyle(Palette.primaryText))
+    cardNotice(DrawCopy.reversed.text)
       .padding(Spacing.small)
       // Read as part of the card's label, which already says reversed.
       .accessibilityHidden(true)
@@ -63,7 +63,7 @@ struct CardOverlay: View {
     Button(action: showInfo) {
       Image(systemName: "info.circle.fill")
         .font(Typography.cardTitle)
-        .foregroundStyle(Palette.primaryText, Palette.scrim)
+        .foregroundStyle(Palette.onDeck, Palette.scrim)
         .frame(minWidth: Spacing.tapTarget, minHeight: Spacing.tapTarget)
         .contentShape(Rectangle())
     }
@@ -127,6 +127,7 @@ struct CardOverlay: View {
   private func cardNotice(_ notice: some View) -> some View {
     notice
       .font(Typography.caption)
+      .foregroundStyle(Palette.onDeck)
       .fixedSize(horizontal: false, vertical: true)
       .padding(Spacing.small)
       .background(Palette.scrim, in: RoundedRectangle(cornerRadius: Corner.notice))

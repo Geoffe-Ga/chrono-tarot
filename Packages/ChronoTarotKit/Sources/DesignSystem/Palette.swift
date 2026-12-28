@@ -13,7 +13,8 @@ public enum Palette {
   /// Text that explains or labels, such as a prompt.
   public static let secondaryText = Color.secondary
 
-  /// Words on the deck's backdrop or on a chip that carry the content.
+  /// Words on the deck's backdrop, on a chip or on the ``scrim`` that carry
+  /// the content.
   public static let onDeck = Color(.sRGB, white: 1)
 
   /// Words on the deck's backdrop that explain or label: 80% white.
@@ -37,8 +38,10 @@ public enum Palette {
   /// Where a card's art goes while it decodes, or if it cannot be decoded.
   public static let cardPlaceholder = Color(white: 0.1)
 
-  /// The dimming behind text laid over card art, so the text stays legible.
-  public static let scrim = Color.black.opacity(0.6)
+  /// The dimming behind words and symbols laid over card art. On it, over
+  /// white art, the worst there is, ``warning`` reaches 5.1:1 and ``onDeck``
+  /// 10.4:1 (A11Y-3).
+  public static let scrim = Color(.sRGB, white: 0, opacity: 0.75)
 
   /// The draw orb before the deck's accent is known: the card back's neutral
   /// ground (assumed default on #28).
@@ -59,4 +62,6 @@ public enum Palette {
 
   /// A glyph on a light accent: black.
   public static let onAccentDark = Color.black
+
+  // MARK: Internal
 }
