@@ -146,7 +146,7 @@ struct LiveLaunch {
     self.opensOn = DebugLaunchHooks.opensOn(arguments: arguments)
     #else
     self.deckSource = Self.bundledDecks()
-    self.entitlements = FreeDeckEntitlementProvider()
+    self.entitlements = StoreKitEntitlementProvider(storefront: StoreKitStorefront())
     self.journal = journalOnDisk()
     self.turnClock = ContinuousClock()
     #endif
@@ -158,9 +158,9 @@ struct LiveLaunch {
   /// first read fails.
   let deckSource: any DeckSource
 
-  /// Which decks the wearer has bought: none, in every Release build, until
-  /// StoreKit's provider arrives (#46). A Debug build's are a fake's, which
-  /// owns nothing either unless a hook says so.
+  /// Which decks the wearer has bought: what the App Store says, in every
+  /// Release build (docs/adr/0037). A Debug build's are a fake's, which owns
+  /// nothing unless a hook says so, unless a hook asks for the App Store.
   let entitlements: any EntitlementProvider
 
   /// The journal on disk, which a Debug build may hold in memory instead,

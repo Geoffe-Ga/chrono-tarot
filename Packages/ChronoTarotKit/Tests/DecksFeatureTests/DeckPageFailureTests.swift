@@ -12,7 +12,7 @@ struct DeckPageFailureTests {
     model.open("locked")
     await model.loadPage()
     #expect(model.page == .failed)
-    model.closePage()
+    model.openedDeckID = nil
     model.open("locked")
     #expect(model.page == .loading, "opening it again tries again")
   }

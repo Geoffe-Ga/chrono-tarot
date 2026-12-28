@@ -28,7 +28,10 @@ public import TarotCore
 /// Which deck is active is decided here and nowhere else, from what the
 /// wearer chose and what they own (docs/adr/0030). Neither is kept: both are
 /// asked for each time, so a choice, a purchase or a refund applies from the
-/// next request.
+/// next request. While what they own is unknown, a request that depends on it
+/// throws ``DeckLibraryError/ownershipUnknown(_:)`` and the stored choice
+/// stays as it is, rather than a deck they paid for reading as locked
+/// (docs/adr/0037).
 public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
   // MARK: Lifecycle
 
@@ -93,15 +96,16 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
   /// - Throws: ``DeckLibraryError/noFreeDeck`` if no pack is free, or why the
   ///   packs could not be loaded.
   public func activeDeck() async throws(DeckLibraryError) -> ResolvedDeck {
-    try await activeEntry(in: catalog(), having: entitlements.ownedDecks()).deck
+    let catalog = try await catalog()
+    return try await activeEntry(in: catalog, having: bought(in: catalog)).deck
   }
 
   public func decks() async throws(DeckLibraryError) -> [CatalogDeck] {
     let catalog = try await catalog()
-    let bought = await entitlements.ownedDecks()
+    let bought = await bought(in: catalog)
     let active = try await activeEntry(in: catalog, having: bought).deck.manifest.id
-    let decks = catalog.entries.map { entry in
-      CatalogDeck(
+    let decks = try catalog.entries.map { entry throws(DeckLibraryError) in
+      try CatalogDeck(
         id: entry.deck.manifest.id,
         name: entry.deck.manifest.name,
         isOwned: entry.isOwned(having: bought),
@@ -117,13 +121,16 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
 
   public func lockedDecks() async throws(DeckLibraryError) -> [DeckPreview] {
     let catalog = try await catalog()
-    let bought = await entitlements.ownedDecks()
-    return catalog.entries.filter { !$0.isOwned(having: bought) }.map(\.preview)
+    let bought = await bought(in: catalog)
+    return try catalog.entries
+      .map { entry throws(DeckLibraryError) in try entry.isOwned(having: bought) ? nil : entry.preview }
+      .compactMap(\.self)
   }
 
   public func choose(deck id: String) async throws(DeckLibraryError) {
-    let entry = try await catalog().entry(id: id)
-    guard await entry.isOwned(having: entitlements.ownedDecks()) else {
+    let catalog = try await catalog()
+    let entry = try catalog.entry(id: id)
+    guard try await entry.isOwned(having: bought(in: catalog)) else {
       throw .deckNotOwned(id)
     }
 
@@ -137,7 +144,8 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
   /// - Throws: ``DeckLibraryError/deckNotFound(_:)`` if no pack has the
   ///   deck, or why the packs could not be loaded.
   public func images(inDeck id: String) async throws(DeckLibraryError) -> DeckImages {
-    try await catalog().entry(id: id).images(having: entitlements.ownedDecks())
+    let catalog = try await catalog()
+    return try await catalog.entry(id: id).images(having: bought(in: catalog))
   }
 
   // MARK: Internal
@@ -191,11 +199,16 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckLookup {
   /// to give it, and every load ends. Tests bound the wait instead (#228).
   private var waiting: [CheckedContinuation<Answer, Never>] = []
 
+  /// Which decks of `catalog` the wearer has bought, asked for each time.
+  private func bought(in catalog: DeckCatalog) async -> DeckOwnership {
+    await entitlements.ownedDecks(among: catalog.products)
+  }
+
   /// The deck of `catalog` in use by a wearer who has bought `bought`. A
   /// choice that cannot be used is logged, never overwritten.
   private func activeEntry(
     in catalog: DeckCatalog,
-    having bought: Set<String>,
+    having bought: DeckOwnership,
   ) async throws(DeckLibraryError) -> DeckCatalog.Entry {
     let chosen = await choices.value(of: .activeDeck)
     let active = try catalog.activeEntry(chosen: chosen, having: bought)

@@ -45,6 +45,14 @@ public final class DecksModel {
   /// is keyed on it (ARCH-8).
   public internal(set) var purchasesAsked = 0
 
+  /// How many purchases have gone through. The view plays the system's
+  /// success as it rises (UX-5).
+  public internal(set) var purchasesMade = 0
+
+  /// How many purchases have ended in a problem the open page shows. The
+  /// view plays the system's failure as it rises (UX-5).
+  public internal(set) var purchaseFailures = 0
+
   /// The deck whose page is open, or `nil` for the list (ARCH-11). The
   /// navigation stack's binding writes it when the wearer goes back. A page
   /// opens with nothing known of its deck, so the last one never shows on it.
@@ -54,7 +62,7 @@ public final class DecksModel {
         preview = nil
         previewFailed = false
         price = .finding
-        failedPurchase = nil
+        lastProblem = nil
       }
     }
   }
@@ -82,6 +90,7 @@ public final class DecksModel {
 
       decks = read
       activeDeckID = read.first(where: \.isActive)?.id
+      waitingDeckIDs.subtract(ownedDeckIDs)
       status = .ready
     } catch {
       guard load == loads, !Task.isCancelled else {
@@ -153,9 +162,14 @@ public final class DecksModel {
   /// The deck being bought, from the tap until the list has been read again.
   var buying: DeckProduct?
 
-  /// The deck whose last purchase failed, until its page closes or it is
-  /// bought again.
-  var failedPurchase: String?
+  /// What went wrong with the last purchase, and of which deck, until its
+  /// page closes or a deck is bought again.
+  var lastProblem: (deckID: String, problem: PurchaseProblem)?
+
+  /// The decks whose purchase waits for approval: until they are owned, or
+  /// Settings opens again. The store never says that a request was declined,
+  /// so a wait with no other end would keep the deck from ever being bought.
+  var waitingDeckIDs: Set<String> = []
 
   /// Whether ``completePurchase()`` is running.
   @ObservationIgnored var isPurchasing = false

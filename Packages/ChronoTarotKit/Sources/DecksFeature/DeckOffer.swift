@@ -14,6 +14,10 @@ public enum DeckOffer: Hashable, Sendable {
   /// The purchase is under way.
   case buying
 
+  /// The purchase waits for someone else's approval, such as a parent's
+  /// (IAP-6), and cannot be asked for again meanwhile.
+  case waitingForApproval
+
   /// The wearer owns the deck, as after a purchase, and can use it.
   case owned
 

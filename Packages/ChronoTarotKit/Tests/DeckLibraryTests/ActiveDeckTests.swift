@@ -75,10 +75,10 @@ struct ActiveDeckTests {
     ])
   }
 
-  /// IAP-7, over the provider every Release build runs on until #46: only
-  /// the free deck is owned, and no choice, stored or made, changes that.
+  /// IAP-7: only the free deck is owned, and no choice, stored or made,
+  /// changes that.
   @Test
-  func `with the provider Release runs on, only the free deck is ever owned or active`() async throws {
+  func `for a wearer who has bought nothing, only the free deck is ever owned or active`() async throws {
     let settings = InMemorySettingsStore(choices: [.activeDeck: "premium-a"])
     let library = try Self.library(settings: settings, entitlements: FreeDeckEntitlementProvider())
     #expect(try await library.decks().filter(\.isOwned).map(\.id) == ["fixture-deck"])

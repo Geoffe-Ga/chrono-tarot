@@ -46,7 +46,7 @@ struct DeckPageTests {
     #expect(model.purchasesAsked == 0)
     model.open(Self.premium)
     #expect(model.page == .loading)
-    model.closePage()
+    model.openedDeckID = nil
     #expect(model.page == nil)
   }
 
@@ -75,7 +75,7 @@ struct DeckPageTests {
     #expect(Self.offer(of: model) == .noPrice)
     model.requestPurchase()
     #expect(model.purchasesAsked == 0)
-    model.closePage()
+    model.openedDeckID = nil
     model.open(Self.premium)
     await model.loadPage()
     #expect(Self.offer(of: model) == .noPrice)
@@ -85,7 +85,7 @@ struct DeckPageTests {
   func `a price that arrives once the page has closed is not shown on the next one`() async {
     let entitlements = Self.selling()
     let probe = DeckPageProbe()
-    let store = HookedDeckStore(store: entitlements, whilePricing: { probe.model?.closePage() })
+    let store = HookedDeckStore(store: entitlements, whilePricing: { probe.model?.openedDeckID = nil })
     let model = await Self.listed(Self.library(entitlements), store: store)
     probe.model = model
     model.open(Self.premium)
@@ -131,25 +131,6 @@ struct DeckPageTests {
     #expect(await entitlements.purchases.count == 1)
   }
 
-  @Test
-  func `a failed purchase says so until the next try or the page closes, and a cancelled one says nothing`() async {
-    for (outcome, says) in [(PurchaseOutcome.failed, true), (.cancelled, false)] {
-      let entitlements = Self.selling(outcome: outcome)
-      let model = await Self.opened(Self.library(entitlements), store: entitlements)
-      model.requestPurchase()
-      await model.completePurchase()
-      #expect(Self.offer(of: model) == .forSale(price: Self.price))
-      #expect(model.showsPurchaseFailed == says)
-      model.requestPurchase()
-      #expect(!model.showsPurchaseFailed)
-      await model.completePurchase()
-      model.closePage()
-      #expect(!model.showsPurchaseFailed)
-      model.open(Self.premium)
-      #expect(!model.showsPurchaseFailed)
-    }
-  }
-
   /// A purchase on another device, and then a refund (IAP-4): the list is
   /// read again, as AppShell has it read, and the open page follows.
   @Test
@@ -188,8 +169,8 @@ struct DeckPageTests {
   /// A price as a store would write it for a wearer in France.
   private static let price = "2,99 €"
 
-  private static func selling(outcome: PurchaseOutcome = .bought) -> FakeEntitlementProvider {
-    FakeEntitlementProvider(prices: [premium: price], outcome: outcome)
+  private static func selling() -> FakeEntitlementProvider {
+    FakeEntitlementProvider(prices: [premium: price])
   }
 
   private static func library(_ entitlements: FakeEntitlementProvider) -> DeckLibrary {

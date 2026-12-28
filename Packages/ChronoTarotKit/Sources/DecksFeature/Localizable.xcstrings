@@ -37,6 +37,30 @@
         }
       }
     },
+    "decks.buy.offline" : {
+      "comment" : "Shown on a deck's page after a purchase that could not reach the App Store.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buying a deck needs an internet connection. Connect, then try again."
+          }
+        }
+      }
+    },
+    "decks.buy.unverified" : {
+      "comment" : "Shown on a deck's page after a purchase whose signature from the App Store could not be checked. The deck stays locked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store could not confirm this purchase. Close the app, then open it to check again."
+          }
+        }
+      }
+    },
     "decks.buying" : {
       "comment" : "The button that buys a card deck, while the purchase is under way. It cannot be tapped then.",
       "extractionState" : "manual",
@@ -140,7 +164,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The price could not be loaded. Open this deck again to retry."
+            "value" : "The price could not be loaded. Check your connection, then open this deck again."
           }
         }
       }
@@ -165,6 +189,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Use This Deck"
+          }
+        }
+      }
+    },
+    "decks.waiting" : {
+      "comment" : "Shown on a deck's page, in place of the button that buys it, while the purchase waits for someone else to approve it, such as a parent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for approval"
           }
         }
       }

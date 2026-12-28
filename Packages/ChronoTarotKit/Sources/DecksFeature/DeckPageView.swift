@@ -51,7 +51,7 @@ struct DeckPageView: View {
         .accessibilityIdentifier("deck.summary")
       DeckOfferView(
         offer: offer,
-        showsPurchaseFailed: model.showsPurchaseFailed,
+        problem: model.purchaseProblem,
         buy: model.requestPurchase,
         use: { model.requestChoice(of: preview.id) },
       )

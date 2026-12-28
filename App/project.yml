@@ -200,6 +200,11 @@ targets:
         buildPhase: resources
     dependencies:
       - target: StoreTestHost
+      # The app's own purchases over real StoreKit: AppShell's
+      # StoreKitStorefront under DeckStore's provider (docs/adr/0037). The
+      # host links no part of the package.
+      - package: ChronoTarotKit
+        product: AppShell
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(CHRONOTAROT_BUNDLE_ID).storetests.tests
@@ -220,7 +225,7 @@ targets:
 # every test uses it. "ChronoTarot" exists only to archive the container with
 # the watch app embedded, for scripts/archive-guard.sh and for submission.
 # Xcode never makes a scheme for a watchapp2-container on its own.
-# "StoreKitTests" builds and runs the StoreKit tests and nothing of the app's.
+# "StoreKitTests" builds and runs the StoreKit tests, and no target of the app's.
 schemes:
   ChronoTarot Watch App:
     build:

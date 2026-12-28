@@ -59,6 +59,13 @@ enum DebugLaunchHooks {
   /// this exact text.
   static let ownPremiumTestDeck = "-ChronoTarotUITestOwnPremiumTestDeck"
 
+  /// Has the Debug build ask StoreKit what the wearer owns and buy from it,
+  /// as Release does, in place of the fake store. It is for a run by hand, in
+  /// the sandbox or from Xcode with a StoreKit configuration, never for a UI
+  /// test: what is bought outlives the launch (IAP-9, docs/adr/0037). The
+  /// archive guard searches for this exact text.
+  static let storeKit = "-ChronoTarotUITestStoreKit"
+
   /// The identifier of the generated premium deck Debug builds bundle
   /// (DevelopmentDecks/premium-test).
   static let premiumTestDeck = "premium-test"
@@ -107,10 +114,15 @@ enum DebugLaunchHooks {
     return prefilled ? PrefilledJournalStore(wrapping: store, entries: reversedJournalFixtures) : store
   }
 
-  /// The decks the wearer owns besides the free one: the premium test deck
-  /// when the app was launched with `ownPremiumTestDeck`, and none otherwise.
-  static func entitlements(arguments: [String]) -> FakeEntitlementProvider {
-    FakeEntitlementProvider(
+  /// The store the app buys from: StoreKit when it was launched with
+  /// `storeKit`, and otherwise the fake, whose wearer owns the premium test
+  /// deck when it was launched with `ownPremiumTestDeck` and nothing if not.
+  static func entitlements(arguments: [String]) -> any EntitlementProvider {
+    guard !arguments.contains(storeKit) else {
+      return StoreKitEntitlementProvider(storefront: StoreKitStorefront())
+    }
+
+    return FakeEntitlementProvider(
       owned: arguments.contains(ownPremiumTestDeck) ? [premiumTestDeck] : [],
       prices: [premiumTestDeck: premiumTestPrice],
     )
