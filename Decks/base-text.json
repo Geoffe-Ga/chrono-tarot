@@ -376,6 +376,250 @@
         "lack of closure",
         "delay"
       ]
+    },
+    "wands.01": {
+      "title": "Ace of Wands",
+      "summary": "A spark ready to be lit",
+      "upright": "Traditionally associated with creation, invention, and the first spark of an idea. A hand offers a living branch in leaf: raw energy looking for something to begin.",
+      "reversed": "Reversed, the spark struggles to catch: a false start, enthusiasm that burns low, or a good idea that never finds its footing. Joy is present, but something clouds it.",
+      "uprightKeywords": [
+        "inspiration",
+        "creative spark",
+        "potential",
+        "invention"
+      ],
+      "reversedKeywords": [
+        "false start",
+        "fading enthusiasm",
+        "lost momentum"
+      ]
+    },
+    "wands.02": {
+      "title": "Two of Wands",
+      "summary": "The wide view before a choice",
+      "upright": "Long linked with ambition, personal power, and plans still being weighed. A figure on the battlements holds a globe and looks out to sea, with much already won and a restless sense that it is not enough.",
+      "reversed": "Reversed, the card is read as plans unsettled by surprise, or a fear of leaving familiar ground. The horizon can still stir wonder, but the first step is put off.",
+      "uprightKeywords": [
+        "ambition",
+        "planning",
+        "dominion",
+        "restlessness"
+      ],
+      "reversedKeywords": [
+        "surprise",
+        "unsettled plans",
+        "postponed step"
+      ]
+    },
+    "wands.03": {
+      "title": "Three of Wands",
+      "summary": "Ships sent out, horizons widening",
+      "upright": "Associated with enterprise under way: trade, discovery, and effort that travels further than its maker. A figure on a cliff watches ships at sea, and the card also speaks of partners who lend able help.",
+      "reversed": "Upside down, it has an older meaning of trouble easing and hard toil coming to rest. Later readers find delays, plans that fall short of their reach, or help that is slow to arrive.",
+      "uprightKeywords": [
+        "enterprise",
+        "expansion",
+        "foresight",
+        "collaboration"
+      ],
+      "reversedKeywords": [
+        "easing troubles",
+        "delays",
+        "limited reach"
+      ]
+    },
+    "wands.04": {
+      "title": "Four of Wands",
+      "summary": "A garland raised for homecoming",
+      "upright": "Read in tradition as a card of celebration, harmony, and the welcome of home. A garland hangs between four tall staves, marking work brought to a happy stage and people gathered to enjoy it.",
+      "reversed": "Reversed, the card keeps its brightness, and older readings hardly change it. It can also be linked with a quieter, more private happiness, or a gathering where harmony takes some effort.",
+      "uprightKeywords": [
+        "celebration",
+        "homecoming",
+        "harmony",
+        "community"
+      ],
+      "reversedKeywords": [
+        "quiet contentment",
+        "private joy",
+        "strained welcome"
+      ]
+    },
+    "wands.05": {
+      "title": "Five of Wands",
+      "summary": "Rivalry, half game and half fight",
+      "upright": "Linked with competition, clashing opinions, and the rough-and-tumble of everyone striving at once. Five youths cross staves in what may be play or quarrel, a contest that tests more than it harms.",
+      "reversed": "Reversed, it is read as a contest soured by trickery and cross purposes, or as conflict avoided rather than settled. Some readings find a quarrel turned to good use.",
+      "uprightKeywords": [
+        "competition",
+        "rivalry",
+        "lively debate",
+        "striving"
+      ],
+      "reversedKeywords": [
+        "soured contest",
+        "cross purposes",
+        "trickery",
+        "avoided conflict"
+      ]
+    },
+    "wands.06": {
+      "title": "Six of Wands",
+      "summary": "Good news carried home in triumph",
+      "upright": "Traditionally associated with victory, recognition, and welcome news. A figure on horseback, wreathed in laurel, passes through the crowd: hopes fulfilled and effort honoured in public.",
+      "reversed": "When reversed, it is linked with success delayed, praise that rings hollow, or a wary sense that allies may not hold firm. Pride and doubt sit close together.",
+      "uprightKeywords": [
+        "victory",
+        "recognition",
+        "good news",
+        "public honour"
+      ],
+      "reversedKeywords": [
+        "delayed success",
+        "disloyalty",
+        "hollow praise",
+        "apprehension"
+      ]
+    },
+    "wands.07": {
+      "title": "Seven of Wands",
+      "summary": "Holding the high ground",
+      "upright": "A card of courage under challenge: one figure on a rocky height holds off six raised staves. It is linked with conviction, spirited argument, and the advantage of a well-chosen position.",
+      "reversed": "Reversed, the high ground feels less sure: a sense of being outnumbered, second-guessing a stand already taken, or defending a point out of habit. Anxiety grows where a decision is left hanging.",
+      "uprightKeywords": [
+        "valour",
+        "conviction",
+        "standing firm",
+        "advantage"
+      ],
+      "reversedKeywords": [
+        "perplexity",
+        "anxiety",
+        "defensiveness",
+        "wavering"
+      ]
+    },
+    "wands.08": {
+      "title": "Eight of Wands",
+      "summary": "Swift movement toward its mark",
+      "upright": "Eight staves fly over open land, and the card is linked with speed, messages, and events already in motion. Traditional readings include eager hope, quick progress, and love that arrives at a run.",
+      "reversed": "Reversed, the rush is read as friction: jealousy, sharp words, or crossed messages at home. Haste scatters what speed was meant to carry, and an uneasy conscience may be part of it.",
+      "uprightKeywords": [
+        "speed",
+        "messages",
+        "momentum",
+        "eagerness"
+      ],
+      "reversedKeywords": [
+        "jealousy",
+        "crossed messages",
+        "domestic friction",
+        "rushing"
+      ]
+    },
+    "wands.09": {
+      "title": "Nine of Wands",
+      "summary": "Weary, watchful, and still standing",
+      "upright": "Associated with resilience, readiness, and strength that shows itself under pressure. A guarded figure leans on one staff with eight more ranged behind, pausing, but prepared to hold the line again.",
+      "reversed": "Reversed, watchfulness has its cost: obstacles that wear resolve thin, guardedness that shuts out help, or a defence kept up after the danger has passed.",
+      "uprightKeywords": [
+        "resilience",
+        "persistence",
+        "readiness",
+        "inner reserves"
+      ],
+      "reversedKeywords": [
+        "obstacles",
+        "frayed resolve",
+        "guardedness"
+      ]
+    },
+    "wands.10": {
+      "title": "Ten of Wands",
+      "summary": "The weight of too many successes",
+      "upright": "Long linked with burdens, responsibility, and the strain of carrying too much at once. Ten staves fill the arms of one bent figure, and the card is often read as success that has itself become a load.",
+      "reversed": "Reversed, it is read as difficulty made worse by intrigue, or by a refusal to share the work. It can also mark the moment a load is set down, handed on, or seen to be unnecessary.",
+      "uprightKeywords": [
+        "burden",
+        "responsibility",
+        "overwork",
+        "strain"
+      ],
+      "reversedKeywords": [
+        "intrigue",
+        "complications",
+        "refused help",
+        "released load"
+      ]
+    },
+    "wands.11": {
+      "title": "Page of Wands",
+      "summary": "A messenger with surprising news",
+      "upright": "Linked with a bright, faithful spirit and with news worth hearing. The Page of Wands announces something new and stands behind it, with curiosity, candour, and enthusiasm that is finding its voice.",
+      "reversed": "Reversed, the messenger brings unwelcome news, idle stories, or enthusiasm that changes direction every day. Indecision keeps a promising message from being delivered.",
+      "uprightKeywords": [
+        "enthusiasm",
+        "faithfulness",
+        "curiosity",
+        "tidings"
+      ],
+      "reversedKeywords": [
+        "unwelcome news",
+        "indecision",
+        "idle stories"
+      ]
+    },
+    "wands.12": {
+      "title": "Knight of Wands",
+      "summary": "Setting out in high spirits",
+      "upright": "Associated with departure, adventure, and a change of scene. The Knight of Wands has the temper of a spirited, rearing horse: warm, bold, quick to act, and readier to trust momentum than maps.",
+      "reversed": "Upside down, it is linked with journeys interrupted, sudden breaks, and quarrels sparked by impatience. Fire without direction leaves projects half begun and companions far behind.",
+      "uprightKeywords": [
+        "departure",
+        "adventure",
+        "boldness",
+        "passion"
+      ],
+      "reversedKeywords": [
+        "interruption",
+        "discord",
+        "rash action",
+        "abrupt break"
+      ]
+    },
+    "wands.13": {
+      "title": "Queen of Wands",
+      "summary": "Warmth that draws others in",
+      "upright": "Read in tradition as warmth, confidence, and a friendly kind of authority. The Queen of Wands combines loyalty with practical sense, and her magnetism comes from real interest in other people.",
+      "reversed": "Reversed, the good qualities often remain in a thriftier, more dutiful form: helpful, capable, and sparing with warmth. The card can also point to opposition, jealousy, or a confidence that needs an audience.",
+      "uprightKeywords": [
+        "warmth",
+        "magnetism",
+        "confidence",
+        "loyalty"
+      ],
+      "reversedKeywords": [
+        "opposition",
+        "possessiveness",
+        "guarded affection"
+      ]
+    },
+    "wands.14": {
+      "title": "King of Wands",
+      "summary": "Honest leadership with a warm heart",
+      "upright": "Traditionally associated with honesty, conscience, and leadership people follow gladly. The King of Wands stands for vision joined to integrity, with enough fire to begin things and enough steadiness to see them through.",
+      "reversed": "Reversed, the King’s manner grows stricter: high standards, stern advice, and a temper held on a short rein. The intentions are good, though impatience can make them hard to hear.",
+      "uprightKeywords": [
+        "integrity",
+        "vision",
+        "honest leadership",
+        "conscience"
+      ],
+      "reversedKeywords": [
+        "severity",
+        "stern advice",
+        "high expectations"
+      ]
     }
   }
 }
