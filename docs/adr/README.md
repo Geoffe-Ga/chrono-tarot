@@ -17,7 +17,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0011](0011-download-the-watchos-26-runtime-in-ci.md) | Download the watchOS 26 simulator runtime in CI | Superseded by ADR-0013 |
 | [0012](0012-features-save-through-journal-and-tests-share-a-support-target.md) | Features reach the journal through Journal's protocol, and tests share a TestSupport target | Accepted; the owner may reverse it |
 | [0013](0013-test-watchos-26-on-the-macos-26-image.md) | Build the watchOS 26 leg on `xcode-27` and test it on `macos-26` | Accepted, amended by ADR-0017 and ADR-0023; the owner may reverse it |
-| [0014](0014-check-the-deck-accent-against-its-gradient-in-tarotcore.md) | Check a deck's accent against its gradient, at 3:1, in TarotCore | Accepted |
+| [0014](0014-check-the-deck-accent-against-its-gradient-in-tarotcore.md) | Check a deck's accent against its gradient, at 3:1, in TarotCore | Accepted; extended by ADR-0040 |
 | [0015](0015-encode-deck-images-with-pinned-pillow-heif.md) | Encode deck images with pinned Pillow and pillow-heif | Accepted; the owner may reverse it |
 | [0016](0016-bundle-a-development-pack-in-debug-builds-only.md) | Bundle a development pack in Debug builds only | Accepted; extended to a second pack by ADR-0030 |
 | [0017](0017-build-the-watchos-26-unit-tests-with-xcode-26.md) | Build the watchOS 26 unit tests with Xcode 26 on `macos-26` | Accepted; amended by ADR-0023; the owner may reverse it |
@@ -42,6 +42,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0036](0036-storekit-tests-run-in-a-host-app-of-their-own.md) | The StoreKit tests run in a host app of their own | Accepted; the owner has not ruled on it and may reverse it |
 | [0037](0037-the-app-store-decides-what-is-owned-and-an-unfinished-check-is-not-an-answer.md) | The App Store decides what is owned, and an unfinished check is not an answer | Accepted; the owner has not ruled on it and may reverse it |
 | [0038](0038-later-card-text-ships-without-the-owners-review.md) | Later card text ships without the owner's review | Accepted |
+| [0040](0040-the-interface-colours-are-derived-from-the-decks-theme.md) | The interface's colours are derived from the deck's theme, and carried in the environment | Accepted; extends ADR-0014; the owner has not ruled on it and may reverse it |
 
 ADRs 0001 to 0008 were decided by the owner on 2026-12-02, on a decision sheet that laid out the options, trade-offs, costs, and risks for each. Its source is [`../decisions/2026-12-02-chronotarot-scope.json`](../decisions/2026-12-02-chronotarot-scope.json); `.claude/skills/decide/scripts/build.py` turns it back into the page.
 
