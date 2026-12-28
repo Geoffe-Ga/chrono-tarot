@@ -1,10 +1,11 @@
 public import SwiftUI
 
 public extension View {
-  /// Scrolls this list or page just enough to show `line` whole each time
-  /// `endings` changes: the line that says how something the wearer asked for
-  /// ended. Its view carries `line` as its `id`. With `line` `nil`, which
-  /// says the ending was told elsewhere, nothing moves.
+  /// Scrolls this list or page to `line` each time `endings` changes: the
+  /// line that says how something the wearer asked for ended. It is read from
+  /// its first word, at the top of the page. Its view carries `line` as its
+  /// `id`. With `line` `nil`, which says the ending was told elsewhere,
+  /// nothing moves.
   func reveals(_ line: (some Hashable)?, after endings: Int) -> some View {
     modifier(LineReveal(line: line, endings: endings))
   }
@@ -18,6 +19,14 @@ public extension View {
 struct LineReveal<Line: Hashable>: ViewModifier {
   // MARK: Internal
 
+  /// Where on the page the line's own top goes: the top, below the bar. Left
+  /// to choose, SwiftUI scrolls as little as it can, so on a deck's page a
+  /// line taller than the page came to rest on its end, with its first words
+  /// behind the back button (re: #58).
+  static var anchor: UnitPoint {
+    .top
+  }
+
   let line: Line?
   let endings: Int
 
@@ -30,7 +39,7 @@ struct LineReveal<Line: Hashable>: ViewModifier {
 
         let style = RevealStyle(reduceMotion: reduceMotion)
         withAnimation(Motion.animation(forScroll: style, isLuminanceReduced: isLuminanceReduced)) {
-          page.scrollTo(target)
+          page.scrollTo(target, anchor: Self.anchor)
         }
       }
     }

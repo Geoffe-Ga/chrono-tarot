@@ -14,6 +14,16 @@ struct LineRevealTests {
     #expect(LineReveal<String>.target(nil, isVoiceOverOn: false) == nil)
   }
 
+  /// A line taller than the page must start in sight, not end there. SwiftUI,
+  /// given no anchor, lined up its end on a deck's page (re: #58).
+  @Test
+  func `the line is read from its first word, at the top of the page`() throws {
+    #expect(LineReveal<String>.anchor == .top)
+    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DesignSystem/LineReveal.swift")
+    #expect(lines.contains("page.scrollTo(target, anchor: Self.anchor)"))
+    #expect(lines.count { $0.contains("scrollTo(") } == 1)
+  }
+
   /// VoiceOver scrolls to what it reads, so a scroll of the app's own could
   /// take the page from under its cursor.
   @Test
