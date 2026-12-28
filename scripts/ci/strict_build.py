@@ -18,7 +18,8 @@ Three checks, one per subcommand:
     one. Each module named must appear, and Package.swift may not use
     ``unsafeFlags``. Because the flags come from the xcconfig and manifest
     settings, this also confirms the setting names on whichever Xcode ran the
-    build.
+    build. The log may hold no compile error either: nothing else reads the
+    package's own log for one (docs/adr/0041).
 
 ``analyzed``
     ``swiftlint analyze`` analyzed as many files as the repository has Swift
@@ -234,6 +235,11 @@ def unknown_analyze_errors(output: str) -> list[str]:
     ]
 
 
+def compile_errors(log: str) -> list[str]:
+    """The compile errors in an xcodebuild log."""
+    return [match.group(0).strip() for match in _COMPILE_ERROR.finditer(log)]
+
+
 def analyzed_problems(output: str, expected_files: int, log: str) -> list[str]:
     """Problems with a swiftlint analyze run over a compiler log.
 
@@ -243,7 +249,7 @@ def analyzed_problems(output: str, expected_files: int, log: str) -> list[str]:
     passed over without a violation (#161, #165).
     """
     problems: list[str] = []
-    errors = [match.group(0).strip() for match in _COMPILE_ERROR.finditer(log)]
+    errors = compile_errors(log)
     if errors:
         count = "a compile error" if len(errors) == 1 else f"{len(errors)} compile errors"
         problems.append(
@@ -277,7 +283,10 @@ def run(options: argparse.Namespace) -> list[str]:
         return [problem for path in options.results for problem in build_result_problems(path.name, _load_json(path))]
     if options.check == "flags":
         modules = package_targets(_load_json(options.package)) | set(options.module)
-        return manifest_problems(read_text(options.manifest)) + flag_problems(read_text(options.log), modules)
+        log = read_text(options.log)
+        errors = compile_errors(log)
+        found = [f"the compiler log has {len(errors)} compile error(s): {_named(errors)}"] if errors else []
+        return manifest_problems(read_text(options.manifest)) + found + flag_problems(log, modules)
     return analyzed_problems(read_text(options.output), options.files, read_text(options.log))
 
 
