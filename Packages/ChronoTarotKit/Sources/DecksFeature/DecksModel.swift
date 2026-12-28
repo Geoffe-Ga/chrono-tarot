@@ -76,18 +76,21 @@ public final class DecksModel {
   /// Reads the catalog. The view calls it each time the list appears, and
   /// AppShell each time what the wearer owns may have changed.
   ///
-  /// Only the newest load shows what it read, so an older answer never
-  /// replaces a newer one. A read that failed because its task was cancelled,
-  /// as when the sheet closes, is not a failure to show.
+  /// A load shows what it read unless a newer one has answered, so an older
+  /// answer never replaces a newer one, and whoever waited for a load finds
+  /// the list read. Only the newest load can fail the list. A read that
+  /// failed because its task was cancelled, as when the sheet closes, is not
+  /// a failure to show.
   public func load() async {
     loads += 1
     let load = loads
     do {
       let read = try await library.decks()
-      guard load == loads else {
+      guard load > shownLoad else {
         return
       }
 
+      shownLoad = load
       decks = read
       activeDeckID = read.first(where: \.isActive)?.id
       waitingDeckIDs.subtract(ownedDeckIDs)
@@ -98,6 +101,7 @@ public final class DecksModel {
       }
 
       Self.logger.error("The decks could not be listed: \(String(describing: error), privacy: .public)")
+      shownLoad = load
       decks = []
       status = .failed
     }
@@ -186,4 +190,7 @@ public final class DecksModel {
 
   /// How many loads have begun, so an older one can tell it was overtaken.
   @ObservationIgnored private var loads = 0
+
+  /// The newest load whose answer the list has shown.
+  @ObservationIgnored private var shownLoad = 0
 }
