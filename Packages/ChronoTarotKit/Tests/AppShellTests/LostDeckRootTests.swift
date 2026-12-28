@@ -59,6 +59,20 @@ struct LostDeckRootTests {
     #expect(root.decks.status == .loading)
   }
 
+  /// Draw reads its deck for its colours when another page opens first
+  /// (docs/adr/0040), so the wearer is told there, not on their next visit
+  /// to Draw.
+  @Test
+  func `a deck lost while the app was closed is told on the Journal, when the app opens there`() async {
+    let root = Self.rootThatLostItsDeck(StoreRoots.store())
+    root.navigation.selectedArea = .journal
+    let key = root.lostDeckKey
+    await root.pageChanged()
+    #expect(root.lostDeckKey != key, "the root view's task is keyed on it")
+    await root.checkForLostDeck()
+    #expect(root.lostDeckShown?.id == StoreRoots.premium)
+  }
+
   @Test
   func `the notice waits while a draw is under way and until its card has landed`() async {
     let root = await Self.rootWithNotice()

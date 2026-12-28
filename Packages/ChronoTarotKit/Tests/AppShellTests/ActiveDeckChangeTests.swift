@@ -183,7 +183,9 @@ struct ActiveDeckChangeTests {
   func `the root view puts the active deck's look on every area`() throws {
     let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/AppShell/RootView.swift")
     let body = try #require(Repository.block(startingWith: "public var body", in: lines))
-    #expect(body.contains(".deckLook(draw.interfaceLook)"))
+    let look = try #require(body.firstIndex(of: ".deckLook(draw.interfaceLook)"))
+    let notice = try #require(body.firstIndex(of: ".modifier(LostDeckAlert(root: root))"))
+    #expect(look < notice, "outside the look, the notice's button keeps the system's colours")
   }
 
   /// The root view must run both, or nothing above reaches the screen.
