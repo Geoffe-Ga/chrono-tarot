@@ -30,7 +30,7 @@ public struct SettingsView: View {
       settings
         .deckLook(look)
         .navigationDestination(item: $decks.openedDeckID) { _ in DeckPageView(model: decks).deckLook(look) }
-        .navigationDestination(isPresented: $about.isOpen) { AboutView(model: about) }
+        .navigationDestination(isPresented: $about.isOpen) { AboutView(model: about).deckLook(look) }
     }
     // On the stack rather than the list, so they run on while a deck's page
     // covers it.
