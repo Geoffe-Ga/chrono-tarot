@@ -26,14 +26,14 @@ struct DrawWords: View {
       if let deckName {
         Text(verbatim: deckName)
           .font(Typography.caption)
-          .foregroundStyle(Palette.secondaryText)
+          .foregroundStyle(Palette.onDeckSecondary)
           .accessibilityIdentifier("draw.deckName")
       }
       if fit.showsPrompt {
         DrawCopy.prompt
           .text
           .font(Typography.body)
-          .foregroundStyle(Palette.secondaryText)
+          .foregroundStyle(Palette.onDeckSecondary)
       }
       if showsNotSaved {
         NotSavedLine()
