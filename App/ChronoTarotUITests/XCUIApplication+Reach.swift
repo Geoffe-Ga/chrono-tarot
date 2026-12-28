@@ -18,6 +18,11 @@ extension XCUIApplication {
   /// swipe did, whose fling carried a row of Settings from below the screen
   /// to above it in one go (#60).
   ///
+  /// It drags, and does not turn the Digital Crown, because that is no safer:
+  /// on watchOS 26.2, XCTest attaches a digitizer for a turn of the Crown as it
+  /// does for a touch (#97). Where the test only taps the element next, use
+  /// ``scrollAndTap(_:)``, which needs fewer drags.
+  ///
   /// With `whole`, it scrolls until none of the element is below the screen's
   /// foot. A control is at least a tap target tall, so one that is whole on
   /// screen reaches above the safe area at the foot, and the accessibility
@@ -31,6 +36,30 @@ extension XCUIApplication {
       isReached = hasReached(element, whole: whole)
     }
     XCTAssertTrue(isReached, "\(element) should come on screen\(whole ? ", whole" : "")")
+  }
+
+  /// Scrolls until `element` exists, on screen or below its foot, and fails
+  /// the test if it never does. A list has not built a row far below its foot,
+  /// and only then does this drag. An element that exists can be read, and
+  /// `tap()` needs no more, so it takes fewer gestures than ``reach(_:whole:)``.
+  func scrollUntilExists(_ element: XCUIElement) {
+    var drags = 0
+    var exists = element.waitForExistence(timeout: Self.settle)
+    while !exists, drags < Self.dragsToReach {
+      dragUp()
+      drags += 1
+      exists = element.waitForExistence(timeout: Self.settle)
+    }
+    XCTAssertTrue(exists, "\(element) should be in what scrolls")
+  }
+
+  /// Taps `element`, which may lie below the screen's foot, with no drag to
+  /// bring it up: `tap()` scrolls to an element that exists through
+  /// accessibility, which attaches no digitizer, so there is one gesture fewer
+  /// for the simulator to drop (#97).
+  func scrollAndTap(_ element: XCUIElement) {
+    scrollUntilExists(element)
+    element.tap()
   }
 
   /// Scrolls down by less than half a screen. The finger rests before it

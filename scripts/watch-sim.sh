@@ -99,8 +99,10 @@
 # message rather than filling the disk. Short of memory, it first shuts down the
 # simulators of this checkout that an earlier step left booted, and measures
 # again: each holds over 1 GB that the build can have. A step that tests boots
-# its simulator again. WATCH_SIM_MIN_FREE_MB and
-# WATCH_SIM_MIN_RAM_MB change the limits (defaults 4096 and 3072).
+# its simulator again. So do not run two of these at once in one checkout: they
+# share a simulator, and the one short of memory would shut it down under the
+# other. WATCH_SIM_MIN_FREE_MB and WATCH_SIM_MIN_RAM_MB change the limits
+# (defaults 4096 and 3072).
 # WATCH_SIM_DERIVED_DATA moves the build products (default .build/DerivedData).
 set -euo pipefail
 

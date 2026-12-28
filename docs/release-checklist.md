@@ -36,7 +36,7 @@ Switch the paired iPhone off or leave it out of range, so the watch cannot use i
 
 ## Accessibility
 
-The UI tests run the system's accessibility audit on every screen they reach (A11Y-5, `AccessibilityAuditUITests`). On watchOS 26.2 the audit finds only two kinds of fault: a button with neither label nor value, and a button under about 20 points across. It found nothing when a control with a value and no label, low contrast, fixed-size text, clipped text, text hidden from VoiceOver, and wrong traits were planted (#57). It also misses whatever is off screen, and in a scrolling screen a control that lies wholly in the safe area at its foot. The checks below cover what it misses.
+The UI tests run the system's accessibility audit on every screen they reach (A11Y-5; `XCTestCase+Audit.swift` says which test audits which screen). On watchOS 26.2 the audit finds only two kinds of fault: a button with neither label nor value, and a button under about 20 points across. It found nothing when a control with a value and no label, low contrast, fixed-size text, clipped text, text hidden from VoiceOver, and wrong traits were planted (#57). It also misses whatever is off screen, and in a scrolling screen a control that lies wholly in the safe area at its foot. The checks below cover what it misses.
 
 Go through these screens, scrolling each to its end:
 

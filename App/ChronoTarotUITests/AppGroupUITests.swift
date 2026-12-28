@@ -42,26 +42,44 @@ final class AppGroupUITests: XCTestCase {
     keepScreenshot(of: app, named: "Journal, after a relaunch")
   }
 
-  /// A UI test pins each setting with `-<key> NO`, which only works if the
-  /// App Group's defaults read the argument domain ahead of what they store,
-  /// as the standard defaults do (QE-8, re: #126). Here reversals is stored
-  /// on in the App Group's defaults, then pinned off: the pin must win.
+  /// The gear opens Settings with its two toggles, reversals and quick reveal
+  /// (FR-SET-1), and a UI test's pins win there over what is stored.
+  ///
+  /// A UI test pins each setting with `-<key> NO`, or turns it on with
+  /// `-<key> YES`, which only works if the App Group's defaults read the
+  /// argument domain ahead of what they store, as the standard defaults do
+  /// (QE-8, re: #126). Here reversals is turned over, so the App Group's
+  /// defaults store the new value, and the next launch pins the old one. Quick
+  /// reveal, which no UI test stores, is turned on. Each pin must win.
+  ///
+  /// Reversals is left as it was turned, on or off, which no other test reads,
+  /// since each pins it. The next run turns it over again, so a simulator used
+  /// before still tests the toggle.
   @MainActor
-  func testAPinnedSettingOverridesOneStoredInTheAppGroup() {
-    let unpinned = XCUIApplication.settingsOff(except: "reversals")
-    addTeardownBlock {
-      // Leave reversals stored off, as the next run expects to find it.
-      await MainActor.run { Self.setReversals(on: false, arguments: unpinned) }
-    }
-
-    Self.setReversals(on: true, arguments: unpinned)
-
+  func testTheGearOpensSettingsWherePinsWinOverWhatIsStored() {
     let app = XCUIApplication()
-    app.launchArguments = XCUIApplication.settingsOff
+    app.launchArguments = XCUIApplication.settingsOff(except: "reversals")
     app.launch()
-    let reversals = Self.openSettings(app)
-    XCTAssertEqual(reversals.value as? String, "0", "the pin should win over reversals stored on in the App Group")
-    keepScreenshot(of: app, named: "Settings, reversals pinned off over a stored on")
+    let stored = openSettings(app)
+    XCTAssertEqual(stored.quickReveal.value as? String, "0", "quick reveal should show as pinned off")
+    let old = stored.reversals.value as? String
+    XCTAssertTrue(old == "0" || old == "1", "reversals should show on or off: \(old ?? "nothing")")
+    let new = old == "1" ? "0" : "1"
+    stored.reversals.tap()
+    let showsNew = NSPredicate(format: "value == %@", new)
+    let isTurned = XCTNSPredicateExpectation(predicate: showsNew, object: stored.reversals)
+    XCTAssertEqual(XCTWaiter.wait(for: [isTurned], timeout: Self.timeout), .completed, "a tap should turn it over")
+    keepScreenshot(of: app, named: "Settings, reversals turned over")
+    app.terminate()
+
+    app.launchArguments = old == "1"
+      ? XCUIApplication.settingsOff(turningOn: "quickReveal", "reversals")
+      : XCUIApplication.settingsOff(turningOn: "quickReveal")
+    app.launch()
+    let pinned = openSettings(app)
+    XCTAssertEqual(pinned.reversals.value as? String, old, "the pin should win over the opposite, stored")
+    XCTAssertEqual(pinned.quickReveal.value as? String, "1", "a setting turned on for the launch should show as on")
+    keepScreenshot(of: app, named: "Settings, reversals pinned to the opposite of what is stored")
     app.terminate()
   }
 
@@ -69,35 +87,23 @@ final class AppGroupUITests: XCTestCase {
 
   private static let timeout: TimeInterval = 10
 
-  /// Launches with `arguments`, opens Settings, and returns the reversals
-  /// toggle.
+  /// Opens Settings from the gear, and returns its two toggles once they show
+  /// what is stored: they are disabled until then, and read off.
   @MainActor
-  private static func openSettings(_ app: XCUIApplication) -> XCUIElement {
-    XCTAssertTrue(app.wait(for: .runningForeground, timeout: timeout))
-    let drawButton = app.buttons["draw.button"]
-    XCTAssertTrue(drawButton.waitForExistence(timeout: timeout), "the app should open on Draw")
+  private func openSettings(_ app: XCUIApplication) -> (reversals: XCUIElement, quickReveal: XCUIElement) {
+    XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
+    let gear = app.buttons["draw.settings"].firstMatch
+    XCTAssertTrue(gear.waitUntilHittable(timeout: Self.timeout), "the app should open on Draw, with its gear")
     app.spendFirstTouch()
-    app.buttons["draw.settings"].firstMatch.tap()
+    XCTAssertTrue(gear.isHittable, "the first-touch tap should leave Draw on screen")
+    gear.tap()
     let reversals = app.switches["settings.reversals"].firstMatch
-    XCTAssertTrue(reversals.waitForExistence(timeout: timeout), "the gear should open Settings")
-    return reversals
-  }
-
-  /// Launches with reversals unpinned and stores it `on` through Settings.
-  @MainActor
-  private static func setReversals(on: Bool, arguments: [String]) {
-    let app = XCUIApplication()
-    app.launchArguments = arguments
-    app.launch()
-    let reversals = openSettings(app)
-    let wanted = on ? "1" : "0"
-    if reversals.value as? String != wanted {
-      reversals.tap()
-    }
-    let stored = NSPredicate(format: "value == %@", wanted)
-    let expectation = XCTNSPredicateExpectation(predicate: stored, object: reversals)
-    XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: timeout), .completed, "reversals should read \(wanted)")
-    app.terminate()
+    XCTAssertTrue(reversals.waitForExistence(timeout: Self.timeout), "the gear should open Settings")
+    let isLoaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: reversals)
+    XCTAssertEqual(XCTWaiter.wait(for: [isLoaded], timeout: Self.timeout), .completed, "the toggles should load")
+    let quickReveal = app.switches["settings.quickReveal"].firstMatch
+    XCTAssertTrue(quickReveal.exists, "Settings should offer quick reveal")
+    return (reversals, quickReveal)
   }
 
   /// Keeps a screenshot in the test results, pass or fail.

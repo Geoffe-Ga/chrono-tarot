@@ -20,15 +20,8 @@ final class LostDeckUITests: XCTestCase {
     XCTAssertTrue(words.exists, "it should name both decks")
     keepScreenshot(of: app, named: "Lost deck, the notice")
     app.spendFirstTouch()
-    app.reach(done, whole: true)
-    keepScreenshot(of: app, named: "Lost deck, the notice's end")
-    done.tap()
+    app.scrollAndTap(done)
     XCTAssertTrue(done.waitForNonExistence(timeout: Self.timeout), "OK should close it")
-
-    app.buttons["draw.settings"].firstMatch.tap()
-    let row = app.buttons["decks.premium-test"].firstMatch
-    app.reach(row)
-    XCTAssertTrue(row.label.contains("Not owned"), "Settings should list the deck as not owned: \(row.label)")
     app.terminate()
 
     // What was told is read from where the app saved it.
@@ -39,6 +32,9 @@ final class LostDeckUITests: XCTestCase {
     app.buttons["draw.settings"].firstMatch.tap()
     let close = app.buttons["Close"].firstMatch
     XCTAssertTrue(close.waitUntilHittable(timeout: Self.timeout), "the gear should open Settings")
+    let row = app.buttons["decks.premium-test"].firstMatch
+    app.scrollUntilExists(row)
+    XCTAssertTrue(row.label.contains("Not owned"), "Settings should list the deck as not owned: \(row.label)")
     close.tap()
     // A notice still waiting would come as Settings closed, over the button.
     XCTAssertTrue(close.waitForNonExistence(timeout: Self.timeout), "Settings should close")
