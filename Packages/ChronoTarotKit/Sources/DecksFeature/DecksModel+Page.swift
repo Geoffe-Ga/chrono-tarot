@@ -39,10 +39,15 @@ public extension DecksModel {
   }
 
   /// Settings opens on its list, whatever page it was closed on. A deck that
-  /// was waiting for approval can be asked for again (``waitingDeckIDs``).
+  /// was waiting for approval can be asked for again (``waitingDeckIDs``). A
+  /// purchase that was asked for and never begun is dropped: the App Store's
+  /// sheet comes only in answer to a tap.
   func openOnList() {
     openedDeckID = nil
     waitingDeckIDs = []
+    if !isPurchasing {
+      buying = nil
+    }
   }
 
   /// Reads the open deck's preview, and then asks the store for its price.
