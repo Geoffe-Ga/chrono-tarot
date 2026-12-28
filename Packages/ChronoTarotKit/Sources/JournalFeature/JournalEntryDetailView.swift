@@ -110,6 +110,7 @@ struct JournalEntryDetailView: View {
         .foregroundStyle(Palette.warning)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("journal.detail.deleteFailed")
+        .id(failure)
     }
   }
 

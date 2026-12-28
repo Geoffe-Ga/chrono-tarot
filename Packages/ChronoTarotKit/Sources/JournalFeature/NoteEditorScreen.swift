@@ -39,6 +39,7 @@ public struct NoteEditorScreen: View {
     // As it opens, the editor reads the note as the journal holds it, so a
     // copy another editor changed since is never put back by a Save.
     .task { await model.loadStored() }
+    .reveals(failureLine, after: model.failureFeedback)
     .sensoryFeedback(Haptics.failed, trigger: model.failureFeedback)
     .accessibilityIdentifier("note.editor")
   }
@@ -99,6 +100,7 @@ public struct NoteEditorScreen: View {
         .foregroundStyle(Palette.warning)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("note.failure")
+        .id(failureLine)
     }
   }
 
