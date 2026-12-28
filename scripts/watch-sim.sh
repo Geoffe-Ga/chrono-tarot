@@ -96,7 +96,10 @@
 # hash), which a checkout running an older copy of this script may still use.
 #
 # Before building it checks free disk and available memory, and stops with a
-# message rather than filling the disk. WATCH_SIM_MIN_FREE_MB and
+# message rather than filling the disk. Short of memory, it first shuts down the
+# simulators of this checkout that an earlier step left booted, and measures
+# again: each holds over 1 GB that the build can have. A step that tests boots
+# its simulator again. WATCH_SIM_MIN_FREE_MB and
 # WATCH_SIM_MIN_RAM_MB change the limits (defaults 4096 and 3072).
 # WATCH_SIM_DERIVED_DATA moves the build products (default .build/DerivedData).
 set -euo pipefail
@@ -348,7 +351,54 @@ require_resources() {
   echo "Free disk ${disk} MB (need ${MIN_FREE_MB}); available memory ${ram} MB (need ${MIN_RAM_MB})"
   ((disk >= MIN_FREE_MB)) ||
     die "not enough free disk to build; free some space, or run 'scripts/watch-sim.sh clean', which deletes the build products and also this checkout's simulators"
+  if ((ram < MIN_RAM_MB)); then
+    shut_down_own_simulators
+    ram="$(set -e && available_ram_mb)"
+    echo "With this checkout's simulators shut down: available memory ${ram} MB (need ${MIN_RAM_MB})"
+  fi
   ((ram >= MIN_RAM_MB)) || die "not enough available memory to build; stop other builds and try again"
+}
+
+# The names this checkout gives its simulators, one a line, on both watchOS
+# versions and both screens: one name if WATCH_SIM_DEVICE_NAME is set.
+own_device_names() {
+  local os screen
+  for os in 26 27; do
+    for screen in 46mm 40mm; do
+      device_name "${os}" "${screen}"
+    done
+  done | awk '!seen[$0]++'
+}
+
+# Shuts down every booted simulator of this checkout, by id, and no other. One
+# that will not shut down is reported; the caller measures what that leaves.
+shut_down_own_simulators() {
+  local listed name id names=()
+  listed="$(set -e && own_device_names)"
+  while IFS= read -r name; do names+=("${name}"); done <<<"${listed}"
+  # One line per booted device: "<id><unit separator><name>".
+  listed="$(xcrun simctl list -j devices | python3 -c "${LOAD_PY}"'
+names = set(sys.argv[1:])
+uuid = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
+raw, what = sys.stdin.buffer.read(), "the output of \x27xcrun simctl list -j devices\x27"
+listed = load(raw, what, {"devices": dict})
+for runtime, devices in sorted(listed["devices"].items()):
+    if not runtime.startswith("com.apple.CoreSimulator.SimRuntime.watchOS-"):
+        continue
+    fit(raw, what, devices, [{"name": str, "state": str}], "[\"devices\"][" + json.dumps(runtime) + "]")
+    for d in devices:
+        ids = [value for value in d.values() if isinstance(value, str) and uuid.fullmatch(value)]
+        if d["name"] in names and d["state"] != "Shutdown" and len(ids) == 1:
+            print(ids[0], d["name"], sep="\x1f")
+' "${names[@]}")"
+  while IFS=$'\x1f' read -r id name; do
+    [[ -n ${id} ]] || continue
+    if xcrun simctl shutdown "${id}"; then
+      echo "Shut down simulator ${name} (${id})"
+    else
+      echo "watch-sim.sh: warning: could not shut down simulator ${name} (${id})" >&2
+    fi
+  done <<<"${listed}"
 }
 
 # The watchOS <os> runtime to use, as "<identifier> <version>": for watchOS 26
@@ -755,13 +805,9 @@ step_store_tests() {
 # checkout still running an older copy of this script may be using one, so
 # they are listed with the command that deletes each, and never deleted.
 delete_simulators() {
-  local listed kind id state name candidate os screen deleted_any=0 names=()
-  for os in 26 27; do
-    for screen in 46mm 40mm; do
-      candidate="$(set -e && device_name "${os}" "${screen}")"
-      [[ " ${names[*]-} " == *" ${candidate} "* ]] || names+=("${candidate}")
-    done
-  done
+  local listed kind id state name deleted_any=0 names=()
+  listed="$(set -e && own_device_names)"
+  while IFS= read -r name; do names+=("${name}"); done <<<"${listed}"
   # One line per watchOS device of this checkout's ("own") or named as before
   # #114 ("legacy"): "<kind> <id> <state> <name>", or "<kind> unclear <n>
   # <name>" when n fields other than one hold a UUID. The fields are separated
