@@ -286,7 +286,7 @@ Decks/waite-smith-1909/
 {
   "schemaVersion": 1,
   "id": "waite-smith-1909",
-  "name": "Waite–Smith (1909)",
+  "name": "Roses & Lilies Tarot (1909)",
   "structure": "tarot78",
   "access": { "kind": "free" },
   "aspectRatio": [11, 19],
@@ -471,7 +471,7 @@ The seam that keeps the other door open: decks are read through a `DeckSource`. 
 
 ### 10.5 Launch catalog
 
-- **IAP-12.** Version 1.0 ships two decks: Waite–Smith (1909), free and active by default, and a Tarot de Marseille, for sale (ADR-0007).
+- **IAP-12.** Version 1.0 ships two decks: Roses & Lilies Tarot (1909), the Waite–Smith deck in its first printing, free and active by default, and a Tarot de Marseille, for sale (ADR-0007, ADR-0042).
 - **IAP-13.** Only public-domain art ships, and each deck's manifest records the evidence (DATA-6). The Thoth deck was asked for and is left out because its paintings are still in copyright. A licensed or revenue-share deck can be added later as content; nothing in the architecture changes.
 
 ## 11. Randomness
@@ -515,7 +515,7 @@ Tests use a deterministic generator and assert exact outcomes. The fairness test
 - **QE-6.** Unit tests use Swift Testing. Suites are structs, names are sentences, and a missing value fails through `#require`, not a force unwrap.
 - **QE-7.** Tests are deterministic: seeded randomness, an instant clock, a fixed date and calendar, an in-memory store. No sleeps and no dependence on test order. A test waits for another task only through `TestSupport`'s `waitUntil`, `Gate` and `Call`, in a suite with a time limit, so a wait that is never met fails its test instead of hanging the run (#228); `WaitingRuleTests` checks both.
 - **QE-8.** UI tests are few. Launch arguments select the in-memory store and reduced motion, never a seed: the app ships no seed hook (RNG-1, RNG-6), so a UI test reads the card it drew instead of fixing it. Each UI test also pins every setting it does not test off with `-<key> NO`, and every list setting empty, and the active deck unset, with `-<key> ()`, which `UserDefaults` reads ahead of anything stored, so no setting left on the simulator leaks into a run (ADR-0020, ADR-0022, ADR-0030). Eight more arguments exist in Debug builds only: `-ChronoTarotUITestFailFirstDeckLoad` makes the deck source fail its first read, so a UI test can drive the deck-failure screen and its Retry (FR-DRAW-8); `-ChronoTarotUITestHoldReveal` lets the orb's morph run and holds the card's turn until it is skipped, so a UI test can tap the card while it is still turning over (UX-1); `-ChronoTarotUITestInMemoryJournal` keeps the journal in memory for the launch, so a UI test counts only its own draws (ADR-0024); `-ChronoTarotUITestReversedJournalEntry` does the same and opens that journal already holding one card drawn upright and then reversed, fixed in every field, so a UI test checks how the Journal shows a reversed entry without a seed; `-ChronoTarotUITestReduceMotion` turns Reduce Motion on below the app's root, through the environment every feature reads, so a UI test runs the cross-fades (UX-2) whatever the simulator's setting; `-ChronoTarotUITestOpenOn`, followed by `reference`, `draw` or `journal`, opens the app on that page, so a UI test of a page does not depend on a swipe it does not test (#217); `-ChronoTarotUITestOwnPremiumTestDeck` makes the wearer own the premium test deck, so a UI test can choose it with no purchase (IAP-11); and `-ChronoTarotUITestStoreKit` has the app buy from StoreKit in place of the fake store, for a run by hand and never for a UI test, since what is bought outlives the launch ([ADR-0037](adr/0037-the-app-store-decides-what-is-owned-and-an-unfinished-check-is-not-an-answer.md)). A reversed card on Draw is never fixed for a UI test: one launched with reversals on checks, whichever way up the card comes, that Draw and the Journal show the "Reversed" caption exactly when it reads reversed and that the Journal reads it as Draw did, and the package's seeded tests prove a draw with reversals on does come up reversed. All eight are compiled out of Release with `#if DEBUG`, and the archive guard fails a Release archive whose watch app contains any argument's text. The App Group's defaults read the pins ahead of what they store, as the standard defaults do. A UI test that fails intermittently is fixed or deleted, never retried.
-- **QE-9.** Coverage thresholds are enforced per module in CI and are never lowered to merge. `scripts/test-package.sh` enforces them through `scripts/ci/coverage_gate.py`, which counts lines by source path (`Sources/<Module>/`). A module with a threshold that is missing from the report or has no executable lines fails, and so does a report with no file under `Sources`, which is what a path mismatch looks like. Every module `Package.swift` declares must have a threshold or be listed as unmeasured (`AppShell`, `DesignSystem`), and on macOS every thresholded module must be declared, so a new, renamed or removed module cannot go unmeasured. For now each feature module is measured as a whole, views included. How a feature module keeps its views out of the count is still open (#76).
+- **QE-9.** Coverage thresholds are enforced per module in CI and are never lowered to merge. `scripts/test-package.sh` enforces them through `scripts/ci/coverage_gate.py`, which counts lines by source path (`Sources/<Module>/`). A module with a threshold that is missing from the report or has no executable lines fails, and so does a report with no file under `Sources`, which is what a path mismatch looks like. Every module `Package.swift` declares must have a threshold or be listed as unmeasured (`AppShell`, `DesignSystem`), and on macOS every thresholded module must be declared, so a new, renamed or removed module cannot go unmeasured. Each feature module is measured as a whole, its SwiftUI views included (owner, 2026-12-29, #76).
 - **QE-10.** Mutation testing on `TarotCore` runs before each release, aiming for at least 80% of mutants killed. It is not a merge gate. `scripts/mutation-test.sh` runs it, and [`mutation-testing.md`](mutation-testing.md) holds the last score and every surviving mutant with its verdict.
 
 ### 12.4 Continuous integration
@@ -569,7 +569,7 @@ The store listing avoids the words "fortune" and "prediction" and describes a re
 - **REL-1.** Category, age rating, and copy are chosen for a reference tool.
 - **REL-2.** Screenshots at each required watch size lead with Reference and the complication, then Draw.
 - **REL-3.** The app name is "ChronoTarot" (within the 30-character limit). The App Store record is new, not a resubmission of Wrist Arcana's (*assumed; confirm*).
-- **REL-12.** No deck name, screenshot, or listing text uses "Rider-Waite" or "Rider", which U.S. Games Systems claims as trademarks. The free deck is called Waite–Smith (1909) (ADR-0007).
+- **REL-12.** No deck name, screenshot, or listing text uses "Rider-Waite" or "Rider", which U.S. Games Systems claims as trademarks. The free deck is called Roses & Lilies Tarot (1909) (ADR-0042).
 
 ### 13.3 Privacy and compliance
 
@@ -618,7 +618,7 @@ The eight scoping decisions were made by the owner on 2026-12-02 and are recorde
 | [ADR-0004](adr/0004-card-text-drafted-then-owner-edited.md) | Card text is drafted for the project and approved by the owner (amended by ADR-0038) | 8.2, 8.5 |
 | [ADR-0005](adr/0005-remaster-the-base-deck-art.md) | The base deck's art is re-sourced from a 1909 printing and re-mastered | 8.3, 14 |
 | [ADR-0006](adr/0006-bundle-decks-and-unlock-on-purchase.md) | Decks ship inside the app and are unlocked by purchase | 8.3, 10.3 |
-| [ADR-0007](adr/0007-launch-with-public-domain-decks-only.md) | Launch with public-domain decks only: Waite–Smith free, Tarot de Marseille for sale, Thoth left out | 8, 10.5, 13, 14 |
+| [ADR-0007](adr/0007-launch-with-public-domain-decks-only.md) | Launch with public-domain decks only: Waite–Smith free (named by ADR-0042), Tarot de Marseille for sale, Thoth left out | 8, 10.5, 13, 14 |
 | [ADR-0008](adr/0008-add-claude-review-workflows.md) | Add the Claude review workflows | repository, not product |
 | [ADR-0009](adr/0009-adapt-the-claude-workflows-to-the-workflow-audit.md) | Adapt the Claude workflows to the workflow audit (amends ADR-0008) | repository, not product |
 | [ADR-0010](adr/0010-generate-the-xcode-project-with-pinned-xcodegen.md) | Generate the Xcode project with a pinned XcodeGen | 9.1, 12.1 |
