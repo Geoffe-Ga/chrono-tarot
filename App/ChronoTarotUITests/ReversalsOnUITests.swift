@@ -84,13 +84,15 @@ final class ReversalsOnUITests: XCTestCase {
   }
 
   /// On the 40 mm watch the page scrolls at this size. It opened on the end of
-  /// the words, with the deck's name above the screen (re: #58).
+  /// the words, with the deck's name scrolled away behind the gear's row, so
+  /// the name must start below the gear (re: #58).
   @MainActor
   private func checkDrawOpensOnItsFirstWords(_ app: XCUIApplication) {
     let name = app.staticTexts["draw.deckName"].frame
+    let gear = app.buttons["draw.settings"].firstMatch.frame
     XCTAssertTrue(
-      name.minY > app.frame.minY && name.minY + Self.lineOfLargestText <= app.frame.maxY,
-      "Draw should open with its first words on screen: \(name) in \(app.frame)",
+      name.minY >= gear.maxY && name.minY + Self.lineOfLargestText <= app.frame.maxY,
+      "Draw should open with its first words on screen: \(name), gear \(gear), screen \(app.frame)",
     )
     keepScreenshot(of: app, named: "Draw, the largest text size")
   }
