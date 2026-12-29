@@ -1,6 +1,7 @@
 public import DeckLibrary
 public import Foundation
 public import Journal
+import os
 public import Settings
 public import TarotCore
 
@@ -113,6 +114,27 @@ public actor LibraryDrawService: CardDrawing, DailyCardDrawing {
 
   // MARK: Private
 
+  /// The card a draw turned up, and what showing it takes.
+  private struct Choice {
+    /// The deck it is from.
+    let deck: ResolvedDeck
+
+    /// The card, in that deck's words.
+    let card: ResolvedCard
+
+    /// Which way up it was drawn.
+    let orientation: Orientation
+
+    /// The file of its art.
+    let imageURL: URL
+  }
+
+  /// Marks how long each draw spends choosing its card, and then saving it,
+  /// for Instruments to show on a watch (NFR-2, docs/performance.md). A
+  /// Release build has it too, since a Debug build's times mean nothing. It
+  /// records two fixed names, never the card, the deck or the journal.
+  private static let signposter = OSSignposter(subsystem: "com.creekmasons.ChronoTarot", category: "Draw")
+
   private let library: DeckLibrary
   private let journal: any JournalStore
   private var generator: any RandomNumberGenerator & Sendable
@@ -159,6 +181,50 @@ public actor LibraryDrawService: CardDrawing, DailyCardDrawing {
     at instant: @Sendable () -> Date,
     in zone: @Sendable () -> TimeZone,
   ) async throws(DrawServiceError) -> CardDraw {
+    let choice = try await choose()
+    let deck = choice.deck
+    let card = choice.card
+    let drawnAt = instant()
+    let entryID = makeID()
+    var saveError: JournalError?
+    let saving = Self.signposter.beginInterval("Save the draw")
+    do {
+      try await journal.append(JournalEntry(
+        id: entryID,
+        position: card.position,
+        orientation: choice.orientation,
+        drawnAt: drawnAt,
+        timeZoneID: zone().identifier,
+        deckID: deck.manifest.id,
+        deckName: deck.manifest.name,
+        cardTitle: card.name,
+        meaning: card.meaning(choice.orientation).text,
+        kind: kind,
+        note: nil,
+      ))
+    } catch {
+      saveError = error
+    }
+    Self.signposter.endInterval("Save the draw", saving)
+    return CardDraw(
+      card: card,
+      orientation: choice.orientation,
+      deckName: deck.manifest.name,
+      theme: deck.manifest.theme,
+      imageURL: choice.imageURL,
+      aspectRatio: deck.manifest.aspectRatio,
+      drawnAt: drawnAt,
+      entryID: entryID,
+      saveError: saveError,
+    )
+  }
+
+  /// A card from the active deck, reversed only while reversals are on, with
+  /// its art found before anything is saved, so a draw that is saved can
+  /// always be shown.
+  private func choose() async throws(DrawServiceError) -> Choice {
+    let choosing = Self.signposter.beginInterval("Choose a card")
+    defer { Self.signposter.endInterval("Choose a card", choosing) }
     // One read, so a refund while the card is drawn cannot part the deck from
     // its art and lose the draw.
     let (deck, images) = try await fromLibrary { library throws(DeckLibraryError) in
@@ -167,41 +233,10 @@ public actor LibraryDrawService: CardDrawing, DailyCardDrawing {
     let reversals = await settings.isOn(.reversals)
     let drawn = DrawEngine.draw(reversals: reversals, using: &generator)
     let card = deck.card(drawn.position)
-    // Found before the save, so a draw that is saved can always be shown.
     let imageURL = try await fromLibrary { _ throws(DeckLibraryError) in
       try images.requiredURL(.card, at: card.position, inDeck: deck.manifest.id)
     }
-    let drawnAt = instant()
-    let entryID = makeID()
-    var saveError: JournalError?
-    do {
-      try await journal.append(JournalEntry(
-        id: entryID,
-        position: card.position,
-        orientation: drawn.orientation,
-        drawnAt: drawnAt,
-        timeZoneID: zone().identifier,
-        deckID: deck.manifest.id,
-        deckName: deck.manifest.name,
-        cardTitle: card.name,
-        meaning: card.meaning(drawn.orientation).text,
-        kind: kind,
-        note: nil,
-      ))
-    } catch {
-      saveError = error
-    }
-    return CardDraw(
-      card: card,
-      orientation: drawn.orientation,
-      deckName: deck.manifest.name,
-      theme: deck.manifest.theme,
-      imageURL: imageURL,
-      aspectRatio: deck.manifest.aspectRatio,
-      drawnAt: drawnAt,
-      entryID: entryID,
-      saveError: saveError,
-    )
+    return Choice(deck: deck, card: card, orientation: drawn.orientation, imageURL: imageURL)
   }
 
   /// The deck `entry` was drawn from and the file of its card's art, or
