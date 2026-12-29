@@ -42,6 +42,14 @@ On the slowest watch you can get, with a Release build, take the three numbers a
 - [ ] Read the privacy statement in Settings, About. Every sentence is still true of this version (NFR-5, REL-4).
 - [ ] Every deck in the app is credited, and each credit names the work and where its scans came from (REL-6).
 
+## Privacy
+
+On a real watch, with an entry that has a note (NFR-8). A UI test cannot open the app switcher.
+
+- [ ] Open the Journal on the entry's row, then double-press the Digital Crown. In the app switcher a grey bar stands where the note was. Go back to the app: the note reads again.
+- [ ] The same holds for the entry's detail, for a drawn card's detail, and for the note editor.
+- [ ] Open the entry's detail and lower your wrist, with Always On on. The note is hidden.
+
 ## Accessibility
 
 The UI tests run the system's accessibility audit on every screen they reach (A11Y-5; `XCTestCase+Audit.swift` says which test audits which screen). On watchOS 26.2 the audit finds only two kinds of fault: a button with neither label nor value, and a button under about 20 points across. It found nothing when a control with a value and no label, low contrast, fixed-size text, clipped text, text hidden from VoiceOver, and wrong traits were planted (#57). It also misses whatever is off screen, and in a scrolling screen a control that lies wholly in the safe area at its foot. The checks below cover what it misses.
