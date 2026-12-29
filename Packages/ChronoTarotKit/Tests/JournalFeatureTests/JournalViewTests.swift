@@ -18,7 +18,8 @@ struct JournalViewTests {
   /// and a `NavigationStack` are beyond `ImageRenderer`.
   @Test
   func `an empty journal draws its empty line, and a failed one its failure`() async throws {
-    let empty = try JournalView(model: JournalModels.model(InMemoryJournalStore()))
+    let blank = try JournalModels.model(InMemoryJournalStore())
+    let empty = JournalView(model: blank)
     #expect(Self.size(empty.statusLine) == Self.size(JournalCopy.empty.text.font(Typography.body)))
     #expect(Self.size(empty.statusLine) != nil)
     let model = try JournalModels.model(FailingJournalStore())
@@ -29,8 +30,9 @@ struct JournalViewTests {
     for view in [empty, failed] {
       _ = view.body
       #expect(Self.size(view.pageFailureLine) == nil)
-      #expect(Self.size(view.writeFailureLine) == nil)
     }
+    #expect(blank.failureLine(at: .top) == nil)
+    #expect(model.failureLine(at: .top) == nil)
   }
 
   /// A page that fails draws its line at the end of the list, and the
