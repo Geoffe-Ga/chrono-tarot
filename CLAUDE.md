@@ -67,6 +67,7 @@ chrono-tarot/
 ├── docs/design/                  # the app icon's SVG source
 ├── docs/decisions/               # the owner's decision sheets behind the ADRs
 ├── docs/linting.md               # lint standards and their reasons
+├── docs/performance.md           # how launch, draw and frame rate are measured on a watch, and the results
 ├── docs/release-checklist.md     # what a person checks before each release
 ├── git-issues/                   # the epic and issue bodies the backlog was filed from
 ├── scripts/                      # check-all, bootstrap, lint runner, project generator, strict build,
