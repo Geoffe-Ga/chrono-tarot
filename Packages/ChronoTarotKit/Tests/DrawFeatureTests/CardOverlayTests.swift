@@ -96,6 +96,16 @@ struct CardOverlayTests {
     #expect(abs(none - rest) < 0.5, "the rest alone, whole: \(none) against \(rest)")
   }
 
+  /// With nothing but the info button beside it, the hint shows however short
+  /// the card, so a wearer with the largest text still learns the swipe.
+  @Test
+  func `the swipe hint on an upright, saved card never gives way`() async throws {
+    let hinting = try await Self.revealed(reversed: false, showsSwipeHint: true)
+    let ideal = try #require(Self.size(of: hinting, foot: .stacked)).height
+    let squeezed = try #require(Self.size(of: hinting, foot: .stacked, height: 1)).height
+    #expect(squeezed >= ideal, "the hint gave way: \(squeezed) against \(ideal)")
+  }
+
   /// A card of the day wears its moon-phase stamp over its art, and an
   /// ordinary card draws none (FR-DAY-4). On a card too narrow for the
   /// phase's name the symbol stands alone, so the stamp is never more than a

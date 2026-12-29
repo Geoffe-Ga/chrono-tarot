@@ -27,18 +27,18 @@ struct CardOverlay: View {
   /// What the info button does: opens card detail.
   let showInfo: @MainActor () -> Void
 
-  /// Where the swipe hint does not fit the card with everything else over it,
-  /// the hint gives way. With the not-saved line, or with "Reversed" at the
-  /// largest text sizes, they ran past the card: the first word went off the
-  /// top of the 40 mm screen, and the info button hung off the card (re: #58).
+  /// Where the swipe hint does not fit the card with the not-saved line or
+  /// "Reversed", the hint gives way: together they ran past the card, and the
+  /// first word went off the top of the 40 mm screen (re: #58). With neither,
+  /// the hint always shows, so a wearer learns the swipe at any text size.
   var body: some View {
-    if reveal.showsSwipeHint {
+    if reveal.showsSwipeHint, showsNotSaved || reveal.showsReversedLabel {
       ViewThatFits(in: .vertical) {
         notices(showsSwipeHint: true)
         notices(showsSwipeHint: false)
       }
     } else {
-      notices(showsSwipeHint: false)
+      notices(showsSwipeHint: reveal.showsSwipeHint)
     }
   }
 
