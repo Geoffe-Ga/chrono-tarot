@@ -38,7 +38,9 @@ struct DeckLookSourceTests {
     let body = try #require(Repository.block(startingWith: "public var body", in: lines))
     let look = try #require(body.firstIndex(of: ".deckLook(look)"))
     let sheet = try #require(body
-      .firstIndex(of: ".sheet(item: $model.noteEditor) { NoteEditorScreen(model: $0).deckLook(look) }"))
+      .firstIndex(
+        of: ".sheet(item: $model.noteEditor) { NoteEditorScreen(model: $0).deckLook(look).sheetGround(look) }",
+      ))
     let clear = try #require(body.firstIndex(of: ".tint(nil)"))
     #expect(look < sheet && sheet < clear)
   }

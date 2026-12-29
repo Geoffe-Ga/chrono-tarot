@@ -39,7 +39,7 @@ public struct JournalView: View {
     .deckLook(look)
     .task(id: model.pageRequest) { await model.loadRequestedPage() }
     .task(id: model.writeNumber) { await model.completeWrite() }
-    .sheet(item: $model.noteEditor) { NoteEditorScreen(model: $0).deckLook(look) }
+    .sheet(item: $model.noteEditor) { NoteEditorScreen(model: $0).deckLook(look).sheetGround(look) }
     .confirmationDialog(
       model.confirmation?.question ?? "",
       isPresented: isConfirming,

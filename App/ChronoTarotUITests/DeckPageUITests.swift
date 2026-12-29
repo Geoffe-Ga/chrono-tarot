@@ -34,7 +34,9 @@ final class DeckPageUITests: XCTestCase {
     XCTAssertTrue(row.label.contains(Self.premiumName), "the row should name the deck: \(row.label)")
     XCTAssertTrue(row.label.contains("Not owned"), "the row should say it is not owned: \(row.label)")
     XCTAssertFalse(row.isSelected, "a deck that is not owned should not be active")
-    app.scrollAndTap(row)
+    // The line may have moved the row up, as far as behind the bar.
+    app.bringBelowBar(row)
+    app.tapBelowBar(row)
     try audit(app, "A deck not owned", showing: app.staticTexts["deck.name"])
     XCTAssertEqual(app.staticTexts["deck.name"].label, Self.premiumName)
     XCTAssertTrue(app.images["deck.preview.major.04"].exists, "the page should show the deck's preview cards")
@@ -59,7 +61,7 @@ final class DeckPageUITests: XCTestCase {
     let deck = app.buttons["reference.locked.premium-test"].firstMatch
     app.scrollUntilExists(deck)
     XCTAssertTrue(deck.label.contains("4 preview cards"), "the row should count the preview cards: \(deck.label)")
-    deck.tap()
+    app.tapBelowBar(deck)
     let emperor = app.buttons["reference.card.major.04"].firstMatch
     XCTAssertTrue(emperor.waitForExistence(timeout: Self.timeout), "the deck should list its preview cards")
     XCTAssertFalse(app.buttons["reference.card.major.00"].exists, "and no other card")
@@ -92,7 +94,7 @@ final class DeckPageUITests: XCTestCase {
     try audit(app, "\(screen), Restore Purchases")
     let line = app.staticTexts["decks.restore.nothing"].firstMatch
     XCTAssertFalse(line.exists, "\(screen) should say nothing before it is asked")
-    button.tap()
+    app.tapBelowBar(button)
     XCTAssertTrue(line.waitForExistence(timeout: Self.timeout), "\(screen) should say how the restore ended")
     XCTAssertEqual(line.label, "No purchases were found for this Apple Account")
     let isWhole = line.waitUntilWhole(timeout: Self.timeout)

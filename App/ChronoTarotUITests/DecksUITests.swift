@@ -92,7 +92,7 @@ final class DecksUITests: XCTestCase {
     let row = app.buttons[deck].firstMatch
     app.scrollUntilExists(row)
     if !row.isSelected {
-      row.tap()
+      app.tapBelowBar(row)
     }
     let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: row)
     XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: Self.timeout), .completed, "\(deck) should be active")

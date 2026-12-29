@@ -102,7 +102,7 @@ public struct SettingsView: View {
       DecksSection(model: decks)
       AboutRow(open: about.open)
     }
-    .reveals(decks.endingLine(on: nil), after: decks.endings)
+    .reveals(decks.endingLine(on: nil), after: decks.endings, isRow: true)
     .accessibilityIdentifier("settings")
   }
 }

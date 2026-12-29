@@ -100,7 +100,7 @@ public struct NoteEditorScreen: View {
         .foregroundStyle(Palette.warning)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("note.failure")
-        .id(failureLine)
+        .revealed(as: failureLine)
     }
   }
 

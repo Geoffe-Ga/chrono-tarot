@@ -154,8 +154,8 @@ struct JournalWriteFailureTests {
     ))
     let page = try Repository.sourceLines("\(folder)/JournalEntryDetailView.swift")
     let editor = try Repository.sourceLines("\(folder)/NoteEditorScreen.swift")
-    #expect(page.contains(".id(failure)"))
-    #expect(editor.contains(".id(failureLine)"))
+    #expect(page.contains(".revealed(as: failure)"))
+    #expect(editor.contains(".revealed(as: failureLine)"))
     #expect(editor.contains(".reveals(failureLine, after: model.failureFeedback)"))
   }
 

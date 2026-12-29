@@ -27,30 +27,29 @@ struct CardOverlay: View {
   /// What the info button does: opens card detail.
   let showInfo: @MainActor () -> Void
 
+  /// Where the swipe hint does not fit the card with the not-saved line or
+  /// "Reversed", the hint gives way: together they ran past the card, and the
+  /// first word went off the top of the 40 mm screen (re: #58). With neither,
+  /// the hint always shows, so a wearer learns the swipe at any text size.
   var body: some View {
-    VStack(spacing: Spacing.small) {
-      if showsNotSaved {
-        cardNotice(NotSavedLine())
+    if reveal.showsSwipeHint, showsNotSaved || reveal.showsReversedLabel {
+      ViewThatFits(in: .vertical) {
+        notices(showsSwipeHint: true)
+        notices(showsSwipeHint: false)
       }
-      if reveal.showsSwipeHint {
-        cardNotice(DrawCopy.swipeHint.text.foregroundStyle(Palette.primaryText))
-          .accessibilityIdentifier("draw.swipeHint")
-      }
-      if let stamp = reveal.stamp {
-        cardNotice(stampNotice(DrawCopy.moonPhase(stamp).text, symbolName: stamp.symbolName))
-          .accessibilityHidden(true)
-          .accessibilityIdentifier("draw.stamp")
-      }
-      Spacer(minLength: .zero)
-      cardFoot
+    } else {
+      notices(showsSwipeHint: reveal.showsSwipeHint)
     }
   }
 
   /// "Reversed", on the line where a card's name goes: under the name in
   /// card detail, and at the foot of the card here, where the reveal shows
   /// the art and no name (owner ruling on #29). Not colour alone (A11Y-4).
+  /// It is one word and stays whole: at the largest text sizes it is wider
+  /// than the 40 mm watch's card and runs over the card's sides, rather than
+  /// break into lines of a letter or three (re: #58).
   var reversedLabel: some View {
-    cardNotice(DrawCopy.reversed.text.foregroundStyle(Palette.primaryText))
+    cardNotice(DrawCopy.reversed.text.fixedSize())
       .padding(Spacing.small)
       // Read as part of the card's label, which already says reversed.
       .accessibilityHidden(true)
@@ -63,7 +62,7 @@ struct CardOverlay: View {
     Button(action: showInfo) {
       Image(systemName: "info.circle.fill")
         .font(Typography.cardTitle)
-        .foregroundStyle(Palette.primaryText, Palette.scrim)
+        .foregroundStyle(Palette.onDeck, Palette.scrim)
         .frame(minWidth: Spacing.tapTarget, minHeight: Spacing.tapTarget)
         .contentShape(Rectangle())
     }
@@ -87,33 +86,67 @@ struct CardOverlay: View {
   // MARK: Private
 
   /// The foot of the card: the "Reversed" label, when the card is reversed,
-  /// and the info button. Side by side, or at the accessibility text sizes
-  /// the label above the button, wrapping, so the two never overlap and the
-  /// button keeps its 44 pt target (#130, A11Y-2).
+  /// and the info button. Side by side where the card is wide enough for
+  /// both; the label above the button on a narrower card, as on the 40 mm
+  /// watch, and at the accessibility text sizes. The two then never overlap,
+  /// and the button keeps its 44 pt target (#130, A11Y-2).
   @ViewBuilder
   private var cardFoot: some View {
     switch foot {
     case .beside:
-      HStack(alignment: .bottom, spacing: .zero) {
-        if reveal.showsReversedLabel {
-          reversedLabel
-        }
-        Spacer(minLength: .zero)
-        if reveal.showsInfoButton {
-          infoButton
-        }
+      ViewThatFits(in: .horizontal) {
+        besideFoot
+        stackedFoot
       }
 
     case .stacked:
-      VStack(alignment: .leading, spacing: .zero) {
-        if reveal.showsReversedLabel {
-          reversedLabel
-        }
-        if reveal.showsInfoButton {
-          infoButton
-            .frame(maxWidth: .infinity, alignment: .trailing)
-        }
+      stackedFoot
+    }
+  }
+
+  /// The label at the leading corner and the button at the trailing one.
+  private var besideFoot: some View {
+    HStack(alignment: .bottom, spacing: .zero) {
+      if reveal.showsReversedLabel {
+        reversedLabel
       }
+      Spacer(minLength: .zero)
+      if reveal.showsInfoButton {
+        infoButton
+      }
+    }
+  }
+
+  /// The label above the button.
+  private var stackedFoot: some View {
+    VStack(alignment: .leading, spacing: .zero) {
+      if reveal.showsReversedLabel {
+        reversedLabel
+      }
+      if reveal.showsInfoButton {
+        infoButton
+          .frame(maxWidth: .infinity, alignment: .trailing)
+      }
+    }
+  }
+
+  /// Everything over the card, with the swipe hint or without it.
+  private func notices(showsSwipeHint: Bool) -> some View {
+    VStack(spacing: Spacing.small) {
+      if showsNotSaved {
+        cardNotice(NotSavedLine())
+      }
+      if showsSwipeHint {
+        cardNotice(DrawCopy.swipeHint.text)
+          .accessibilityIdentifier("draw.swipeHint")
+      }
+      if let stamp = reveal.stamp {
+        cardNotice(stampNotice(DrawCopy.moonPhase(stamp).text, symbolName: stamp.symbolName))
+          .accessibilityHidden(true)
+          .accessibilityIdentifier("draw.stamp")
+      }
+      Spacer(minLength: .zero)
+      cardFoot
     }
   }
 
@@ -127,6 +160,7 @@ struct CardOverlay: View {
   private func cardNotice(_ notice: some View) -> some View {
     notice
       .font(Typography.caption)
+      .foregroundStyle(Palette.onDeck)
       .fixedSize(horizontal: false, vertical: true)
       .padding(Spacing.small)
       .background(Palette.scrim, in: RoundedRectangle(cornerRadius: Corner.notice))

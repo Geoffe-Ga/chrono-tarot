@@ -17,7 +17,7 @@ final class AboutUITests: XCTestCase {
     let row = app.buttons["settings.about"].firstMatch
     app.reach(row, whole: true)
     try audit(app, "Settings, its foot")
-    row.tap()
+    app.tapBelowBar(row)
 
     // The app and this test are built with the same version (App/project.yml).
     let version = try XCTUnwrap(

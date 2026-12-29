@@ -1,12 +1,20 @@
 public import SwiftUI
 
 public extension View {
-  /// Scrolls this list or page just enough to show `line` whole each time
-  /// `endings` changes: the line that says how something the wearer asked for
-  /// ended. Its view carries `line` as its `id`. With `line` `nil`, which
-  /// says the ending was told elsewhere, nothing moves.
-  func reveals(_ line: (some Hashable)?, after endings: Int) -> some View {
-    modifier(LineReveal(line: line, endings: endings))
+  /// Scrolls this list or page to `line` each time `endings` changes: the
+  /// line that says how something the wearer asked for ended. The page moves
+  /// no further than shows the whole line, or its first words where the line is
+  /// taller than the page. Its view is marked ``revealed(as:)``. With `line`
+  /// `nil`, which says the ending was told elsewhere, nothing moves.
+  ///
+  /// `isRow` is for a `List`, where the line is a row.
+  func reveals(_ line: (some Hashable)?, after endings: Int, isRow: Bool = false) -> some View {
+    modifier(LineReveal(line: line, endings: endings, isRow: isRow))
+  }
+
+  /// Makes this view the line that ``reveals(_:after:)`` scrolls to as `line`.
+  func revealed(as line: some Hashable) -> some View {
+    background { RevealTarget(line: line) }.id(line)
   }
 }
 
@@ -20,6 +28,7 @@ struct LineReveal<Line: Hashable>: ViewModifier {
 
   let line: Line?
   let endings: Int
+  let isRow: Bool
 
   func body(content: Content) -> some View {
     ScrollViewReader { page in
@@ -30,7 +39,11 @@ struct LineReveal<Line: Hashable>: ViewModifier {
 
         let style = RevealStyle(reduceMotion: reduceMotion)
         withAnimation(Motion.animation(forScroll: style, isLuminanceReduced: isLuminanceReduced)) {
-          page.scrollTo(target)
+          if isRow {
+            page.scrollTo(target)
+          } else {
+            page.scrollTo(RevealTarget.Identity(line: target))
+          }
         }
       }
     }

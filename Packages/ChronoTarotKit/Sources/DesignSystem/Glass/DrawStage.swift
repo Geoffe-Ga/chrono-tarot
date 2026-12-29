@@ -53,8 +53,8 @@ public struct DrawStage<Prompt: View, Card: View>: View {
         // The first layout that fits the height wins (OrbStageFit): the orb
         // under the words, closer to them on a shorter page, then under the
         // deck's name alone; or, where even that leaves less than a tap
-        // target at large Dynamic Type, the words and the smallest orb
-        // scrolling, so the orb never lies over the words. Each layout's
+        // target at large Dynamic Type, the smallest orb and the words under
+        // it scrolling, so the orb never lies over the words. Each layout's
         // height is measured on the page, not taken from the device (#175).
         ViewThatFits(in: .vertical) {
           ForEach(OrbStageFit.allCases, id: \.self) { fit in
@@ -101,19 +101,20 @@ public struct DrawStage<Prompt: View, Card: View>: View {
     tint?.color ?? Palette.neutralOrb
   }
 
-  /// The words and the orb under them, laid out as `fit` says.
+  /// The words and the orb, laid out as `fit` says.
   @ViewBuilder
   private func orbLayout(_ fit: OrbStageFit, appearance: GlassAppearance, style: MorphStyle) -> some View {
     if fit.scrolls {
       ScrollView {
         VStack(spacing: fit.spacing) {
-          prompt(fit)
+          // The orb first, so it is on the page from the start, and the
+          // words read on from their beginning under it. Above it, a page
+          // that opened at the orb showed only how they end (re: #58).
           orbButton(diameter: fit.orbDiameter(width: .zero, height: .zero), appearance: appearance, style: style)
+          prompt(fit)
         }
+        .frame(maxWidth: .infinity)
       }
-      // Opens at the orb, below the words, so it is on the page from the
-      // start and the words scroll into view above it.
-      .defaultScrollAnchor(.bottom)
     } else {
       VStack(spacing: fit.spacing) {
         prompt(fit)

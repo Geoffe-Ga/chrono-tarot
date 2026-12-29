@@ -8,6 +8,10 @@ extension XCUIApplication {
   /// More drags than it takes to cross any page of the app.
   private static let dragsToReach = 15
 
+  /// The two ends of a drag, as parts of the screen's height.
+  private static let upperRest: CGFloat = 0.4
+  private static let lowerRest: CGFloat = 0.8
+
   /// Scrolls until `element` is on screen and hittable, and no further, and
   /// fails the test if it never is: a watch list builds its rows as they come
   /// near, so it may not exist before. Each drag is a gesture the simulator
@@ -56,18 +60,71 @@ extension XCUIApplication {
   /// Taps `element`, which may lie below the screen's foot, with no drag to
   /// bring it up: `tap()` scrolls to an element that exists through
   /// accessibility, which attaches no digitizer, so there is one gesture fewer
-  /// for the simulator to drop (#97).
+  /// for the simulator to drop (#97). It does not scroll one that is on
+  /// screen but under the bar, so ``tapBelowBar(_:)`` refuses that one.
   func scrollAndTap(_ element: XCUIElement) {
     scrollUntilExists(element)
+    tapBelowBar(element)
+  }
+
+  /// Taps `element`, a control in what scrolls, and fails the test instead if
+  /// it reaches up to the bar's Close or Back button.
+  ///
+  /// `tap()` moves its touch off the centre of an element that the bar partly
+  /// covers, to a part it takes to be clear. On watchOS 27 that part was the
+  /// rim of Close, so a tap on a row of Settings closed Settings (#58).
+  func tapBelowBar(_ element: XCUIElement) {
+    if let overlap = overlapWithBar(of: element) {
+      XCTFail("\(element) should be clear of the bar's button before a tap: \(overlap)")
+      return
+    }
+
     element.tap()
   }
 
-  /// Scrolls down by less than half a screen. The finger rests before it
-  /// lifts, so the page does not run on.
+  /// Scrolls back up until `element` is clear of the bar's button, and fails
+  /// the test if it never is. It makes no gesture for one that is clear.
+  func bringBelowBar(_ element: XCUIElement) {
+    var drags = 0
+    var overlap = overlapWithBar(of: element)
+    while overlap != nil, drags < Self.dragsToReach {
+      drag(from: Self.upperRest, to: Self.lowerRest)
+      drags += 1
+      overlap = overlapWithBar(of: element)
+    }
+    XCTAssertNil(overlap, "\(element) should come clear of the bar's button")
+  }
+
+  /// How `element` meets the bar's Close or Back button, in words, or nil if
+  /// it is below it or beside it. One that has scrolled out above meets it too.
+  private func overlapWithBar(of element: XCUIElement) -> String? {
+    guard let frame = element.frameIfPresent else {
+      return nil
+    }
+
+    for identifier in ["BackButton", "Close"] {
+      // A page pushed in a sheet leaves the sheet's own button in the tree.
+      let button = buttons[identifier].firstMatch
+      guard let bar = button.frameIfPresent, frame.minY < bar.maxY, frame.minX < bar.maxX, frame.maxX > bar.minX else {
+        continue
+      }
+
+      return "\(frame) meets \(identifier) at \(bar)"
+    }
+    return nil
+  }
+
+  /// Scrolls down by less than half a screen.
   private func dragUp() {
-    let start = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-    let end = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-    start.press(forDuration: 0, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+    drag(from: Self.lowerRest, to: Self.upperRest)
+  }
+
+  /// Drags up or down the middle of the screen, between two parts of its
+  /// height. The finger rests before it lifts, so the page does not run on.
+  private func drag(from start: CGFloat, to end: CGFloat) {
+    let origin = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start))
+    let target = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end))
+    origin.press(forDuration: 0, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.2)
   }
 
   /// Whether `element` comes on screen, and with `whole`, with none of it
