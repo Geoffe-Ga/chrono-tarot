@@ -4,8 +4,8 @@ import Foundation
 /// failed: beside what the wearer used, so the line is where they are looking
 /// (UX-5). An entry's own page says it too, under Delete Entry.
 enum JournalFailurePlace: Hashable {
-  /// At the top of the list: the count before Delete All, or a delete of an
-  /// entry the list does not hold.
+  /// At the top of the list: a delete of an entry the list does not hold,
+  /// which has no row to say it under.
   case top
 
   /// Under the row of the entry with this id.

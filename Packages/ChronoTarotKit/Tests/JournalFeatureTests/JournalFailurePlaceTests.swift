@@ -26,8 +26,8 @@ struct JournalFailurePlaceTests {
       switch self {
       case .swipe: .row(JournalFailurePlaceTests.entries[1].id)
       case .selected: .control(.deleteSelected)
-      case .all: .control(.deleteAll)
-      case .count: .top
+      case .all,
+           .count: .control(.deleteAll)
       }
     }
   }
@@ -42,12 +42,11 @@ struct JournalFailurePlaceTests {
     #expect(model.failureLine(at: attempt.place) == (attempt == .count ? .countFailed : .deleteFailed))
   }
 
-  /// A failed count keeps its place at the top, and the list its own.
   @Test(arguments: Attempt.allCases)
-  func `the list scrolls to the line, unless it is at the top`(attempt: Attempt) async throws {
+  func `the list scrolls to the line`(attempt: Attempt) async throws {
     let (model, store) = try await Self.loaded()
     try await Self.fail(attempt, model, store)
-    #expect(model.failureToReveal == (attempt == .count ? nil : attempt.place))
+    #expect(model.failureToReveal == attempt.place)
     #expect(model.writeFailures == 1)
   }
 
@@ -72,9 +71,9 @@ struct JournalFailurePlaceTests {
   }
 
   /// The buttons go when the wearer taps Done, which they can while the
-  /// delete runs. The failure is not lost with them.
-  @Test(arguments: [Attempt.selected, .all])
-  func `a delete that fails after Done is told under Select`(attempt: Attempt) async throws {
+  /// delete or the count runs. The failure is not lost with them.
+  @Test(arguments: [Attempt.selected, .all, .count])
+  func `a delete or a count that fails after Done is told under Select`(attempt: Attempt) async throws {
     let (model, store) = try await Self.loaded()
     try await Self.ask(attempt, model)
     model.endSelecting()
@@ -162,7 +161,7 @@ struct JournalFailurePlaceTests {
     try await Self.fail(.all, model, store)
     #expect(model.failedControl == .deleteAll)
     try await Self.fail(.count, model, store)
-    #expect(model.failedControl == nil, "told at the top")
+    #expect(model.failedControl == .deleteAll, "Delete All asked for the count")
   }
 
   /// `ImageRenderer` neither scrolls a list nor splits its sections, so both

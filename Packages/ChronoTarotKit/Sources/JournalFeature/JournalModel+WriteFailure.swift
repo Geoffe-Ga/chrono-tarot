@@ -27,16 +27,16 @@ extension JournalModel {
     isSelecting ? [.deleteSelected, .deleteAll, .selectDone] : [.select]
   }
 
-  /// The button whose delete failed, which the line comes right under, or
+  /// The button whose delete or count failed, which the line comes right under, or
   /// `nil` while there is no such line.
   var failedControl: JournalControl? {
     controls.first { failureLine(at: .control($0)) != nil }
   }
 
   /// Where to scroll the list as a write fails, or `nil` to leave it: a
-  /// failure told at the top keeps its place there, and one told on an
-  /// entry's page must not move the list under it. Of two deletes that failed
-  /// together, the later one's.
+  /// delete of an entry the list does not hold is told at the top, and one
+  /// told on an entry's page must not move the list under it. Of two deletes
+  /// that failed together, the later one's.
   var failureToReveal: JournalFailurePlace? {
     guard path.isEmpty, let lastFailedWrite else {
       return nil
@@ -76,15 +76,15 @@ extension JournalModel {
 
   // MARK: Private
 
-  /// Where the list says that `write` failed. The wearer can stop choosing
-  /// while a delete runs, and Select is then where its button was.
+  /// Where the list says that `write` failed: a count under Delete All, which
+  /// asked for it. The wearer can stop choosing while a write runs, and Select
+  /// is then where its button was.
   private func places(of write: JournalWrite) -> Set<JournalFailurePlace> {
     switch write {
-    case .countAll:
-      [.top]
     case .deleteSelected:
       [.control(isSelecting ? .deleteSelected : .select)]
-    case .deleteAll:
+    case .countAll,
+         .deleteAll:
       [.control(isSelecting ? .deleteAll : .select)]
     case let .delete(ids):
       Set(ids.map { id in entries.contains { $0.id == id } ? .row(id) : .top })
