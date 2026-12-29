@@ -89,7 +89,7 @@ final class JournalDeleteUITests: XCTestCase {
     let cancel = app.buttons["note.cancel"]
     app.reach(cancel, whole: true)
     try audit(app, "Note editor, its foot")
-    cancel.tap()
+    app.tapBelowBar(cancel)
     XCTAssertTrue(field.waitForNonExistence(timeout: Self.timeout), "Cancel should close the editor")
     XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "Cancel should return to the entry's detail")
   }
@@ -101,7 +101,7 @@ final class JournalDeleteUITests: XCTestCase {
     let delete = app.buttons["journal.detail.delete"]
     app.reach(delete, whole: true)
     try audit(app, "Journal, an entry's foot")
-    delete.tap()
+    app.tapBelowBar(delete)
     // watchOS shows the dialog as a system sheet, which drops its buttons'
     // identifiers, so its Delete is found by its English title. Detail's own
     // button reads Delete Entry, so the title names only the dialog's.

@@ -68,7 +68,7 @@ final class DeckFailureUITests: XCTestCase {
     let note = app.buttons["draw.detail.note"]
     app.reach(note, whole: true)
     try audit(app, "Card detail, its foot")
-    note.tap()
+    app.tapBelowBar(note)
     try audit(app, "Note editor", showing: app.descendants(matching: .any)["note.field"])
   }
 }
