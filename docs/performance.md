@@ -7,12 +7,12 @@ How the three budgets of `docs/SPEC.md` 12.5 are measured, and what was measured
 | Budget | What is timed | Limit |
 | --- | --- | --- |
 | NFR-1 | Launch, from the start of the process to the first frame of Draw | 1 second |
-| NFR-2 | Choosing a card: the signpost "Choose a card" | 10 ms |
+| NFR-2 | Choosing a card: the signpost "ChooseCard" | 10 ms |
 | NFR-3 | The morph, the turn and the gradient behind the orb | No hitches |
 
 **Why the first frame ends a launch.** The orb takes a tap from the first frame, before the deck has been read. A draw asked for that early waits for the deck.
 
-**What "Choose a card" covers.** It starts when the draw service gets the request, and ends when the card, which way up it lies and the file of its art are known. The save that follows has a signpost of its own, "Save the draw". The wearer waits for both before the reveal, so record both. The budget is read as the first alone.
+**What "ChooseCard" covers.** It starts when the draw service gets the request, and ends when the card, which way up it lies and the file of its art are known. The save that follows has a signpost of its own, "SaveDraw". The wearer waits for both before the reveal, so record both. The budget is read as the first alone.
 
 ## The watch to use
 
@@ -59,7 +59,7 @@ If Instruments does not offer the template for the watch, film the watch with an
 
 1. Choose the **Logging** template, the watch and ChronoTarot, and record.
 2. Wait until the deck's name shows, then draw ten cards, putting each away with a swipe. The first draw after a launch can include reading the deck, so do not hurry it.
-3. Under **os_signpost**, open `com.creekmasons.ChronoTarot`, then **Draw**. The summary gives the average and the longest of "Choose a card" and of "Save the draw".
+3. Under **os_signpost**, open `com.creekmasons.ChronoTarot`, then **Draw**. The summary gives the average and the longest of "ChooseCard" and of "SaveDraw".
 4. Choose a deck that is sold, if one can be had, and do it again. The store is asked who owns it on every draw, which is slower.
 
 ### 4. Frames

@@ -187,7 +187,7 @@ public actor LibraryDrawService: CardDrawing, DailyCardDrawing {
     let drawnAt = instant()
     let entryID = makeID()
     var saveError: JournalError?
-    let saving = Self.signposter.beginInterval("Save the draw")
+    let saving = Self.signposter.beginInterval("SaveDraw")
     do {
       try await journal.append(JournalEntry(
         id: entryID,
@@ -205,7 +205,7 @@ public actor LibraryDrawService: CardDrawing, DailyCardDrawing {
     } catch {
       saveError = error
     }
-    Self.signposter.endInterval("Save the draw", saving)
+    Self.signposter.endInterval("SaveDraw", saving)
     return CardDraw(
       card: card,
       orientation: choice.orientation,
@@ -223,8 +223,8 @@ public actor LibraryDrawService: CardDrawing, DailyCardDrawing {
   /// its art found before anything is saved, so a draw that is saved can
   /// always be shown.
   private func choose() async throws(DrawServiceError) -> Choice {
-    let choosing = Self.signposter.beginInterval("Choose a card")
-    defer { Self.signposter.endInterval("Choose a card", choosing) }
+    let choosing = Self.signposter.beginInterval("ChooseCard")
+    defer { Self.signposter.endInterval("ChooseCard", choosing) }
     // One read, so a refund while the card is drawn cannot part the deck from
     // its art and lose the draw.
     let (deck, images) = try await fromLibrary { library throws(DeckLibraryError) in

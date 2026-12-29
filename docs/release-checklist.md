@@ -34,7 +34,7 @@ Switch the paired iPhone off or leave it out of range, so the watch cannot use i
 On the slowest watch you can get, with a Release build, take the three numbers as [docs/performance.md](performance.md) says, and add them to its table of results. A number from the simulator does not count.
 
 - [ ] **Launch (NFR-1).** The first frame of Draw shows within 1 second.
-- [ ] **Choosing a card (NFR-2).** "Choose a card" takes under 10 ms.
+- [ ] **Choosing a card (NFR-2).** "ChooseCard" takes under 10 ms.
 - [ ] **Frames (NFR-3).** The gradient, the morph and the turn have no hitches, and Reference scrolls without one.
 
 ## About
