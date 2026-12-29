@@ -10,8 +10,8 @@ public import SwiftUI
 /// and a line saying why a write failed (FR-JRN-9). Then Save, Delete Note
 /// when there is a note, and Cancel, one under another, so they reflow at
 /// every text size (A11Y-2). Cancel, like a swipe down, closes the editor
-/// and writes nothing. The note is marked private, so the system hides it
-/// in Always On (NFR-8, UX-6). Nothing here animates
+/// and writes nothing. The note is private, so it is hidden in Always On and
+/// once the app is left (`privateNote()`, NFR-8, UX-6). Nothing here animates
 /// beyond the system's own sheet and text input (UX-2).
 ///
 /// The screen keeps its model for as long as it shows, so the draft
@@ -72,7 +72,7 @@ public struct NoteEditorScreen: View {
   private var field: some View {
     TextField(text: $model.draft, axis: .vertical) { JournalCopy.noteField.text }
       .font(Typography.body)
-      .privacySensitive()
+      .privateNote()
       .accessibilityHint(JournalCopy.noteFieldHint.text)
       .accessibilityIdentifier("note.field")
   }

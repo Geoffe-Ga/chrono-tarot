@@ -10,7 +10,7 @@ import TarotCore
 ///
 /// VoiceOver reads the name, orientation and deck as the row's label and the
 /// time as its value. The thumbnail is hidden from it. The note's preview is
-/// marked private, so the system hides it in Always On
+/// private, so it is hidden in Always On and once the app is left
 /// (NFR-8, UX-6). Nothing in the row animates.
 struct JournalRow: View {
   // MARK: Internal
@@ -136,7 +136,7 @@ struct JournalRow: View {
           .foregroundStyle(Palette.secondaryText)
           // A preview, so the one line that may be cut short (A11Y-2).
           .lineLimit(1)
-          .privacySensitive()
+          .privateNote()
           .accessibilityIdentifier("journal.note")
       }
     }

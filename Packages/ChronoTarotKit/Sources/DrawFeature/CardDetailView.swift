@@ -15,8 +15,8 @@ import TarotCore
 /// The note action reads Add Note, or Edit Note when there is a note, and
 /// opens the note editor. A card that was not saved has no entry to note, so
 /// its action stays disabled and VoiceOver's hint says why. The note wraps
-/// rather than truncates (A11Y-2) and is marked private, so the system
-/// hides it in Always On (NFR-8, UX-6).
+/// rather than truncates (A11Y-2) and is private, so it is hidden in
+/// Always On and once the app is left (NFR-8, UX-6).
 struct CardDetailView: View {
   // MARK: Internal
 
@@ -105,7 +105,7 @@ struct CardDetailView: View {
         .font(Typography.body)
         .foregroundStyle(Palette.primaryText)
         .fixedSize(horizontal: false, vertical: true)
-        .privacySensitive()
+        .privateNote()
         .accessibilityIdentifier("draw.detail.noteText")
     }
   }
