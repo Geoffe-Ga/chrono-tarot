@@ -11,7 +11,8 @@ struct DeckLookSourceTests {
   /// The tint beats a destructive button's role, so each is pinned to red.
   /// The buttons are counted too, so a new one cannot be forgotten.
   @Test(arguments: [
-    ("JournalFeature/JournalView", 4),
+    ("JournalFeature/JournalView", 2),
+    ("JournalFeature/JournalSelectionFooter", 2),
     ("JournalFeature/JournalEntryDetailView", 1),
     ("JournalFeature/NoteEditorScreen", 1),
   ])

@@ -99,28 +99,6 @@ public extension JournalModel {
     ask(.countAll)
   }
 
-  /// The line saying what failed: the count before Delete All, or a
-  /// delete. A failed count deleted nothing, so it never reads as a
-  /// failed delete.
-  internal var writeFailureCopy: JournalCopy? {
-    failedWrite.map { $0 == .countAll ? .countFailed : .deleteFailed }
-  }
-
-  /// Whether the last write was a delete of the entry with `id` that
-  /// failed, so its detail, which stays shown, says so.
-  internal func deleteFailed(for id: UUID) -> Bool {
-    switch failedWrite {
-    case let .delete(ids),
-         let .deleteSelected(ids):
-      ids.contains(id)
-    case .deleteAll:
-      true
-    case .countAll,
-         nil:
-      false
-    }
-  }
-
   /// Asks the wearer to confirm deleting the entry with `id`, from its
   /// detail.
   func requestDelete(_ id: UUID) {
@@ -146,7 +124,8 @@ public extension JournalModel {
   /// Runs the write asked for, if one was asked for and none is running,
   /// then each one asked for meanwhile, in turn. The Journal is read again
   /// once no write waits. A failure stays reported whatever the writes after
-  /// it do, until a later write or load works.
+  /// it do, until the wearer asks for another once all have ended, or a load
+  /// works.
   func completeWrite() async {
     guard !writing else {
       return
@@ -186,18 +165,21 @@ public extension JournalModel {
 
     deleteFailure = nil
     failedWrite = nil
+    lastFailedWrite = nil
   }
 
   // MARK: Private
 
-  /// Asks for `next`: now if no write runs, else after those that wait. The
-  /// same write asked for again while it runs or waits runs once; one that
-  /// has finished, such as a delete that failed, runs again, even while the
+  /// Asks for `next`: now if no write runs, else after those that wait.
+  /// Asked for now, it takes the line of an earlier failure away. The same
+  /// write asked for again while it runs or waits runs once; one that has
+  /// finished, such as a delete that failed, runs again, even while the
   /// reload after it still runs. A write that waits raises no
   /// write number, since the view's task keyed on it would be cancelled with
   /// the write it runs.
   private func ask(_ next: JournalWrite) {
     guard write != nil else {
+      clearWriteFailure()
       write = next
       writeNumber += 1
       return
@@ -220,13 +202,15 @@ public extension JournalModel {
   }
 
   /// Reports that `failed` failed with `error`, beside any other delete
-  /// that failed among the writes running now.
+  /// that failed among the writes running now, and tells VoiceOver.
   private func report(_ error: JournalError, of failed: JournalWrite) {
     let earlier = keepsFailure ? failedWrite : nil
     deleteFailure = error
     failedWrite = failed.joined(with: earlier)
+    lastFailedWrite = failed
     writeFailures += 1
     keepsFailure = true
+    announce(Self.announcement(of: failed))
   }
 
   /// Runs `write` against the store and, once the store has done it,

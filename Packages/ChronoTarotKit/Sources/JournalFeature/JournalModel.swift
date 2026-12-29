@@ -27,8 +27,8 @@ public final class JournalModel {
   // MARK: Lifecycle
 
   /// Creates a model that lists the draws in `store`, finds their
-  /// thumbnails in `decks`, and dates them through `calendar`. Its note
-  /// editors tell a VoiceOver user what went wrong through `announce`,
+  /// thumbnails in `decks`, and dates them through `calendar`. It and its
+  /// note editors tell a VoiceOver user what went wrong through `announce`,
   /// which posts to VoiceOver unless a test records it instead. Each entry
   /// whose note is saved here is handed to `onNoteSaved`, so that another
   /// area showing the same card can show the note too, and `onDeleted` is
@@ -119,7 +119,7 @@ public final class JournalModel {
   public internal(set) var confirmation: JournalConfirmation?
 
   /// Why the last delete failed, or `nil`, so the view can say so (ARCH-9,
-  /// FR-JRN-9). The next delete or load that works clears it.
+  /// FR-JRN-9). Asking for another delete, or a load that works, clears it.
   public internal(set) var deleteFailure: JournalError?
 
   /// The write that failed with ``deleteFailure``, or `nil`, so the line
@@ -266,12 +266,16 @@ public final class JournalModel {
 
   // MARK: Internal
 
+  /// The latest write to fail of those ``failedWrite`` joins, or `nil`: the
+  /// one the list scrolls to.
+  var lastFailedWrite: JournalWrite?
+
   let store: any JournalStore
 
   /// The art of each deck the loaded entries come from, by deck id.
   var art: [String: DeckArt] = [:]
 
-  /// How the note editors announce a failure.
+  /// How a failed delete, and the note editors, announce a failure.
   let announce: @MainActor (JournalAnnouncement) -> Void
 
   /// Hands on each entry whose note was saved here.

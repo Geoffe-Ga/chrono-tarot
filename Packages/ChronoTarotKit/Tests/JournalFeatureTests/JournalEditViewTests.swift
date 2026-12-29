@@ -75,21 +75,21 @@ struct JournalEditViewTests {
     let model = try JournalModels.model(store)
     await model.load()
     let view = JournalView(model: model)
-    _ = view.selectionControls
+    _ = JournalSelectionFooter(model: model)
     model.beginSelecting()
     model.toggle(entries[0].id)
     _ = view.body
     _ = view.row(for: entries[0])
     model.requestDeleteSelected()
     _ = view.body
-    #expect(Rendered.size(of: view.writeFailureLine, width: Self.width) == nil, "no failure, no line")
+    #expect(model.failureLine(at: .control(.deleteSelected)) == nil, "no failure, no line")
     await store.failNextWrite()
     try model.confirm(#require(model.confirmation))
     await model.completeWrite()
     #expect(model.deleteFailure == .unavailable)
     _ = view.body
-    #expect(Rendered.size(of: view.writeFailureLine, width: Self.width) != nil, "a failed delete draws its line")
-    #expect(Rendered.size(of: VStack { view.selectionControls }, width: Self.width) != nil)
+    #expect(model.failureLine(at: .control(.deleteSelected)) == .deleteFailed)
+    #expect(Rendered.size(of: VStack { JournalSelectionFooter(model: model) }, width: Self.width) != nil)
   }
 
   /// A11Y-2 and UX-6: while choosing, the controls wrap rather than
@@ -114,11 +114,12 @@ struct JournalEditViewTests {
     await model.load()
     model.beginSelecting()
     model.toggle(entries[1].id)
-    let view = JournalView(model: model)
+    let footer = JournalSelectionFooter(model: model)
     let selected = JournalCopy.deleteSelected.counting(model.selection.count)
-    #expect(try Self.lines(of: view.deleteSelectedControl) == Self.lines(of: Text(verbatim: selected)))
-    #expect(try Self.lines(of: view.deleteAllControl) == Self.lines(of: Text(verbatim: JournalCopy.deleteAll.string)))
-    #expect(try Self.lines(of: view.selectDoneControl) == Self.lines(of: Text(verbatim: JournalCopy.selectDone.string)))
+    #expect(try Self.lines(of: footer.deleteSelectedControl) == Self.lines(of: Text(verbatim: selected)))
+    #expect(try Self.lines(of: footer.deleteAllControl) == Self.lines(of: Text(verbatim: JournalCopy.deleteAll.string)))
+    #expect(try Self.lines(of: footer.selectDoneControl) == Self
+      .lines(of: Text(verbatim: JournalCopy.selectDone.string)))
     let chosen = JournalRow(
       entry: entries[1],
       spokenTitle: entries[1].cardTitle,
@@ -197,9 +198,11 @@ struct JournalEditViewTests {
   }
 
   @Test
-  func `the editor's announcements read the lines it shows`() {
+  func `the announcements read the lines the screen shows`() {
     #expect(JournalAnnouncement.saveFailed.copy == .noteSaveFailed)
     #expect(JournalAnnouncement.entryGone.copy == .noteEntryGone)
+    #expect(JournalAnnouncement.deleteFailed.copy == .deleteFailed)
+    #expect(JournalAnnouncement.countFailed.copy == .countFailed)
   }
 
   // MARK: Private
