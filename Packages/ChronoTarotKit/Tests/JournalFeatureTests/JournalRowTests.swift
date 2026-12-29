@@ -112,16 +112,18 @@ struct JournalRowTests {
     #expect(longNote.height == shortNote.height, "the preview is one line, however long the note")
   }
 
-  /// NFR-8, UX-6: the system hides what is marked private in Always On. Redacted for privacy, as it is there, a row
-  /// with a
-  /// note draws differently, and a row with none draws exactly the same:
-  /// the note's preview, and only it, is marked private.
+  /// NFR-8, UX-6: the system hides what is marked private in Always On, and
+  /// the app hides it once it is left (re: #199). Either way a row with a
+  /// note draws differently, and a row with none draws exactly the same: the
+  /// note's preview, and only it, is hidden.
   @Test
-  func `only the note's preview is hidden when the row is redacted for privacy`() throws {
+  func `only the note's preview is hidden in Always On and once the app is left`() throws {
     let noted = JournalEntry.fixture(note: "A private thought.")
     let plain = JournalEntry.fixture()
-    #expect(try Self.pixels(noted, redacted: true) != Self.pixels(noted, redacted: false))
-    #expect(try Self.pixels(plain, redacted: true) == Self.pixels(plain, redacted: false))
+    #expect(try Self.pixels(noted, redacted: true) != Self.pixels(noted))
+    #expect(try Self.pixels(plain, redacted: true) == Self.pixels(plain))
+    #expect(try Self.pixels(noted, in: .background) != Self.pixels(noted))
+    #expect(try Self.pixels(plain, in: .background) == Self.pixels(plain))
   }
 
   /// UX-6, Reduce Motion: the Journal adds no animation, so there is none
@@ -166,10 +168,16 @@ struct JournalRowTests {
     try #require(Rendered.size(of: row(entry).dynamicTypeSize(.accessibility5), width: width))
   }
 
-  /// The pixels `entry`'s row draws, redacted for privacy or not.
-  private static func pixels(_ entry: JournalEntry, redacted: Bool) throws -> Data {
+  /// The pixels `entry`'s row draws while the app is in `phase`, redacted for
+  /// privacy or not.
+  private static func pixels(
+    _ entry: JournalEntry,
+    redacted: Bool = false,
+    in phase: ScenePhase = .active,
+  ) throws -> Data {
     let view = row(entry)
       .redacted(reason: redacted ? .privacy : [])
+      .environment(\.scenePhase, phase)
       .frame(width: width)
     let renderer = ImageRenderer(content: view)
     let image = try #require(renderer.cgImage)

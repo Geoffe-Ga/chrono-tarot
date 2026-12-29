@@ -141,19 +141,22 @@ struct CardDetailTests {
     #expect(drawn.height > 0, "the detail page draws for a reversed card")
   }
 
-  /// NFR-8: redacted for privacy, as Always On redacts, the note draws
-  /// differently, so it is marked private (re: #199).
+  /// NFR-8: the system hides what is marked private in Always On, and the app
+  /// hides the note once it is left (re: #199). Either way the note draws
+  /// differently.
   @Test
-  func `the note is hidden when redacted for privacy`() async throws {
+  func `the note is hidden in Always On and once the app is left`() async throws {
     let note = try await Self.view(of: CardDetail(draw: Self.draw())).noteText("A private thought.")
     #expect(try Self.pixels(note.redacted(reason: .privacy)) != Self.pixels(note))
+    #expect(try Self.pixels(note, in: .background) != Self.pixels(note))
   }
 
   // MARK: Private
 
-  /// The pixels `view` draws at the 40 mm watch's width.
-  private static func pixels(_ view: some View) throws -> Data {
-    let renderer = ImageRenderer(content: view.frame(width: 162))
+  /// The pixels `view` draws at the 40 mm watch's width while the app is in
+  /// `phase`.
+  private static func pixels(_ view: some View, in phase: ScenePhase = .active) throws -> Data {
+    let renderer = ImageRenderer(content: view.frame(width: 162).environment(\.scenePhase, phase))
     let image = try #require(renderer.cgImage)
     return try #require(image.dataProvider?.data as Data?)
   }

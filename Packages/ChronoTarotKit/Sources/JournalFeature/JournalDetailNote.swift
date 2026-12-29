@@ -18,7 +18,7 @@ struct JournalDetailNote: View {
         .font(Typography.body)
         .foregroundStyle(Palette.primaryText)
         .fixedSize(horizontal: false, vertical: true)
-        .privacySensitive()
+        .privateNote()
         .accessibilityIdentifier("journal.detail.note")
     }
   }

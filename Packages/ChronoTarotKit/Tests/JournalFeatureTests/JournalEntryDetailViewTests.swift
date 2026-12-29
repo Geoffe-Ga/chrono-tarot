@@ -157,14 +157,14 @@ struct JournalEntryDetailViewTests {
     #expect(noNote.height < plain.height, "an entry with no note draws no note section")
   }
 
-  /// NFR-8, UX-6: what is marked private is hidden when the system redacts
-  /// for privacy, as Apple documents for Always On. Redacted, the note draws
-  /// differently. Whether the app switcher redacts is not something a test
-  /// here can show (docs/SPEC.md 15, re: #199).
+  /// NFR-8, UX-6: the system hides what is marked private in Always On, and
+  /// the app hides the note once it is left (re: #199). Either way the note
+  /// draws differently.
   @Test
-  func `the note is hidden when redacted for privacy`() throws {
+  func `the note is hidden in Always On and once the app is left`() throws {
     let note = JournalDetailNote(note: "A private thought.")
     #expect(try Self.pixels(note.redacted(reason: .privacy)) != Self.pixels(note))
+    #expect(try Self.pixels(note, in: .background) != Self.pixels(note))
   }
 
   @Test
@@ -257,9 +257,9 @@ struct JournalEntryDetailViewTests {
     }
   }
 
-  /// The pixels `view` draws at the page's width.
-  private static func pixels(_ view: some View) throws -> Data {
-    let renderer = ImageRenderer(content: view.frame(width: width))
+  /// The pixels `view` draws at the page's width while the app is in `phase`.
+  private static func pixels(_ view: some View, in phase: ScenePhase = .active) throws -> Data {
+    let renderer = ImageRenderer(content: view.frame(width: width).environment(\.scenePhase, phase))
     let image = try #require(renderer.cgImage)
     return try #require(image.dataProvider?.data as Data?)
   }
