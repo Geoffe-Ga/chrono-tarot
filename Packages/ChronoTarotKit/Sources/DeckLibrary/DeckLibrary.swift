@@ -27,11 +27,11 @@ public import TarotCore
 ///
 /// Which deck is active is decided here and nowhere else, from what the
 /// wearer chose and what they own (docs/adr/0030). Neither is kept: both are
-/// asked for each time, so a choice, a purchase or a refund applies from the
-/// next request. While what they own is unknown, a request that depends on it
-/// throws ``DeckLibraryError/ownershipUnknown(_:)`` and the stored choice
-/// stays as it is, rather than a deck they paid for reading as locked
-/// (docs/adr/0037).
+/// asked for each time the answer can matter, so a choice, a purchase or a
+/// refund applies from the next request. While what they own is unknown, a
+/// request that depends on it throws ``DeckLibraryError/ownershipUnknown(_:)``
+/// and the stored choice stays as it is, rather than a deck they paid for
+/// reading as locked (docs/adr/0037).
 public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckCrediting, DeckLookup {
   // MARK: Lifecycle
 
@@ -93,7 +93,8 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckCrediting, DeckLookup 
   ///   packs could not be loaded.
   public func activeDeck() async throws(DeckLibraryError) -> ResolvedDeck {
     let catalog = try await catalog()
-    return try await activeEntry(in: catalog, chosen: chosenID(), having: bought(in: catalog)).deck
+    let chosen = await chosenID()
+    return try await activeEntry(in: catalog, chosen: chosen, having: bought(in: catalog, deciding: chosen)).deck
   }
 
   /// The active deck, as ``activeDeck()`` has it, and where its images are,
@@ -104,8 +105,9 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckCrediting, DeckLookup 
   /// - Throws: what ``activeDeck()`` does.
   public func activeDeckWithImages() async throws(DeckLibraryError) -> (deck: ResolvedDeck, images: DeckImages) {
     let catalog = try await catalog()
-    let bought = await bought(in: catalog)
-    let active = try await activeEntry(in: catalog, chosen: chosenID(), having: bought)
+    let chosen = await chosenID()
+    let bought = await bought(in: catalog, deciding: chosen)
+    let active = try activeEntry(in: catalog, chosen: chosen, having: bought)
     return try (active.deck, active.images(having: bought))
   }
 
@@ -145,7 +147,7 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckCrediting, DeckLookup 
   public func choose(deck id: String) async throws(DeckLibraryError) {
     let catalog = try await catalog()
     let entry = try catalog.entry(id: id)
-    guard try await entry.isOwned(having: bought(in: catalog)) else {
+    guard try await entry.isOwned(having: bought(in: catalog, deciding: id)) else {
       throw .deckNotOwned(id)
     }
 
@@ -154,13 +156,14 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckCrediting, DeckLookup 
 
   /// Where the images of the deck with identifier `id` are: every card's if
   /// the wearer owns it, and its preview cards' alone if they do not (IAP-8,
-  /// docs/adr/0035). What they own is asked for each time.
+  /// docs/adr/0035). What they own is asked for each time, for a deck that is
+  /// sold.
   ///
   /// - Throws: ``DeckLibraryError/deckNotFound(_:)`` if no pack has the
   ///   deck, or why the packs could not be loaded.
   public func images(inDeck id: String) async throws(DeckLibraryError) -> DeckImages {
     let catalog = try await catalog()
-    return try await catalog.entry(id: id).images(having: bought(in: catalog))
+    return try await catalog.entry(id: id).images(having: bought(in: catalog, deciding: id))
   }
 
   // MARK: Internal
@@ -217,6 +220,20 @@ public actor DeckLibrary: DeckBrowsing, DeckChoosing, DeckCrediting, DeckLookup 
   /// Which decks of `catalog` the wearer has bought, asked for each time.
   private func bought(in catalog: DeckCatalog) async -> DeckOwnership {
     await entitlements.ownedDecks(among: catalog.products)
+  }
+
+  /// Which decks of `catalog` the wearer has bought, for a question about the
+  /// deck `id` alone. The store is asked only if that deck is sold: a free
+  /// one, or one the app does not have, is answered without it (IAP-7), and
+  /// asking took most of the time a draw spent choosing its card (NFR-2,
+  /// docs/performance.md). Unasked, the answer is ``DeckOwnership/unknown``,
+  /// so it can never unlock or lock a deck.
+  private func bought(in catalog: DeckCatalog, deciding id: String?) async -> DeckOwnership {
+    guard catalog.products.contains(where: { $0.deckID == id }) else {
+      return .unknown
+    }
+
+    return await bought(in: catalog)
   }
 
   /// The identifier of the deck the wearer last chose, or `nil` before that.

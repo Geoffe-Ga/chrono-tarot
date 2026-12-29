@@ -1,10 +1,10 @@
 /// Answers one question: which deck identifiers does this wearer own?
 /// (IAP-2, docs/adr/0030)
 ///
-/// DeckLibrary asks it each time it lists the decks, makes one active or
-/// finds the active one, so an answer is never kept here or there. The free
-/// deck is the wearer's whatever a provider answers (IAP-7), so a provider
-/// need not name it.
+/// DeckLibrary asks it each time it lists the decks, makes a sold one active
+/// or finds a sold one active, so an answer is never kept here or there. The
+/// free deck is the wearer's whatever a provider answers (IAP-7), so a
+/// provider need not name it.
 ///
 /// It cannot fail: a provider that cannot check answers with the best it
 /// knows (IAP-3), and says so if it knows nothing yet
