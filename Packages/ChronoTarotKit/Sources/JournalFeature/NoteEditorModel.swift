@@ -31,7 +31,7 @@ public final class NoteEditorModel: Identifiable {
     store: any JournalStore,
     entryID: UUID,
     note: String?,
-    announce: @escaping @MainActor (NoteAnnouncement) -> Void = { $0.post() },
+    announce: @escaping @MainActor (JournalAnnouncement) -> Void = { $0.post() },
     onSaved: @escaping @MainActor (JournalEntry) -> Void,
   ) {
     self.store = store
@@ -181,14 +181,14 @@ public final class NoteEditorModel: Identifiable {
 
   /// What the editor says for a write that failed with `error`: that the
   /// entry is gone, or that the note could not be saved.
-  static func failureCopy(_ error: JournalError) -> NoteAnnouncement {
+  static func failureCopy(_ error: JournalError) -> JournalAnnouncement {
     error == .missing ? .entryGone : .saveFailed
   }
 
   // MARK: Private
 
   private let store: any JournalStore
-  private let announce: @MainActor (NoteAnnouncement) -> Void
+  private let announce: @MainActor (JournalAnnouncement) -> Void
   private let onSaved: @MainActor (JournalEntry) -> Void
 
   /// Whether a write is in the store now, so a second completion cannot

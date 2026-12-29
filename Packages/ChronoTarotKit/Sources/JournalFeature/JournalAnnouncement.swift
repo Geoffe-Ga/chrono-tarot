@@ -1,8 +1,8 @@
 import Accessibility
 
-/// What the note editor tells a VoiceOver user as it happens, without
-/// waiting for them to find it on screen (A11Y-1, FR-JRN-9).
-public enum NoteAnnouncement: Hashable, Sendable {
+/// What the Journal and its note editor tell a VoiceOver user as it happens,
+/// without waiting for them to find it on screen (A11Y-1, FR-JRN-9).
+public enum JournalAnnouncement: Hashable, Sendable {
   /// The note could not be saved or deleted: the journal could not be
   /// written.
   case saveFailed
@@ -10,6 +10,12 @@ public enum NoteAnnouncement: Hashable, Sendable {
   /// The note could not be saved because its entry is gone from the
   /// journal.
   case entryGone
+
+  /// Entries could not be deleted.
+  case deleteFailed
+
+  /// The entries could not be counted before Delete All.
+  case countFailed
 
   // MARK: Public
 
@@ -22,11 +28,13 @@ public enum NoteAnnouncement: Hashable, Sendable {
 
   // MARK: Internal
 
-  /// The line read out, which the editor also shows.
+  /// The line read out, which the screen also shows.
   var copy: JournalCopy {
     switch self {
     case .saveFailed: .noteSaveFailed
     case .entryGone: .noteEntryGone
+    case .deleteFailed: .deleteFailed
+    case .countFailed: .countFailed
     }
   }
 }
