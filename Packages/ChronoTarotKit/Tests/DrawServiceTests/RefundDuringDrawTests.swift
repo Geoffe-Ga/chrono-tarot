@@ -14,9 +14,9 @@ import TestSupport
 struct RefundDuringDrawTests {
   // MARK: Internal
 
-  @Test(arguments: RefundingSettings.Moment.allCases)
+  @Test(arguments: RefundMoment.allCases)
   func `a refund during a draw loses no card, and all that is shown and saved is of the deck it began with`(
-    moment: RefundingSettings.Moment,
+    moment: RefundMoment,
   ) async throws {
     let journal = InMemoryJournalStore()
     let (service, library) = Self.refunded(as: moment, journal: journal)
@@ -35,9 +35,9 @@ struct RefundDuringDrawTests {
     ])
   }
 
-  @Test(arguments: RefundingSettings.Moment.allCases)
+  @Test(arguments: RefundMoment.allCases)
   func `a refund as today's card is drawn loses no card, and today still has one`(
-    moment: RefundingSettings.Moment,
+    moment: RefundMoment,
   ) async throws {
     let journal = InMemoryJournalStore()
     let (service, library) = Self.refunded(as: moment, journal: journal)
@@ -64,8 +64,8 @@ struct RefundDuringDrawTests {
     ])
   }
 
-  @Test(arguments: RefundingSettings.Moment.allCases)
-  func `the draw after the refund is the free deck's`(moment: RefundingSettings.Moment) async throws {
+  @Test(arguments: RefundMoment.allCases)
+  func `the draw after the refund is the free deck's`(moment: RefundMoment) async throws {
     let journal = InMemoryJournalStore()
     let (service, library) = Self.refunded(as: moment, journal: journal)
     _ = try await service.draw()
@@ -88,25 +88,23 @@ struct RefundDuringDrawTests {
   /// A draw service and the library it draws from, whose wearer loses the
   /// premium deck they chose at `moment` of their first draw.
   private static func refunded(
-    as moment: RefundingSettings.Moment,
+    as moment: RefundMoment,
     journal: any JournalStore,
   ) -> (service: LibraryDrawService, library: DeckLibrary) {
     let entitlements = FakeEntitlementProvider(owned: [premium])
-    let settings = RefundingSettings(
-      settings: InMemorySettingsStore(choices: [.activeDeck: premium]),
-      entitlements: entitlements,
-      moment: moment,
-    )
+    let settings = InMemorySettingsStore(choices: [.activeDeck: premium])
     let library = DeckLibrary(
       source: BundleDeckSource(roots: [Repository.developmentDecks]),
       choices: settings,
-      entitlements: entitlements,
+      entitlements: moment == .ownershipRead ? RefundingEntitlements(entitlements: entitlements) : entitlements,
     )
     let service = LibraryDrawService(
       library: library,
       journal: journal,
       generator: SeededGenerator(seed: 7),
-      settings: settings,
+      settings: moment == .reversalsRead
+        ? RefundingSettings(settings: settings, entitlements: entitlements)
+        : settings,
       makeID: SequentialIDs().next,
       timeZone: { DailyCards.newYork.timeZone },
       now: { DailyCards.evening },

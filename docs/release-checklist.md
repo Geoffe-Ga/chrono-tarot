@@ -29,6 +29,14 @@ Switch the paired iPhone off or leave it out of range, so the watch cannot use i
 - [ ] Refund the deck while the app is closed. Connect, then open the app. The free deck is in use, and "Deck no longer available" appears once: tap OK, close the app and open it again, and it does not come back.
 - [ ] Buy the deck again, delete the app and install it again. Write down what the first launch shows online, and what it shows offline.
 
+## Performance
+
+On the slowest watch you can get, with a Release build, take the three numbers as [docs/performance.md](performance.md) says, and add them to its table of results. A number from the simulator does not count.
+
+- [ ] **Launch (NFR-1).** The first frame of Draw shows within 1 second.
+- [ ] **Choosing a card (NFR-2).** "ChooseCard" takes under 10 ms.
+- [ ] **Frames (NFR-3).** The gradient, the morph and the turn have no hitches, and Reference scrolls without one.
+
 ## About
 
 - [ ] Read the privacy statement in Settings, About. Every sentence is still true of this version (NFR-5, REL-4).

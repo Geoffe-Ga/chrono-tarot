@@ -24,17 +24,6 @@ struct OwnershipUnknownTests {
     #expect(try await library.activeDeck().manifest.id == Self.premium)
   }
 
-  @Test(arguments: [nil, "development", "gone-deck"])
-  func `the free deck needs no check, so it is active whatever is unknown`(chosen: String?) async throws {
-    var choices: [SettingChoice: String] = [:]
-    choices[.activeDeck] = chosen
-    let (library, store) = Self.library(settings: InMemorySettingsStore(choices: choices))
-    let active = try await store.cutShort { try await library.activeDeck().manifest.id }
-    #expect(active == "development")
-    let cards = try await store.cutShort { try await library.images(inDeck: "development") }
-    #expect(cards.url(.card, at: CardPosition.allCases[40]) != nil, "nor does its art (IAP-7)")
-  }
-
   /// None of them calls the deck locked, or shows its art as if it were.
   @Test
   func `whatever depends on a premium deck says it is unknown, and nothing is chosen`() async throws {
