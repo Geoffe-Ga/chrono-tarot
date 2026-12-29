@@ -9,7 +9,7 @@ final class NoteEditorRecord {
   private(set) var saved: [JournalEntry] = []
 
   /// The announcements the editor posted.
-  private(set) var posted: [NoteAnnouncement] = []
+  private(set) var posted: [JournalAnnouncement] = []
 
   /// Records an entry the editor saved.
   func record(_ entry: JournalEntry) {
@@ -17,7 +17,7 @@ final class NoteEditorRecord {
   }
 
   /// Records an announcement the editor posted.
-  func record(_ announcement: NoteAnnouncement) {
+  func record(_ announcement: JournalAnnouncement) {
     posted.append(announcement)
   }
 }

@@ -198,8 +198,8 @@ struct JournalEditViewTests {
 
   @Test
   func `the editor's announcements read the lines it shows`() {
-    #expect(NoteAnnouncement.saveFailed.copy == .noteSaveFailed)
-    #expect(NoteAnnouncement.entryGone.copy == .noteEntryGone)
+    #expect(JournalAnnouncement.saveFailed.copy == .noteSaveFailed)
+    #expect(JournalAnnouncement.entryGone.copy == .noteEntryGone)
   }
 
   // MARK: Private
@@ -222,7 +222,7 @@ struct JournalEditViewTests {
 
   /// What an editor here announces: nothing, since the views are what is
   /// tested.
-  private static func ignore(_: NoteAnnouncement) {
+  private static func ignore(_: JournalAnnouncement) {
     // The announcements are tested on the model.
   }
 

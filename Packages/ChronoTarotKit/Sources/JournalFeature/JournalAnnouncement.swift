@@ -2,7 +2,7 @@ import Accessibility
 
 /// What the note editor tells a VoiceOver user as it happens, without
 /// waiting for them to find it on screen (A11Y-1, FR-JRN-9).
-public enum NoteAnnouncement: Hashable, Sendable {
+public enum JournalAnnouncement: Hashable, Sendable {
   /// The note could not be saved or deleted: the journal could not be
   /// written.
   case saveFailed

@@ -38,7 +38,7 @@ public final class JournalModel {
     store: any JournalStore,
     decks: any DeckLookup,
     calendar: Calendar,
-    announce: @escaping @MainActor (NoteAnnouncement) -> Void = { $0.post() },
+    announce: @escaping @MainActor (JournalAnnouncement) -> Void = { $0.post() },
     onNoteSaved: @escaping @MainActor (JournalEntry) -> Void = { _ in
       // No other area shows the entry.
     },
@@ -272,7 +272,7 @@ public final class JournalModel {
   var art: [String: DeckArt] = [:]
 
   /// How the note editors announce a failure.
-  let announce: @MainActor (NoteAnnouncement) -> Void
+  let announce: @MainActor (JournalAnnouncement) -> Void
 
   /// Hands on each entry whose note was saved here.
   let onNoteSaved: @MainActor (JournalEntry) -> Void
