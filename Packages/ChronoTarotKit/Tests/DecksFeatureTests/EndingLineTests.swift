@@ -79,13 +79,13 @@ struct EndingLineTests {
 
   /// The views scroll: nothing above reaches the wrist otherwise.
   @Test
-  func `the list and a deck's page each scroll to their own line, which carries its id`() throws {
+  func `the list and a deck's page each scroll to their own line, which carries its copy`() throws {
     let folder = "Packages/ChronoTarotKit/Sources/DecksFeature"
     let list = try Repository.sourceLines("\(folder)/SettingsView.swift")
-    #expect(list.contains(".reveals(decks.endingLine(on: nil), after: decks.endings)"))
+    #expect(list.contains(".reveals(decks.endingLine(on: nil), after: decks.endings, isRow: true)"))
     let page = try Repository.sourceLines("\(folder)/DeckPageView.swift")
     #expect(page.contains(".reveals(model.endingLine(on: model.openedDeckID), after: model.endings)"))
-    #expect(try Repository.sourceLines("\(folder)/DeckPageLine.swift").contains(".id(copy)"))
+    #expect(try Repository.sourceLines("\(folder)/DeckPageLine.swift").contains(".revealed(as: copy)"))
   }
 
   // MARK: Private
