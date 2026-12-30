@@ -26,10 +26,14 @@ This is not legal advice. A lawyer confirms the names and the rights before rele
 ## Options considered
 
 - **Waite–Smith (1909).** ADR-0007's name. It uses a live mark for the same kind of goods.
-- **Pamela Colman Smith Tarot (1909).** Suggested by the research. It uses no mark found there. The owner chose the name above instead.
+- **Pamela Colman Smith Tarot (1909).** Suggested by the research, which missed that PAMELA COLMAN SMITH is itself a live United States trademark for tarot cards ([no. 2265451](https://tsdr.uspto.gov/statusview/sn75302952)), owned by U.S. Games Systems. The owner chose the name above instead.
 
 ## Consequences
 
 - SPEC IAP-12, REL-12 and the example manifest in 8.3 use the new name. Older ADRs and the card-text style guide still say "Waite–Smith" for the tradition the deck belongs to, which is a description, not the deck's name.
-- REL-12's ban on "Rider" and "Rider-Waite" is unchanged. Whether "Waite" may appear in the listing, as a plain statement of who made the deck, is a question for the lawyer (#62).
+- REL-12's ban on "Rider" and "Rider-Waite" is unchanged. Whether "Waite" may appear in the listing, as a plain statement of who made the deck, is a question for the lawyer (#62). So is "Pamela Colman Smith". RWS TAROT DECK is a live mark for tarot cards too ([no. 6662780](https://tsdr.uspto.gov/statusview/sn90337398)).
 - #25 stays open until the written permission is approved.
+
+## Correction
+
+On 2026-12-29, after this ADR was accepted, the two marks above were added. It had said that "Pamela Colman Smith Tarot (1909)" used no mark the research found. The decision is unchanged.
