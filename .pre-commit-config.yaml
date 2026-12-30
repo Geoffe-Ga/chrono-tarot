@@ -70,7 +70,7 @@ repos:
         args: ["--force-exclude"]
         exclude: *vendored
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: d4df4cec471ce155946474590d7b95920f623ccb # frozen: v0.24.2
+    rev: f9ea9a3fc0aa417e7aa0eef0d2477acbc75278c3 # frozen: v0.25.0
     hooks:
       - id: markdownlint-cli2
         exclude: *vendored
@@ -121,7 +121,7 @@ repos:
 
   # --- Python (first-party tooling under scripts/) -----------------------------------
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: 38633d9dcfcefeec97cfd6ca7d3466f08dd696d4 # frozen: v0.17.7
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339 # frozen: v0.17.8
     hooks:
       - id: ruff-check
         args: ["--fix", "--exit-non-zero-on-fix"]
@@ -140,7 +140,7 @@ repos:
         # ship their own (py.typed) and match requirements-dev.txt too
         # (scripts/deck_tool/tests/test_build.py).
         additional_dependencies:
-          ["types-jsonschema==4.26.0.20261006", "pillow==13.0.0", "pillow-heif==1.9.0"]
+          ["types-jsonschema==4.26.0.20261223", "pillow==13.0.0", "pillow-heif==1.9.0"]
 
   # --- Commit messages ---------------------------------------------------------------
   - repo: https://github.com/compilerla/conventional-pre-commit
