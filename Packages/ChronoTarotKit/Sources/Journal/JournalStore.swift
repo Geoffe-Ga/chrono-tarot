@@ -41,6 +41,13 @@ public protocol JournalStore: Sendable {
   /// confirmation to delete all can state the count (FR-JRN-7).
   func count() async throws(JournalError) -> Int
 
+  /// The id of every entry the journal holds when it runs, so the Journal can
+  /// choose them all, pages not loaded included (FR-JRN-6). One whose row
+  /// this version cannot read is among them. SwiftData reads the whole of
+  /// every row to answer, so it costs about what ``entries()`` does: ask only
+  /// when the wearer wants them all (re: #279).
+  func ids() async throws(JournalError) -> Set<UUID>
+
   /// The entries among `ids` that the journal holds, as they are saved now,
   /// oldest first, as ``entries()`` orders them. IDs it does not hold are
   /// left out. Only those entries are read, never the whole journal, so the

@@ -151,6 +151,14 @@ public actor SwiftDataJournalStore: JournalStore {
     }
   }
 
+  public func ids() throws(JournalError) -> Set<UUID> {
+    // Asking for the id alone, with `propertiesToFetch`, was slower: 0.20 s
+    // for 5,000 rows on a Mac, where whole rows took 0.16 s (re: #279).
+    try Self.reporting("The journal could not be read") {
+      try Set(modelContext.fetch(FetchDescriptor<JournalSchema.Entry>()).map(\.id))
+    }
+  }
+
   public func holding(_ ids: Set<UUID>) throws(JournalError) -> [JournalEntry] {
     guard !ids.isEmpty else {
       return []

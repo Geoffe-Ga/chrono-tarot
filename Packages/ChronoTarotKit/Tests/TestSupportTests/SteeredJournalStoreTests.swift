@@ -23,6 +23,7 @@ struct SteeredJournalStoreTests {
     }
     try await store.delete([Self.first.id])
     #expect(try await store.count() == 1)
+    #expect(try await store.ids().count == 1)
     try await store.deleteAll()
     #expect(try await store.count() == 0)
   }

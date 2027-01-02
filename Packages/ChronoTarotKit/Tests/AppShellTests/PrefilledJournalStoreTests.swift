@@ -141,6 +141,7 @@ struct PrefilledJournalStoreTests {
     #expect(try await store.setNote("Saved.", forEntry: saved.id) == saved.withNote("Saved."))
     #expect(await inner.entries() == [saved.withNote("Saved.")], "the fixed entry's note never reaches the store")
     #expect(try await store.count() == 2)
+    #expect(try await store.ids() == [fixed.id, saved.id])
     #expect(try await store.holding([saved.id, fixed.id]) == [fixed.withNote("Fixed."), saved.withNote("Saved.")])
     try await store.delete([fixed.id])
     #expect(try await store.entries() == [saved.withNote("Saved.")])
@@ -181,7 +182,7 @@ struct PrefilledJournalStoreTests {
   @Test
   func `a delete the wrapped store refuses keeps the fixed entries`() async throws {
     let fixed = Self.entry(10)
-    let store = PrefilledJournalStore(wrapping: RecoveringJournalStore(failures: 4), entries: [fixed])
+    let store = PrefilledJournalStore(wrapping: RecoveringJournalStore(failures: 5), entries: [fixed])
     await #expect(throws: JournalError.unavailable) {
       try await store.delete([fixed.id])
     }
@@ -193,6 +194,9 @@ struct PrefilledJournalStoreTests {
     }
     await #expect(throws: JournalError.unavailable) {
       try await store.count()
+    }
+    await #expect(throws: JournalError.unavailable, "never the fixed entries alone, as if they were all") {
+      try await store.ids()
     }
     #expect(try await store.holding([fixed.id]) == [fixed], "the fixed entry is still held")
   }

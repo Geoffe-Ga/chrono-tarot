@@ -142,6 +142,35 @@ struct JournalStoreWriteContractTests {
     #expect(try await store.count() == 7)
   }
 
+  /// The ids Select All chooses are every entry's, and keep up with what is
+  /// saved and deleted (re: #279).
+  @Test(arguments: Kind.allCases)
+  func `ids answers the id of every entry the journal holds now`(kind: Kind) async throws {
+    let entries = Entries.many(120)
+    let store = try await kind.make(holding: entries)
+    #expect(try await store.ids() == Set(entries.map(\.id)))
+    let later = Entries.entry(9)
+    try await store.append(later)
+    try await store.delete([entries[0].id])
+    #expect(try await store.ids() == Set(entries.dropFirst().map(\.id) + [later.id]))
+    try await store.deleteAll()
+    #expect(try await store.ids().isEmpty)
+  }
+
+  /// Select All in a journal of 5,000, then Delete: every id in one delete,
+  /// which leaves the one entry saved meanwhile (FR-JRN-2, re: #279).
+  @Test(arguments: Kind.allCases)
+  func `five thousand ids are read and deleted at once, and an entry saved between stays`(kind: Kind) async throws {
+    let entries = Entries.many(5000)
+    let store = try await kind.make(holding: entries)
+    let chosen = try await store.ids()
+    #expect(chosen.count == 5000)
+    let later = Entries.entry(9)
+    try await store.append(later)
+    try await store.delete(chosen)
+    #expect(try await store.entries() == [later])
+  }
+
   /// Which of some ids the journal still holds, as saved now, oldest first,
   /// read without the rest of the journal (re: #182).
   @Test(arguments: Kind.allCases)

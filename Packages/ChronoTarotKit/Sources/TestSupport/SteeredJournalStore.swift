@@ -77,6 +77,10 @@ public actor SteeredJournalStore: JournalStore {
     saved.count
   }
 
+  public func ids() -> Set<UUID> {
+    Set(saved.map(\.id))
+  }
+
   public func holding(_ ids: Set<UUID>) -> [JournalEntry] {
     entries().filter { ids.contains($0.id) }
   }

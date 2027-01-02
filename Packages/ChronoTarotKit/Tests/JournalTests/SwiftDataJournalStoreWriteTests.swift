@@ -65,6 +65,15 @@ struct SwiftDataJournalStoreWriteTests {
     }
   }
 
+  /// A row this version does not know does not stop Select All, since its id
+  /// is read without making an entry of it (re: #279).
+  @Test
+  func `ids answers for a row this version cannot read`() async throws {
+    let store = try SwiftDataJournalStore.inMemory()
+    try await store.insertRaw(Entries.StoredNames(cardID: "major.99", orientation: "upright", kind: "ordinary"))
+    #expect(try await store.ids() == [Entries.id(1)])
+  }
+
   /// Holding reads only the rows asked about, never the whole journal
   /// (re: #182).
   @Test
