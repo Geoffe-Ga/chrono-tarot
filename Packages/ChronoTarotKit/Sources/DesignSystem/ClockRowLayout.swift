@@ -9,7 +9,7 @@ public import SwiftUI
 /// It is not a toolbar. On watchOS 26.2 a toolbar needs a navigation stack,
 /// whose bar is 7.5 to 9 points taller than the clock's strip and would take
 /// them from the orb and the card, and it wraps an item in nested elements
-/// that each take its identifier (docs/adr/0020, #281).
+/// that each take its identifier (docs/adr/0043).
 struct ClockRowLayout<Row: View>: ViewModifier {
   @ViewBuilder let row: () -> Row
 

@@ -4,7 +4,7 @@
 ///
 /// None of the glass is interactive. Under a finger the system's own reaction
 /// swells and whitens the glass, against the orb's press, which sinks and
-/// dims (``OrbPress``, #281), and the others are no controls.
+/// dims (``OrbPress``, docs/adr/0043), and the others are no controls.
 enum SurfaceFinish: Hashable {
   /// Liquid Glass tinted with the surface's fill.
   case glass
