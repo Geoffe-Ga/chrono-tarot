@@ -13,7 +13,7 @@ extension StoreKitTests {
   struct StoreRestoreTests {
     @Test
     func `a wearer who bought a deck has it restored, and one who did not is told there is none`() async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
       #expect(await app.provider.restore() == .nothingFound)
       #expect(await app.owned() == .known([]))
 
@@ -24,7 +24,7 @@ extension StoreKitTests {
 
     @Test
     func `a restore that is cancelled says so, and the deck the store still lists stays owned`() async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
       #expect(await app.provider.buy(AppPurchases.deck) == .bought)
       try await app.store.session.setSimulatedError(.generic(.userCancelled), forAPI: .appStoreSync)
 
@@ -37,7 +37,7 @@ extension StoreKitTests {
     @Test
     func `with every call failing as offline a restore says so, and the deck the store still lists stays owned`(
     ) async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
       #expect(await app.provider.buy(AppPurchases.deck) == .bought)
       let offline = StoreKitError.networkError(URLError(.notConnectedToInternet))
       try await app.store.session.setSimulatedError(.generic(offline), forAPI: .loadProducts)
