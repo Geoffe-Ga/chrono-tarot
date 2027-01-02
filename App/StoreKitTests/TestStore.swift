@@ -67,7 +67,7 @@ final class TestStore {
 
   // MARK: Private
 
-  /// How often the store is cleared before it is given up. A pass is about
-  /// 20 ms, so this is some ten seconds.
+  /// How often the store is cleared before it is given up. Two passes are the
+  /// most it has needed, so a store that reaches this is broken, not slow.
   private static let passes = 500
 }
