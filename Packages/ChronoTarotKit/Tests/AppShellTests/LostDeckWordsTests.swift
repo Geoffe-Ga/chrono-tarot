@@ -4,8 +4,9 @@ import Testing
 
 /// What the lost deck's notice says (IAP-4, NFR-7).
 struct LostDeckWordsTests {
-  /// `swift test` does not compile the catalog, so this reads the default,
-  /// and ``AppShellCopyTests`` checks that the catalog says the same.
+  /// Whether `swift test` compiles the catalog depends on the Xcode: 27.2 does
+  /// and 26.3 does not, and this then reads the default. ``AppShellCopyTests``
+  /// checks that the catalog says the same.
   @Test
   func `the message names the deck lost and the deck now in use, in that order`() {
     let lost = LostDeck(id: "a", name: "Premium Test Deck", inUse: "Development Deck")

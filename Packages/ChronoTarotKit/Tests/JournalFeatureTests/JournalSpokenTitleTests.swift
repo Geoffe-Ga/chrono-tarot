@@ -96,8 +96,8 @@ struct JournalSpokenTitleTests {
 
   // MARK: Private
 
-  /// The catalog's English format, given explicitly: the host's bundle holds
-  /// the catalog uncompiled, where the format would be its key.
+  /// The catalog's English format, given explicitly: Xcode 26.3 leaves the
+  /// catalog uncompiled on the Mac, where the format would be its key.
   private static let format = "%1$@, %2$@, %3$@"
 
   private static let posix = Locale(identifier: "en_US_POSIX")

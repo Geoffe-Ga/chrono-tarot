@@ -113,8 +113,9 @@ struct ReferenceFlipTests {
     model.open(position)
     model.flip(position)
     let detail = try #require(model.detail(for: position))
-    // The catalog's English format, given explicitly: the host's bundle
-    // holds the catalog uncompiled, where the format would be its key.
+    // The catalog's English format, given explicitly: Xcode 26.3
+    // leaves the catalog uncompiled on the Mac, where the format would be its
+    // key.
     #expect(detail.accessibilityLabel(format: "%1$@, %2$@") == "\(detail.name), \(ReferenceCopy.reversed.string)")
     #expect(detail.accessibilityLabel(format: "%2$@: %1$@") == "\(ReferenceCopy.reversed.string): \(detail.name)")
     #expect(detail.accessibilityLabel == detail.accessibilityLabel(format: ReferenceCopy.cardLabel.string))

@@ -33,11 +33,11 @@ struct ReferenceCopyTests {
     ])
   }
 
-  /// Xcode compiles the catalog into the module's bundle, so on the watch
-  /// legs each line must resolve to its English, and each count to its
-  /// plural. The SwiftPM command line that runs the host tests copies the
-  /// catalog in uncompiled, so there the bundle must hold the catalog itself,
-  /// unchanged.
+  /// Where the build compiled the catalog into the module's bundle, each line
+  /// must resolve to its English, and each count to its plural: on the watch
+  /// legs, and on the Mac host with Xcode 27.2, which CI uses. Xcode 26.3's
+  /// SwiftPM copies the catalog in uncompiled, so there the bundle must hold
+  /// the catalog itself, unchanged.
   @Test
   func `the module's bundle carries the catalog, compiled or as written`() throws {
     let source = try Data(contentsOf: Self.catalogURL)
