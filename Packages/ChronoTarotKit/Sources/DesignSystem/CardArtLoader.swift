@@ -72,6 +72,13 @@ final class CardArtLoader {
     }
   }
 
+  /// Forgets the art, so its memory is free. The next ``load(_:maxPixelSize:)``
+  /// decodes it again.
+  func drop() {
+    art = .loading
+    decoded = nil
+  }
+
   // MARK: Private
 
   /// One decode asked for.

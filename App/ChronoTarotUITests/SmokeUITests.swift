@@ -1,7 +1,8 @@
 import XCTest
 
 /// The tracer's end-to-end path: launch on Draw, draw a card, skip its reveal,
-/// open its detail, close it, leave the card until it hints that it scrolls away, put it away, swipe to the
+/// open its detail, see its art at the full width of the screen, go back, leave
+/// the card until it hints that it scrolls away, put it away, swipe to the
 /// Journal, and find the same card there, once.
 ///
 /// The detail is opened by a tap on the card, and the card put away by a swipe
@@ -150,7 +151,8 @@ final class SmokeUITests: XCTestCase {
   }
 
   /// Opens the revealed card's detail with a tap on the card, reads the card's
-  /// name from it, and closes it with Done.
+  /// name from it, opens and closes its art at full width, and closes it with
+  /// Done.
   @MainActor
   private func nameFromDetail(app: XCUIApplication, card: XCUIElement) -> String {
     let cardLabel = card.label
@@ -171,9 +173,29 @@ final class SmokeUITests: XCTestCase {
       "the meaning should be on screen as detail opens: meaning at \(meaning.frame), screen \(app.frame)",
     )
 
+    checkTheArtOpensAtFullWidth(in: app, readAs: cardLabel)
+    XCTAssertTrue(title.exists, "closing the art should return to card detail")
+
     app.buttons["draw.detail.done"].tap()
     XCTAssertTrue(title.waitForNonExistence(timeout: Self.timeout), "Done should close card detail")
     return cardName
+  }
+
+  /// A tap on the art in card detail opens it as wide as the screen and higher,
+  /// so that it scrolls, and the sheet's own button closes it (#280).
+  @MainActor
+  private func checkTheArtOpensAtFullWidth(in app: XCUIApplication, readAs cardLabel: String) {
+    let art = app.buttons["card.art"]
+    XCTAssertTrue(art.waitForExistence(timeout: Self.timeout), "the art should be a button once it is decoded")
+    art.tap()
+    let card = app.images["card.fullWidth"]
+    XCTAssertTrue(card.waitForExistence(timeout: Self.timeout), "a tap on the art should open it at full width")
+    XCTAssertEqual(card.label, cardLabel, "it should be read as the drawn card was")
+    XCTAssertEqual(card.frame.width, app.frame.width, accuracy: 1, "it should fill the width of the screen")
+    XCTAssertGreaterThan(card.frame.height, app.frame.height, "a tall card should scroll")
+    keepScreenshot(of: app, named: "Card at full width")
+    app.buttons["Close"].firstMatch.tap()
+    XCTAssertTrue(card.waitForNonExistence(timeout: Self.timeout), "the close button should close the art")
   }
 
   /// Keeps a screenshot in the test results, pass or fail, so a CI run shows

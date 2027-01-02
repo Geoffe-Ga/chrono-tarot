@@ -125,7 +125,13 @@ struct DrawNoteTests {
     #expect(noted.noteActionCopy == .editNote)
     #expect(noted.noteHint == Text(verbatim: ""), "a working action's title says what it does")
     _ = noted.body
-    let unsaved = CardDetailView(detail: card, note: nil, editNote: nil, done: Self.noAction)
+    let unsaved = CardDetailView(
+      detail: card,
+      note: nil,
+      isArtOpen: .constant(false),
+      editNote: nil,
+      done: Self.noAction,
+    )
     #expect(unsaved.noteHint == DrawCopy.addNoteHint.text, "the hint says why the action is disabled")
     _ = unsaved.body
   }
@@ -177,7 +183,7 @@ struct DrawNoteTests {
 
   /// Card detail of `card` with `note`, whose actions do nothing.
   private static func view(_ card: CardDetail, note: String?) -> CardDetailView {
-    CardDetailView(detail: card, note: note, editNote: noAction, done: noAction)
+    CardDetailView(detail: card, note: note, isArtOpen: .constant(false), editNote: noAction, done: noAction)
   }
 
   /// What the actions of a detail under test do: nothing, since what they

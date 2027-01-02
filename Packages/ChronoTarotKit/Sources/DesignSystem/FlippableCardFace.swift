@@ -15,7 +15,9 @@ public import SwiftUI
 ///
 /// The art is decoded once, by a loader this view owns, and both layers show
 /// that one decode: a flip never decodes again or shows the placeholder. The
-/// art is hidden from VoiceOver; the view around it names the orientation.
+/// view around it names the orientation, so the art is hidden from VoiceOver
+/// unless a tap opens it, and it is then a button. Only art on show opens: a
+/// placeholder, for art on its way or gone, takes no tap.
 public struct FlippableCardFace: View {
   // MARK: Lifecycle
 
@@ -26,8 +28,10 @@ public struct FlippableCardFace: View {
   }
 
   /// The face of `art`: its image, or its placeholder when it has none,
-  /// which VoiceOver reads as the art's unavailable label if it has one.
-  init(art: CardDetailArt) {
+  /// which VoiceOver reads as the art's unavailable label if it has one. A
+  /// tap on the image does what `opening` says, or nothing without one.
+  init(art: CardDetailArt, opening: ArtOpening? = nil) {
+    self.opening = opening
     self.imageURL = art.imageURL
     self.aspectRatio = art.aspectRatio
     self.isReversed = art.isReversed
@@ -43,17 +47,27 @@ public struct FlippableCardFace: View {
   public var body: some View {
     let style = RevealStyle(reduceMotion: reduceMotion)
     let layers = Self.layers(isReversed: isReversed, style: style)
-    ZStack {
-      CardArt(imageURL: imageURL, loader: art, tint: tint, isUnavailable: unavailableLabel != nil)
-        .cardFrame(aspectRatio: aspectRatio)
-        .modifier(FittedTurn(degrees: layers.turn, aspectRatio: aspectRatio))
-      CardArt(imageURL: imageURL, loader: art, decodes: false, tint: tint, isUnavailable: unavailableLabel != nil)
-        .cardFrame(aspectRatio: aspectRatio)
-        .rotationEffect(.degrees(TurningCard<EmptyView, EmptyView>.halfTurn))
-        .opacity(layers.reversed)
+    let opens = Self.opens(opening, art: art.art)
+    // A button whether or not it opens, so the art keeps its identity.
+    Button { opens?.open() } label: {
+      ZStack {
+        CardArt(imageURL: imageURL, loader: art, tint: tint, isUnavailable: unavailableLabel != nil)
+          .cardFrame(aspectRatio: aspectRatio)
+          .modifier(FittedTurn(degrees: layers.turn, aspectRatio: aspectRatio))
+        CardArt(imageURL: imageURL, loader: art, decodes: false, tint: tint, isUnavailable: unavailableLabel != nil)
+          .cardFrame(aspectRatio: aspectRatio)
+          .rotationEffect(.degrees(TurningCard<EmptyView, EmptyView>.halfTurn))
+          .opacity(layers.reversed)
+      }
+      .animation(Motion.animation(forFlip: style, isLuminanceReduced: isLuminanceReduced), value: isReversed)
+      .contentShape(Rectangle())
     }
-    .animation(Motion.animation(forFlip: style, isLuminanceReduced: isLuminanceReduced), value: isReversed)
-    .modifier(UnavailableArtLabel(label: Self.spokenLabel(unavailableLabel, imageURL: imageURL, art: art.art)))
+    .buttonStyle(.plain)
+    .allowsHitTesting(opens != nil)
+    .modifier(CardArtSpeech(
+      opening: opens,
+      goneLabel: Self.spokenLabel(unavailableLabel, imageURL: imageURL, art: art.art),
+    ))
   }
 
   // MARK: Internal
@@ -80,6 +94,19 @@ public struct FlippableCardFace: View {
   /// What VoiceOver reads for art that is gone, or `nil` when the art is
   /// always hidden from it.
   let unavailableLabel: String?
+
+  /// What a tap on the art does, or `nil` for nothing.
+  let opening: ArtOpening?
+
+  /// What a tap does as `art` stands: `opening` once the art is on show, and
+  /// nothing for a placeholder.
+  nonisolated static func opens(_ opening: ArtOpening?, art: CardArtLoader.Art) -> ArtOpening? {
+    guard case .decoded = art else {
+      return nil
+    }
+
+    return opening
+  }
 
   /// What VoiceOver reads for the face: `label` when the art is gone,
   /// because it has no file or its file could not be decoded, and nothing

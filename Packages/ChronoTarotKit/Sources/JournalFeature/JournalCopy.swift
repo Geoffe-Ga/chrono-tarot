@@ -13,6 +13,10 @@ enum JournalCopy: String, CaseIterable {
   /// and so its art, cannot be found (FR-JRN-10, A11Y-1).
   case artUnavailable = "journal.detail.artUnavailable"
 
+  /// VoiceOver's label for the card's art in entry detail, a button that
+  /// shows it at the full width of the screen.
+  case enlargeArt = "journal.detail.enlargeArt"
+
   /// The heading over the meaning in entry detail: the meaning as it was
   /// when the card was drawn (FR-JRN-3).
   case meaningHeading = "journal.detail.meaning"

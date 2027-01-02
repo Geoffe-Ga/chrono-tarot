@@ -19,20 +19,26 @@ public import SwiftUI
 /// (DS-1).
 ///
 /// The art lies turned a half turn when reversed, and turns over when that
-/// changes, or cross-fades with Reduce Motion (``FlippableCardFace``). It is
-/// hidden from VoiceOver; the heading reads the card. Art that is gone shows
+/// changes, or cross-fades with Reduce Motion (``FlippableCardFace``). A tap
+/// opens it at the full width of the screen in a sheet (``FullWidthCard``),
+/// whether the page itself is in a sheet, as Draw's is, or pushed. To
+/// VoiceOver it is that button; the heading reads the card. Art that is gone shows
 /// a placeholder in its place, which VoiceOver reads as gone
 /// (``CardDetailArt/placeholder(aspectRatio:isReversed:tint:unavailableLabel:)``).
 public struct CardDetailPage<Heading: View, Content: View>: View {
   // MARK: Lifecycle
 
-  /// A page for `art`, with `heading` beside it and `content` below.
+  /// A page for `art`, which opens at full width as `enlargement` says, with
+  /// `heading` beside it and `content` below.
   public init(
     art: CardDetailArt,
+    enlargement: CardArtEnlargement,
     @ViewBuilder heading: () -> Heading,
     @ViewBuilder content: () -> Content,
   ) {
-    self.face = FlippableCardFace(art: art)
+    self.face = FlippableCardFace(art: art, opening: enlargement.opening)
+    self.art = art
+    self.enlargement = enlargement
     self.aspectRatio = art.aspectRatio
     self.heading = heading()
     self.content = content()
@@ -55,6 +61,14 @@ public struct CardDetailPage<Heading: View, Content: View>: View {
       CardDetailMetrics.visibleHeight(proxy.size.height, insets: proxy.safeAreaInsets)
     } action: { visibleHeight = $0 }
     .modifier(TopScrollEdge())
+    // The page's own tint again, inside the sheet's presenter, so it can be
+    // cleared outside it and the close button stay the system's
+    // (docs/adr/0040).
+    .deckLook(look)
+    .sheet(isPresented: enlargement.$isOpen) {
+      FullWidthCard(art: art, label: enlargement.cardLabel).deckLook(look).sheetGround(look)
+    }
+    .tint(nil)
   }
 
   // MARK: Internal
@@ -67,11 +81,16 @@ public struct CardDetailPage<Heading: View, Content: View>: View {
   /// The page's height within its safe area, once measured.
   @State private var visibleHeight: Double?
 
+  @Environment(\.deckLook) private var look
+
   /// The first meaning's heading and first line, at the wearer's text size.
   /// The column takes it as a value, so a test can give it the base size
   /// whatever size the host draws text at.
   @ScaledMetric(relativeTo: .body)
   private var firstLine = CardDetailMetrics.firstMeaningLine
+
+  private let art: CardDetailArt
+  private let enlargement: CardArtEnlargement
 
   /// The art's width over its height.
   private let aspectRatio: Double

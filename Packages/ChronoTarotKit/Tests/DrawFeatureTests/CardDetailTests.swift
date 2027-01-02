@@ -121,7 +121,7 @@ struct CardDetailTests {
       contentsOf: Repository.root.appending(path: "Packages/ChronoTarotKit/Sources/DrawFeature/CardDetailView.swift"),
       encoding: .utf8,
     )
-    #expect(source.contains("CardDetailPage(art: art)"))
+    #expect(source.contains("CardDetailPage(art: art, enlargement: enlargement)"))
     #expect(source.contains("CardMeaning("))
     #expect(!source.contains("ScrollView"), "the shared page does the scrolling")
   }
@@ -163,7 +163,7 @@ struct CardDetailTests {
 
   /// Card detail for `detail` with `note`, whose actions do nothing.
   private static func view(of detail: CardDetail, note: String? = nil) -> CardDetailView {
-    CardDetailView(detail: detail, note: note, editNote: noAction, done: noAction)
+    CardDetailView(detail: detail, note: note, isArtOpen: .constant(false), editNote: noAction, done: noAction)
   }
 
   /// What the actions of a detail under test do: nothing, since what they

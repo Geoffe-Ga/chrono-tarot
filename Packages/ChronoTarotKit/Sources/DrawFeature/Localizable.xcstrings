@@ -169,6 +169,18 @@
         }
       }
     },
+    "draw.detail.enlargeArt" : {
+      "comment" : "VoiceOver's label for the card's picture on its detail page, a button that shows the picture at the full width of the screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlarge Card"
+          }
+        }
+      }
+    },
     "draw.detail.note" : {
       "comment" : "Card detail: the button that opens the editor to add a note to the draw.",
       "extractionState" : "manual",

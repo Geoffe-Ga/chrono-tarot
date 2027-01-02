@@ -104,8 +104,9 @@ struct DeckContrastTests {
         grounds[file.lastPathComponent] = lines.count { $0.contains(".sheetGround(") }
       }
     }
-    // Draw's card detail, its note editor and Settings; the Journal's editor.
-    #expect(grounds == ["DrawView.swift": 3, "JournalView.swift": 1])
+    // Draw's card detail, its note editor and Settings; the Journal's
+    // editor; a card's art at full width, over any detail page.
+    #expect(grounds == ["CardDetailPage.swift": 1, "DrawView.swift": 3, "JournalView.swift": 1])
   }
 
   // MARK: Private

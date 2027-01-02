@@ -1,4 +1,5 @@
 import DesignSystem
+import SwiftUI
 import TarotCore
 import Testing
 @testable import ReferenceFeature
@@ -136,6 +137,7 @@ struct ReferenceFlipTests {
     model.open(position)
     let upright = try ReferenceCardDetailView(
       detail: #require(model.detail(for: position)),
+      isArtOpen: .constant(false),
       flip: { model.flip(position) },
     )
     #expect(!upright.art.isReversed)
@@ -144,6 +146,7 @@ struct ReferenceFlipTests {
     #expect(model.orientation(of: position) == .reversed)
     let reversed = try ReferenceCardDetailView(
       detail: #require(model.detail(for: position)),
+      isArtOpen: .constant(false),
       flip: { model.flip(position) },
     )
     #expect(reversed.art.isReversed)

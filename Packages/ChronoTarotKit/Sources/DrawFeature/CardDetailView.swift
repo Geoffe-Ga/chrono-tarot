@@ -26,6 +26,9 @@ struct CardDetailView: View {
   /// The card's note, or `nil` for none.
   let note: String?
 
+  /// Whether the art is open at the full width of the screen.
+  @Binding var isArtOpen: Bool
+
   /// Opens the note editor, or `nil` when the card was not saved and so
   /// cannot take a note.
   let editNote: (() -> Void)?
@@ -47,8 +50,7 @@ struct CardDetailView: View {
 
   /// The card's art, lying the way the card was drawn: a reversed card's
   /// turned a half turn, as the reveal left it, and still (owner ruling 3 on
-  /// #29). The art is hidden from VoiceOver; the heading beside it reads the
-  /// name and the orientation.
+  /// #29). The heading beside it reads the name and the orientation.
   ///
   /// A card of the day whose deck is gone has a placeholder instead, which
   /// VoiceOver reads as unavailable, as the Journal's entry detail does.
@@ -65,6 +67,15 @@ struct CardDetailView: View {
     return CardDetailArt(imageURL: imageURL, aspectRatio: detail.aspectRatio, isReversed: detail.isReversed)
   }
 
+  /// The art at the full width of the screen, read as the revealed card is.
+  var enlargement: CardArtEnlargement {
+    CardArtEnlargement(
+      isOpen: $isArtOpen,
+      buttonLabel: DrawCopy.enlargeArt.string,
+      cardLabel: detail.accessibilityLabel,
+    )
+  }
+
   /// VoiceOver's hint on the note action: why it is disabled, or nothing
   /// when it works, since its title says what it does.
   var noteHint: Text {
@@ -72,7 +83,7 @@ struct CardDetailView: View {
   }
 
   var body: some View {
-    CardDetailPage(art: art) {
+    CardDetailPage(art: art, enlargement: enlargement) {
       heading
     } content: {
       if let stamp {

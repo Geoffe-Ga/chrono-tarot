@@ -1,6 +1,18 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "reference.detail.enlargeArt" : {
+      "comment" : "VoiceOver's label for the card's picture on its detail page, a button that shows the picture at the full width of the screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlarge Card"
+          }
+        }
+      }
+    },
     "reference.detail.flip" : {
       "comment" : "Card detail in the Reference area: the button that turns the card the other way up, between upright and reversed.",
       "extractionState" : "manual",

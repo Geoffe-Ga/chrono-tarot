@@ -120,6 +120,7 @@ struct DrawViewTests {
         _ = CardDetailView(
           detail: card,
           note: nil,
+          isArtOpen: .constant(false),
           editNote: nil,
           done: model.dismissDetail,
         )

@@ -69,6 +69,10 @@ enum DrawCopy: String, CaseIterable {
   /// The button that closes card detail.
   case detailDone = "draw.detail.done"
 
+  /// VoiceOver's label for the card's art in detail, a button that shows it
+  /// at the full width of the screen.
+  case enlargeArt = "draw.detail.enlargeArt"
+
   /// VoiceOver's label for the gear on Draw that opens Settings.
   case settingsButton = "draw.settings"
 

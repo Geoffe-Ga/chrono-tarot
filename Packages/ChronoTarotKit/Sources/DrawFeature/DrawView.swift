@@ -109,6 +109,7 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
       CardDetailView(
         detail: detail,
         note: model.revealedNote,
+        isArtOpen: $model.isArtOpen,
         editNote: editNoteAction,
         done: model.dismissDetail,
       )

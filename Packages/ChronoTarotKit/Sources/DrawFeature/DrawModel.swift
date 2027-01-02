@@ -155,6 +155,10 @@ public final class DrawModel {
   /// again (re: #242).
   public internal(set) var journalDeletes = 0
 
+  /// Whether the card's art is open at the full width of the screen, over
+  /// card detail. The detail page's sheet binds to it (ARCH-11).
+  public var isArtOpen = false
+
   /// The colours on screen: the active deck's at the draw control, and while
   /// a card is on show those of the deck it was drawn from, so a change of
   /// deck changes nothing about it (docs/adr/0030). The accent tints the draw
@@ -165,7 +169,8 @@ public final class DrawModel {
 
   /// The sheet presented over Draw, or `nil` for none. The view's sheet
   /// writes `nil` here when the system dismisses it (ARCH-11). The note
-  /// editor lives over card detail, so it goes whenever detail does. A sheet opening or closing ends the scroll hint.
+  /// editor and the art at full width live over card detail, so they go
+  /// whenever detail does. A sheet opening or closing ends the scroll hint.
   public var destination: DrawDestination? {
     didSet {
       hint.restart()
@@ -174,6 +179,7 @@ public final class DrawModel {
       }
 
       noteEditor = nil
+      isArtOpen = false
     }
   }
 

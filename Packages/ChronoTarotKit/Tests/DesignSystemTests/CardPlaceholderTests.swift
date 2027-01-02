@@ -87,7 +87,7 @@ struct CardPlaceholderTests {
       tint: Self.gradient,
       unavailableLabel: "Gone",
     )
-    let page = CardDetailPage(art: art) { Text(verbatim: "The Tower") } content: { EmptyView() }
+    let page = CardDetailPage(art: art, enlargement: .closed) { Text(verbatim: "The Tower") } content: { EmptyView() }
     #expect(page.face.imageURL == nil)
     #expect(page.face.isReversed)
     #expect(page.face.tint == Self.gradient)

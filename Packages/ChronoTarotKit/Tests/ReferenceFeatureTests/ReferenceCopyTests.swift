@@ -95,6 +95,7 @@ struct ReferenceCopyTests {
     .reversed: "Reversed",
     .flip: "Flip",
     .flipHint: "Turns the card the other way up.",
+    .enlargeArt: "Enlarge Card",
     .cardLabel: "%1$@, %2$@",
     .searchPrompt: "Search cards",
     .noResults: "No cards match",

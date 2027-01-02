@@ -1,6 +1,7 @@
 import DecksFeature
 import DrawFeature
 import JournalFeature
+import ReferenceFeature
 
 /// When the wearer is told that the deck they chose is gone (IAP-4,
 /// docs/adr/0039). Only here are Draw, the Journal and the decks all in sight.
@@ -38,8 +39,10 @@ extension CompositionRoot {
     draw.isDrawing || draw.phase.isUnderway
   }
 
-  /// Whether Settings, card detail, a note or a question to delete is open.
+  /// Whether Settings, card detail, a card's art at full width, a note or a
+  /// question to delete is open.
   private var isPresenting: Bool {
     draw.destination != nil || isWritingNote || journal.confirmation != nil
+      || reference.isArtOpen || journal.isArtOpen
   }
 }
