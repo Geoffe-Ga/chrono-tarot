@@ -4,7 +4,7 @@ import TestSupport
 
 /// The provider for tests that are not about buying: nothing is owned, sold
 /// or ever going to change.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct FreeDeckEntitlementProviderTests {
   @Test
   func `nothing is owned, nothing is sold, and nothing will change`() async {

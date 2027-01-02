@@ -18,7 +18,7 @@ import TestSupport
 /// (FR-DECK-2, docs/adr/0030). Every root here is over the two packs a Debug
 /// build bundles, read from the repository.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ActiveDeckChangeTests {
   // MARK: Internal
 

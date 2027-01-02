@@ -11,7 +11,7 @@ import Widgets
 /// (re: #242): the read may answer with the entry as it was before the
 /// delete, which must not bring it back. Today then has no card, and Draw
 /// invites (docs/SPEC.md 7.5, docs/adr/0032).
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 @MainActor
 struct JournalDeleteOnDrawTests {
   // MARK: Internal

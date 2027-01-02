@@ -8,7 +8,7 @@ import TestSupport
 /// per draw. The model raises a counter for each, which the view plays as a
 /// DesignSystem haptic, so a test can count them without a watch.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DrawFeedbackTests {
   // MARK: Internal
 

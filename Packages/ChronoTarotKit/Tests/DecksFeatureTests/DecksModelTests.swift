@@ -6,7 +6,7 @@ import TestSupport
 /// The Decks list's model (FR-DECK-1, FR-DECK-2, IAP-8): it lists what the
 /// library says, asks only for an owned deck, and shows what became active.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DecksModelTests {
   // MARK: Internal
 

@@ -10,7 +10,7 @@ import TestSupport
 /// What Reference does when the active deck changes (FR-DECK-2,
 /// docs/adr/0030): the next load reads the new deck, on the page it is on.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ReferenceDeckChangeTests {
   @Test
   func `after a change of deck the next load shows the new one, and an open card stays open`() async throws {

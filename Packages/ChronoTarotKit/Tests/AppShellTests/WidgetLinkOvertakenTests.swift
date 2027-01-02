@@ -9,7 +9,7 @@ import Widgets
 
 /// A widget's link whose read of the journal answers late, after something
 /// newer happened: it must not undo that (FR-SYS-4, docs/adr/0033).
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 @MainActor
 struct WidgetLinkOvertakenTests {
   // MARK: Internal

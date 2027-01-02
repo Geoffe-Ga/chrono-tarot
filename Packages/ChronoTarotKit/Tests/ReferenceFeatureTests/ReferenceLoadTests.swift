@@ -8,7 +8,7 @@ import TestSupport
 /// change nothing, because the deck is read, or the load was cancelled or
 /// overtaken (ARCH-8, ARCH-9).
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ReferenceLoadTests {
   @Test
   func `a load after a failure shows loading while it reads, not the old failure`() async throws {

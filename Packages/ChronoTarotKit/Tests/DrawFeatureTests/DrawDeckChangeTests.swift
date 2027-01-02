@@ -5,7 +5,7 @@ import TestSupport
 /// What Draw does when the active deck changes (FR-DECK-2, docs/adr/0030):
 /// the draw control follows the new deck, and the card on show does not.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DrawDeckChangeTests {
   // MARK: Internal
 

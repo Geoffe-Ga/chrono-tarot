@@ -5,7 +5,7 @@ import TestSupport
 
 /// The steered journal keeps what it is given as the journal's stores do,
 /// and refuses or holds saves only when told to.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct SteeredJournalStoreTests {
   // MARK: Internal
 

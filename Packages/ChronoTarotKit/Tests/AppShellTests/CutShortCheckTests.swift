@@ -16,7 +16,7 @@ import TestSupport
 /// (docs/adr/0037). The wearer owns the premium deck and chose it. A
 /// cancelled task shows no error and no wrong deck, and the next one works.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct CutShortCheckTests {
   @Test
   func `a draw shows no failure and saves nothing, and the next draw comes from the chosen deck`() async throws {

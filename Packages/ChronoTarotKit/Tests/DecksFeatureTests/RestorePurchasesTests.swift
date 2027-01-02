@@ -8,7 +8,7 @@ import TestSupport
 /// Restore Purchases in Settings and on a deck's page (IAP-5): what each
 /// ending says and plays, and that it runs once, and only for a tap.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct RestorePurchasesTests {
   // MARK: Internal
 

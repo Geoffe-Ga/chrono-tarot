@@ -9,7 +9,7 @@ import TestSupport
 /// breaks that quiet ends the hint and begins it again (owner ruling,
 /// 2027-01-02).
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ScrollHintTests {
   // MARK: Internal
 

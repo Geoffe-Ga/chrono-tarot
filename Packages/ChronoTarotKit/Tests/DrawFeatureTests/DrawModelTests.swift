@@ -9,7 +9,7 @@ import TestSupport
 // MARK: - DrawModelTests
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DrawModelTests {
   // MARK: Internal
 

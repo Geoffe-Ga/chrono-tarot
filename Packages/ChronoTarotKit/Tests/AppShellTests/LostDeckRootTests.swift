@@ -12,7 +12,7 @@ import TestSupport
 /// When the app tells the wearer that the deck they chose is gone, over the
 /// provider Release runs on and a scripted store (IAP-4, docs/adr/0039).
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct LostDeckRootTests {
   // MARK: Internal
 

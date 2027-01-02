@@ -11,7 +11,7 @@ extension StoreKitTests {
   struct StoreKitPlatformTests {
     @Test
     func `a purchase succeeds, verified, and is owned before and after it is finished`() async throws {
-      let store = try TestStore()
+      let store = try await TestStore()
 
       let result = try await store.deck().purchase()
 
@@ -29,7 +29,7 @@ extension StoreKitTests {
 
     @Test
     func `a pending purchase owns nothing until it is approved, and then arrives as an update`() async throws {
-      let store = try TestStore()
+      let store = try await TestStore()
       store.session.askToBuyEnabled = true
 
       let result = try await store.deck().purchase()
@@ -56,7 +56,7 @@ extension StoreKitTests {
 
     @Test
     func `a purchase the store refuses throws its reason and owns nothing`() async throws {
-      let store = try TestStore()
+      let store = try await TestStore()
       let deck = try await store.deck()
       try await store.session.setSimulatedError(.purchase(.productUnavailable), forAPI: .purchase)
 
@@ -74,7 +74,7 @@ extension StoreKitTests {
 
     @Test
     func `a purchase with no connection throws a network error and owns nothing`() async throws {
-      let store = try TestStore()
+      let store = try await TestStore()
       let deck = try await store.deck()
       let offline = URLError(.notConnectedToInternet)
       try await store.session.setSimulatedError(.generic(.networkError(offline)), forAPI: .purchase)
@@ -95,11 +95,11 @@ extension StoreKitTests {
     /// What keeps a purchase in one test, or one run, out of the next.
     @Test
     func `opening the test store again clears what an earlier run bought`() async throws {
-      let earlier = try TestStore()
+      let earlier = try await TestStore()
       _ = try await earlier.deck().purchase()
       #expect(try await earlier.owned() == [TestStore.deckID])
 
-      let store = try TestStore()
+      let store = try await TestStore()
 
       #expect(try await store.owned().isEmpty)
       #expect(store.session.allTransactions().isEmpty)

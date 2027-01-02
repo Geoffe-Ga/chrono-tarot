@@ -6,7 +6,7 @@ import TestSupport
 /// Entries deleted in the Journal while a tap on the invitation is answered
 /// (re: #242). What the tap drew is shown, as any draw is, and what it only
 /// found is not shown once it is gone.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 @MainActor
 struct DrawDailyDeleteTests {
   // MARK: Internal

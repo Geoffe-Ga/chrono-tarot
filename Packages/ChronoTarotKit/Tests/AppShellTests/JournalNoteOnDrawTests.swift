@@ -9,7 +9,7 @@ import TestSupport
 /// A note saved in the Journal while Draw reads the same card (re: #240):
 /// Draw's read may answer with the note as it was before the save, and must
 /// not put it on show.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 @MainActor
 struct JournalNoteOnDrawTests {
   // MARK: Internal

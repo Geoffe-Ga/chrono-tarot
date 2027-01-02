@@ -11,7 +11,7 @@ extension StoreKitTests {
   struct StorePurchaseTests {
     @Test
     func `the price is the store's own`() async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
 
       #expect(await app.provider.price(of: AppPurchases.deck) == "$2.99")
       #expect(await app.owned() == .known([]))
@@ -19,7 +19,7 @@ extension StoreKitTests {
 
     @Test
     func `a deck bought is owned, told, and finished`() async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
       let changes = await app.provider.changes()
       let finished = app.storefront.finished
 
@@ -36,7 +36,7 @@ extension StoreKitTests {
 
     @Test
     func `a purchase the wearer cancels owns nothing`() async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
       try await app.store.session.setSimulatedError(.generic(.userCancelled), forAPI: .purchase)
 
       #expect(await app.provider.buy(AppPurchases.deck) == .cancelled)
@@ -45,7 +45,7 @@ extension StoreKitTests {
 
     @Test
     func `a purchase the store refuses fails and owns nothing`() async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
       try await app.store.session.setSimulatedError(.purchase(.productUnavailable), forAPI: .purchase)
 
       #expect(await app.provider.buy(AppPurchases.deck) == .failed)
@@ -54,7 +54,7 @@ extension StoreKitTests {
 
     @Test
     func `a purchase with no connection says so and owns nothing`() async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
       let offline = StoreKitError.networkError(URLError(.notConnectedToInternet))
       try await app.store.session.setSimulatedError(.generic(offline), forAPI: .purchase)
 
@@ -64,7 +64,7 @@ extension StoreKitTests {
 
     @Test
     func `with no connection there is no price`() async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
       let offline = StoreKitError.networkError(URLError(.notConnectedToInternet))
       try await app.store.session.setSimulatedError(.generic(offline), forAPI: .loadProducts)
 
@@ -73,7 +73,7 @@ extension StoreKitTests {
 
     @Test
     func `a purchase whose signature does not hold unlocks nothing and is not finished`() async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
       try await app.store.session.setSimulatedError(.verification(.invalidSignature), forAPI: .verification)
 
       #expect(await app.provider.buy(AppPurchases.deck) == .unverified)
@@ -83,7 +83,7 @@ extension StoreKitTests {
 
     @Test
     func `a purchase that waits is owned once it is approved`() async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
       app.store.session.askToBuyEnabled = true
       let changes = await app.provider.changes()
       let finished = app.storefront.finished
@@ -104,7 +104,7 @@ extension StoreKitTests {
 
     @Test
     func `a deck bought on another device arrives`() async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
       let changes = await app.provider.changes()
 
       try await app.whileListening {
@@ -117,7 +117,7 @@ extension StoreKitTests {
 
     @Test
     func `a deck refunded is owned no longer`() async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
       let finished = app.storefront.finished
 
       try await app.whileListening {
@@ -143,7 +143,7 @@ extension StoreKitTests {
     /// finds the same list (docs/adr/0037).
     @Test
     func `a purchase an earlier launch left unfinished is finished by the next`() async throws {
-      let earlier = try AppPurchases(TestStore())
+      let earlier = try await AppPurchases(TestStore())
       #expect(await earlier.provider.buy(AppPurchases.deck) == .bought)
       #expect(await earlier.unfinished() == [TestStore.deckID])
 
@@ -161,7 +161,7 @@ extension StoreKitTests {
 
     @Test
     func `a deck bought on another device while nobody listened is dealt with once somebody does`() async throws {
-      let app = try AppPurchases(TestStore())
+      let app = try await AppPurchases(TestStore())
       try await app.store.session.buyProduct(identifier: TestStore.deckID)
       let finished = app.storefront.finished
 

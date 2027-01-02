@@ -6,7 +6,7 @@ import Testing
 /// FR-DAY-2: today's card stays until the wearer's next local day, flown east
 /// or west, and with the clock set back. `DailyCardPeriodTests` covers the
 /// day itself; these cover the journal's entries read through it.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DailyCardTravelTests {
   /// The issue's example: New York at 21:00, then Paris, where it is already
   /// the 25th. The card stays until the 24th has ended in New York.

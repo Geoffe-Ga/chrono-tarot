@@ -5,7 +5,7 @@ import TestSupport
 
 /// About credits every deck in its manifest's words, and says so when it
 /// cannot (FR-SET-1, REL-6).
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 @MainActor
 struct AboutModelTests {
   @Test

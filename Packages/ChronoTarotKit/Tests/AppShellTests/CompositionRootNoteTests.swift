@@ -12,7 +12,7 @@ import TestSupport
 /// where the Journal lists it, Draw shows it, and the Journal reloads
 /// (ARCH-1, docs/adr/0026).
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct CompositionRootNoteTests {
   // MARK: Internal
 

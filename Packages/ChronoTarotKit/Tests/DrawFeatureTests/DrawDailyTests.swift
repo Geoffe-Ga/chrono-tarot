@@ -9,7 +9,7 @@ import TestSupport
 /// The card of the day on Draw (docs/SPEC.md 7.5, docs/adr/0032): invited,
 /// drawn only when the wearer taps the invitation, then shown with its stamp.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DrawDailyTests {
   // MARK: Internal
 

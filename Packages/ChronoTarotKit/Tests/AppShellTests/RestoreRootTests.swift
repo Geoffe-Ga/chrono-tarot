@@ -8,7 +8,7 @@ import TestSupport
 /// Restoring purchases in the whole app, over the provider Release runs on
 /// and a scripted store (IAP-5, docs/adr/0037).
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct RestoreRootTests {
   /// The choice outlived the deck (docs/adr/0030), as on a new watch whose
   /// purchases have not come yet.

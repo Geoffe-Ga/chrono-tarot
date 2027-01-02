@@ -9,7 +9,7 @@ import Widgets
 
 /// A tap on the card-of-the-day widget opens that card, or Draw when there is
 /// none, and never draws (FR-SYS-4, FR-DAY-3, docs/adr/0033).
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 @MainActor
 struct WidgetLinkTests {
   // MARK: Internal

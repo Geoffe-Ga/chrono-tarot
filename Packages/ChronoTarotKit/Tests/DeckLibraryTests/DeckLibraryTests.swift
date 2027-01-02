@@ -8,7 +8,7 @@ import TestSupport
 
 /// The library over fixture packs (docs/SPEC.md 9.3): it reads the source
 /// once, rejects a pack that breaks a rule, and serves decks and image files.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DeckLibraryTests {
   // MARK: Internal
 

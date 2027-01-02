@@ -10,7 +10,7 @@ import TestSupport
 /// reveal skips the turn, a reversed card is shown reversed, the scroll hint
 /// stays retired across launches, and the gear opens Settings.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DrawSettingsTests {
   @Test
   func `with quick reveal on, a draw shows the card revealed without waiting on the clock`() async throws {

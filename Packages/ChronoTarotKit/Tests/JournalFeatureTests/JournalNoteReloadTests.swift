@@ -9,7 +9,7 @@ import TestSupport
 /// as it was before the save. What else the read brings, such as a draw
 /// saved meanwhile, still shows, and no page is skipped or repeated.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct JournalNoteReloadTests {
   // MARK: Internal
 

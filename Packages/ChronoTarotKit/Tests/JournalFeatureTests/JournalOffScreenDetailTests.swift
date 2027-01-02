@@ -8,7 +8,7 @@ import TestSupport
 /// the refresh of the newest page the Journal makes off screen, even for an
 /// entry past that page (re: #182).
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct JournalOffScreenDetailTests {
   // MARK: Internal
 

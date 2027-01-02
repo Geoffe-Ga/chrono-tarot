@@ -13,7 +13,7 @@ import TestSupport
 /// it is not (FR-JRN-10). Art that answers after its detail closed changes
 /// nothing (ARCH-8).
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct JournalEntryArtTests {
   // MARK: Internal
 

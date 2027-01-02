@@ -25,13 +25,18 @@ struct WaitingRuleTests {
     #expect(offenders.isEmpty, "wait with waitUntil, Gate or Call instead of \(primitive)")
   }
 
+  /// The limit ends a wait that is never met. It is no measure of speed, and it
+  /// also counts a test's turn in the queue for the main actor, so it leaves
+  /// room for a slow machine: once, one of CI's simulators ran at a quarter of
+  /// its pace for 90 seconds, and 38 sound tests in a target that takes 4 to 10
+  /// seconds passed the one minute they then had.
   @Test
-  func `every suite that waits has a time limit`() throws {
+  func `every suite that waits has the same time limit, with room for a slow machine`() throws {
     let suites = try Self.sources().filter { $0.code.contains { $0.hasPrefix("@Test") } }
     let waiting = suites.filter { $0.code.contains(where: Self.waits) }
     #expect(waiting.count > 20, "the rule finds the suites that wait")
-    let unlimited = waiting.filter { !$0.code.contains { $0.hasPrefix("@Suite(.timeLimit(") } }.map(\.name)
-    #expect(unlimited.isEmpty, "add @Suite(.timeLimit(.minutes(1)))")
+    let unlimited = waiting.filter { !$0.code.contains { $0 == Self.limit } }.map(\.name)
+    #expect(unlimited.isEmpty, "add \(Self.limit)")
   }
 
   // MARK: Private
@@ -41,6 +46,9 @@ struct WaitingRuleTests {
     let name: String
     let code: [String]
   }
+
+  /// The line above every suite that waits.
+  private static let limit = "@Suite(.timeLimit(.minutes(5)))"
 
   /// Whether `line` waits, makes a call to wait for, or has a double hold.
   /// A stub's `hold(entries)` only sets what it contains, so `hold` counts as

@@ -8,7 +8,7 @@ import TestSupport
 /// afterwards decides how it ended. One that fails or is cancelled changes
 /// nothing itself, and what the store lists afterwards stands, as after any
 /// check (docs/adr/0037).
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct RestoreTests {
   // MARK: Internal
 
