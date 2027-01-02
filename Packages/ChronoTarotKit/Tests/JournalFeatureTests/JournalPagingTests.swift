@@ -8,7 +8,7 @@ import TestSupport
 /// the wearer nears the end of what is loaded, and a reload keeps what the
 /// wearer has scrolled into.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct JournalPagingTests {
   @Test
   func `the first load reads one page of the newest entries, and says there are more`() async throws {

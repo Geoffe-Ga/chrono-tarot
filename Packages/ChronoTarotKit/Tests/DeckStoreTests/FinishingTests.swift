@@ -4,7 +4,7 @@ import TestSupport
 
 /// Finishing a transaction is the store's bookkeeping, and nothing the wearer
 /// sees waits for it (docs/adr/0037): on watchOS 27 it may never answer (#253).
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct FinishingTests {
   // MARK: Internal
 

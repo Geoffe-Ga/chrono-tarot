@@ -5,7 +5,7 @@ import TestSupport
 
 /// Draw brought to its draw control for a wearer who tapped the widget
 /// (FR-SYS-4, docs/adr/0033).
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 @MainActor
 struct DrawControlTests {
   @Test

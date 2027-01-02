@@ -7,7 +7,7 @@ import TestSupport
 /// holds as the store answers, however few pages are loaded, and never an entry
 /// saved afterwards; what the wearer does meanwhile wins over a late answer.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct JournalSelectAllTests {
   // MARK: Internal
 

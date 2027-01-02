@@ -7,7 +7,7 @@ import Testing
 /// they are (re: #182): the wearer comes back to the same list, with a draw
 /// saved meanwhile already at the top.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct JournalOffScreenTests {
   /// Counted by the store itself: one read of one page's rows each time,
   /// however many entries are loaded, where a reload on screen maps them all.

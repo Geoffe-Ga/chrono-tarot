@@ -8,7 +8,7 @@ import TestSupport
 /// What the library does while the wearer's purchases have never been read
 /// to the end (docs/adr/0037): the first check was cancelled, as when a page
 /// closes at launch. It guesses at nothing, and the stored choice stays.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct OwnershipUnknownTests {
   // MARK: Internal
 

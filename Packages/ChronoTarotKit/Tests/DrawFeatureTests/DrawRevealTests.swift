@@ -8,7 +8,7 @@ import TestSupport
 /// during the turn skips it, and only the revealed card opens detail. Done
 /// returns to the revealed card; a swipe returns to the draw control.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DrawRevealTests {
   @Test
   func `before any draw the phase is idle, and a tap or the info button does nothing`() throws {

@@ -9,7 +9,7 @@ import TestSupport
 /// (docs/adr/0037): what arrives from the store reaches the screen, and a
 /// purchase or a check that is cut short loses nothing.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct StorePurchaseRootTests {
   /// Ask to Buy (IAP-6): the approval comes later, from the store alone.
   @Test

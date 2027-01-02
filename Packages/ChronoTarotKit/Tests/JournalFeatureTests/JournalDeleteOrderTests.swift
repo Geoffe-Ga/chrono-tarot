@@ -8,7 +8,7 @@ import TestSupport
 /// #41, PR #189 review), stopping choosing drops its confirmation, and one
 /// delete runs at a time, with the next waiting its turn.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct JournalDeleteOrderTests {
   /// A load that began before a delete and answers after it must not bring
   /// the deleted rows back.

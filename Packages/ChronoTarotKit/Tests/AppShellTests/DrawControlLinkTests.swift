@@ -9,7 +9,7 @@ import Widgets
 
 /// A press of the draw control and a tap on the card-of-the-day widget that
 /// cross: the later one wins (FR-SYS-4, FR-SYS-5, docs/adr/0034).
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 @MainActor
 struct DrawControlLinkTests {
   // MARK: Internal

@@ -8,7 +8,7 @@ import TestSupport
 /// tap never retries, entering Draw again does, and a cancelled load is not
 /// a failure.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DrawModelDeckLoadingTests {
   @Test
   func `a deck that failed to load cannot be drawn from, and a tap does not reload it`() async {

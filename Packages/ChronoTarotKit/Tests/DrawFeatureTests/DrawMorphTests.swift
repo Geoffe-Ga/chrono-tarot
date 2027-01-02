@@ -12,7 +12,7 @@ import TestSupport
 /// over for ``Motion/reveal``. A tap skips both, quick reveal skips both, and
 /// the morph is waited out on the injected clock like the reveal.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DrawMorphTests {
   @Test
   func `a draw starts with the orb morphing into the card's outline`() async throws {

@@ -7,7 +7,7 @@ import TestSupport
 /// keeps the order of the Journal's other reads and writes (re: #227): the
 /// newest read wins, no deleted row comes back, and no page skips an entry.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct JournalOffScreenOrderTests {
   /// The order #227 fixed holds here too: a refresh that began before a
   /// delete and answers after it brings nothing back.

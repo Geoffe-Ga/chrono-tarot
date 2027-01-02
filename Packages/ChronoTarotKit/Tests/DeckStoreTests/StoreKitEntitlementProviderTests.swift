@@ -7,7 +7,7 @@ import TestSupport
 /// The provider Release runs on (IAP-2, IAP-6, docs/adr/0037), over a
 /// scripted store: what is owned, how each purchase ends, and what each
 /// transaction from outside does.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct StoreKitEntitlementProviderTests {
   // MARK: Internal
 

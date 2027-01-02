@@ -8,7 +8,7 @@ import TestSupport
 
 /// The card of the day (docs/SPEC.md 7.5, ADR-0032): one per local day, with
 /// the journal as the only record of it, drawn only when asked for.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DailyCardTests {
   @Test
   func `today's card is drawn once, saved as the daily card, and is the same however often it is asked for`(

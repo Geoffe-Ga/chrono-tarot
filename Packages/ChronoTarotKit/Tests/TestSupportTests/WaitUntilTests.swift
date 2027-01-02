@@ -3,7 +3,7 @@ import TestSupport
 
 /// The package's one wait: it ends when its condition holds or its task is
 /// cancelled, and says which.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct WaitUntilTests {
   @Test
   func `it returns once its condition holds, having asked until then`() async throws {

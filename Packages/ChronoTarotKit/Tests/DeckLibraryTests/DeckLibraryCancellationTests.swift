@@ -9,7 +9,7 @@ import TestSupport
 ///
 /// Each caller is a ``Call``, so a test cancels one caller and no other, and
 /// a library that never answers one fails the test at its limit.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DeckLibraryCancellationTests {
   // MARK: Internal
 

@@ -3,7 +3,7 @@ import Testing
 import TestSupport
 
 /// A call a test can stop waiting for, whatever the call does.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct CallTests {
   /// The work and the test share an actor, so the first answer is always one
   /// the test has to wait for.

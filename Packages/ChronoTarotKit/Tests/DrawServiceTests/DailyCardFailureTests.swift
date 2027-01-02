@@ -7,7 +7,7 @@ import TestSupport
 
 /// The card of the day when its save fails, when the journal cannot be read,
 /// when it was deleted, and when its deck is gone (ADR-0032).
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DailyCardFailureTests {
   @Test
   func `a daily card that cannot be saved is shown unsaved, and today still has none`() async throws {

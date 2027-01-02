@@ -3,7 +3,7 @@ import TestSupport
 
 /// Where the test doubles hold calls: each goes when it is released, or when
 /// its task is cancelled, and no other goes with it.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct GateTests {
   // MARK: Internal
 

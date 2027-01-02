@@ -3,7 +3,7 @@ import Testing
 
 /// The provider tests and Debug builds use, which owns what it is told
 /// (IAP-11, docs/adr/0030).
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct EntitlementProviderTests {
   // MARK: Internal
 

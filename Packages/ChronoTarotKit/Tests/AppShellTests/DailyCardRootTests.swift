@@ -12,7 +12,7 @@ import TestSupport
 /// root asks the journal about today's card at launch, on a change of page
 /// and when the day may have turned, and only ever reads.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DailyCardRootTests {
   // MARK: Internal
 

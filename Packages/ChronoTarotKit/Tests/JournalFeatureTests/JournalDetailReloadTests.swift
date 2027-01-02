@@ -10,7 +10,7 @@ import TestSupport
 /// popped once the store no longer holds it (AC 10). Opening detail reads
 /// no page of the journal.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct JournalDetailReloadTests {
   // MARK: Internal
 

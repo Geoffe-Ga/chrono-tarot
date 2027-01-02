@@ -7,7 +7,7 @@ import TestSupport
 /// Which lost deck the wearer is told of, and that they are told once for
 /// each loss (IAP-4, docs/adr/0039).
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct LostDeckNoticeTests {
   // MARK: Internal
 

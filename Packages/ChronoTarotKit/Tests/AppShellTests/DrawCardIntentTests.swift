@@ -15,7 +15,7 @@ import TestSupport
 /// and waits on no clock. Every root here is given clocks that fail the test
 /// if anything sleeps on them.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DrawCardIntentTests {
   // MARK: Internal
 

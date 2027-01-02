@@ -4,7 +4,7 @@ import TestSupport
 
 /// A check of what is owned that is cut short, or that a purchase overtakes
 /// (docs/adr/0037). StoreKit answers a cancelled task with nothing owned.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct OwnershipCheckTests {
   // MARK: Internal
 

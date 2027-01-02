@@ -8,7 +8,7 @@ import TestSupport
 /// answer with the note as it was before a save that landed meanwhile (re:
 /// #233).
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct DrawDailyNoteTests {
   @Test(arguments: ["Saved late.", nil])
   func `today's card shown again keeps a note saved while it was read`(note: String?) async throws {

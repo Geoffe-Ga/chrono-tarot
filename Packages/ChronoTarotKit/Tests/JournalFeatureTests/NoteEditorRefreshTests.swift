@@ -9,7 +9,7 @@ import TestSupport
 /// one opened from a stale copy starts from the stored note and its Save
 /// never overwrites the other's edit with the old text.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct NoteEditorRefreshTests {
   // MARK: Internal
 

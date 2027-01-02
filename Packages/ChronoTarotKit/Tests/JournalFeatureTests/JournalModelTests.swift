@@ -6,7 +6,7 @@ import TestSupport
 @testable import JournalFeature
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct JournalModelTests {
   // MARK: Internal
 

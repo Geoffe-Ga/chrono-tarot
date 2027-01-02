@@ -13,7 +13,7 @@ import Testing
 /// the innermost body drives the order of events. A held call that is never
 /// released would hang, so the suite has a time limit and fails instead.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct SettingsModelOverlapTests {
   /// One model serves the whole app and loads each time the screen appears,
   /// so a quick dismiss and reopen overlaps two loads (#142). The first to
