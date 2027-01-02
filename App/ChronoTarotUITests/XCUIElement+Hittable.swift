@@ -18,7 +18,9 @@ import XCUIAutomation
 ///
 /// Ask them of a control or a row, never of a list or a page: watchOS 27
 /// reports a list on screen as not hittable, while watchOS 26 reports it as
-/// hittable (#217).
+/// hittable (#217), unless it has a `safeAreaBar`, as the Journal's has, even
+/// an empty one. Its rows are hittable all the same, and it scrolls and pages
+/// as before (#279). Ask a page `waitUntilOnScreen(timeout:)`.
 @MainActor
 extension XCUIElement {
   /// Whether the element's centre is on screen and it can be tapped now.
@@ -66,6 +68,20 @@ extension XCUIElement {
   /// whether it was in time.
   func waitUntilNotHittable(timeout: TimeInterval) -> Bool {
     wait(timeout: timeout) { !isHittableOnScreen }
+  }
+
+  /// Waits until the element's centre is on screen, and returns whether it
+  /// was in time. Ask it of a list or a page, whose `isHittable` is no guide
+  /// (see above): a neighbouring page exists too, but lies off screen (#89).
+  /// It compares frames, so it says nothing of whether something covers it.
+  func waitUntilOnScreen(timeout: TimeInterval) -> Bool {
+    wait(timeout: timeout) {
+      guard let frame = frameIfPresent, !frame.isEmpty else {
+        return false
+      }
+
+      return XCUIApplication().frame.contains(CGPoint(x: frame.midX, y: frame.midY))
+    }
   }
 
   /// Waits until none of the element is beyond the screen's edge, and returns
