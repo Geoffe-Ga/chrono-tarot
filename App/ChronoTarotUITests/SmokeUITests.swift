@@ -67,7 +67,8 @@ final class SmokeUITests: XCTestCase {
     XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "Done should return to the revealed card")
 
     // Left alone, the card hints that it scrolls away. A swipe up that starts
-    // on it does that.
+    // on it, at a finger's usual pace, does that. While the card's own button
+    // heard the swipe, this one did nothing (#280).
     let hint = app.staticTexts["draw.scrollHint"]
     XCTAssertTrue(hint.waitForExistence(timeout: Self.stuck), "a card left alone should hint that it scrolls away")
     keepScreenshot(of: app, named: "Draw, the scroll hint")
