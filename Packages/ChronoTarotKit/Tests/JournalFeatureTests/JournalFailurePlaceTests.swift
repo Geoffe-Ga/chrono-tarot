@@ -1,4 +1,3 @@
-import DesignSystem
 import Journal
 import SwiftUI
 import Testing

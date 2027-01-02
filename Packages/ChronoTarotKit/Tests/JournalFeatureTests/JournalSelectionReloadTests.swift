@@ -1,7 +1,5 @@
-import Foundation
 import Journal
 import Testing
-import TestSupport
 @testable import JournalFeature
 
 /// What a reload does to the entries chosen (FR-JRN-6, re: #279): one the
