@@ -31,10 +31,10 @@ struct JournalRowTests {
   @Test
   func `a reversed entry reads to VoiceOver as its name, reversed, and its deck`() {
     let row = Self.row(Self.entry(.reversed))
-    // The catalog's English format, given explicitly: the host's bundle
-    // holds the catalog uncompiled, where the format would be its key. For
-    // the same reason the orientation's `string` is its key here: these
-    // tests pin which line is read and where, and JournalCopyTests pins the
+    // The catalog's English format, given explicitly: Xcode 26.3
+    // leaves the catalog uncompiled on the Mac, where the format would be its
+    // key. For the same reason the orientation's `string` is its key there:
+    // these tests pin which line is read and where, and JournalCopyTests pins the
     // English words.
     #expect(
       row.accessibilityLabel(format: "%1$@, %2$@, %3$@") == "The Fool, \(JournalCopy.reversed.string), Fixture Deck",
@@ -68,8 +68,9 @@ struct JournalRowTests {
 
   /// The "Reversed" word is drawn, not only decided: a reversed row draws a
   /// line under the name that an upright row does not, so it stands taller
-  /// (A11Y-4). On the Mac host the catalog is uncompiled and the line reads
-  /// as its key, which still takes a line; the catalog test pins the words.
+  /// (A11Y-4). On the Mac, Xcode 26.3 leaves the catalog uncompiled and the
+  /// line reads as its key, which still takes a line; the catalog test pins
+  /// the words.
   /// The name is long, so the text, not the thumbnail beside it, sets the
   /// row's height whatever the platform's fonts.
   @Test

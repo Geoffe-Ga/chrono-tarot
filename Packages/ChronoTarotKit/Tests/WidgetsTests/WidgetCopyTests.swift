@@ -52,11 +52,11 @@ struct WidgetCopyTests {
     #expect(english == Dictionary(uniqueKeysWithValues: Self.drafted.map { ($0.key.rawValue, $0.value) }))
   }
 
-  /// Xcode compiles the catalog into the module's bundle, so on the watch
-  /// legs each line must resolve to its English. The SwiftPM command line
-  /// that runs the host tests copies the catalog in uncompiled, so there the
-  /// bundle must hold the catalog itself, unchanged. Either way the module
-  /// ships its words, and nothing else.
+  /// Where the build compiled the catalog into the module's bundle, each line
+  /// must resolve to its English: on the watch legs, and on the Mac host with
+  /// Xcode 27.2, which CI uses. Xcode 26.3's SwiftPM copies the catalog in
+  /// uncompiled, so there the bundle must hold the catalog itself, unchanged.
+  /// Either way the module ships its words, and nothing else.
   @Test
   func `the module's bundle carries the catalog, compiled or as written`() throws {
     let source = try Data(contentsOf: Self.catalogURL)

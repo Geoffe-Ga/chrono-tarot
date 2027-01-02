@@ -48,8 +48,9 @@ struct CardDetailTests {
   @Test
   func `the card's VoiceOver label is its name, orientation and deck`() async throws {
     let detail = try await CardDetail(draw: Self.draw())
-    // The catalog's English format, given explicitly: the host's bundle
-    // holds the catalog uncompiled, where the format would be its key.
+    // The catalog's English format, given explicitly: Xcode 26.3
+    // leaves the catalog uncompiled on the Mac, where the format would be its
+    // key.
     let label = detail.accessibilityLabel(format: "%1$@, %2$@, %3$@")
     #expect(label == "\(detail.name), \(DrawCopy.upright.string), Fixture Deck")
     #expect(detail.accessibilityLabel == detail.accessibilityLabel(format: DrawCopy.cardLabel.string))

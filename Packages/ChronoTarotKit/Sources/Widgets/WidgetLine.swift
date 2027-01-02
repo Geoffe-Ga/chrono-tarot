@@ -48,8 +48,8 @@ enum WidgetLine: Equatable {
   }
 
   /// The line's words, with `words` giving each line of the catalog: its own
-  /// in the app, and English in a test, because the host's bundle holds the
-  /// catalog uncompiled.
+  /// in the app, and English in a test, because Xcode 26.3 leaves the
+  /// catalog uncompiled on the Mac.
   func string(_ words: (WidgetCopy) -> String) -> String {
     switch self {
     case let .copy(copy):
