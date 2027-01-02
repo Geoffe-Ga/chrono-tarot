@@ -36,7 +36,8 @@ struct DrawBarTests {
     #expect(try #require(Rendered.size(of: Self.bar(model))) == CGSize(width: 44, height: 44))
     let gear = try #require(Rendered.drawnBox(of: Self.bar(model), width: 44, height: 44))
     #expect(abs(gear.midX - 22) <= 1 && abs(gear.midY - 22) <= 1, "centred in its target: \(gear)")
-    #expect(gear.width >= 12 && gear.width <= 44, "\(gear)")
+    let glyph = Image(systemName: "gearshape.fill").font(Typography.cardTitle)
+    #expect(gear == Rendered.drawnBox(of: glyph, width: 44, height: 44), "the whole glyph")
   }
 
   @Test
@@ -56,12 +57,14 @@ struct DrawBarTests {
 
   /// The gear is drawn in the colour for words on a deck, which reads at
   /// 4.5:1 on the lightest backdrop a deck can have (`DeckContrastTests`).
-  /// The middle of its glyph is a hole, so its ring is sampled.
+  /// The middle of its glyph is a hole, so its ring is sampled, three tenths
+  /// of the glyph's height below the middle, whatever the platform's font.
   @Test
-  func `the gear is drawn in a colour that reads on every deck`() async {
+  func `the gear is drawn in a colour that reads on every deck`() async throws {
     let model = DrawModels.failing()
     await model.loadDeck()
-    let ring = Self.bar(model).offset(y: 5)
+    let gear = try #require(Rendered.drawnBox(of: Self.bar(model), width: 44, height: 44))
+    let ring = Self.bar(model).offset(y: 0.3 * gear.height)
     #expect(Rendered.middleColor(of: ring) == Rendered.middleColor(of: Palette.onDeckSecondary))
   }
 
@@ -103,9 +106,10 @@ struct DrawBarTests {
     ))
     let fit = OrbStageFit.fitted
     let name = DrawWords(deckName: "Fixture Deck", showsNotSaved: false, fit: fit)
-    let nameFoot = try Spacing.small + #require(Rendered.size(of: name, width: Self.width)).height
+    let nameHeight = try #require(Rendered.size(of: name, width: Self.width)).height
+    let nameFoot = Spacing.small + nameHeight
     #expect(changed.minY >= nameFoot, "the name stays where it is: \(changed), \(nameFoot)")
-    #expect(changed.minY < nameFoot + Spacing.large, "the line is next: \(changed), \(nameFoot)")
+    #expect(changed.minY < nameFoot + nameHeight, "the line is next, within a line's height: \(changed), \(nameFoot)")
   }
 
   // MARK: Private

@@ -68,18 +68,24 @@ struct DrawLayoutTests {
     }
   }
 
-  /// At the default text size the word shows under the symbol, and neither is
-  /// cut off; at the largest the symbol stands alone. It is real on the
-  /// watch legs only: text scales there alone (`Rendered`), and the host's
-  /// catalog is not compiled, so the word is its key there, too long to fit.
+  /// At the default text size the word shows under the symbol, so the control
+  /// draws at least as high as the two drawn alone, in the same platform's
+  /// fonts; neither is ever cut off. On the Mac host the catalog is compiled
+  /// by Xcode 27.2, which CI uses, but not by 26.3: there the word is its
+  /// key, too wide to fit, so the symbol stands alone and the test below
+  /// holds the word. Text scales on the watch legs only (`Rendered`).
   @Test(arguments: [DailyStatus.invitation, .drawn(.fullMoon)])
   func `the card of the day's control shows its word, and is never cut off`(status: DailyStatus) throws {
-    let button = DailyCardButton(control: DailyControl(status: status)) {
+    let control = DailyControl(status: status)
+    let button = DailyCardButton(control: control) {
       // A layout test draws nothing.
     }
     let usual = try #require(Self.drawn(button, at: .large))
-    if DrawCopy.dailyWord.string == "Today" {
-      #expect(usual.height > 28, "the symbol and the word: \(usual)")
+    let symbol = try #require(Self.drawn(Image(systemName: control.symbolName).font(Typography.body), at: .large))
+    let word = try #require(Self.drawn(DrawCopy.dailyWord.text.font(Typography.caption), at: .large))
+    #expect(symbol.height > 0 && word.height > 0)
+    if DrawCopy.dailyWord.string != DrawCopy.dailyWord.rawValue {
+      #expect(usual.height >= symbol.height + word.height, "\(usual), of \(symbol) and \(word)")
     }
     for size in DynamicTypeSize.allCases {
       let drawn = try #require(Self.drawn(button, at: size))
@@ -88,13 +94,24 @@ struct DrawLayoutTests {
     }
   }
 
+  /// Read from the source, since the word is drawn only where the catalog is
+  /// compiled.
+  @Test
+  func `the card of the day's control offers its word under the symbol first`() throws {
+    let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DrawFeature/DailyCardButton.swift")
+    let fits = try #require(Repository.block(startingWith: "ViewThatFits {", in: lines))
+    let word = try #require(fits.firstIndex(of: "DrawCopy.dailyWord.text.font(Typography.caption)"))
+    #expect(fits[word - 1] == "symbol" && fits[word - 2] == "VStack(spacing: .zero) {")
+  }
+
   /// The deck's name and what went wrong stay in every layout (FR-DRAW-1,
   /// FR-DRAW-4), and nothing tells the wearer to tap the orb (#281).
   @Test(arguments: OrbStageFit.allCases)
   func `the words are the deck's name and what went wrong, in every layout`(fit: OrbStageFit) throws {
     let name = try #require(Self.wordHeights(width: 150, showsNotSaved: false)[fit])
     #expect(name > 0, "the deck's name stays")
-    #expect(name < 2 * Spacing.large, "and stands alone, on one line: \(name)")
+    let line = Text(verbatim: "Development Deck").font(Typography.caption).lineLimit(1).dynamicTypeSize(.large)
+    #expect(try name == #require(Rendered.size(of: line)).height, "and stands alone, on one line")
     #expect(try #require(Self.wordHeights(width: 150, showsNotSaved: true)[fit]) > name)
     let unreadable = try Self.wordHeights(width: 150, showsNotSaved: false, showsDailyUnreadable: true)
     #expect(try #require(unreadable[fit]) > name, "so does the card of the day's line")
@@ -134,9 +151,10 @@ struct DrawLayoutTests {
 
   // MARK: Private
 
-  /// The box `button` draws in, within its own frame, at the text size `size`.
-  private static func drawn(_ button: DailyCardButton, at size: DynamicTypeSize) -> CGRect? {
-    Rendered.drawnBox(of: button.dynamicTypeSize(size), width: ClockRow.wordWidth, height: Spacing.tapTarget)
+  /// The box `view` draws in, within the frame of the card of the day's
+  /// control, at the text size `size`.
+  private static func drawn(_ view: some View, at size: DynamicTypeSize) -> CGRect? {
+    Rendered.drawnBox(of: view.dynamicTypeSize(size), width: ClockRow.wordWidth, height: Spacing.tapTarget)
   }
 
   /// The words' height in each layout, at `width`.
