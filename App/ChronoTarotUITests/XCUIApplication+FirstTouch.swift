@@ -22,19 +22,17 @@ extension XCUIApplication {
   /// backboardd's "unknown digitizer" at the time of the lost gesture.
   ///
   /// Call it after `launch()` and before the first gesture a test depends on.
-  /// It taps the status bar, above every row of a list and above Draw's card
-  /// of the day and gear, and between the Journal's Select and the clock, on
-  /// every watch at the default text size. At `.accessibility5` Select is wide
-  /// enough on 40 mm to take the tap.
+  /// It taps the clock, above every row of a list and to the right of Draw's
+  /// gear and card of the day, and of the Journal's Select, on every watch.
   /// Each test then checks that the tap changed nothing, so a layout that puts
   /// a control there fails the test instead of passing by luck.
   ///
   /// Remove it once the pinned watchOS 26 runtime no longer registers the
   /// first digitizer twice (#97).
   func spendFirstTouch() {
-    coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: Self.statusBarHeight)).tap()
+    coordinate(withNormalizedOffset: Self.clock).tap()
   }
 
-  /// A height in the status bar, as a part of the screen's.
-  private static let statusBarHeight: CGFloat = 0.04
+  /// A point on the clock, as a part of the screen's width and height.
+  private static let clock = CGVector(dx: 0.85, dy: 0.04)
 }

@@ -23,12 +23,10 @@ final class DailyCardUITests: XCTestCase {
     XCTAssertTrue(invitation.waitUntilHittable(timeout: Self.timeout), "Draw should invite the card of the day")
     app.spendFirstTouch()
     XCTAssertTrue(invitation.isHittable, "the first-touch tap should leave the invitation on screen")
-    XCTAssertGreaterThan(
-      invitation.frame.width,
-      Self.symbolAlone,
-      "at the default text size the invitation should show its words, on every watch",
-    )
     XCTAssertTrue(app.buttons["draw.settings"].isHittable, "the gear should stay beside it")
+    let words = app.staticTexts["draw.deckName"].frame
+    XCTAssertLessThanOrEqual(invitation.frame.maxY, words.minY, "both should lie level with the clock, above the page")
+    XCTAssertLessThanOrEqual(app.buttons["draw.settings"].frame.maxY, words.minY)
     XCTAssertTrue(app.buttons["draw.button"].isHittable, "the orb should stay under it")
     XCTAssertFalse(app.buttons["draw.card"].exists, "nothing is drawn until the wearer asks (FR-DAY-3)")
     keepScreenshot(of: app, named: "Draw, inviting the card of the day")
@@ -51,9 +49,6 @@ final class DailyCardUITests: XCTestCase {
   // MARK: Private
 
   private static let timeout: TimeInterval = 10
-
-  /// The control's width, in points, when its symbol stands alone.
-  private static let symbolAlone: CGFloat = 44
 
   /// Keeps a screenshot in the test results, pass or fail.
   @MainActor

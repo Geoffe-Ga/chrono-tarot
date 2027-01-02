@@ -24,7 +24,7 @@ struct DrawScreen: Equatable {
         Self.drawOrReveal(model, deckName: name, showsNotSaved: showsNotSaved)
       }
     self.content = screen
-    self.settingsGear = Self.settingsGear(on: screen, model: model)
+    self.offersSettings = Self.offersSettings(on: screen, model: model)
     self.dailyControl = Self.dailyControl(on: screen, model: model)
     self.showsDailyUnreadable = model.showsDailyUnreadable
     let stagePhase = Self.stage(of: screen)
@@ -41,6 +41,10 @@ struct DrawScreen: Equatable {
       && !model.isAlwaysOn
       && model.destination == nil
       && model.isOnScreen
+    // The orb draws the eye only at rest, where the gradient drifts behind
+    // it: not while the draw it was pressed for runs, nor before the deck is
+    // read, whose colours it is drawn in (#281).
+    self.isOrbAttracting = isGradientDrifting && stagePhase == .orb && !model.isDrawing && look != nil
     self.doubleTap = Self.doubleTap(on: screen, model: model)
   }
 
@@ -73,15 +77,15 @@ struct DrawScreen: Equatable {
   /// Which screen to show, and its details.
   let content: Content
 
-  /// The gear that opens Settings: offered at the draw control and on the
-  /// deck-failure screen, so Settings is reachable while the deck has
-  /// failed; reserved while a draw runs, whose reveal would shut the sheet;
-  /// and absent over the card, which is shown at full height.
-  let settingsGear: SettingsGear
+  /// Whether the gear that opens Settings shows: at the draw control and on
+  /// the deck-failure screen, so Settings is reachable while the deck has
+  /// failed; not while a draw runs, whose reveal would shut the sheet; and
+  /// not over the card, which is shown at full height.
+  let offersSettings: Bool
 
   /// The card of the day's control beside the gear: at the draw control
-  /// alone. There is none over the card, nor on the deck-failure screen,
-  /// where no card can be drawn.
+  /// alone, and not while a draw runs. There is none over the card, nor on
+  /// the deck-failure screen, where no card can be drawn.
   let dailyControl: DailyControl?
 
   /// Whether the words above the orb say that the journal could not be read
@@ -99,6 +103,9 @@ struct DrawScreen: Equatable {
   /// Whether the gradient drifts: behind the orb and the outline, not behind
   /// the card, a sheet or another page, and not in Always On.
   let isGradientDrifting: Bool
+
+  /// Whether the orb draws the eye with its glimmer and its sparks.
+  let isOrbAttracting: Bool
 
   /// What Double Tap does on this screen, or `nil` for nothing: while a draw
   /// runs, while the card is on its way, while a Retry runs, and while a
@@ -153,25 +160,24 @@ struct DrawScreen: Equatable {
     }
   }
 
-  /// The card of the day's control on `content`, kept in its place but not
-  /// offered while a draw runs.
+  /// The card of the day's control on `content`, and none while a draw runs.
   @MainActor
   private static func dailyControl(on content: Content, model: DrawModel) -> DailyControl? {
-    guard case .draw = content else {
+    guard case .draw = content, !model.isDrawing else {
       return nil
     }
 
-    return DailyControl(status: model.dailyStatus, isOffered: !model.isDrawing)
+    return DailyControl(status: model.dailyStatus)
   }
 
-  /// The gear on `content`: none over the card at full height, and
-  /// elsewhere offered unless a draw runs, when its row is kept for it.
+  /// Whether `content` offers the gear: not over the card at full height, and
+  /// elsewhere unless a draw runs.
   @MainActor
-  private static func settingsGear(on content: Content, model: DrawModel) -> SettingsGear {
+  private static func offersSettings(on content: Content, model: DrawModel) -> Bool {
     if case .reveal = content {
-      return .absent
+      return false
     }
-    return model.canOpenSettings ? .shown : .reserved
+    return model.canOpenSettings
   }
 
   /// The drawn card while it is on screen, and the draw control otherwise.

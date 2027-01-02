@@ -1,10 +1,13 @@
-/// How the surface of the orb or the card's outline is finished: Liquid
-/// Glass, or an opaque fill with an edge (UX-2). ``StageSurface`` draws what
+/// How the surface of the orb, the card's outline or a chip is finished:
+/// Liquid Glass, or an opaque fill with an edge (UX-2). The views draw what
 /// this decides, so the decision is tested without drawing.
+///
+/// None of the glass is interactive. Under a finger the system's own reaction
+/// swells and whitens the glass, against the orb's press, which sinks and
+/// dims (``OrbPress``, docs/adr/0043), and the others are no controls.
 enum SurfaceFinish: Hashable {
-  /// Liquid Glass tinted with the surface's fill, reacting to touch when
-  /// `isInteractive`.
-  case glass(isInteractive: Bool)
+  /// Liquid Glass tinted with the surface's fill.
+  case glass
 
   /// An opaque fill, wearing `edge` so its boundary reaches 3:1 against the
   /// screen (WCAG 1.4.11).
@@ -21,22 +24,9 @@ enum SurfaceFinish: Hashable {
   }
 
   /// The finish for a surface drawn in `appearance`, where glass is
-  /// `glassAvailable` or not, that reacts to touch when `isInteractive`.
-  ///
-  /// It is opaque, with the orb's edge, wherever the appearance is opaque
-  /// or glass is unavailable. Glass reacts to touch only when asked to, and
-  /// never while the screen is dimmed in Always On (`isLuminanceReduced`),
-  /// when the wrist is down and the glass should not react (UX-6).
-  static func decide(
-    appearance: GlassAppearance,
-    glassAvailable: Bool,
-    isInteractive: Bool,
-    isLuminanceReduced: Bool,
-  ) -> Self {
-    guard appearance == .glass, glassAvailable else {
-      return .opaque(edge: .orb)
-    }
-
-    return .glass(isInteractive: isInteractive && !isLuminanceReduced)
+  /// `glassAvailable` or not: opaque, with the orb's edge, wherever the
+  /// appearance is opaque or glass is unavailable.
+  static func decide(appearance: GlassAppearance, glassAvailable: Bool) -> Self {
+    appearance == .glass && glassAvailable ? .glass : .opaque(edge: .orb)
   }
 }

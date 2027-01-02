@@ -30,6 +30,31 @@ struct DeckContrastTests {
     #expect(ratio >= Contrast.minimumTextRatio)
   }
 
+  /// The glyph on the orb reads on the orb's brightest and darkest parts: on
+  /// the darkest tint a deck can have, on every pack's, and, in its light
+  /// shade, on the neutral orb that waits for the deck; at rest and pressed
+  /// (#281). The face is drawn, and measured down the glyph's height.
+  @Test
+  func `the orb's glyph reads at 4.5 to 1 from the top of its face to the foot`() throws {
+    let black = DeckTheme(accent: ThemeColor(red: 0, green: 0, blue: 0), gradient: [Self.white])
+    let themes = try RepositoryThemes.all().merging(["a black accent": black]) { pack, _ in pack }
+    var fills = themes.mapValues { (DeckLook($0).tint.color, DeckLook($0).onTint.color) }
+    fills["no deck"] = (Palette.neutralOrb, OrbForeground.light.color)
+    for (deck, (fill, glyph)) in fills {
+      for dim in [0, OrbPress.dimming] {
+        for height in [-0.2, -0.1, 0, 0.1, 0.2] {
+          let orb = ZStack { fill; OrbFace(diameter: 100, dim: dim).offset(y: -100 * height) }.frame(
+            width: 20,
+            height: 20,
+          )
+          let ground = try Self.drawn(orb.clipped())
+          let ratio = try Contrast.ratio(Self.drawn(glyph), ground)
+          #expect(ratio >= Contrast.minimumTextRatio, "\(deck), dimmed \(dim), at \(height): \(ratio)")
+        }
+      }
+    }
+  }
+
   /// A notice over the card lies on the scrim, over whatever the card's art
   /// is. White art is the worst there can be: anything darker under the scrim
   /// gives light words more contrast (re: #58).

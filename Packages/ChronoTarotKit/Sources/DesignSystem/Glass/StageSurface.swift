@@ -14,10 +14,7 @@ import SwiftUI
 /// opaque. Every glass API here is available from watchOS 26.0, the app's
 /// minimum (docs/SPEC.md Appendix B), so the watch always draws glass.
 ///
-/// Which finish is drawn, and whether the glass reacts to touch (its own
-/// visual response; what a touch hits is the view's, not the glass's), is
-/// ``SurfaceFinish``'s decision: glass stops reacting to touch while the
-/// screen is dimmed in Always On.
+/// Which finish is drawn is ``SurfaceFinish``'s decision.
 struct StageSurface<SurfaceShape: InsettableShape>: ViewModifier {
   // MARK: Internal
 
@@ -31,24 +28,14 @@ struct StageSurface<SurfaceShape: InsettableShape>: ViewModifier {
   let appearance: GlassAppearance
   let style: MorphStyle
 
-  /// Whether the glass reacts visually to touch, as the orb's does and the
-  /// outline's does not, while the screen is lit. It decides nothing about
-  /// what a touch hits.
-  let isInteractive: Bool
-
   let namespace: Namespace.ID
 
   func body(content: Content) -> some View {
-    let finish = SurfaceFinish.decide(
-      appearance: appearance,
-      glassAvailable: LiquidGlass.isAvailable,
-      isInteractive: isInteractive,
-      isLuminanceReduced: isLuminanceReduced,
-    )
+    let finish = SurfaceFinish.decide(appearance: appearance, glassAvailable: LiquidGlass.isAvailable)
     // Applied after the content's other appearance modifiers (DS-3).
-    if #available(macOS 26.0, *), case let .glass(reactsToTouch) = finish {
+    if #available(macOS 26.0, *), case .glass = finish {
       content
-        .glassEffect(.regular.tint(fill).interactive(reactsToTouch), in: shape)
+        .glassEffect(.regular.tint(fill), in: shape)
         .glassEffectID(style == .morph ? Self.id : nil, in: namespace)
         .glassEffectTransition(glassEffectTransition)
     } else if style == .morph {
@@ -59,8 +46,6 @@ struct StageSurface<SurfaceShape: InsettableShape>: ViewModifier {
   }
 
   // MARK: Private
-
-  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
   /// SwiftUI's transition for the style's ``GlassTransition``.
   @available(macOS 26.0, *)

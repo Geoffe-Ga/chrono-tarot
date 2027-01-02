@@ -3,9 +3,9 @@ import Testing
 import TestSupport
 @testable import DesignSystem
 
-/// The sparkle on the draw orb (docs/SPEC.md 6.3).
+/// The cards on the draw orb (docs/SPEC.md 6.3).
 struct OrbGlyphTests {
-  /// The sparkle is sized from the orb, not from Dynamic Type, so at large
+  /// The glyph is sized from the orb, not from Dynamic Type, so at large
   /// text sizes it never outgrows the circle it sits on (re: #133).
   @Test(arguments: [
     (OrbMetrics.minimumDiameter, 17.6),
@@ -20,7 +20,7 @@ struct OrbGlyphTests {
     #expect(OrbMetrics.glyphSize(diameter: diameter) < diameter)
   }
 
-  /// What the orb draws, not only the point size it asks for: the sparkle's
+  /// What the orb draws, not only the point size it asks for: the glyph's
   /// drawn bounds fit well inside the circle at every orb size, and at the
   /// largest text size are the same as at the default, so Dynamic Type never
   /// grows it (re: #133, #152). The AX5 comparison is real only on the
@@ -32,12 +32,12 @@ struct OrbGlyphTests {
     let glyph = DrawOrb.glyph(diameter: diameter)
     let drawn = try #require(Rendered.size(of: glyph))
     let largest = try #require(Rendered.size(of: glyph.dynamicTypeSize(.accessibility5)))
-    #expect(drawn == largest, "Dynamic Type must not resize the sparkle")
+    #expect(drawn == largest, "Dynamic Type must not resize the glyph")
     // The inscribed square of the circle: a glyph inside it never crosses
     // the orb's edge.
     let inscribed = diameter / 2.squareRoot()
     #expect(drawn.width < inscribed && drawn.height < inscribed, "\(drawn) on an orb \(diameter) across")
-    #expect(drawn.height > OrbMetrics.glyphSize(diameter: diameter) / 2, "the sparkle is drawn at the orb's scale")
+    #expect(drawn.height > OrbMetrics.glyphSize(diameter: diameter) / 2, "the glyph is drawn at the orb's scale")
   }
 
   @Test
