@@ -59,6 +59,27 @@ struct DrawNoteTests {
     #expect(model.savedNotes == 2)
   }
 
+  /// The editor belongs to the Journal, so all it can tell Draw is what it
+  /// saved, through the callback Draw hands it with the note to edit.
+  @Test
+  func `what the editor over detail saves is kept on the card it was opened for`() async throws {
+    let model = try await Self.detailShown()
+    model.editNote()
+    let target = try #require(model.noteEditor)
+    var edited: NoteTarget?
+    var save: (@MainActor (String?) -> Void)?
+    let view = DrawView(model: model) { EmptyView() } noteEditor: { target, saved in
+      (edited, save) = (target, saved)
+      return EmptyView()
+    }
+    _ = view.noteSheet(for: target)
+    #expect(edited == target)
+    let saveNote = try #require(save)
+    saveNote("Asked about the move.")
+    #expect(model.revealedNote == "Asked about the move.")
+    #expect(model.noteEditor == nil, "its save closes it")
+  }
+
   /// A save that lands after its editor was swiped away closes no editor
   /// opened on the card since, so its draft is not lost (re: #235). The note
   /// saved still shows, and counts once.

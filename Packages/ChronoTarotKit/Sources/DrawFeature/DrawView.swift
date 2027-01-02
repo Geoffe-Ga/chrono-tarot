@@ -127,6 +127,13 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
     }
   }
 
+  /// The note editor for `target`, which tells the model what it saved.
+  func noteSheet(for target: NoteTarget) -> NoteContent {
+    noteEditor(target) { note in
+      model.noteSaved(note, from: target)
+    }
+  }
+
   // MARK: Private
 
   @Bindable private var model: DrawModel
@@ -223,13 +230,6 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
         answersDoubleTap: answersDoubleTap,
         model: model,
       )
-    }
-  }
-
-  /// The note editor for `target`, which tells the model what it saved.
-  private func noteSheet(for target: NoteTarget) -> NoteContent {
-    noteEditor(target) { note in
-      model.noteSaved(note, from: target)
     }
   }
 }
