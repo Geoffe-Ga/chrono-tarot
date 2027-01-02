@@ -1,14 +1,14 @@
 import DesignSystem
 import SwiftUI
 
-/// The words with the orb at the draw control: the deck's name, the prompt
-/// and the not-saved line, laid out as the stage's `fit` says (FR-DRAW-1,
-/// FR-DRAW-4). Where the page is too short for the prompt and an orb of a
-/// tap target, as on the 40 mm watches, the prompt gives way; the deck's
-/// name, the not-saved line and the line saying the card of the day could not
-/// be looked for never do (docs/SPEC.md 15, #175). They are above the orb,
-/// and below it where the page scrolls. There, what went wrong comes first,
-/// because only a line or two shows until the wearer scrolls (re: #58).
+/// The words with the orb at the draw control: the deck's name and what went
+/// wrong, the not-saved line and the line saying the card of the day could
+/// not be looked for, laid out as the stage's `fit` says (FR-DRAW-1,
+/// FR-DRAW-4). None of them ever gives way, and none tells the wearer to tap
+/// the orb, which draws the eye itself (docs/SPEC.md 15, #281). They are above
+/// the orb, and below it where the page scrolls. There, what went wrong comes
+/// first, because only a line or two shows until the wearer scrolls
+/// (re: #58).
 struct DrawWords: View {
   // MARK: Internal
 
@@ -26,7 +26,7 @@ struct DrawWords: View {
   let fit: OrbStageFit
 
   var body: some View {
-    VStack(spacing: fit.spacing) {
+    VStack(spacing: OrbStageFit.spacing) {
       if fit.scrolls {
         problems
       }
@@ -35,12 +35,6 @@ struct DrawWords: View {
           .font(Typography.caption)
           .foregroundStyle(Palette.onDeckSecondary)
           .accessibilityIdentifier("draw.deckName")
-      }
-      if fit.showsPrompt {
-        DrawCopy.prompt
-          .text
-          .font(Typography.body)
-          .foregroundStyle(Palette.onDeckSecondary)
       }
       if !fit.scrolls {
         problems

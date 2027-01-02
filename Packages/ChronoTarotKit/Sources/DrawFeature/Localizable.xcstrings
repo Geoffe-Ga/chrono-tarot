@@ -2,7 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "draw.button" : {
-      "comment" : "VoiceOver's label for the glass orb that draws a card. The orb shows only a sparkle.",
+      "comment" : "VoiceOver's label for the glass orb that draws a card. The orb shows only two cards.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -74,7 +74,7 @@
       }
     },
     "draw.daily.drawn" : {
-      "comment" : "The control beside the Settings gear that shows the card of the day again, once it is drawn. The moon's phase is beside it. Keep it short.",
+      "comment" : "What VoiceOver reads for the control beside the Settings gear that shows the card of the day again, once it is drawn. The moon's phase is read after it. The control itself shows one word.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -86,7 +86,7 @@
       }
     },
     "draw.daily.invitation" : {
-      "comment" : "The control beside the Settings gear that draws the card of the day, before today's card is drawn. Keep it short: it has about 80 points on the smallest watch and may wrap to two lines.",
+      "comment" : "What VoiceOver reads for the control beside the Settings gear that draws the card of the day, before today's card is drawn. The control itself shows one word.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -98,7 +98,7 @@
       }
     },
     "draw.daily.unknown" : {
-      "comment" : "The control beside the Settings gear while the app does not know whether today's card has been drawn. It must not say either. Keep it short.",
+      "comment" : "What VoiceOver reads for the control beside the Settings gear while the app does not know whether today's card has been drawn. It must not say either. The control itself shows one word.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -117,6 +117,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The card of the day needs your journal, which couldn't be read"
+          }
+        }
+      }
+    },
+    "draw.daily.word" : {
+      "comment" : "The one word on the control beside the Settings gear, under a moon symbol, for the card of the day. Keep it to one short word: it has about 55 points on the smallest watch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
           }
         }
       }
@@ -369,18 +381,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Upright"
-          }
-        }
-      }
-    },
-    "draw.prompt" : {
-      "comment" : "Shown above the glass orb that draws a card.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap the orb for a card"
           }
         }
       }

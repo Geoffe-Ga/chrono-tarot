@@ -53,28 +53,30 @@ public enum Rendered {
     }
 
     let alphas = alphaChannel(of: image)
-    let columns = image.width
-    let rows = image.height
-    var left = columns
-    var right = -1
-    var top = rows
-    var bottom = -1
-    for row in 0 ..< rows {
-      for column in 0 ..< columns where alphas[row * columns + column] >= covered {
-        (left, right) = (min(left, column), max(right, column))
-        (top, bottom) = (min(top, row), max(bottom, row))
-      }
-    }
-    guard right >= left else {
-      return .zero
+    let drawn = box(columns: image.width, rows: image.height) { alphas[$0] >= covered }
+    return drawn == .zero ? .zero : drawn.offsetBy(dx: -width, dy: -height)
+  }
+
+  /// The box, in points, of the pixels that `first` and `second` draw
+  /// differently, each in a frame of `width` by `height`; `.zero` if they
+  /// draw the same, and `nil` if either draws nothing. It shows what a change
+  /// of state changes on a screen, and that it changes nothing else. Both
+  /// must be opaque, as a screen over its backdrop is.
+  public static func difference(
+    between first: some View,
+    and second: some View,
+    width: Double,
+    height: Double,
+  ) -> CGRect? {
+    let one = pixels(of: first, width: width, height: height)
+    let other = pixels(of: second, width: width, height: height)
+    guard !one.isEmpty, one.count == other.count else {
+      return nil
     }
 
-    return CGRect(
-      x: Double(left) / scale - width,
-      y: Double(top) / scale - height,
-      width: Double(right - left + 1) / scale,
-      height: Double(bottom - top + 1) / scale,
-    )
+    return box(columns: Int(width * scale), rows: Int(height * scale)) { pixel in
+      (0 ..< 3).contains { abs(Int(one[pixel * 4 + $0]) - Int(other[pixel * 4 + $0])) >= Int(covered) }
+    }
   }
 
   /// The colour in the middle of `view`, drawn in a frame of `width` by
@@ -116,6 +118,57 @@ public enum Rendered {
 
   /// The pixels drawn per point: enough to measure to half a point.
   private static let scale = 2.0
+
+  /// The box, in points, of the pixels that `counts`, of an image of
+  /// `columns` by `rows` whose pixels are numbered row by row from the top;
+  /// `.zero` if none does.
+  private static func box(columns: Int, rows: Int, counts: (Int) -> Bool) -> CGRect {
+    var left = columns
+    var right = -1
+    var top = rows
+    var bottom = -1
+    for row in 0 ..< rows {
+      for column in 0 ..< columns where counts(row * columns + column) {
+        (left, right) = (min(left, column), max(right, column))
+        (top, bottom) = (min(top, row), max(bottom, row))
+      }
+    }
+    guard right >= left else {
+      return .zero
+    }
+
+    return CGRect(
+      x: Double(left) / scale,
+      y: Double(top) / scale,
+      width: Double(right - left + 1) / scale,
+      height: Double(bottom - top + 1) / scale,
+    )
+  }
+
+  /// The red, green, blue and alpha of every pixel `view` draws in a frame of
+  /// `width` by `height`, row by row from the top; empty if it draws nothing.
+  private static func pixels(of view: some View, width: Double, height: Double) -> [UInt8] {
+    let renderer = ImageRenderer(content: view.frame(width: width, height: height))
+    renderer.scale = scale
+    guard let image = renderer.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB) else {
+      return []
+    }
+
+    var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+    bytes.withUnsafeMutableBytes { buffer in
+      let context = CGContext(
+        data: buffer.baseAddress,
+        width: image.width,
+        height: image.height,
+        bitsPerComponent: 8,
+        bytesPerRow: image.width * 4,
+        space: space,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue,
+      )
+      context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    }
+    return bytes
+  }
 
   /// The alpha of every pixel of `image`, row by row from the top.
   private static func alphaChannel(of image: CGImage) -> [UInt8] {

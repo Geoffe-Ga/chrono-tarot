@@ -84,7 +84,7 @@ final class ReversalsOnUITests: XCTestCase {
   }
 
   /// On the 40 mm watch the page scrolls at this size. It opened on the end of
-  /// the words, with the deck's name scrolled away behind the gear's row, so
+  /// the words, with the deck's name scrolled away behind the gear, so
   /// the name must start below the gear (re: #58).
   @MainActor
   private func checkDrawOpensOnItsFirstWords(_ app: XCUIApplication) {

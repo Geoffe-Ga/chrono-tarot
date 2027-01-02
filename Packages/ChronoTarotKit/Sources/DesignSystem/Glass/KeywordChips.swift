@@ -43,15 +43,9 @@ public struct KeywordChips: View {
   }
 
   /// How the chips are finished in `appearance`, where glass is
-  /// `glassAvailable` or not. A chip never reacts to touch: it is not a
-  /// control.
+  /// `glassAvailable` or not.
   static func finish(appearance: GlassAppearance, glassAvailable: Bool) -> SurfaceFinish {
-    SurfaceFinish.decide(
-      appearance: appearance,
-      glassAvailable: glassAvailable,
-      isInteractive: false,
-      isLuminanceReduced: false,
-    )
+    SurfaceFinish.decide(appearance: appearance, glassAvailable: glassAvailable)
   }
 
   // MARK: Private

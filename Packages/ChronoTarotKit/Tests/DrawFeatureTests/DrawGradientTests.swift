@@ -22,6 +22,33 @@ struct DrawGradientTests {
     #expect(DrawScreen(model: model).isGradientDrifting)
   }
 
+  /// The orb draws the eye at rest alone, and only where the gradient drifts
+  /// behind it: not before the deck's colours are known, behind a sheet, on
+  /// another page, in Always On, while a draw runs, or once it has become the
+  /// card (#281).
+  @Test
+  func `the orb draws the eye only at rest, where someone can see it`() async throws {
+    let model = try DrawModels.fixture()
+    #expect(!DrawScreen(model: model).isOrbAttracting, "no deck yet")
+    await model.loadDeck()
+    #expect(DrawScreen(model: model).isOrbAttracting)
+    model.showSettings()
+    #expect(!DrawScreen(model: model).isOrbAttracting, "behind a sheet")
+    model.destination = nil
+    model.noteOnScreen(false)
+    #expect(!DrawScreen(model: model).isOrbAttracting, "on another page")
+    model.noteOnScreen(true)
+    model.noteAlwaysOn(true)
+    #expect(!DrawScreen(model: model).isOrbAttracting, "in Always On")
+    model.noteAlwaysOn(false)
+    #expect(DrawScreen(model: model).isOrbAttracting)
+    model.requestDraw()
+    #expect(DrawScreen(model: model).isGradientDrifting && !DrawScreen(model: model).isOrbAttracting, "a draw runs")
+    await model.completeRequestedDraw()
+    #expect(model.phase == .morphing)
+    #expect(!DrawScreen(model: model).isOrbAttracting, "the orb is becoming the card")
+  }
+
   /// Nor while another page is on screen (re: #134).
   @Test
   func `the gradient holds still while Draw is off screen, and drifts again when it returns`() async throws {

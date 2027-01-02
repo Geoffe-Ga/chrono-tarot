@@ -75,11 +75,11 @@ struct DrawCopyTests {
 
   /// The English wording, as drafted in the SPEC 6.6 voice for the owner.
   private static let drafted: [DrawCopy: String] = [
-    .prompt: "Tap the orb for a card",
     .artUnavailable: "Card art unavailable",
     .dailyInvitation: "Draw today's card",
     .dailyDrawn: "Today's card",
     .dailyUnknown: "Card of the day",
+    .dailyWord: "Today",
     .dailyUnreadable: "The card of the day needs your journal, which couldn't be read",
     .dailyCardLabel: "%1$@, %2$@, %3$@, card of the day, %4$@",
     .newMoon: "New Moon",

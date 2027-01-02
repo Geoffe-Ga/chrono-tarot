@@ -39,64 +39,57 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
     // it. SwiftUI gives a modifier on a conditional view to each branch, so
     // swapping screens, the draw control for the card or for the failure
     // screen, would count as a new appearance and start the tasks again.
-    // The gear gets a row of its own above the screen, so it never covers
-    // the deck's name or the failure heading. The row stays while a draw
-    // runs, so the orb does not move before it morphs, and goes with the
-    // gear while the card is shown at full height.
     let screen = DrawScreen(model: model)
-    VStack(spacing: .zero) {
-      if screen.settingsGear.holdsRow {
-        HStack(spacing: Spacing.small) {
-          if let daily = screen.dailyControl {
-            DailyCardButton(control: daily, action: model.requestCardOfTheDay)
-              // Offered all the width the gear leaves, before the spacer,
-              // which would otherwise take a share of it from the words.
-              .layoutPriority(1)
-          }
-          Spacer(minLength: .zero)
-          settingsButton(isOffered: screen.settingsGear.isOffered)
-        }
+    ZStack { content(screen) }
+      .padding(Spacing.small)
+      // The whole screen, not just the card's width, so the gradient behind
+      // it reaches every edge.
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      // The gear and the card of the day's control, level with the clock: over
+      // the page and not in a stack with it, so the orb has their height and
+      // does not move as they leave while a draw runs (re: #133, #281).
+      .clockRow {
+        DrawBar(
+          screen: screen,
+          showSettings: model.showSettings,
+          drawDaily: model.requestCardOfTheDay,
+        )
+        .padding(.leading, Spacing.small)
       }
-      ZStack { content(screen) }
-    }
-    .padding(Spacing.small)
-    // The whole screen, not just the card's width, so the gradient behind
-    // it reaches every edge.
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    // Behind everything, never hit and hidden from VoiceOver.
-    .background { DeckGradient(stops: screen.gradient, isAnimating: screen.isGradientDrifting) }
-    // The draw runs in the view's task, so it is structured (ARCH-8). The
-    // task restarts when a request arrives, and returns at once when there
-    // is none.
-    .task(id: model.isDrawing) { await model.completeRequestedDraw() }
-    // The deck loads when the area appears, so its name, or its failure,
-    // shows before the first tap, and again after each Retry, which
-    // changes the attempt (FR-DRAW-1, FR-DRAW-8).
-    .task(id: model.deckLoadAttempt) { await model.loadDeck() }
-    // The reveal is waited out in the view's task too, keyed on the phase,
-    // so a skip or leaving Draw cancels the wait (UX-1, ARCH-8).
-    .task(id: model.phase) { await model.finishReveal() }
-    // Once the wearer has put a card away, it is written down, so the
-    // swipe hint stays retired at the next launch.
-    .task(id: model.isSwipeHintRetired) { await model.rememberSwipeHint() }
-    // The deck's look, inside the sheet's presenter and not on it, so the
-    // sheet's close button stays the system's (docs/adr/0040).
-    .deckLook(screen.look)
-    .sheet(item: $model.destination, content: detailSheet)
-    .tint(nil)
-    // The haptics are DesignSystem tokens, played as the model's counters
-    // rise: once as a draw begins, once as its card lands face up (UX-5).
-    .sensoryFeedback(Haptics.draw, trigger: model.drawFeedback)
-    .sensoryFeedback(Haptics.reveal, trigger: model.revealFeedback)
-    .sensoryFeedback(Haptics.saved, trigger: model.savedNotes)
-    // A card the journal could not save plays the system's failure as its
-    // not-saved line appears (UX-5, FR-DRAW-4).
-    .sensoryFeedback(Haptics.failed, trigger: model.unsavedDraws)
-    // So does a tap on the card of the day that the journal cannot answer.
-    .sensoryFeedback(Haptics.failed, trigger: model.dailyFailures)
-    // Always On is read here and decided in the model, which completes a
-    // reveal under way and stills the gradient (UX-6, ARCH-12).
-    .onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }
+      // Behind everything, never hit and hidden from VoiceOver.
+      .background { DeckGradient(stops: screen.gradient, isAnimating: screen.isGradientDrifting) }
+      // The draw runs in the view's task, so it is structured (ARCH-8). The
+      // task restarts when a request arrives, and returns at once when there
+      // is none.
+      .task(id: model.isDrawing) { await model.completeRequestedDraw() }
+      // The deck loads when the area appears, so its name, or its failure,
+      // shows before the first tap, and again after each Retry, which
+      // changes the attempt (FR-DRAW-1, FR-DRAW-8).
+      .task(id: model.deckLoadAttempt) { await model.loadDeck() }
+      // The reveal is waited out in the view's task too, keyed on the phase,
+      // so a skip or leaving Draw cancels the wait (UX-1, ARCH-8).
+      .task(id: model.phase) { await model.finishReveal() }
+      // Once the wearer has put a card away, it is written down, so the
+      // swipe hint stays retired at the next launch.
+      .task(id: model.isSwipeHintRetired) { await model.rememberSwipeHint() }
+      // The deck's look, inside the sheet's presenter and not on it, so the
+      // sheet's close button stays the system's (docs/adr/0040).
+      .deckLook(screen.look)
+      .sheet(item: $model.destination, content: detailSheet)
+      .tint(nil)
+      // The haptics are DesignSystem tokens, played as the model's counters
+      // rise: once as a draw begins, once as its card lands face up (UX-5).
+      .sensoryFeedback(Haptics.draw, trigger: model.drawFeedback)
+      .sensoryFeedback(Haptics.reveal, trigger: model.revealFeedback)
+      .sensoryFeedback(Haptics.saved, trigger: model.savedNotes)
+      // A card the journal could not save plays the system's failure as its
+      // not-saved line appears (UX-5, FR-DRAW-4).
+      .sensoryFeedback(Haptics.failed, trigger: model.unsavedDraws)
+      // So does a tap on the card of the day that the journal cannot answer.
+      .sensoryFeedback(Haptics.failed, trigger: model.dailyFailures)
+      // Always On is read here and decided in the model, which completes a
+      // reveal under way and stills the gradient (UX-6, ARCH-12).
+      .onChange(of: isLuminanceReduced, initial: true) { model.noteAlwaysOn(isLuminanceReduced) }
   }
 
   // MARK: Internal
@@ -147,27 +140,6 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
     return model.editNote
   }
 
-  /// The gear that opens Settings (SPEC 6.1): an icon with a hit target of
-  /// the full minimum size. It sits in a row of the stack rather than in a
-  /// toolbar, as card detail's Done does, so it is one element to find and
-  /// to focus. Unless it `isOffered`, it only holds its row: unseen,
-  /// disabled and hidden from VoiceOver.
-  private func settingsButton(isOffered: Bool) -> some View {
-    Button(action: model.showSettings) {
-      Image(systemName: "gearshape.fill")
-        .font(Typography.cardTitle)
-        .foregroundStyle(Palette.onDeckSecondary)
-        .frame(minWidth: Spacing.tapTarget, minHeight: Spacing.tapTarget)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .opacity(isOffered ? 1 : 0)
-    .disabled(!isOffered)
-    .accessibilityHidden(!isOffered)
-    .accessibilityLabel(DrawCopy.settingsButton.text)
-    .accessibilityIdentifier("draw.settings")
-  }
-
   /// The draw control and the card share one branch, the stage, so the orb
   /// keeps its identity and can morph into the card's outline. The failure
   /// screen replaces the stage.
@@ -187,18 +159,19 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
             label: DrawCopy.drawButton.text,
             identifier: "draw.button",
             answersDoubleTap: screen.doubleTap == .draw,
+            attracts: screen.isOrbAttracting,
             action: model.requestDraw,
           ),
-          prompt: { prompt(screen, fit: $0) },
+          words: { words(screen, fit: $0) },
           card: card(screen.content, answersDoubleTap: screen.doubleTap == .draw),
         )
       }
     }
   }
 
-  /// What sits above the orb at the draw control, laid out as `fit` says.
+  /// The words with the orb at the draw control, laid out as `fit` says.
   @ViewBuilder
-  private func prompt(_ screen: DrawScreen, fit: OrbStageFit) -> some View {
+  private func words(_ screen: DrawScreen, fit: OrbStageFit) -> some View {
     if case let .draw(deckName, showsNotSaved) = screen.content {
       DrawWords(
         deckName: deckName,

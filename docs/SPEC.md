@@ -137,7 +137,7 @@ Three areas sit side by side, as in Wrist Arcana. Draw is in the middle and is w
    card detail         note editor
 ```
 
-A gear on Draw opens **Decks and Settings** in a sheet: the switches first ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), then the decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
+A gear at the top left of Draw, level with the clock ([ADR-0043](adr/0043-draws-controls-lie-level-with-the-clock.md)), opens **Decks and Settings** in a sheet: the switches first ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), then the decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 
 On watchOS 27, a paged `TabView` reports a new selection only after the swipe passes halfway; watchOS 26 reports it as soon as the swipe starts. Nothing may depend on when the selection changes during a swipe, so the same code is correct on both.
 
@@ -157,7 +157,8 @@ Liquid Glass belongs to the control layer, which floats over content. Card art i
 
 | Moment | Effect | API (available from watchOS 26.0 unless the row says otherwise) |
 | --- | --- | --- |
-| The draw control at rest | A glass orb, tinted by the deck, that responds to touch | `glassEffect(.regular.tint(_:).interactive(), in: .circle)` |
+| The draw control at rest | A raised, round glass button tinted by the deck, the orb: domed, with cards on it, on a base with a soft shadow. Under a finger it sinks onto the base and dims, and with Reduce Motion it only dims | `glassEffect(.regular.tint(_:), in: .circle)`, `ButtonStyle` |
+| Drawing the eye to it | A glimmer crosses the orb every 4 s, and every second one ends in a small burst of sparks. Nothing moves under Reduce Motion, in Always On, while the app is not active, behind a sheet, on another page, or while a draw runs | `TimelineView`, `Canvas` |
 | Pressing draw | The orb morphs into the card's outline, in 0.35 s before the reveal's own 1.2 s (UX-1). A tap, or quick reveal, skips the morph with the reveal | `GlassEffectContainer`, `glassEffectID(_:in:)`, `glassEffectTransition(_:)` |
 | Reveal | The card turns over in 3D with a light sweep and a haptic | `rotation3DEffect`, `sensoryFeedback(_:trigger:)` |
 | Behind the orb | A slow gradient in the deck's colours, drifting over 20 s and at rest under Reduce Motion | `MeshGradient` |
@@ -193,7 +194,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 
 ### 7.1 Draw
 
-- **FR-DRAW-1.** The Draw area shows one prominent draw control and the active deck's name.
+- **FR-DRAW-1.** The Draw area shows one prominent draw control and the active deck's name. The control says what it does by its look and its VoiceOver label, with no words beside it (15, #281).
 - **FR-DRAW-2.** Activating it draws one card from the active deck using the draw engine ([section 11](#11-randomness)).
 - **FR-DRAW-3.** Draws are upright unless the wearer turns reversals on in Settings. With reversals on, each draw is upright or reversed with equal probability (ADR-0003).
 - **FR-DRAW-4.** The result is saved to the journal before the reveal finishes. If saving fails, the card is still shown and the wearer is told it was not saved.
@@ -754,8 +755,8 @@ Also open, for the owner: what the "Look up a card" intent answers, and the phra
 
 Also open, for the owner: the card of the day (7.5, #54). It shipped on these defaults, which the owner may revise ([ADR-0032](adr/0032-the-journal-is-the-only-record-of-the-card-of-the-day.md)):
 
-- **Where it is offered.** On Draw, in the gear's row, at its leading edge: a moon symbol and "Draw today's card", then today's moon phase and "Today's card". The row is as tall as the gear at every text size, so the four stage layouts and the orb are where they were (#175). Where the symbol and the words do not fit that height together, as on the 40 mm watch, the words stand alone; where larger text leaves even them no room, the symbol does, and VoiceOver reads the words. The control is hidden while a draw runs, like the gear, and there is none over a card or on the deck-failure screen. The orb and Double Tap still draw ordinary cards.
-- **Before the journal has answered.** The control reads "Card of the day" and claims neither. A tap on it, or on "Today's card", only looks: it never draws.
+- **Where it is offered.** On Draw, beside the gear, level with the clock: a moon symbol over the one word "Today", then today's moon phase over the same word (#281). VoiceOver reads "Draw today's card", then "Today's card" and the phase. It is 44 pt tall and 55 pt wide at every text size, so it ends before the clock on the 40 mm watch and takes no height from the page. Where larger text leaves the word no room, the symbol stands alone. The control is not shown while a draw runs, like the gear, and there is none over a card or on the deck-failure screen. The orb and Double Tap still draw ordinary cards.
+- **Before the journal has answered.** VoiceOver reads the control as "Card of the day", which claims neither. A tap on it, or on "Today's card", only looks: it never draws.
 - **Drawing it.** The same ceremony as any draw, with reversals, the chosen deck and Quick reveal applied.
 - **Seeing it again.** The card shows face up at once, with no draw or reveal haptic, and its note can be edited.
 - **The stamp.** The phase's symbol and name, over the revealed card, in card detail above the meaning, under the time in the Journal's rows, and under the date in entry detail. Over the card, the name gives way to the symbol where the card is too narrow for it on one line, as on the 40 mm watch; card detail always shows both. VoiceOver reads "card of the day" and the phase at the end of the card's label.
@@ -765,15 +766,30 @@ Also open, for the owner: the card of the day (7.5, #54). It shipped on these de
 - **The journal cannot be read.** A tap draws nothing, plays the failure haptic, and says "The card of the day needs your journal, which couldn't be read" until the next request. At launch nothing is said.
 - **The deck is gone.** The card shows in the words the journal kept, with a placeholder for its art, no keywords, and the active deck's colours behind it.
 
-Draw's first page shipped on these defaults, which the owner may revise (#175). Before them, the orb on the 40 mm watch lay under the page indicator, so a tap on it turned no card (S2):
+Draw's first page ships on these defaults, which the owner may revise. They follow the owner's feedback of 2027-01-02, after using the app on a watch: fewer words, a bigger orb that looks like a button and draws the eye by moving, and the gear level with the clock (#281). They replace those of #175, and keep its rule that the orb lies whole above the page indicator, where a tap would turn the page (S2):
 
-- **Layouts.** The stage under the gear measures the height the page gives it and takes the first of four layouts that fits: the deck's name and the prompt 8 pt apart and 8 pt above the orb; the same 4 pt apart; the deck's name alone 4 pt above the orb, the prompt giving way; and, where even that leaves the orb less than 44 pt, a 44 pt orb and every word under it in a scroll view. Each layout's height is measured on the page, never taken from the device.
-- **Orb.** The orb takes 0.45 of the stage's width, within the height the words leave, centred in it, and never less than 44 pt, so its tap target is never below Apple's minimum. It stays the screen's primary action, which Double Tap presses, in every layout.
-- **Per screen.** At the default text size on the watchOS 26.2 simulators, the orb lies whole above the page indicator on every screen. The 40 mm screen drops the prompt, with a 57 pt orb from y 110 to 167 against the indicator at 183. The 41 mm and 42 mm screens draw the gaps closer, with orbs of 45.5 and 46.5 pt ending at y 185 and 188, against 198 and 206. The 44 mm screens and larger keep the first layout, as before.
-- **Prompt.** Where the prompt gives way, the orb's VoiceOver label, "Draw a card", still says what it does. The deck's name (FR-DRAW-1) and the not-saved line (FR-DRAW-4) never give way.
-- **Text size and the not-saved line.** At the largest accessibility sizes (AX5), or with the not-saved line on the smallest watches, the stage scrolls. The orb is at its top, so it is on screen and can be tapped from the start, and the words are under it, what went wrong first. They were above it until #58, and the page opened on their last line, "a card" of "Tap the orb for a card".
+- **Level with the clock.** The gear and the card of the day's control lie at the top left, over the page and not in a stack with it, so they take no height from it and nothing moves as they come and go. They are centred in the clock's strip, or at the very top where the strip is shorter than 44 pt, as on the 40 mm watch. They are not a toolbar: on watchOS 26.2 the navigation bar a toolbar needs is 7.5 pt taller than the strip at 40 mm and 9 pt at 46 mm ([ADR-0043](adr/0043-draws-controls-lie-level-with-the-clock.md)).
+- **Layouts.** The stage is the whole page less 4 pt of padding. It measures the height the page gives it and takes the first of two layouts that fits: the deck's name 8 pt above the orb; and, where the words leave the orb less than 44 pt, a 44 pt orb and every word under it in a scroll view.
+- **Words.** The deck's name (FR-DRAW-1), the not-saved line (FR-DRAW-4) and the line saying the card of the day could not be read never give way. Nothing says to tap the orb. Its VoiceOver label is still "Draw a card".
+- **Orb.** The orb takes 0.6 of the stage's width, within the height the words leave, centred in it, and never less than 44 pt. It is the screen's primary action, which Double Tap presses, in every layout.
+- **Per screen.** At the default text size on the watchOS 26.2 simulators, every screen takes the first layout, and the orb has its whole 0.6, about twice what it had:
+
+  | Screen | Orb before #281 | Orb now | Orb ends at y | Page indicator at y |
+  | --- | --- | --- | --- | --- |
+  | 40 mm | 57 pt | 90 pt | 163.5 | 183 |
+  | 41 mm | 45.5 pt | 98 pt | 179.5 | 198 |
+  | 42 mm | 46.5 pt | 105 pt | 185.5 | 206 |
+  | 44 mm | 47.5 pt | 103 pt | 189.5 | 209 |
+  | 45 mm | 56 pt | 111.5 pt | 202.5 | 224 |
+  | 46 mm | 51 pt | 117.5 pt | 205 | 230 |
+  | 49 mm Ultra and Ultra 2 | 49 pt | 115.5 pt | 205 | 233 |
+  | 49 mm Ultra 3 | 52.5 pt | 119 pt | 210 | 239 |
+
+- **The button.** Light falls on the orb's top and shade gathers at its foot, both drawn under its glyph, two cards. It stands on a base of its own colour, half as bright, that shows for 0.075 of its diameter under it, with a soft shadow. Under a finger it sinks 0.8 of that and dims by a tenth in 0.2 s, and springs back. The glass is not the system's interactive glass, which swells and whitens under a finger (ADR-0043). The opaque style, for Reduce Transparency and Increase Contrast, has the same face, base and press, and its 3:1 edge. The glyph reads at 4.5:1 on the lightest and the darkest of the face, at rest and pressed, in every deck.
+- **Drawing the eye.** The orb rests for 1 s, then a band of light crosses it in 1.4 s, every 4 s. As every second glimmer ends, twelve sparks fly out from behind the orb and fade in 0.9 s, in the same directions each time, at most 0.06 of its diameter above and below it. It starts again from rest whenever it has been stopped, and waits for the deck's colours.
+- **Text size and the not-saved line.** Where the stage scrolls, the orb is at its top, so it is on screen and can be tapped from the start, and the words are under it, what went wrong first (#58).
 - **Over a revealed card.** "Reversed" is one whole word, above the info button where the card is too narrow for both. The swipe hint gives way to it or to the not-saved line where they do not all fit, and shows on the next card that has room (A11Y-2, #58).
-- **Tests.** A unit test measures Draw's words on each of the eight screens above, at the stage's width, and checks that the orb is at least 44 pt and lies inside the stage and above the page indicator, from frames measured on the simulators. CI runs every UI test, Double Tap's included, on the 46 mm and the 40 mm simulators.
+- **Tests.** A unit test measures Draw's words on each of the eight screens above, at the stage's width, and checks that the orb takes its whole 0.6, lies inside the stage, and, with its base and its sparks, above the page indicator, from frames measured on the simulators. CI runs every UI test, Double Tap's included, on the 46 mm and the 40 mm simulators.
 
 Also open, for the owner: the card of the day on the watch face and in the Smart Stack (7.6, #55). It shipped on these defaults, which the owner may revise ([ADR-0033](adr/0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md)):
 

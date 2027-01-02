@@ -12,7 +12,7 @@ public enum Palette {
   /// Text that carries the content, such as a card's title.
   public static let primaryText = Color.primary
 
-  /// Text that explains or labels, such as a prompt.
+  /// Text that explains or labels, such as a caption.
   public static let secondaryText = Color.secondary
 
   /// Words on the deck's backdrop, on a chip or on the ``scrim`` that carry
@@ -66,6 +66,12 @@ public enum Palette {
   public static let onAccentDark = Color.black
 
   // MARK: Internal
+
+  /// The light on the draw orb: its gleam, its glimmer and its sparks.
+  static let orbLight = Color(.sRGB, white: 1)
+
+  /// The shade on the draw orb, its base and its shadow.
+  static let orbShade = Color(.sRGB, white: 0)
 
   /// What a sheet lies on under its deck's gradient, so nothing behind the
   /// sheet shows through.

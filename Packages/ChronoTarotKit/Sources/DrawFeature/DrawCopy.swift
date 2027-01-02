@@ -10,9 +10,6 @@ import TarotCore
 /// so a test can check that each line is in the catalog and that the
 /// catalog holds nothing else.
 enum DrawCopy: String, CaseIterable {
-  /// Above the orb that draws a card.
-  case prompt = "draw.prompt"
-
   /// VoiceOver's label for the orb that draws a card.
   case drawButton = "draw.button"
 
@@ -89,15 +86,19 @@ enum DrawCopy: String, CaseIterable {
   /// of the day, and so its art, cannot be found (FR-JRN-10, A11Y-1).
   case artUnavailable = "draw.detail.artUnavailable"
 
-  /// The control that draws the card of the day, before it is drawn
-  /// (FR-DAY-3).
+  /// VoiceOver's label for the control that draws the card of the day,
+  /// before it is drawn (FR-DAY-3).
   case dailyInvitation = "draw.daily.invitation"
 
-  /// The control that shows the card of the day, once it is drawn.
+  /// VoiceOver's label for the control that shows the card of the day, once it is drawn.
   case dailyDrawn = "draw.daily.drawn"
 
-  /// The control while it is not known whether today has a card.
+  /// VoiceOver's label for the control while it is not known whether today has a card.
   case dailyUnknown = "draw.daily.unknown"
+
+  /// The one word the control for the card of the day shows, whatever it
+  /// does; VoiceOver reads one of the lines above (#281).
+  case dailyWord = "draw.daily.word"
 
   /// Shown and announced when the journal could not be read for the card of
   /// the day, so none was drawn (FR-JRN-9).
