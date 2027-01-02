@@ -1,6 +1,5 @@
 import DesignSystem
 import Settings
-import SwiftUI
 import Testing
 import TestSupport
 @testable import DrawFeature
