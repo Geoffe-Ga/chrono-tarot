@@ -23,7 +23,9 @@ extension XCUIApplication {
   ///
   /// Call it after `launch()` and before the first gesture a test depends on.
   /// It taps the status bar, above every row of a list and above Draw's card
-  /// of the day and gear, on every watch.
+  /// of the day and gear, and between the Journal's Select and the clock, on
+  /// every watch at the default text size. At `.accessibility5` Select is wide
+  /// enough on 40 mm to take the tap.
   /// Each test then checks that the tap changed nothing, so a layout that puts
   /// a control there fails the test instead of passing by luck.
   ///

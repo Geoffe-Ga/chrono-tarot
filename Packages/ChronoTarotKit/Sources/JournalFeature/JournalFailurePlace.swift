@@ -1,8 +1,9 @@
 import Foundation
 
-/// Where the Journal's list says that a delete, or the count before one,
-/// failed: beside what the wearer used, so the line is where they are looking
-/// (UX-5). An entry's own page says it too, under Delete Entry.
+/// Where the Journal's list says that a delete, the count before one, or Select
+/// All failed: beside what the wearer used, where that is in the list, and
+/// otherwise at its top (UX-5). An entry's own page says it too, under Delete
+/// Entry.
 enum JournalFailurePlace: Hashable {
   /// At the top of the list: a delete of an entry the list does not hold,
   /// which has no row to say it under.
@@ -11,7 +12,9 @@ enum JournalFailurePlace: Hashable {
   /// Under the row of the entry with this id.
   case row(UUID)
 
-  /// Under the button that asked for it, or under Select, once the wearer has
-  /// stopped choosing and that button is gone.
+  /// For this button: under Delete All, and at the top of the list for the
+  /// others, which are not in it. There the line scrolls, so it can be read
+  /// whole at every text size, as one in the bar at the foot could not. A delete
+  /// whose button went as the wearer stopped choosing is told for Select.
   case control(JournalControl)
 }

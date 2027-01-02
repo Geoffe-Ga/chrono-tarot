@@ -75,8 +75,9 @@ struct JournalEditViewTests {
     let model = try JournalModels.model(store)
     await model.load()
     let view = JournalView(model: model)
-    _ = JournalSelectionFooter(model: model)
+    _ = JournalSelectButton(model: model).body
     model.beginSelecting()
+    _ = JournalSelectButton(model: model).body
     model.toggle(entries[0].id)
     _ = view.body
     _ = view.row(for: entries[0])
@@ -89,17 +90,18 @@ struct JournalEditViewTests {
     #expect(model.deleteFailure == .unavailable)
     _ = view.body
     #expect(model.failureLine(at: .control(.deleteSelected)) == .deleteFailed)
-    #expect(Rendered.size(of: VStack { JournalSelectionFooter(model: model) }, width: Self.width) != nil)
+    #expect(Rendered.size(of: VStack { JournalDeleteAllFooter(model: model) }, width: Self.width) != nil)
+    #expect(Rendered.size(of: JournalSelectionBar(model: model), width: Self.width) != nil)
   }
 
-  /// A11Y-2 and UX-6: while choosing, the controls wrap rather than
-  /// truncate at the largest text size, and a checkmarked row lays out
-  /// dimmed in Always On. Each control, at `.accessibility5` and offered a
+  /// A11Y-2 and UX-6: while choosing, Delete All, which is in the list, wraps
+  /// rather than truncates at the largest text size, and a checkmarked row
+  /// lays out dimmed in Always On. It, at `.accessibility5` and offered a
   /// quarter of the screen, is measured against its own words drawn as
   /// plain text at the same size and width: the same text engine lays out
   /// both, so they agree on every SDK and host, however that engine breaks
   /// a line, unless the control holds its words to fewer lines. Whether a
-  /// word as short as Done breaks at all is the engine's choice, not this
+  /// word as short as Delete breaks at all is the engine's choice, not this
   /// view's (CI's SDK kept it whole where the Mac broke it), so the test
   /// never asks that a control wrap, only that it wraps as its words do.
   /// They are drawn in the plain button style because a Mac push button
@@ -114,12 +116,8 @@ struct JournalEditViewTests {
     await model.load()
     model.beginSelecting()
     model.toggle(entries[1].id)
-    let footer = JournalSelectionFooter(model: model)
-    let selected = JournalCopy.deleteSelected.counting(model.selection.count)
-    #expect(try Self.lines(of: footer.deleteSelectedControl) == Self.lines(of: Text(verbatim: selected)))
+    let footer = JournalDeleteAllFooter(model: model)
     #expect(try Self.lines(of: footer.deleteAllControl) == Self.lines(of: Text(verbatim: JournalCopy.deleteAll.string)))
-    #expect(try Self.lines(of: footer.selectDoneControl) == Self
-      .lines(of: Text(verbatim: JournalCopy.selectDone.string)))
     let chosen = JournalRow(
       entry: entries[1],
       spokenTitle: entries[1].cardTitle,
@@ -129,6 +127,36 @@ struct JournalEditViewTests {
     )
     #expect(Rendered.size(of: chosen.environment(\.isLuminanceReduced, true), width: Self.width) != nil)
     #expect(model.confirmation == nil, "nothing is asked, or confirmed, by laying out")
+  }
+
+  /// The bar's first button says what it does next, in words and as an icon.
+  @Test
+  func `the bar offers Select All, then Deselect All`() async throws {
+    let entries = JournalModels.entries(2)
+    let model = try await JournalModels.model(JournalModels.store(holding: entries))
+    await model.load()
+    model.beginSelecting()
+    let bar = JournalSelectionBar(model: model)
+    #expect(bar.allCopy == .selectAll)
+    #expect(bar.allSymbol == "checklist.checked")
+    model.changeAll()
+    await model.completeWrite()
+    #expect(bar.allCopy == .deselectAll)
+    #expect(bar.allSymbol == "checklist.unchecked")
+  }
+
+  /// A11Y-2: with every entry of a long journal chosen, the bar still fits the
+  /// smallest watch at the largest text size. Real at `.accessibility5` on the
+  /// watch legs only (`Rendered`).
+  @Test
+  func `the bar fits the smallest watch with 5,000 chosen at the largest text size`() async throws {
+    let model = try await JournalModels.model(JournalModels.store(holding: JournalModels.entries(5000)))
+    await model.load()
+    model.beginSelecting()
+    model.changeAll()
+    await model.completeWrite()
+    let bar = JournalSelectionBar(model: model).dynamicTypeSize(.accessibility5)
+    #expect(try #require(Rendered.size(of: bar, width: Self.width)).width <= Self.width)
   }
 
   /// Tapping a row chooses it while choosing, else opens its detail.
@@ -203,6 +231,7 @@ struct JournalEditViewTests {
     #expect(JournalAnnouncement.entryGone.copy == .noteEntryGone)
     #expect(JournalAnnouncement.deleteFailed.copy == .deleteFailed)
     #expect(JournalAnnouncement.countFailed.copy == .countFailed)
+    #expect(JournalAnnouncement.selectAllFailed.copy == .selectAllFailed)
   }
 
   // MARK: Private

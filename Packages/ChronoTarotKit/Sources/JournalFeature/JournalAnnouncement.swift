@@ -17,6 +17,9 @@ public enum JournalAnnouncement: Hashable, Sendable {
   /// The entries could not be counted before Delete All.
   case countFailed
 
+  /// The entries could not be read for Select All.
+  case selectAllFailed
+
   // MARK: Public
 
   /// Reads the announcement to VoiceOver. It does nothing when VoiceOver is
@@ -35,6 +38,7 @@ public enum JournalAnnouncement: Hashable, Sendable {
     case .entryGone: .noteEntryGone
     case .deleteFailed: .deleteFailed
     case .countFailed: .countFailed
+    case .selectAllFailed: .selectAllFailed
     }
   }
 }

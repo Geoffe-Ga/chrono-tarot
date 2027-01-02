@@ -42,6 +42,19 @@ extension XCUIApplication {
     XCTAssertTrue(isReached, "\(element) should come on screen\(whole ? ", whole" : "")")
   }
 
+  /// Scrolls until `element` is clear of `bar`, which stays at the screen's
+  /// foot while the page scrolls under it, and fails the test if it never is.
+  func reach(_ element: XCUIElement, above bar: XCUIElement) {
+    var drags = 0
+    var isClear = isAbove(element, bar)
+    while !isClear, drags < Self.dragsToReach {
+      dragUp()
+      drags += 1
+      isClear = isAbove(element, bar)
+    }
+    XCTAssertTrue(isClear, "\(element) should scroll clear of \(bar)")
+  }
+
   /// Scrolls until `element` exists, on screen or below its foot, and fails
   /// the test if it never does. A list has not built a row far below its foot,
   /// and only then does this drag. An element that exists can be read, and
@@ -125,6 +138,19 @@ extension XCUIApplication {
     let origin = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start))
     let target = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end))
     origin.press(forDuration: 0, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.2)
+  }
+
+  /// Whether the whole of `element` lies above `bar`.
+  private func isAbove(_ element: XCUIElement, _ bar: XCUIElement) -> Bool {
+    guard
+      element.waitForExistence(timeout: Self.settle),
+      let foot = element.frameIfPresent?.maxY,
+      let top = bar.frameIfPresent?.minY
+    else {
+      return false
+    }
+
+    return foot <= top
   }
 
   /// Whether `element` comes on screen, and with `whole`, with none of it

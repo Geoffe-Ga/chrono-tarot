@@ -130,7 +130,10 @@ struct JournalCopyTests {
     .noteSaveFailed: "The note could not be saved",
     .noteShortened: "Only the first 500 characters are kept",
     .select: "Select",
+    .selectAll: "Select All",
+    .selectAllFailed: "The entries could not be selected",
     .selectDone: "Done",
+    .deselectAll: "Deselect All",
   ]
 
   /// The lines that are plurals, with their one and other forms (NFR-7).

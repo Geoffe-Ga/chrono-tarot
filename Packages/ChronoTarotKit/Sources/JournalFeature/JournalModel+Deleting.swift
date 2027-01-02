@@ -48,26 +48,32 @@ public extension JournalModel {
       return
     }
 
-    selection = []
+    forgetChoice()
     isSelecting = true
   }
 
-  /// Stops choosing, forgetting what was chosen.
+  /// Stops choosing, forgetting what was chosen, and that Select All failed,
+  /// whose button is gone.
   func endSelecting() {
     isSelecting = false
-    selection = []
+    forgetChoice()
+    if case .chooseAll = failedWrite {
+      forgetFailure()
+    }
     if case .selected = confirmation {
       confirmation = nil
     }
   }
 
-  /// Chooses the entry with `id`, or unchooses it if it is chosen. It does
-  /// nothing unless the Journal is choosing.
+  /// Chooses the entry with `id`, or unchooses it if it is chosen, and leaves
+  /// every other as it was, after Select All too. It does nothing unless the
+  /// Journal is choosing.
   func toggle(_ id: UUID) {
     guard isSelecting else {
       return
     }
 
+    choices += 1
     if selection.remove(id) == nil {
       selection.insert(id)
     }
@@ -140,7 +146,7 @@ public extension JournalModel {
     while let next = write {
       do {
         try await run(next)
-        isStale = isStale || next != .countAll
+        isStale = isStale || next.isDelete
         settle(next)
       } catch {
         report(error, of: next)
@@ -163,12 +169,8 @@ public extension JournalModel {
       return
     }
 
-    deleteFailure = nil
-    failedWrite = nil
-    lastFailedWrite = nil
+    forgetFailure()
   }
-
-  // MARK: Private
 
   /// Asks for `next`: now if no write runs, else after those that wait.
   /// Asked for now, it takes the line of an earlier failure away. The same
@@ -177,7 +179,7 @@ public extension JournalModel {
   /// reload after it still runs. A write that waits raises no
   /// write number, since the view's task keyed on it would be cancelled with
   /// the write it runs.
-  private func ask(_ next: JournalWrite) {
+  internal func ask(_ next: JournalWrite) {
     guard write != nil else {
       clearWriteFailure()
       write = next
@@ -188,6 +190,22 @@ public extension JournalModel {
     if isReloading || write != next, !waiting.contains(next) {
       waiting.append(next)
     }
+  }
+
+  // MARK: Private
+
+  /// Forgets the last failed write.
+  private func forgetFailure() {
+    deleteFailure = nil
+    failedWrite = nil
+    lastFailedWrite = nil
+  }
+
+  /// Leaves nothing chosen.
+  private func forgetChoice() {
+    choices += 1
+    selection = []
+    everyID = []
   }
 
   /// Notes that `done` worked: a delete among the writes running now that
@@ -223,6 +241,9 @@ public extension JournalModel {
         confirmation = .all(count: count)
       }
 
+    case let .chooseAll(choice):
+      try await chooseAll(choice: choice)
+
     case let .delete(ids):
       overtakeReads()
       try await store.delete(ids)
@@ -246,7 +267,7 @@ public extension JournalModel {
   /// list, pops their details, and says so.
   private func removeShown(_ ids: Set<UUID>) {
     list(entries.filter { !ids.contains($0.id) })
-    selection.subtract(ids)
+    unchoose(ids)
     path = JournalRoute.keeping(path) { !ids.contains($0) }
     onDeleted()
   }
