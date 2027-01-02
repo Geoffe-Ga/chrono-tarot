@@ -505,6 +505,30 @@
         }
       }
     },
+    "journal.select.all" : {
+      "comment" : "A button at the foot of the Journal, while choosing draws to delete, that chooses every saved draw.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select All"
+          }
+        }
+      }
+    },
+    "journal.select.allFailed" : {
+      "comment" : "Shown at the top of the Journal when the saved draws could not be read to choose them all. Nothing was deleted, and what was chosen before stays chosen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The entries could not be selected"
+          }
+        }
+      }
+    },
     "journal.select.done" : {
       "comment" : "A button at the top of the Journal that stops choosing draws to delete.",
       "extractionState" : "manual",
@@ -513,6 +537,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Done"
+          }
+        }
+      }
+    },
+    "journal.select.none" : {
+      "comment" : "A button at the foot of the Journal, shown in place of Select All once every saved draw is chosen, that unchooses them all.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deselect All"
           }
         }
       }

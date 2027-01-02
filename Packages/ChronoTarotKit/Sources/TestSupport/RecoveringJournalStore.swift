@@ -61,6 +61,11 @@ public actor RecoveringJournalStore: JournalStore {
     return saved.count
   }
 
+  public func ids() throws(JournalError) -> Set<UUID> {
+    try failIfDue()
+    return Set(saved.map(\.id))
+  }
+
   public func holding(_ ids: Set<UUID>) throws(JournalError) -> [JournalEntry] {
     try failIfDue()
     return saved.filter { ids.contains($0.id) }.sorted { $0.precedes($1) }

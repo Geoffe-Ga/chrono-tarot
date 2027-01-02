@@ -20,6 +20,9 @@ actor GatedReadJournalStore: JournalStore {
   /// How many full reads have been asked for.
   private(set) var fullReads = 0
 
+  /// How many times every id has been asked for.
+  private(set) var idReads = 0
+
   /// The ids of each delete that worked, in the order they ran.
   private(set) var deletes: [Set<UUID>] = []
 
@@ -31,6 +34,11 @@ actor GatedReadJournalStore: JournalStore {
   /// Whether a check of which entries it holds is being held.
   var isHoldingHeld: Bool {
     holdingGate.isHeld
+  }
+
+  /// Whether a read of every id is being held.
+  var isIDsHeld: Bool {
+    idsGate.isHeld
   }
 
   /// Whether a read of either kind, or a delete, is being held.
@@ -63,6 +71,39 @@ actor GatedReadJournalStore: JournalStore {
     let answer = heldHolding.sorted { $0.precedes($1) }.filter { ids.contains($0.id) }
     await holdingGate.hold()
     return answer
+  }
+
+  /// The id of every entry it holds, unless set to fail. A held read answers
+  /// with what it held when it was asked, as a slow read would.
+  func ids() async throws(JournalError) -> Set<UUID> {
+    idReads += 1
+    if !holdsNextIDs {
+      try failIDsIfDue()
+    }
+    let answer = Set(saved.map(\.id))
+    if holdsNextIDs {
+      holdsNextIDs = false
+      await idsGate.hold()
+      try failIDsIfDue()
+    }
+    return answer
+  }
+
+  /// Makes the next read of every id fail as unavailable.
+  func failNextIDs() {
+    failsNextIDs = true
+  }
+
+  /// Holds the next read of every id, which once released answers, or fails as
+  /// unavailable if `failing`.
+  func holdNextIDs(failing: Bool = false) {
+    holdsNextIDs = true
+    failsNextIDs = failing
+  }
+
+  /// Lets the held read of every id answer.
+  func releaseIDs() {
+    idsGate.release()
   }
 
   func dailyCards(drawnIn dates: Range<Date>) -> [JournalEntry] {
@@ -188,6 +229,9 @@ actor GatedReadJournalStore: JournalStore {
   private var writesToFail = 0
   private var writesBeforeFailure = 0
   private var holdsNextDelete = false
+  private var failsNextIDs = false
+  private var holdsNextIDs = false
+  private let idsGate = Gate()
   private var heldHolding: [JournalEntry] = []
   private let holdingGate = Gate()
   private var heldAnswer: [JournalEntry] = []
@@ -196,6 +240,13 @@ actor GatedReadJournalStore: JournalStore {
   /// What it holds, oldest first.
   private var sorted: [JournalEntry] {
     saved.sorted { $0.precedes($1) }
+  }
+
+  private func failIDsIfDue() throws(JournalError) {
+    if failsNextIDs {
+      failsNextIDs = false
+      throw .unavailable
+    }
   }
 
   private func failIfDue() throws(JournalError) {

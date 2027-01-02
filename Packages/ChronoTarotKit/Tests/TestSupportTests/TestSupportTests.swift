@@ -131,6 +131,9 @@ struct TestSupportTests {
       try await store.count()
     }
     await #expect(throws: JournalError.unavailable) {
+      try await store.ids()
+    }
+    await #expect(throws: JournalError.unavailable) {
       try await store.holding([SequentialIDs.id(1)])
     }
     await #expect(throws: JournalError.unavailable) {
@@ -149,6 +152,18 @@ struct TestSupportTests {
     try await store.append(daily)
     try await store.append(earlier)
     #expect(try await store.dailyCards(drawnIn: .distantPast ..< .distantFuture) == [earlier, daily], "oldest first")
+  }
+
+  /// Reading every id counts toward the failures too.
+  @Test
+  func `the recovering journal answers every id, once its failures are spent`() async throws {
+    let store: any JournalStore = RecoveringJournalStore(failures: 1)
+    await #expect(throws: JournalError.unavailable) {
+      try await store.ids()
+    }
+    try await store.append(JournalEntry.fixture(id: SequentialIDs.id(1)))
+    try await store.append(JournalEntry.fixture(id: SequentialIDs.id(2)))
+    #expect(try await store.ids() == [SequentialIDs.id(1), SequentialIDs.id(2)])
   }
 
   /// Notes, deletes, counts and holding reads share the one failure count

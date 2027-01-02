@@ -50,6 +50,10 @@ actor OverlappingJournalStore: JournalStore {
     try await inner.count()
   }
 
+  func ids() async throws(JournalError) -> Set<UUID> {
+    try await inner.ids()
+  }
+
   func holding(_ ids: Set<UUID>) async throws(JournalError) -> [JournalEntry] {
     try await inner.holding(ids)
   }

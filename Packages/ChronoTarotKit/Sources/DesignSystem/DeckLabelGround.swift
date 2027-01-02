@@ -4,7 +4,7 @@ public enum DeckLabelGround: Hashable, Sendable {
   /// The tint itself, as on a prominent or a toolbar button.
   case tint
 
-  /// The deck's gradient, or a sheet over blurred art. The tint reads on
-  /// black, but not on whatever a sheet blurs.
+  /// The deck's gradient, a sheet over blurred art, or glass over a list. The
+  /// tint reads on black, but not on whatever is blurred.
   case backdrop
 }

@@ -57,6 +57,10 @@ actor ScriptedJournalStore: JournalStore {
     await inner.count()
   }
 
+  func ids() async -> Set<UUID> {
+    await inner.ids()
+  }
+
   /// Which of `ids` it holds, unless set to fail. A held check answers with
   /// what it held when it was asked, as a slow read would.
   func holding(_ ids: Set<UUID>) async throws(JournalError) -> [JournalEntry] {

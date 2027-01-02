@@ -12,7 +12,8 @@ struct DeckLookSourceTests {
   /// The buttons are counted too, so a new one cannot be forgotten.
   @Test(arguments: [
     ("JournalFeature/JournalView", 2),
-    ("JournalFeature/JournalSelectionFooter", 2),
+    ("JournalFeature/JournalDeleteAllFooter", 1),
+    ("JournalFeature/JournalSelectionBar", 1),
     ("JournalFeature/JournalEntryDetailView", 1),
     ("JournalFeature/NoteEditorScreen", 1),
   ])
@@ -56,14 +57,17 @@ struct DeckLookSourceTests {
     #expect(lines.count { $0.contains(".deckLook(") } == 3, "none outside the stack")
   }
 
-  /// On the tint: Buy, and Flip in the toolbar. In a sheet: every bordered
-  /// button, whose label would take the tint over whatever the sheet blurs.
+  /// On the tint: Buy, and Flip and Select in the toolbar. On the backdrop:
+  /// every bordered button in a sheet, and Select All over the Journal's list,
+  /// whose label would take the tint over whatever is blurred under it.
   @Test(arguments: [
     ("DecksFeature/DeckOfferView", ".deckLabel(on: .tint)", 1),
     ("ReferenceFeature/ReferenceCardDetailView", ".deckLabel(on: .tint)", 1),
+    ("JournalFeature/JournalSelectButton", ".deckLabel(on: .tint)", 1),
     ("DecksFeature/DeckOfferView", ".deckLabel(on: .backdrop)", 1),
     ("DecksFeature/RestoreView", ".deckLabel(on: .backdrop)", 1),
     ("JournalFeature/NoteEditorScreen", ".deckLabel(on: .backdrop)", 2),
+    ("JournalFeature/JournalSelectionBar", ".deckLabel(on: .backdrop)", 1),
   ])
   func `a label the tint would spoil has its own colour`(file: String, label: String, count: Int) throws {
     #expect(try Self.source(file).count { $0.contains(label) } == count)

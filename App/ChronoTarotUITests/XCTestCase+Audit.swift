@@ -12,8 +12,9 @@ import XCTest
 ///   not owned to its foot
 /// - `AboutUITests`: Settings' foot, and About
 /// - `ReferenceUITests`: Reference's groups, a group's cards, and a card
-/// - `JournalDeleteUITests`: the Journal to its foot, an entry to its foot, the
-///   note editor's foot, and the delete question
+/// - `JournalDeleteUITests`: the Journal, an entry to its foot, the note
+///   editor's foot, and the delete question
+/// - `JournalSelectUITests`: the Journal while choosing, and its foot
 ///
 /// The audit runs whole, with no issue handler, so every issue it finds fails
 /// the test and none is filtered out. The activity it fails in names the
