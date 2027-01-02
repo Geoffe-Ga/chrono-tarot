@@ -8,7 +8,7 @@ How the three budgets of `docs/SPEC.md` 12.5 are measured, and what was measured
 | --- | --- | --- |
 | NFR-1 | Launch, from the start of the process to the first frame of Draw | 1 second |
 | NFR-2 | Choosing a card: the signpost "ChooseCard" | 10 ms |
-| NFR-3 | The morph, the turn and the gradient behind the orb | No hitches |
+| NFR-3 | The morph, the turn, the gradient behind the orb, and the orb's glimmer and sparks | No hitches |
 
 **Why the first frame ends a launch.** The orb takes a tap from the first frame, before the deck has been read. A draw asked for that early waits for the deck.
 
