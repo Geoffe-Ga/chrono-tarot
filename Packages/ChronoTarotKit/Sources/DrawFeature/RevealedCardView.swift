@@ -24,7 +24,12 @@ struct RevealedCardView: View {
   let model: DrawModel
 
   var body: some View {
-    card
+    // The card lies over a still space of its own size. As the view the
+    // bounce is hung on, it stayed put on watchOS 26.2 while the notices over
+    // it bounced, however it was lifted; over the space it moves with them
+    // (found on video, #280).
+    CardSpace(aspectRatio: reveal.card.aspectRatio)
+      .overlay { card }
       .overlay {
         CardOverlay(
           reveal: reveal,

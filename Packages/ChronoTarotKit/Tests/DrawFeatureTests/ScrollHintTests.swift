@@ -198,6 +198,17 @@ struct ScrollHintTests {
     #expect(zip(lines, lines.dropFirst()).contains { $0 == still }, "\(file)")
   }
 
+  /// Hung on the card itself, the bounce moved the notices and not the card
+  /// on watchOS 26.2. The Mac draws no frame of the animation and XCUITest
+  /// waits for it to end, so only a video shows it, and the arrangement that
+  /// moves is pinned here (#280).
+  @Test
+  func `the card that bounces lies over a still space of its size`() throws {
+    let lines = try Repository.sourceLines("\(Self.sources)/RevealedCardView.swift")
+    let space = try #require(lines.firstIndex(of: "CardSpace(aspectRatio: reveal.card.aspectRatio)"))
+    #expect(lines[space + 1] == ".overlay { card }")
+  }
+
   // MARK: Private
 
   private static let sources = "Packages/ChronoTarotKit/Sources/DrawFeature"
