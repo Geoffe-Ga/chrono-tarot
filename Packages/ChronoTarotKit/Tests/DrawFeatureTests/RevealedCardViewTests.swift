@@ -115,6 +115,15 @@ struct RevealedCardViewTests {
     #expect(label.height < word.height + finger.height)
   }
 
+  /// At the largest text the 40 mm watch's card is narrower than the word and
+  /// the finger, and "Scro / ll" is not a word (#280).
+  @Test
+  func `the scroll hint stays whole on a card too narrow for it`() throws {
+    let whole = try #require(Rendered.size(of: ScrollHintLabel()))
+    let narrow = try #require(Rendered.size(of: ScrollHintLabel(), width: whole.width * 0.6))
+    #expect(narrow == whole)
+  }
+
   // MARK: Private
 
   /// The stage of a 46 mm watch, in points.
