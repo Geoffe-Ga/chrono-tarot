@@ -21,7 +21,7 @@ public final class DrawModel {
   // MARK: Lifecycle
 
   /// Creates a model that draws through `service`, reads quick reveal and
-  /// the swipe hint from `settings`, waits out each orb's morph on `clock`
+  /// the scroll hint from `settings`, waits out each orb's morph on `clock`
   /// and each card's turn on `turnClock`, or on `clock` when none is given,
   /// and tells a VoiceOver user what went wrong through `announce`, which
   /// posts to VoiceOver unless a test records it instead. `now` and
@@ -101,10 +101,10 @@ public final class DrawModel {
   /// before the first draw.
   public internal(set) var revealedCard: CardDetail?
 
-  /// Whether the wearer has put a revealed card away to draw again, by a
-  /// swipe or VoiceOver's Back to Draw, which retires the hint that says
-  /// how. It is remembered across launches (owner ruling on #29).
-  public internal(set) var isSwipeHintRetired = false
+  /// Whether the wearer has put a revealed card away, by a swipe or
+  /// VoiceOver's Back to Draw, which retires the hint that says how. It is
+  /// remembered across launches (owner rulings on #29 and of 2027-01-02).
+  public internal(set) var isScrollHintRetired = false
 
   /// How many draws have begun to show: raised once as the orb starts to
   /// become the drawn card, or the new card starts to turn over in the last
@@ -155,6 +155,10 @@ public final class DrawModel {
   /// again (re: #242).
   public internal(set) var journalDeletes = 0
 
+  /// Whether the card's art is open at the full width of the screen, over
+  /// card detail. The detail page's sheet binds to it (ARCH-11).
+  public var isArtOpen = false
+
   /// The colours on screen: the active deck's at the draw control, and while
   /// a card is on show those of the deck it was drawn from, so a change of
   /// deck changes nothing about it (docs/adr/0030). The accent tints the draw
@@ -165,14 +169,17 @@ public final class DrawModel {
 
   /// The sheet presented over Draw, or `nil` for none. The view's sheet
   /// writes `nil` here when the system dismisses it (ARCH-11). The note
-  /// editor lives over card detail, so it goes whenever detail does.
+  /// editor and the art at full width live over card detail, so they go
+  /// whenever detail does. A sheet opening or closing ends the scroll hint.
   public var destination: DrawDestination? {
     didSet {
+      hint.restart()
       if case .cardDetail = destination {
         return
       }
 
       noteEditor = nil
+      isArtOpen = false
     }
   }
 
@@ -282,8 +289,8 @@ public final class DrawModel {
     }
     let quickReveal = await settings.isOn(.quickReveal)
     // Only ever raised: a retirement this launch may not be written yet.
-    if await settings.isOn(.swipeHintRetired) {
-      isSwipeHintRetired = true
+    if await settings.isOn(.scrollHintRetired) {
+      isScrollHintRetired = true
     }
     switch wanted {
     case .card: await completeCard(quickly: quickReveal)
@@ -298,18 +305,13 @@ public final class DrawModel {
     await completeRequestedDraw()
   }
 
-  /// Writes the swipe hint's retirement to the settings, once it is
-  /// retired, so it stays retired at the next launch. The view runs it in a
-  /// task keyed on `isSwipeHintRetired` (ARCH-8).
-  public func rememberSwipeHint() async {
-    guard isSwipeHintRetired else {
-      return
-    }
-
-    await settings.set(.swipeHintRetired, to: true)
-  }
-
   // MARK: Internal
+
+  /// The scroll hint and the quiet it waits for. See DrawModel+Hint.swift.
+  var hint = ScrollHint()
+
+  /// Where quick reveal and the scroll hint's retirement are kept.
+  let settings: any SettingsStore
 
   /// How many times the note editor has been opened, which numbers each
   /// opening, so a save closes only the editor that asked for it.
@@ -415,8 +417,6 @@ public final class DrawModel {
   /// The colours of the deck the card on show was drawn from.
   private var revealedTheme: DeckTheme?
 
-  private let settings: any SettingsStore
-
   /// What ``isDrawing`` is answering.
   @ObservationIgnored private var wanted = DrawRequest.card
 
@@ -434,6 +434,7 @@ public final class DrawModel {
     revealedNote = card.note
     saveStatus = saved ? .saved : .notSaved
     destination = nil
+    hint.noteNewCard()
   }
 
   /// Draws an ordinary card and reveals it.

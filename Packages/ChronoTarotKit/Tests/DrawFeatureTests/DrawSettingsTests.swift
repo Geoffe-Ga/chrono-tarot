@@ -7,7 +7,7 @@ import TestSupport
 @testable import DrawFeature
 
 /// What the settings change on Draw (FR-SET-1, UX-1, FR-DRAW-3): quick
-/// reveal skips the turn, a reversed card is shown reversed, the swipe hint
+/// reveal skips the turn, a reversed card is shown reversed, the scroll hint
 /// stays retired across launches, and the gear opens Settings.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
@@ -111,50 +111,53 @@ struct DrawSettingsTests {
   }
 
   @Test
-  func `putting the card away by swipe retires the swipe hint and remembers it`() async throws {
+  func `putting the card away by swipe retires the scroll hint and remembers it`() async throws {
     let settings = InMemorySettingsStore()
     let model = try DrawModels.fixture(settings: settings)
     await model.draw()
     await model.finishReveal()
     model.swipeCard(width: 0, height: -60)
-    #expect(model.isSwipeHintRetired)
-    await model.rememberSwipeHint()
-    #expect(await settings.isOn(.swipeHintRetired))
+    #expect(model.isScrollHintRetired)
+    await model.rememberScrollHint()
+    #expect(await settings.isOn(.scrollHintRetired))
   }
 
   @Test
-  func `putting the card away with VoiceOver's Back to Draw retires the swipe hint too`() async throws {
+  func `putting the card away with VoiceOver's Back to Draw retires the scroll hint too`() async throws {
     let settings = InMemorySettingsStore()
     let model = try DrawModels.fixture(settings: settings)
     await model.draw()
     await model.finishReveal()
-    #expect(RevealScreen(model: model)?.showsSwipeHint == true)
+    model.hint.offer()
+    #expect(RevealScreen(model: model)?.showsScrollHint == true)
     model.returnToDrawControl()
     #expect(model.phase == .idle)
-    #expect(model.isSwipeHintRetired, "the VoiceOver action teaches the same thing the swipe does (re: #121)")
-    await model.rememberSwipeHint()
-    #expect(await settings.isOn(.swipeHintRetired))
+    #expect(model.isScrollHintRetired, "the VoiceOver action teaches the same thing the swipe does (re: #121)")
+    await model.rememberScrollHint()
+    #expect(await settings.isOn(.scrollHintRetired))
     await model.draw()
     await model.finishReveal()
-    #expect(RevealScreen(model: model)?.showsSwipeHint == false)
+    model.hint.offer()
+    #expect(RevealScreen(model: model)?.showsScrollHint == false)
   }
 
   @Test
   func `a hint retired at an earlier launch is not shown again`() async throws {
-    let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.swipeHintRetired]))
-    #expect(!model.isSwipeHintRetired, "nothing is read before the first draw")
+    let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.scrollHintRetired]))
+    #expect(!model.isScrollHintRetired, "nothing is read before the first draw")
     await model.draw()
     await model.finishReveal()
-    #expect(model.isSwipeHintRetired)
-    #expect(RevealScreen(model: model)?.showsSwipeHint == false)
+    #expect(model.isScrollHintRetired)
+    model.hint.offer()
+    #expect(RevealScreen(model: model)?.showsScrollHint == false)
   }
 
   @Test
   func `remembering the hint before it is retired writes nothing`() async throws {
     let settings = InMemorySettingsStore()
     let model = try DrawModels.fixture(settings: settings)
-    await model.rememberSwipeHint()
-    #expect(await !settings.isOn(.swipeHintRetired))
+    await model.rememberScrollHint()
+    #expect(await !settings.isOn(.scrollHintRetired))
   }
 
   @Test
@@ -165,7 +168,7 @@ struct DrawSettingsTests {
     model.returnToDrawControl()
     // The view's task has not written the retirement yet.
     await model.draw()
-    #expect(model.isSwipeHintRetired)
+    #expect(model.isScrollHintRetired)
   }
 
   @Test

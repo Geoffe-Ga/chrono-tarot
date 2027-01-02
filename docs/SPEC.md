@@ -137,6 +137,8 @@ Three areas sit side by side, as in Wrist Arcana. Draw is in the middle and is w
    card detail         note editor
 ```
 
+In all three areas, a tap on the art in card or entry detail opens it at the full width of the screen ([section 15](#15-decisions), #280).
+
 A gear at the top left of Draw, level with the clock ([ADR-0043](adr/0043-draws-controls-lie-level-with-the-clock.md)), opens **Decks and Settings** in a sheet: the switches first ([ADR-0020](adr/0020-settings-live-in-their-own-module.md)), then the decks ([ADR-0030](adr/0030-the-deck-library-decides-the-active-deck-from-a-stored-choice-and-an-entitlement-provider.md)).
 
 On watchOS 27, a paged `TabView` reports a new selection only after the swipe passes halfway; watchOS 26 reports it as soon as the swipe starts. Nothing may depend on when the selection changes during a swipe, so the same code is correct on both.
@@ -198,8 +200,8 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 - **FR-DRAW-2.** Activating it draws one card from the active deck using the draw engine ([section 11](#11-randomness)).
 - **FR-DRAW-3.** Draws are upright unless the wearer turns reversals on in Settings. With reversals on, each draw is upright or reversed with equal probability (ADR-0003).
 - **FR-DRAW-4.** The result is saved to the journal before the reveal finishes. If saving fails, the card is still shown and the wearer is told it was not saved.
-- **FR-DRAW-5.** The reveal shows the card at full height. Tapping it, or the info button, opens card detail. Done returns to Draw.
-- **FR-DRAW-6.** Card detail shows the art, name, orientation, the meaning for that orientation, keywords, and the note with an add or edit action.
+- **FR-DRAW-5.** The reveal shows the card at full height. Tapping it, or the info button, opens card detail. Done returns to Draw. A vertical swipe puts the card away. A card left untouched for 8 seconds bounces with the word "Scroll" and a pointing finger to show it, until the wearer first swipes a card away ([section 15](#15-decisions)).
+- **FR-DRAW-6.** Card detail shows the art, name, orientation, the meaning for that orientation, keywords, and the note with an add or edit action. Tapping the art opens it at the full width of the screen, scrolling by finger and Digital Crown, the way up it lies; closing it returns to card detail as it was.
 - **FR-DRAW-7.** A second activation while a draw is in progress is ignored.
 - **FR-DRAW-8.** A deck that fails to load produces an explanatory screen with a retry, never a crash and never a silent fallback card.
 
@@ -207,7 +209,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 
 - **FR-REF-1.** Reference lists the five groups of the active deck (Major Arcana and four suits) with the deck's own names and card counts.
 - **FR-REF-2.** Selecting a group lists its cards in tarot order with a thumbnail and name.
-- **FR-REF-3.** Card detail shows art, name, number (Roman numerals for Major Arcana), group, upright meaning, reversed meaning, and keywords.
+- **FR-REF-3.** Card detail shows art, name, number (Roman numerals for Major Arcana), group, upright meaning, reversed meaning, and keywords. Tapping the art opens it at full width, as in FR-DRAW-6.
 - **FR-REF-4.** A control flips the detail between upright and reversed. The art rotates and the matching meaning comes first.
 - **FR-REF-5.** Search finds cards by name, number, or keyword using dictation, scribble, or the keyboard. Results appear as the wearer types.
 - **FR-REF-6.** The top of Reference shows the last few cards viewed, for returning to a card mid-reading.
@@ -218,7 +220,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 
 - **FR-JRN-1.** The journal lists every saved draw, newest first, grouped by local day, each with thumbnail, name, orientation, time, and the start of its note.
 - **FR-JRN-2.** The list loads in pages and stays smooth with 5,000 entries.
-- **FR-JRN-3.** Entry detail shows the art, name, orientation, date and time, deck, the meaning as it was when drawn, and the note.
+- **FR-JRN-3.** Entry detail shows the art, name, orientation, date and time, deck, the meaning as it was when drawn, and the note. Tapping the art opens it at full width, as in FR-DRAW-6.
 - **FR-JRN-4.** A note can be added, edited, or deleted. Notes hold up to 500 characters; input is trimmed, control characters are removed, and runs of blank lines collapse.
 - **FR-JRN-5.** One entry can be deleted by swipe.
 - **FR-JRN-6.** Several entries can be selected and deleted together after a confirmation that states the count. Select is in view as the Journal opens, and Select All chooses every entry the journal holds, pages not loaded included.
@@ -789,8 +791,25 @@ Draw's first page ships on these defaults, which the owner may revise. They foll
 - **The button.** Light falls on the orb's top and shade gathers at its foot, both drawn under its glyph, two cards. It stands on a base of its own colour, half as bright, that shows for 0.075 of its diameter under it, with a soft shadow. Under a finger it sinks 0.8 of that and dims by a tenth in 0.2 s, and springs back. The glass is not the system's interactive glass, which swells and whitens under a finger (ADR-0043). The opaque style, for Reduce Transparency and Increase Contrast, has the same face, base and press, and its 3:1 edge. The glyph reads at 4.5:1 on the lightest and the darkest of the face, at rest and pressed, in every deck.
 - **Drawing the eye.** The orb rests for 1 s, then a band of light crosses it in 1.4 s, every 4 s. As every second glimmer ends, twelve sparks fly out from behind the orb and fade in 0.9 s, in the same directions each time, at most 0.06 of its diameter above and below it. It starts again from rest whenever it has been stopped, and waits for the deck's colours.
 - **Text size and the not-saved line.** Where the stage scrolls, the orb is at its top, so it is on screen and can be tapped from the start, and the words are under it, what went wrong first (#58).
-- **Over a revealed card.** "Reversed" is one whole word, above the info button where the card is too narrow for both. The swipe hint gives way to it or to the not-saved line where they do not all fit, and shows on the next card that has room (A11Y-2, #58).
+- **Over a revealed card.** "Reversed" is one whole word, above the info button where the card is too narrow for both. "Scroll" and its finger stay whole too. The scroll hint's word and finger give way to it or to the not-saved line where they do not all fit (A11Y-2, #58); the card still bounces.
 - **Tests.** A unit test measures Draw's words on each of the eight screens above, at the stage's width, and checks that the orb takes its whole 0.6, lies inside the stage, and, with its base and its sparks, above the page indicator, from frames measured on the simulators. CI runs every UI test, Double Tap's included, on the 46 mm and the 40 mm simulators.
+
+The hint that a revealed card scrolls away follows the owner's rulings of 2026-12-09 and 2027-01-02 (#280). The details are defaults, which the owner may revise:
+
+- **When.** A face-up card has been on screen for 8 seconds, with the app active, nothing open over it, and no touch. A touch that leaves the card there, a sheet closing, a return to Draw's page or to the app, the end of Always On, and a new card each start the 8 seconds again. VoiceOver's Back to Draw action counts as putting a card away, as before.
+- **What.** The card bounces three times, each lower than the last, in about two seconds, with "Scroll" and a pointing finger at its top. It then rests with both showing, and bounces again after 8 more quiet seconds. With Reduce Motion the word and finger show and nothing moves. What can be tapped never moves with the bounce.
+- **When it ends.** At once on a touch, a sheet, a change of page or Always On. A swipe works throughout, wherever on the stage it starts.
+- **For good.** The first card the wearer puts away retires it, under the key `scrollHintRetired`. The hint before it, "Swipe up to draw again", was stored under `swipeHintRetired`, which is no longer read, so a wearer who learned that one sees this one until their next swipe. ADR-0020 describes the earlier key.
+
+A card's art at the full width of the screen shipped on these defaults, which the owner may revise (#280):
+
+- **Where.** In the detail page that Draw, Reference and the Journal share, a locked deck's preview cards included. Cards a locked deck does not preview have no page, and so no art to open (ADR-0035).
+- **Opening and closing.** A tap on the art opens it in a sheet, whose own close button returns to the page as it was. The Digital Crown scrolls the art while the sheet is open and the page after it.
+- **The way up.** As the art lies on the page: a reversed card opens reversed.
+- **VoiceOver.** The art on the page is a button, "Enlarge Card". The art at full width is an image read as the card is.
+- **Placeholders.** Art still being read, or gone, opens nothing.
+- **Memory.** The art is decoded again for that width in a loader of its own, which drops it as the sheet closes (NFR-3).
+- **Sharpness.** Full width asks for more pixels than a deck ships. Card images are 308 × 532 (8.3); a 46 mm screen is 416 pixels wide, so the art is enlarged by about a third there, and by about a twentieth on a 40 mm screen, 324 wide. Every pixel a deck ships is used. Sharper art needs larger images in the packs.
 
 Also open, for the owner: the card of the day on the watch face and in the Smart Stack (7.6, #55). It shipped on these defaults, which the owner may revise ([ADR-0033](adr/0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md)):
 

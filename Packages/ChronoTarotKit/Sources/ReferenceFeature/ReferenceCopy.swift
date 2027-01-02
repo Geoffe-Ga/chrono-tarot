@@ -44,6 +44,10 @@ enum ReferenceCopy: String, CaseIterable {
   /// What VoiceOver adds to say what Flip does.
   case flipHint = "reference.detail.flip.hint"
 
+  /// VoiceOver's label for the card's art in detail, a button that shows it
+  /// at the full width of the screen.
+  case enlargeArt = "reference.detail.enlargeArt"
+
   /// What VoiceOver reads for a card's heading: a format whose placeholders
   /// take the name, then the orientation.
   case cardLabel = "reference.detail.label"

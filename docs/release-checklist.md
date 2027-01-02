@@ -56,7 +56,7 @@ The UI tests run the system's accessibility audit on every screen they reach (A1
 
 Go through these screens, scrolling each to its end:
 
-- Draw: at rest, a revealed card, a revealed reversed card, card detail, the note editor, and the deck-failure screen
+- Draw: at rest, a revealed card, a revealed reversed card, the scroll hint (leave a card alone for 8 seconds), card detail, its art at full width, the note editor, and the deck-failure screen
 - Settings, its decks and About
 - Reference: the groups, a group's cards, search, and a card, upright and flipped
 - Journal: the list, choosing entries, an entry, its delete question, and the empty state

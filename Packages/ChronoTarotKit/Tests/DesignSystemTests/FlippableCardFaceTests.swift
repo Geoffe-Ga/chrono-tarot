@@ -75,10 +75,7 @@ struct FlippableCardFaceTests {
   /// that is gone by the label the face decides (#39).
   @Test(arguments: [
     ("FlippableCardFace.swift", ".modifier(FittedTurn(degrees: layers.turn, aspectRatio: aspectRatio))"),
-    (
-      "FlippableCardFace.swift",
-      ".modifier(UnavailableArtLabel(label: Self.spokenLabel(unavailableLabel, imageURL: imageURL, art: art.art)))",
-    ),
+    ("FlippableCardFace.swift", "goneLabel: Self.spokenLabel(unavailableLabel, imageURL: imageURL, art: art.art),"),
     ("FittedTurn.swift", ".rotationEffect(.degrees(degrees))"),
     ("FittedTurn.swift", ".scaleEffect(Self.scale(degrees: degrees, aspectRatio: aspectRatio))"),
   ])

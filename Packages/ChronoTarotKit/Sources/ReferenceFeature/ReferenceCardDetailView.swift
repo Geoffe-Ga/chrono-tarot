@@ -14,13 +14,16 @@ import TarotCore
 /// under it (docs/SPEC.md 6.3), so the first meaning is on screen as the
 /// page opens (S1).
 ///
-/// It scrolls and never truncates (A11Y-2). The art is hidden from
-/// VoiceOver; the heading reads the name and the orientation.
+/// It scrolls and never truncates (A11Y-2). A tap on the art opens it at the
+/// full width of the screen. The heading reads the name and the orientation.
 struct ReferenceCardDetailView: View {
   // MARK: Internal
 
   /// The card shown.
   let detail: ReferenceCardDetail
+
+  /// Whether the art is open at the full width of the screen.
+  @Binding var isArtOpen: Bool
 
   /// Turns the card the other way up.
   let flip: () -> Void
@@ -30,8 +33,17 @@ struct ReferenceCardDetailView: View {
     CardDetailArt(imageURL: detail.imageURL, aspectRatio: detail.aspectRatio, isReversed: detail.isReversed)
   }
 
+  /// The art at the full width of the screen, read as the heading is.
+  var enlargement: CardArtEnlargement {
+    CardArtEnlargement(
+      isOpen: $isArtOpen,
+      buttonLabel: ReferenceCopy.enlargeArt.string,
+      cardLabel: detail.accessibilityLabel,
+    )
+  }
+
   var body: some View {
-    CardDetailPage(art: art) {
+    CardDetailPage(art: art, enlargement: enlargement) {
       heading
     } content: {
       ForEach(detail.meanings) { ReferenceMeaningSection(meaning: $0) }
@@ -107,6 +119,7 @@ struct ReferenceCardDetailView: View {
             imageURL: URL(filePath: "/preview/cards/major.00.heic"),
             aspectRatio: 11.0 / 19.0,
           ),
+          isArtOpen: .constant(false),
         ) {
           // A preview shows each orientation on its own page, and does not flip.
         }

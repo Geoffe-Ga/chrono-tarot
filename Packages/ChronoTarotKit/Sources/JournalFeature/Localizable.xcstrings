@@ -169,6 +169,18 @@
         }
       }
     },
+    "journal.detail.enlargeArt" : {
+      "comment" : "VoiceOver's label for the card's picture on its detail page, a button that shows the picture at the full width of the screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlarge Card"
+          }
+        }
+      }
+    },
     "journal.detail.meaning" : {
       "comment" : "A heading in a saved draw's detail, over the card's meaning as it read when the card was drawn.",
       "extractionState" : "manual",

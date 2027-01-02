@@ -59,6 +59,27 @@ struct DrawNoteTests {
     #expect(model.savedNotes == 2)
   }
 
+  /// The editor belongs to the Journal, so all it can tell Draw is what it
+  /// saved, through the callback Draw hands it with the note to edit.
+  @Test
+  func `what the editor over detail saves is kept on the card it was opened for`() async throws {
+    let model = try await Self.detailShown()
+    model.editNote()
+    let target = try #require(model.noteEditor)
+    var edited: NoteTarget?
+    var save: (@MainActor (String?) -> Void)?
+    let view = DrawView(model: model) { EmptyView() } noteEditor: { target, saved in
+      (edited, save) = (target, saved)
+      return EmptyView()
+    }
+    _ = view.noteSheet(for: target)
+    #expect(edited == target)
+    let saveNote = try #require(save)
+    saveNote("Asked about the move.")
+    #expect(model.revealedNote == "Asked about the move.")
+    #expect(model.noteEditor == nil, "its save closes it")
+  }
+
   /// A save that lands after its editor was swiped away closes no editor
   /// opened on the card since, so its draft is not lost (re: #235). The note
   /// saved still shows, and counts once.
@@ -125,7 +146,13 @@ struct DrawNoteTests {
     #expect(noted.noteActionCopy == .editNote)
     #expect(noted.noteHint == Text(verbatim: ""), "a working action's title says what it does")
     _ = noted.body
-    let unsaved = CardDetailView(detail: card, note: nil, editNote: nil, done: Self.noAction)
+    let unsaved = CardDetailView(
+      detail: card,
+      note: nil,
+      isArtOpen: .constant(false),
+      editNote: nil,
+      done: Self.noAction,
+    )
     #expect(unsaved.noteHint == DrawCopy.addNoteHint.text, "the hint says why the action is disabled")
     _ = unsaved.body
   }
@@ -177,7 +204,7 @@ struct DrawNoteTests {
 
   /// Card detail of `card` with `note`, whose actions do nothing.
   private static func view(_ card: CardDetail, note: String?) -> CardDetailView {
-    CardDetailView(detail: card, note: note, editNote: noAction, done: noAction)
+    CardDetailView(detail: card, note: note, isArtOpen: .constant(false), editNote: noAction, done: noAction)
   }
 
   /// What the actions of a detail under test do: nothing, since what they

@@ -181,6 +181,18 @@
         }
       }
     },
+    "draw.detail.enlargeArt" : {
+      "comment" : "VoiceOver's label for the card's picture on its detail page, a button that shows the picture at the full width of the screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlarge Card"
+          }
+        }
+      }
+    },
     "draw.detail.note" : {
       "comment" : "Card detail: the button that opens the editor to add a note to the draw.",
       "extractionState" : "manual",
@@ -433,6 +445,18 @@
         }
       }
     },
+    "draw.scrollHint" : {
+      "comment" : "A hint beside a pointing finger, over a card that bounces: scrolling puts the card away and brings back the Draw button. One word.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scroll"
+          }
+        }
+      }
+    },
     "draw.settings" : {
       "comment" : "VoiceOver's label for the gear on the Draw screen that opens Settings.",
       "extractionState" : "manual",
@@ -441,18 +465,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings"
-          }
-        }
-      }
-    },
-    "draw.swipeHint" : {
-      "comment" : "A hint over the first revealed card: swiping the card away brings back the Draw button.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Swipe up to draw again"
           }
         }
       }

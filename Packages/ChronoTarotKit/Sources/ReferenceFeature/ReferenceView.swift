@@ -88,7 +88,7 @@ public struct ReferenceView: View {
 
     case let .previewCard(position, deck: id):
       if let detail = model.detail(for: position, inLockedDeck: id) {
-        ReferenceCardDetailView(detail: detail) { model.flip(route) }
+        ReferenceCardDetailView(detail: detail, isArtOpen: $model[isArtOpenOn: route]) { model.flip(route) }
       }
     }
   }
@@ -96,7 +96,9 @@ public struct ReferenceView: View {
   /// The detail page for the card at `position`, whose Flip turns that
   /// card in the model, or `nil` until the deck is read.
   func detailView(for position: CardPosition) -> ReferenceCardDetailView? {
-    model.detail(for: position).map { ReferenceCardDetailView(detail: $0) { model.flip(position) } }
+    model.detail(for: position).map { detail in
+      ReferenceCardDetailView(detail: detail, isArtOpen: $model[isArtOpenOn: .card(position)]) { model.flip(position) }
+    }
   }
 
   // MARK: Private

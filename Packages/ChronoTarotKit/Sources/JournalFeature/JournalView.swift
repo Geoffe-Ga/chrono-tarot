@@ -210,6 +210,7 @@ public struct JournalView: View {
         JournalEntryDetailView(
           detail: detail,
           failure: model.deleteFailed(for: id) ? .deleteFailed : nil,
+          isArtOpen: $model[isArtOpenOn: route],
           editNote: { model.editNote(id) },
           delete: { model.requestDelete(id) },
         )

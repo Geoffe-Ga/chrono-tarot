@@ -1,13 +1,13 @@
 import XCTest
 
 /// The tracer's end-to-end path: launch on Draw, draw a card, skip its reveal,
-/// open its detail, close it, put the card away, swipe to the Journal, and find
-/// the same card there, once.
+/// open its detail, see its art at the full width of the screen, go back, leave
+/// the card until it hints that it scrolls away, put it away, swipe to the
+/// Journal, and find the same card there, once.
 ///
-/// The detail is opened by a tap on the swipe hint, and the card put away by a
-/// swipe that starts on it: what is written over the revealed card never stands
-/// between the wearer and the card (#121). The hint takes no touches, so both
-/// land on the card itself, as the tap that skips its turn does.
+/// The detail is opened by a tap on the card, and the card put away by a swipe
+/// that starts on it while the hint shows: what is written over the revealed
+/// card never stands between the wearer and the card (#121, #280).
 ///
 /// It launches with `-ChronoTarotUITestHoldReveal`, which Debug builds answer by
 /// letting the orb's morph run and then holding the card's turn until it is
@@ -60,17 +60,20 @@ final class SmokeUITests: XCTestCase {
     revealed.tap()
     XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "a tap should skip to the revealed card")
     XCTAssertFalse(app.staticTexts["draw.detail.title"].exists, "the skipping tap must not also open card detail")
-    let hint = app.staticTexts["draw.swipeHint"]
-    XCTAssertTrue(hint.exists, "the first revealed card should say how to draw again")
     keepScreenshot(of: app, named: "Draw, revealed")
 
     let cardLabel = revealed.label
-    let cardName = nameFromDetail(app: app, card: revealed, opening: hint)
+    let cardName = nameFromDetail(app: app, card: revealed)
     XCTAssertTrue(info.waitForExistence(timeout: Self.timeout), "Done should return to the revealed card")
 
-    // A swipe up that starts on the hint reaches the card, which goes away.
-    hint.swipeUp()
-    XCTAssertTrue(revealed.waitForNonExistence(timeout: Self.timeout), "a swipe on the hint should put the card away")
+    // Left alone, the card hints that it scrolls away. A swipe up that starts
+    // on it, at a finger's usual pace, does that. While the card's own button
+    // heard the swipe, this one did nothing (#280).
+    let hint = app.staticTexts["draw.scrollHint"]
+    XCTAssertTrue(hint.waitForExistence(timeout: Self.stuck), "a card left alone should hint that it scrolls away")
+    keepScreenshot(of: app, named: "Draw, the scroll hint")
+    revealed.swipeUp()
+    XCTAssertTrue(revealed.waitForNonExistence(timeout: Self.timeout), "a swipe on the card should put it away")
     XCTAssertTrue(drawButton.waitForExistence(timeout: Self.timeout), "the draw control should come back")
 
     app.swipeLeft()
@@ -80,6 +83,10 @@ final class SmokeUITests: XCTestCase {
   // MARK: Private
 
   private static let timeout: TimeInterval = 10
+
+  /// How long to wait for the scroll hint, which a card offers after 8 seconds
+  /// without a touch.
+  private static let stuck: TimeInterval = 8 + timeout
 
   /// The height, in points, of a meaning's first line of text.
   private static let firstLine: CGFloat = 40
@@ -144,14 +151,15 @@ final class SmokeUITests: XCTestCase {
     XCTFail("a draw should reveal a card. \(cause)\nAccessibility hierarchy after the first tap:\n\(hierarchy)")
   }
 
-  /// Opens the revealed card's detail with a tap on the swipe hint, which
-  /// reaches the card, reads the card's name from it, and closes it with Done.
+  /// Opens the revealed card's detail with a tap on the card, reads the card's
+  /// name from it, opens and closes its art at full width, and closes it with
+  /// Done.
   @MainActor
-  private func nameFromDetail(app: XCUIApplication, card: XCUIElement, opening hint: XCUIElement) -> String {
+  private func nameFromDetail(app: XCUIApplication, card: XCUIElement) -> String {
     let cardLabel = card.label
-    hint.tap()
+    card.tap()
     let title = app.staticTexts["draw.detail.title"]
-    XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "a tap on the swipe hint should open card detail")
+    XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "a tap on the card should open card detail")
     let cardName = title.label
     XCTAssertFalse(cardName.isEmpty)
     XCTAssertTrue(cardLabel.hasPrefix(cardName), "the card's label should start with its name: \(cardLabel)")
@@ -166,9 +174,29 @@ final class SmokeUITests: XCTestCase {
       "the meaning should be on screen as detail opens: meaning at \(meaning.frame), screen \(app.frame)",
     )
 
+    checkTheArtOpensAtFullWidth(in: app, readAs: cardLabel)
+    XCTAssertTrue(title.exists, "closing the art should return to card detail")
+
     app.buttons["draw.detail.done"].tap()
     XCTAssertTrue(title.waitForNonExistence(timeout: Self.timeout), "Done should close card detail")
     return cardName
+  }
+
+  /// A tap on the art in card detail opens it as wide as the screen and higher,
+  /// so that it scrolls, and the sheet's own button closes it (#280).
+  @MainActor
+  private func checkTheArtOpensAtFullWidth(in app: XCUIApplication, readAs cardLabel: String) {
+    let art = app.buttons["card.art"]
+    XCTAssertTrue(art.waitForExistence(timeout: Self.timeout), "the art should be a button once it is decoded")
+    art.tap()
+    let card = app.images["card.fullWidth"]
+    XCTAssertTrue(card.waitForExistence(timeout: Self.timeout), "a tap on the art should open it at full width")
+    XCTAssertEqual(card.label, cardLabel, "it should be read as the drawn card was")
+    XCTAssertEqual(card.frame.width, app.frame.width, accuracy: 1, "it should fill the width of the screen")
+    XCTAssertGreaterThan(card.frame.height, app.frame.height, "a tall card should scroll")
+    keepScreenshot(of: app, named: "Card at full width")
+    app.buttons["Close"].firstMatch.tap()
+    XCTAssertTrue(card.waitForNonExistence(timeout: Self.timeout), "the close button should close the art")
   }
 
   /// Keeps a screenshot in the test results, pass or fail, so a CI run shows

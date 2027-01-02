@@ -135,7 +135,8 @@ public final class JournalModel {
   public internal(set) var writeNumber = 0
 
   /// The pages pushed past the list, which the view's stack is bound to
-  /// (ARCH-11). Art found for a detail no longer on it is forgotten.
+  /// (ARCH-11). Art found for a detail no longer on it is forgotten, and art
+  /// open at full width goes with its page.
   public var path: [JournalRoute] = [] {
     didSet {
       detailArt = detailArt.filter { path.contains(.entry($0.key)) }
@@ -144,6 +145,9 @@ public final class JournalModel {
       // its entry was deleted, goes with it, writing nothing.
       if let editor = noteEditor, !path.contains(.entry(editor.entryID)) {
         noteEditor = nil
+      }
+      if artOpenOn != path.last {
+        artOpenOn = nil
       }
     }
   }
@@ -293,6 +297,10 @@ public final class JournalModel {
 
   /// Says that the store has deleted entries.
   let onDeleted: @MainActor () -> Void
+
+  /// The entry page whose art is open at the full width of the screen, or
+  /// `nil` for none (ARCH-11). See JournalModel+Art.swift.
+  var artOpenOn: JournalRoute?
 
   /// The art found for each detail on the path, by entry id.
   var detailArt: [UUID: JournalEntryArt] = [:]

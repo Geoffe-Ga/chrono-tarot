@@ -30,6 +30,9 @@ struct JournalEntryDetailView: View {
   /// Why the page's last delete failed, or `nil` if it did not.
   let failure: JournalCopy?
 
+  /// Whether the art is open at the full width of the screen.
+  @Binding var isArtOpen: Bool
+
   /// Opens the note editor on the entry.
   let editNote: () -> Void
 
@@ -47,6 +50,15 @@ struct JournalEntryDetailView: View {
     detail.cardDetailArt(unavailableLabel: JournalCopy.artUnavailable.string)
   }
 
+  /// The art at the full width of the screen, read as the heading is.
+  var enlargement: CardArtEnlargement {
+    CardArtEnlargement(
+      isOpen: $isArtOpen,
+      buttonLabel: JournalCopy.enlargeArt.string,
+      cardLabel: detail.accessibilityLabel,
+    )
+  }
+
   /// The heading's line under the name: "Reversed" when the card was drawn
   /// reversed, then the deck's name. The name's label already reads both,
   /// so VoiceOver reads neither again.
@@ -56,7 +68,7 @@ struct JournalEntryDetailView: View {
   }
 
   var body: some View {
-    CardDetailPage(art: art) { heading } content: { content }
+    CardDetailPage(art: art, enlargement: enlargement) { heading } content: { content }
       .accessibilityIdentifier("journal.detail")
   }
 
@@ -143,6 +155,7 @@ struct JournalEntryDetailView: View {
     JournalEntryDetailView(
       detail: detail,
       failure: nil,
+      isArtOpen: .constant(false),
       editNote: JournalEntryDetailView.previewAction,
       delete: JournalEntryDetailView.previewAction,
     )

@@ -1,11 +1,13 @@
 import DecksFeature
 import Foundation
 import Settings
+import TarotCore
 import Testing
 import TestSupport
 @testable import AppShell
 @testable import DrawFeature
 @testable import JournalFeature
+@testable import ReferenceFeature
 
 /// When the app tells the wearer that the deck they chose is gone, over the
 /// provider Release runs on and a scripted store (IAP-4, docs/adr/0039).
@@ -106,6 +108,12 @@ struct LostDeckRootTests {
     root.journal.confirmation = .all(count: 2)
     #expect(root.lostDeckShown == nil)
     root.journal.confirmation = nil
+    root.reference.artOpenOn = .group(.major)
+    #expect(root.lostDeckShown == nil, "a card's art at full width")
+    root.reference.artOpenOn = nil
+    root.journal.artOpenOn = .entry(UUID())
+    #expect(root.lostDeckShown == nil)
+    root.journal.artOpenOn = nil
     #expect(root.lostDeckShown != nil)
   }
 
@@ -146,6 +154,8 @@ struct LostDeckRootTests {
     #expect(root.contains(".modifier(LostDeckAlert(root: root))"))
     let alert = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/AppShell/LostDeckAlert.swift")
     #expect(alert.contains(".task(id: root.lostDeckKey) { await root.checkForLostDeck() }"))
+    let covers = ".onChange(of: isShown.wrappedValue, initial: true) { root.draw.noteCovered(isShown.wrappedValue) }"
+    #expect(alert.contains(covers), "Draw's scroll hint waits for the notice to close")
     #expect(alert.contains(".task(id: root.lostDeck.changes) { await root.lostDeck.save() }"))
   }
 

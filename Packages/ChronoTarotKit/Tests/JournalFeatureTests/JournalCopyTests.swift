@@ -101,6 +101,7 @@ struct JournalCopyTests {
     .lastQuarter: "Last Quarter",
     .waningCrescent: "Waning Crescent",
     .artUnavailable: "Card art unavailable",
+    .enlargeArt: "Enlarge Card",
     .meaningHeading: "Meaning when drawn",
     .noteHeading: "Note",
     .loadFailed: "The journal could not be read",

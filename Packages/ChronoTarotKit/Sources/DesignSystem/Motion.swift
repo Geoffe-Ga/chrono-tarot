@@ -34,6 +34,15 @@ public enum Motion {
   /// its new way up when ``flip`` ends, as the cross-fade is (re: #158).
   public static let flipPace = Duration.milliseconds(300)
 
+  /// How long a face-up card lies untouched before its wearer seems stuck,
+  /// and is shown that scrolling puts it away (owner ruling, 2027-01-02: 8
+  /// seconds). The model waits this long on the injected clock.
+  public static let stuck = Duration.seconds(8)
+
+  /// How long one bounce of a card that shows it can be scrolled lasts: each
+  /// of ``nudgeLifts``, up and down again.
+  public static let nudge = nudgeBeat * (2 * nudgeLifts.count)
+
   /// How slowly the gradient behind the orb drifts: one full cycle of its
   /// mesh (docs/SPEC.md 6.3, assumed default on #28: 20 seconds).
   public static let gradientPeriod = Duration.seconds(20)
@@ -134,6 +143,13 @@ public enum Motion {
   }
 
   // MARK: Internal
+
+  /// How far up each bounce of the card lifts it, in points: a few times,
+  /// gently, and a little less each time as it comes to rest.
+  static let nudgeLifts: [Double] = [12, 9, 6]
+
+  /// How long the card takes to rise, and as long again to come back down.
+  static let nudgeBeat = Duration.milliseconds(350)
 
   /// The bounce of the morph's spring: a little, so the outline settles
   /// with life but without a wobble.

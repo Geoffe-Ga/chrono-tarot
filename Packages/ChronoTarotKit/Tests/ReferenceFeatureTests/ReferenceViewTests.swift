@@ -69,7 +69,7 @@ struct ReferenceViewTests {
     let model = try await ReferenceModels.loaded()
     for raw in ["major.08", "cups.02"] {
       let detail = try #require(try model.detail(for: Self.position(raw)))
-      _ = ReferenceCardDetailView(detail: detail) { model.flip(detail.position) }.body
+      _ = ReferenceCardDetailView(detail: detail, isArtOpen: .constant(false)) { model.flip(detail.position) }.body
       for meaning in detail.meanings {
         _ = ReferenceMeaningSection(meaning: meaning).body
       }
@@ -84,7 +84,7 @@ struct ReferenceViewTests {
     let sources = "Packages/ChronoTarotKit/Sources/ReferenceFeature"
     let detail = try Repository.sourceLines("\(sources)/ReferenceCardDetailView.swift")
     let meaning = try Repository.sourceLines("\(sources)/ReferenceMeaningSection.swift")
-    #expect(detail.contains("CardDetailPage(art: art) {"))
+    #expect(detail.contains("CardDetailPage(art: art, enlargement: enlargement) {"))
     #expect(!detail.contains { $0.contains("ScrollView") }, "the shared page does the scrolling")
     #expect(meaning.contains { $0.hasPrefix("CardMeaning(") })
   }

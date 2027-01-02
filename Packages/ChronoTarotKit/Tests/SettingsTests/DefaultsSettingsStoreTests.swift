@@ -35,9 +35,9 @@ struct DefaultsSettingsStoreTests {
   @Test
   func `a second store over the same suite reads what the first one wrote, as a relaunch would`() async throws {
     try await Self.withSuite("Relaunch") { store, _ in
-      await store.set(.swipeHintRetired, to: true)
+      await store.set(.scrollHintRetired, to: true)
       let relaunched = try #require(DefaultsSettingsStore(suiteName: Self.suiteName("Relaunch")))
-      #expect(await relaunched.isOn(.swipeHintRetired))
+      #expect(await relaunched.isOn(.scrollHintRetired))
     }
   }
 
@@ -55,12 +55,12 @@ struct DefaultsSettingsStoreTests {
     let defaults = try #require(UserDefaults(suiteName: name))
     defaults.removePersistentDomain(forName: name)
     defer { defaults.removePersistentDomain(forName: name) }
-    let key = Setting.swipeHintRetired.rawValue
+    let key = Setting.scrollHintRetired.rawValue
     defaults.set(true, forKey: key)
     let store = try DefaultsSettingsStore(defaults: #require(UserDefaults(suiteName: name)))
-    #expect(await store.isOn(.swipeHintRetired), "the store should read what the given defaults hold")
+    #expect(await store.isOn(.scrollHintRetired), "the store should read what the given defaults hold")
     #expect(await !store.isOn(.reversals))
-    await store.set(.swipeHintRetired, to: false)
+    await store.set(.scrollHintRetired, to: false)
     await store.set(.reversals, to: true)
     #expect(defaults.object(forKey: key) as? Bool == false, "the store should write to the given defaults")
     #expect(defaults.bool(forKey: Setting.reversals.rawValue))

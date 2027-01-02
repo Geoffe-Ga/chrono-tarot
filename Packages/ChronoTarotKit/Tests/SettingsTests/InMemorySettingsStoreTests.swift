@@ -26,7 +26,7 @@ struct InMemorySettingsStoreTests {
     await store.set(.reversals, to: true)
     #expect(await store.isOn(.reversals))
     #expect(await !store.isOn(.quickReveal))
-    #expect(await !store.isOn(.swipeHintRetired))
+    #expect(await !store.isOn(.scrollHintRetired))
   }
 
   @Test

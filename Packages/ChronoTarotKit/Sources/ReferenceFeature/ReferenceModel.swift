@@ -48,10 +48,14 @@ public final class ReferenceModel {
   /// The pages pushed past the list of groups, deepest last. The stack's
   /// binding writes it when the wearer goes back, and a card page that
   /// leaves it, or whose place another card takes, forgets the way it lay,
-  /// so every page pushed opens upright (re: #158).
+  /// so every page pushed opens upright (re: #158). Art open at full width
+  /// goes with its page.
   public var path: [ReferenceRoute] = [] {
     didSet {
       orientations = orientations.filter { $0.key < path.count && path[$0.key] == $0.value.route }
+      if artOpenOn != path.last {
+        artOpenOn = nil
+      }
     }
   }
 
@@ -126,6 +130,7 @@ public final class ReferenceModel {
     latestLoad += 1
     browsed = nil
     status = .loading
+    artOpenOn = nil
   }
 
   /// Asks for the deck to be read again, if it failed: the load task, keyed
@@ -237,6 +242,10 @@ public final class ReferenceModel {
   /// is (UX-6). Not observed: it changes what the next move plays, never
   /// what is drawn.
   @ObservationIgnored var isAlwaysOn = false
+
+  /// The card page whose art is open at the full width of the screen, or
+  /// `nil` for none (ARCH-11). See ReferenceModel+Art.swift.
+  var artOpenOn: ReferenceRoute?
 
   /// The previews of the decks the wearer does not own, once read. They hold
   /// each deck's preview cards and no other, so nothing here can show more.

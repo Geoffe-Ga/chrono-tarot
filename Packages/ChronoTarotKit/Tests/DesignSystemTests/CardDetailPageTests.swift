@@ -16,7 +16,7 @@ struct CardDetailPageTests {
 
   @Test(arguments: [false, true])
   func `the page lays out its art, its heading and its meanings, upright or reversed`(isReversed: Bool) throws {
-    let page = CardDetailPage(art: Self.art(isReversed: isReversed)) {
+    let page = CardDetailPage(art: Self.art(isReversed: isReversed), enlargement: .closed) {
       Text(verbatim: "The Fool")
     } content: {
       Self.meanings

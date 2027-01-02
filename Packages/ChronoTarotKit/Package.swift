@@ -23,7 +23,7 @@ let features = ["DrawFeature", "ReferenceFeature", "JournalFeature", "DecksFeatu
 /// The service modules whose protocols a feature uses: the table's "service
 /// protocols". Draw draws and saves through DrawService, the one
 /// draw-then-save path, and Journal lists through Journal's `JournalStore`
-/// protocol (docs/adr/0012). Draw reads quick reveal and the swipe hint, and
+/// protocol (docs/adr/0012). Draw reads quick reveal and the scroll hint, and
 /// Decks shows the Settings screen, through Settings' `SettingsStore`
 /// (docs/adr/0020). Reference browses the active deck through DeckLibrary's
 /// read-only `DeckBrowsing`, which has no draw and no journal (docs/adr/0021),

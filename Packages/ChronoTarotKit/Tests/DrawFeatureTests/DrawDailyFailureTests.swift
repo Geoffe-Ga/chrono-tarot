@@ -1,5 +1,6 @@
 import DesignSystem
 import Journal
+import SwiftUI
 import Testing
 import TestSupport
 @testable import DrawFeature
@@ -107,7 +108,13 @@ struct DrawDailyFailureTests {
     #expect(detail.imageURL == nil)
     #expect(detail.aspectRatio == 11.0 / 19.0)
     #expect(detail.stamp != nil)
-    let art = CardDetailView(detail: detail, note: nil, editNote: Self.nothing, done: Self.nothing).art
+    let art = CardDetailView(
+      detail: detail,
+      note: nil,
+      isArtOpen: .constant(false),
+      editNote: Self.nothing,
+      done: Self.nothing,
+    ).art
     #expect(art.imageURL == nil)
     #expect(art.unavailableLabel == DrawCopy.artUnavailable.string)
     #expect(model.shownTheme == model.theme, "the deck in use lends its colours")

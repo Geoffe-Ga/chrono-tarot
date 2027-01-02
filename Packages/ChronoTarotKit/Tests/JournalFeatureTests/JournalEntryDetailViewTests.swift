@@ -206,6 +206,7 @@ struct JournalEntryDetailViewTests {
     JournalEntryDetailView(
       detail: detail,
       failure: failure,
+      isArtOpen: .constant(false),
       editNote: JournalEntryDetailView.previewAction,
       delete: JournalEntryDetailView.previewAction,
     )

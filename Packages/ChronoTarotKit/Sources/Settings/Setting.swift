@@ -15,7 +15,11 @@ public enum Setting: String, CaseIterable, Sendable {
   case quickReveal
 
   /// Whether the wearer has put a revealed card away, which retires the hint
-  /// that says how to draw again (owner ruling on #29, 2026-12-09). It is
-  /// remembered, not shown in Settings.
-  case swipeHintRetired
+  /// that says how (owner rulings on #29, 2026-12-09, and of 2027-01-02). It
+  /// is remembered, not shown in Settings.
+  ///
+  /// It took the place of `swipeHintRetired`, which retired an earlier hint in
+  /// other words, so a wearer who had learned that one is shown this one.
+  /// Never use that key again: watches may still hold it.
+  case scrollHintRetired
 }
