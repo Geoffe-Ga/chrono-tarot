@@ -30,61 +30,84 @@ struct DrawLayoutTests {
     let top = page.stageTop + orb.top
     let bottom = top + orb.diameter
     #expect(orb.diameter >= Spacing.tapTarget, "\(page.name): orb \(orb.diameter) across, \(fit)")
+    #expect(
+      abs(orb.diameter - 0.6 * page.stageWidth) < 1e-9,
+      "\(page.name): the words leave the orb its whole share of the width: \(orb.diameter)",
+    )
     #expect(top >= page.stageTop, "\(page.name): orb top \(top), stage top \(page.stageTop)")
     #expect(bottom <= page.stageBottom, "\(page.name): orb bottom \(bottom), stage foot \(page.stageBottom), \(fit)")
     #expect(bottom <= page.indicatorTop, "\(page.name): orb bottom \(bottom), page indicator \(page.indicatorTop)")
   }
 
-  /// The card of the day's control shares the gear's row, in the width the
-  /// gear leaves, and is exactly as tall as the gear on every watch, at
-  /// every text size and in every state, so it takes nothing from the stage
-  /// the test above measures. Text scales on the watch legs only
-  /// (`Rendered`).
+  /// The gear and the card of the day's control lie level with the clock, in
+  /// the strip above the page's safe area, and end above the stage, so they
+  /// take nothing from the words and the orb the test above measures (#281).
   @Test(arguments: DrawPage.watchOS26)
-  func `the card of the day's control fits the gear's row, so the orb keeps its place`(page: DrawPage) throws {
-    let width = page.stageWidth - Spacing.tapTarget - Spacing.small
+  func `the gear and the card of the day's control take no height from the page`(page: DrawPage) {
+    let top = ClockRow.top(barHeight: page.barHeight)
+    #expect(top >= 0, "\(page.name): on the screen")
+    #expect(top + Spacing.tapTarget <= page.stageTop, "\(page.name): \(top)")
+  }
+
+  /// The card of the day's control keeps one size on every watch, at every
+  /// text size and in every state, so it never reaches the clock beside it.
+  /// Text scales on the watch legs only (`Rendered`).
+  @Test
+  func `the card of the day's control keeps its size, so it never reaches the clock`() throws {
     for status in [DailyStatus.unknown, .invitation, .drawn(.waningCrescent)] {
-      let button = DailyCardButton(control: DailyControl(status: status, isOffered: true)) {
+      let button = DailyCardButton(control: DailyControl(status: status)) {
         // A layout test draws nothing.
       }
       for size in DynamicTypeSize.allCases {
-        let drawn = try #require(Rendered.size(of: button.dynamicTypeSize(size), width: width))
-        #expect(Double(drawn.height) == Spacing.tapTarget, "\(page.name), \(status), \(size): \(drawn.height)")
-        #expect(Double(drawn.width) <= width, "\(page.name), \(status), \(size): \(drawn.width)")
+        let drawn = try #require(Rendered.size(of: button.dynamicTypeSize(size)))
+        #expect(Double(drawn.height) == Spacing.tapTarget, "\(status), \(size): \(drawn.height)")
+        #expect(Double(drawn.width) == ClockRow.wordWidth, "\(status), \(size): \(drawn.width)")
       }
     }
   }
 
-  /// The prompt gives way only in the compact layout, and the small gaps
-  /// make the tight layout shorter than the fitted one. The deck's name and
-  /// the not-saved line stay in every layout (FR-DRAW-1, FR-DRAW-4).
-  @Test
-  func `the words lose the prompt only when compact, and never the name or the not-saved line`() throws {
-    let words = try Self.wordHeights(width: 150, showsNotSaved: false)
-    let fitted = try #require(words[.fitted])
-    let tight = try #require(words[.tight])
-    let compact = try #require(words[.compact])
-    #expect(abs(tight - (fitted - (Spacing.medium - Spacing.small))) < 0.5, "one gap, narrowed: \(fitted), \(tight)")
-    #expect(compact < tight)
-    #expect(compact > 0, "the deck's name stays")
-    let notSaved = try Self.wordHeights(width: 150, showsNotSaved: true)
-    let compactNotSaved = try #require(notSaved[.compact])
-    #expect(compactNotSaved > compact, "the not-saved line stays when the prompt gives way")
+  /// At the default text size the word shows under the symbol, and neither is
+  /// cut off; at the largest the symbol stands alone. It is real on the
+  /// watch legs only: text scales there alone (`Rendered`), and the host's
+  /// catalog is not compiled, so the word is its key there, too long to fit.
+  @Test(arguments: [DailyStatus.invitation, .drawn(.fullMoon)])
+  func `the card of the day's control shows its word, and is never cut off`(status: DailyStatus) throws {
+    let button = DailyCardButton(control: DailyControl(status: status)) {
+      // A layout test draws nothing.
+    }
+    let usual = try #require(Self.drawn(button, at: .large))
+    if DrawCopy.dailyWord.string == "Today" {
+      #expect(usual.height > 28, "the symbol and the word: \(usual)")
+    }
+    for size in DynamicTypeSize.allCases {
+      let drawn = try #require(Self.drawn(button, at: size))
+      #expect(drawn.minX >= 0 && drawn.maxX <= ClockRow.wordWidth, "\(size): \(drawn)")
+      #expect(drawn.minY >= 0 && drawn.maxY <= Spacing.tapTarget, "\(size): \(drawn)")
+    }
+  }
+
+  /// The deck's name and what went wrong stay in every layout (FR-DRAW-1,
+  /// FR-DRAW-4), and nothing tells the wearer to tap the orb (#281).
+  @Test(arguments: OrbStageFit.allCases)
+  func `the words are the deck's name and what went wrong, in every layout`(fit: OrbStageFit) throws {
+    let name = try #require(Self.wordHeights(width: 150, showsNotSaved: false)[fit])
+    #expect(name > 0, "the deck's name stays")
+    #expect(name < 2 * Spacing.large, "and stands alone, on one line: \(name)")
+    #expect(try #require(Self.wordHeights(width: 150, showsNotSaved: true)[fit]) > name)
     let unreadable = try Self.wordHeights(width: 150, showsNotSaved: false, showsDailyUnreadable: true)
-    #expect(try #require(unreadable[.compact]) > compact, "so does the card of the day's line")
+    #expect(try #require(unreadable[fit]) > name, "so does the card of the day's line")
   }
 
   /// Where the page scrolls, only the first words show as it opens, so what
-  /// went wrong is read before the deck's name and the prompt (re: #58).
+  /// went wrong is read before the deck's name (re: #58).
   @Test
   func `what went wrong comes first where the page scrolls, and last elsewhere`() throws {
     let lines = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DrawFeature/DrawWords.swift")
     let body = try #require(Repository.block(startingWith: "var body", in: lines))
     let first = try #require(body.firstIndex(of: "if fit.scrolls {"))
     let name = try #require(body.firstIndex(of: "if let deckName {"))
-    let prompt = try #require(body.firstIndex(of: "if fit.showsPrompt {"))
     let last = try #require(body.firstIndex(of: "if !fit.scrolls {"))
-    #expect(first < name && name < prompt && prompt < last)
+    #expect(first < name && name < last)
     #expect(body[first + 1] == "problems" && body[last + 1] == "problems")
   }
 
@@ -108,6 +131,11 @@ struct DrawLayoutTests {
   }
 
   // MARK: Private
+
+  /// The box `button` draws in, within its own frame, at the text size `size`.
+  private static func drawn(_ button: DailyCardButton, at size: DynamicTypeSize) -> CGRect? {
+    Rendered.drawnBox(of: button.dynamicTypeSize(size), width: ClockRow.wordWidth, height: Spacing.tapTarget)
+  }
 
   /// The words' height in each layout, at `width`.
   private static func wordHeights(

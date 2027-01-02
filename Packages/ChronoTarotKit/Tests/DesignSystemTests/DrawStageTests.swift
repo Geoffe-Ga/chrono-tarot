@@ -21,7 +21,7 @@ struct DrawStageTests {
         orb: OrbAction(label: Text(verbatim: "Draw"), identifier: "draw.button") {
           // A layout test draws nothing.
         },
-        prompt: { fit in Text(verbatim: fit.showsPrompt ? "prompt" : "name") },
+        words: { fit in Text(verbatim: fit.scrolls ? "scrolling" : "fitted") },
         card: Color.clear,
       )
       _ = stage.body
@@ -58,13 +58,12 @@ struct DrawStageTests {
   /// tell, so each application is pinned in the source as a whole line of
   /// code, so nothing can be added to it unseen (re: #149, #152).
   @Test(arguments: [
-    // OrbStageFit's room for the orb: without it the stage never falls back
-    // to scrolling.
-    ("Glass/DrawStage.swift", ".frame(minHeight: fit.minimumOrbHeight)"),
-    // Each layout's own gaps and words: without them every layout asks for
-    // the same height, and the shorter ones are never taken (#175).
-    ("Glass/DrawStage.swift", "VStack(spacing: fit.spacing) {"),
-    ("Glass/DrawStage.swift", "prompt(fit)"),
+    // The orb's least height: without it the stage never falls back to
+    // scrolling.
+    ("Glass/DrawStage.swift", ".frame(minHeight: OrbMetrics.minimumDiameter)"),
+    // The gap OrbStageFit reckons with, and words that know their layout.
+    ("Glass/DrawStage.swift", "VStack(spacing: OrbStageFit.spacing) {"),
+    ("Glass/DrawStage.swift", "words(fit)"),
     // The opaque surface's edge, which reaches 3:1 against the screen.
     ("Glass/StageSurface.swift", "shape.strokeBorder(edge.color, lineWidth: edge.width)"),
     // Always On's say in the finish: glass stops answering touch when dim.
@@ -97,25 +96,25 @@ struct DrawStageTests {
   }
 
   /// Both of the stage's layouts, the one with the orb in the height left
-  /// and the scrolling one, set the words and the orb at the layout's own
-  /// gap and give the words the layout they are in. A layout that ignored
+  /// and the scrolling one, set the words and the orb at the one gap
+  /// and give the words the layout they are in. A layout that ignored
   /// either would ask `ViewThatFits` for the wrong height (#175).
   @Test
   func `every layout of the stage lays out the words and the orb as the layout says`() throws {
     let lines = try Self.lines(of: "Glass/DrawStage.swift")
-    #expect(lines.count { $0 == "VStack(spacing: fit.spacing) {" } == 2)
-    #expect(lines.count { $0 == "prompt(fit)" } == 2)
+    #expect(lines.count { $0 == "VStack(spacing: OrbStageFit.spacing) {" } == 2)
+    #expect(lines.count { $0 == "words(fit)" } == 2)
   }
 
   /// The scrolling layout opens at its top: the orb, whole, and the beginning
   /// of the words under it. With the words first, a page that opens at the
-  /// orb shows only how they end, such as "a card" of the prompt (re: #58).
+  /// orb shows only how they end (re: #58).
   @Test
   func `the scrolling layout puts the orb first and opens at its top`() throws {
     let lines = try Self.lines(of: "Glass/DrawStage.swift")
     let scrolling = try #require(Repository.block(startingWith: "if fit.scrolls {", in: lines))
     let orb = try #require(scrolling.firstIndex { $0.hasPrefix("orbButton(") })
-    let words = try #require(scrolling.firstIndex(of: "prompt(fit)"))
+    let words = try #require(scrolling.firstIndex(of: "words(fit)"))
     #expect(orb < words)
     #expect(!lines.contains { $0.contains("defaultScrollAnchor") })
   }

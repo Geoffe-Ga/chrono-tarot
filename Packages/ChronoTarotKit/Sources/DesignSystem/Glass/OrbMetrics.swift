@@ -1,8 +1,9 @@
 /// The draw orb's size (docs/SPEC.md 6.3).
 enum OrbMetrics {
   /// The orb's diameter as a share of the width of the area it is laid out
-  /// in (assumed default on #28).
-  static let widthShare = 0.45
+  /// in: larger since the owner's feedback (#281), within the height every
+  /// watch leaves it under the deck's name.
+  static let widthShare = 0.6
 
   /// The smallest orb: the minimum hit target. The orb's area never asks for
   /// less, so where the words above it leave less room, at large Dynamic
@@ -13,7 +14,7 @@ enum OrbMetrics {
   /// against the screen (WCAG 1.4.11).
   static let edgeWidth = Spacing.small / 2
 
-  /// The sparkle's share of the orb's diameter (assumed default on #133).
+  /// The glyph's share of the orb's diameter (assumed default on #133).
   static let glyphShare = 0.4
 
   /// The orb's diameter in an area `width` by `height`: its share of the
@@ -22,10 +23,10 @@ enum OrbMetrics {
     max(minimumDiameter, min(width * widthShare, height))
   }
 
-  /// The point size of the sparkle on an orb `diameter` across. It follows
+  /// The point size of the glyph on an orb `diameter` across. It follows
   /// the orb rather than Dynamic Type, so at the largest text sizes it never
   /// outgrows the circle it sits on; the orb's words are its label, which
-  /// VoiceOver reads and the prompt above it shows (re: #133).
+  /// VoiceOver reads (re: #133).
   static func glyphSize(diameter: Double) -> Double {
     diameter * glyphShare
   }

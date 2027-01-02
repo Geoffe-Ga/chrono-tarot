@@ -4,16 +4,15 @@ import TarotCore
 /// invitation to draw today's card, or today's card once it is drawn
 /// (FR-DAY-3, FR-DAY-4).
 ///
-/// It stands in the gear's row, in the width the gear leaves free, so it
-/// takes no height from the words and the orb and changes none of the
-/// stage's layouts (docs/SPEC.md 15, #175).
+/// It stands level with the clock, so it takes no height from the words and
+/// the orb. Its symbol tells a day whose card is drawn from one whose card is
+/// not; the word under it is the same for both, and VoiceOver reads the
+/// title (docs/SPEC.md 15, #281).
 struct DailyControl: Equatable {
   // MARK: Lifecycle
 
-  /// The control for `status`, which can be seen and touched while it
-  /// `isOffered`.
-  init(status: DailyStatus, isOffered: Bool) {
-    self.isOffered = isOffered
+  /// The control for `status`.
+  init(status: DailyStatus) {
     switch status {
     case .unknown:
       self.title = .dailyUnknown
@@ -34,20 +33,16 @@ struct DailyControl: Equatable {
 
   // MARK: Internal
 
-  /// The words on it.
+  /// What VoiceOver reads it as: what it does.
   let title: DrawCopy
 
-  /// The SF Symbol beside them: the moon's phase once the card is drawn, and
+  /// The SF Symbol on it: the moon's phase once the card is drawn, and
   /// before that one that names no phase.
   let symbolName: String
 
   /// The name of the phase the symbol draws, which VoiceOver reads as the
   /// control's value, or `nil` before the card is drawn.
   let stamp: DrawCopy?
-
-  /// Whether it can be seen, touched and found by VoiceOver. While a draw
-  /// runs it only keeps its place, as the gear does.
-  let isOffered: Bool
 
   // MARK: Private
 

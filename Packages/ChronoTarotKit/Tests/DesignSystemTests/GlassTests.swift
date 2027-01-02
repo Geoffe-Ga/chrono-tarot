@@ -86,16 +86,16 @@ struct GlassTests {
   }
 
   @Test(arguments: [
-    // A 46mm watch's area below the gear: 45% of the width fits.
-    (200.0, 150.0, 90.0),
-    // A 40mm watch: the height left under the prompt is the limit.
+    // A 46mm watch's area below the deck's name: 60% of the width fits.
+    (200.0, 130.0, 120.0),
+    // Under more words, the height left is the limit.
     (154.0, 60.0, 60.0),
     // Never smaller than the minimum hit target.
     (60.0, 20.0, 44.0),
     // A wide, tall area: the width's share.
-    (400.0, 400.0, 180.0),
+    (400.0, 400.0, 240.0),
   ])
-  func `the orb takes 45 percent of the width, within the height left, never below a tap target`(
+  func `the orb takes 60 percent of the width, within the height left, never below a tap target`(
     width: Double,
     height: Double,
     expected: Double,
@@ -104,13 +104,13 @@ struct GlassTests {
   }
 
   @Test
-  func `the orb's share of the width is the assumed 45 percent`() {
-    #expect(OrbMetrics.widthShare == 0.45)
+  func `the orb's share of the width is 60 percent`() {
+    #expect(OrbMetrics.widthShare == 0.6)
   }
 
   /// The orb's area never asks for less than a tap target, so where the
-  /// prompt leaves less than that (large Dynamic Type), the stage scrolls
-  /// instead of drawing the orb over the prompt.
+  /// words leave less than that (large Dynamic Type), the stage scrolls
+  /// instead of drawing the orb over them.
   @Test
   func `the orb's area is at least a tap target tall, and a scrolling stage shows the smallest orb`() {
     #expect(OrbMetrics.minimumDiameter == Spacing.tapTarget)
