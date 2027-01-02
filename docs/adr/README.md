@@ -23,7 +23,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0017](0017-build-the-watchos-26-unit-tests-with-xcode-26.md) | Build the watchOS 26 unit tests with Xcode 26 on `macos-26` | Accepted; amended by ADR-0023; the owner may reverse it |
 | [0018](0018-code-is-mit-and-card-text-is-cc-by-4.md) | The code is MIT, and the original card text is CC BY 4.0 | Accepted |
 | [0019](0019-each-package-module-has-its-own-string-catalog.md) | Each package module has its own String Catalog | Accepted |
-| [0020](0020-settings-live-in-their-own-module.md) | Settings live in their own module, in the standard defaults for now | Accepted; amended by ADR-0022 and ADR-0024 |
+| [0020](0020-settings-live-in-their-own-module.md) | Settings live in their own module, in the standard defaults for now | Accepted; amended by ADR-0022, ADR-0024 and ADR-0043 |
 | [0021](0021-reference-reads-decks-through-deck-browsing.md) | Reference reads decks through DeckLibrary's read-only DeckBrowsing protocol | Accepted; extended by ADR-0035 |
 | [0022](0022-list-settings-sit-beside-the-bool-settings.md) | List settings sit beside the Bool settings, and Reference reads only them | Accepted; extended by ADR-0030; the owner may revise it |
 | [0023](0023-split-the-watchos-27-leg-into-build-test-and-strict-build-jobs.md) | Split the watchOS 27 leg into build, test and strict-build jobs | Accepted; amended by ADR-0041; the owner may reverse it |
@@ -46,6 +46,7 @@ Each file records one decision: what was decided, why, what else was considered,
 | [0040](0040-the-interface-colours-are-derived-from-the-decks-theme.md) | The interface's colours are derived from the deck's theme, and carried in the environment | Accepted; extends ADR-0014; the owner has not ruled on it and may reverse it |
 | [0041](0041-split-the-strict-build-by-platform-and-analyze-by-rule.md) | Split the strict build by platform, and `swiftlint analyze` by rule | Accepted; amends ADR-0023; the owner has not ruled on it and may reverse it |
 | [0042](0042-the-free-deck-is-named-roses-and-lilies-tarot.md) | The free deck is named "Roses & Lilies Tarot (1909)" | Accepted; amends ADR-0007 |
+| [0043](0043-draws-controls-lie-level-with-the-clock.md) | Draw's controls lie level with the clock, as an overlay and not a toolbar | Accepted; amends ADR-0020 |
 
 ADRs 0001 to 0008 were decided by the owner on 2026-12-02, on a decision sheet that laid out the options, trade-offs, costs, and risks for each. Its source is [`../decisions/2026-12-02-chronotarot-scope.json`](../decisions/2026-12-02-chronotarot-scope.json); `.claude/skills/decide/scripts/build.py` turns it back into the page.
 

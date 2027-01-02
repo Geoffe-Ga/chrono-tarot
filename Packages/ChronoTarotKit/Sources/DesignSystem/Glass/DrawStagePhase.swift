@@ -1,6 +1,6 @@
 /// What the draw stage shows (docs/SPEC.md 6.3).
 public enum DrawStagePhase: Hashable, Sendable {
-  /// The glass orb, at rest, with the prompt above it.
+  /// The glass orb, at rest, with the words above it.
   case orb
 
   /// The orb become the drawn card's outline, in glass, for the moment of

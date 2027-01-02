@@ -108,7 +108,7 @@ struct KeywordChipsTests {
     isGlass: Bool,
   ) {
     let finish = KeywordChips.finish(appearance: appearance, glassAvailable: glassAvailable)
-    #expect((finish == .glass(isInteractive: false)) == isGlass)
+    #expect((finish == .glass) == isGlass)
     #expect((finish.edge != nil) == !isGlass, "an opaque chip wears an edge, so its boundary shows")
   }
 

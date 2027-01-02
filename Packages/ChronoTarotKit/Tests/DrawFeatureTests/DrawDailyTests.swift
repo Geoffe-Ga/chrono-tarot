@@ -49,7 +49,7 @@ struct DrawDailyTests {
     await model.refreshCardOfTheDay()
     model.requestCardOfTheDay()
     #expect(model.isDrawing)
-    #expect(DrawScreen(model: model).dailyControl?.isOffered == false, "the control waits while the draw runs")
+    #expect(DrawScreen(model: model).dailyControl == nil, "the control waits while the draw runs")
     await model.completeRequestedDraw()
     #expect(model.phase == .morphing, "the ceremony runs, as for any draw")
     #expect(RevealScreen(model: model)?.stamp == nil, "no stamp until the card is face up")
@@ -66,7 +66,7 @@ struct DrawDailyTests {
     #expect(DrawScreen(model: model).dailyControl == nil, "no control over the card")
     model.returnToDrawControl()
     let control = try #require(DrawScreen(model: model).dailyControl)
-    #expect(control == DailyControl(status: .drawn(phase), isOffered: true))
+    #expect(control == DailyControl(status: .drawn(phase)))
     #expect(control.title == .dailyDrawn)
     #expect(control.symbolName == phase.symbolName)
     #expect(control.stamp == DrawCopy.moonPhase(phase))
@@ -208,11 +208,11 @@ struct DrawDailyTests {
   }
 
   /// `ImageRenderer` presses no button, so the wiring is read: the control
-  /// stands in the gear's row, and its failure plays the failure haptic.
+  /// stands beside the gear, and its failure plays the failure haptic.
   @Test
   func `the control beside the gear asks for the card of the day`() throws {
     let view = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DrawFeature/DrawView.swift")
-    #expect(view.contains("DailyCardButton(control: daily, action: model.requestCardOfTheDay)"))
+    #expect(view.contains("drawDaily: model.requestCardOfTheDay,"))
     #expect(view.contains(".sensoryFeedback(Haptics.failed, trigger: model.dailyFailures)"))
     #expect(view.contains("showsDailyUnreadable: screen.showsDailyUnreadable,"))
   }

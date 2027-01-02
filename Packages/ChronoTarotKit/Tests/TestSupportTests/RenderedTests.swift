@@ -53,4 +53,24 @@ struct RenderedTests {
   func `a view that draws nothing has no box`() {
     #expect(Rendered.drawnBox(of: EmptyView(), width: 10, height: 10) == nil)
   }
+
+  /// Only what differs is in the box: here a square in one view alone, 10
+  /// points from the left and 4 from the top.
+  @Test
+  func `two views differ where one draws what the other does not`() throws {
+    let ground = Rectangle().fill(.black)
+    let square = Rectangle().fill(.white).frame(width: 6, height: 8).offset(x: 10, y: 4)
+    let marked = ground.overlay(alignment: .topLeading) { square }
+    let box = try #require(Rendered.difference(between: ground, and: marked, width: 40, height: 20))
+    #expect(box == CGRect(x: 10, y: 4, width: 6, height: 8))
+    #expect(Rendered.difference(between: marked, and: marked, width: 40, height: 20) == .zero)
+  }
+
+  /// Nothing drawn is no screen to compare, not a screen that is the same.
+  @Test
+  func `a view that draws nothing cannot be compared`() {
+    let ground = Rectangle().fill(.black)
+    #expect(Rendered.difference(between: EmptyView(), and: EmptyView(), width: 10, height: 10) == nil)
+    #expect(Rendered.difference(between: ground, and: EmptyView(), width: 10, height: 10) == nil)
+  }
 }

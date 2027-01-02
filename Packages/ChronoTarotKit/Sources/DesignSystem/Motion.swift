@@ -52,6 +52,30 @@ public enum Motion {
   /// display's full rate (NFR-3).
   public static let gradientFrameInterval = 1.0 / 30
 
+  /// How often a glimmer crosses the draw orb at rest (#281).
+  public static let glimmerPeriod = Duration.seconds(4)
+
+  /// How long the orb rests before each glimmer.
+  public static let glimmerRest = Duration.seconds(1)
+
+  /// How long a glimmer takes to cross the orb.
+  public static let glimmer = Duration.milliseconds(1400)
+
+  /// How often the orb lets off a burst of sparks: as every second glimmer
+  /// ends.
+  public static let burstPeriod = Duration.seconds(8)
+
+  /// How long a burst lasts.
+  public static let burst = Duration.milliseconds(900)
+
+  /// The shortest time between two frames of the glimmer and the burst, in
+  /// seconds: the gradient's, so the page is drawn no more often for them
+  /// (NFR-3).
+  public static let attractionFrameInterval = gradientFrameInterval
+
+  /// How long the orb takes to sink under a finger, and to spring back.
+  public static let press = Duration.milliseconds(200)
+
   /// `duration` in seconds, as SwiftUI's animations take it.
   public static func seconds(_ duration: Duration) -> Double {
     let (seconds, attoseconds) = duration.components
@@ -89,6 +113,12 @@ public enum Motion {
     }
   }
 
+  /// The animation the draw orb sinks and springs back with, or, for
+  /// `reduceMotion`, dims with: it does not move then (``OrbPress``).
+  public static func animation(forPress reduceMotion: Bool) -> Animation {
+    reduceMotion ? .easeInOut(duration: seconds(press)) : .spring(duration: seconds(press), bounce: pressBounce)
+  }
+
   /// The animation a card in detail flips with in `style`: a spring with no
   /// bounce, paced at ``flipPace``, for the half turn, which has settled by
   /// the time ``flip`` ends, and an even fade lasting ``flip`` for Reduce
@@ -124,4 +154,7 @@ public enum Motion {
   /// The bounce of the morph's spring: a little, so the outline settles
   /// with life but without a wobble.
   static let morphBounce = 0.15
+
+  /// The bounce of the press's spring: enough to feel like a key let go.
+  static let pressBounce = 0.35
 }

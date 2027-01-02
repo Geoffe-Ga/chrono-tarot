@@ -1,7 +1,7 @@
 public import SwiftUI
 
 /// The draw control and the card it becomes (docs/SPEC.md 6.3): the glass orb
-/// under its prompt, which morphs into the drawn card's outline, which gives
+/// under the deck's name, which morphs into the drawn card's outline, which gives
 /// way to the card.
 ///
 /// The stage owns the morph's namespace and its one `GlassEffectContainer`,
@@ -15,30 +15,29 @@ public import SwiftUI
 /// The outline is glass only while it is the outline. Once the stage shows
 /// the card, nothing glass is left on it (DS-1), and glass never sits on
 /// glass (DS-4). `card` is built by the caller when it makes the stage, and
-/// `prompt` by the caller for each layout the stage tries, so whatever they
+/// `words` by the caller for each layout the stage tries, so whatever they
 /// hold is laid out with the caller.
-public struct DrawStage<Prompt: View, Card: View>: View {
+public struct DrawStage<Words: View, Card: View>: View {
   // MARK: Lifecycle
 
   /// A stage showing `phase`. The orb is tinted with `tint`, or the neutral
   /// token while there is none, and wears its glyph in `foreground`; `orb`
-  /// says what pressing it does. `prompt(fit)` sits above the orb, laid out
-  /// as `fit` says: at its spacing, and without the prompt itself where it
-  /// gives way (``OrbStageFit``). `card` is shown at the outline and after
+  /// says what pressing it does. `words(fit)` go with the orb, laid out for
+  /// `fit` (``OrbStageFit``). `card` is shown at the outline and after
   /// it, framed as the card will be.
   public init(
     phase: DrawStagePhase,
     tint: DeckTint?,
     foreground: OrbForeground,
     orb: OrbAction,
-    prompt: @escaping @MainActor (OrbStageFit) -> Prompt,
+    words: @escaping @MainActor (OrbStageFit) -> Words,
     card: Card,
   ) {
     self.phase = phase
     self.tint = tint
     self.foreground = foreground
     self.orb = orb
-    self.prompt = prompt
+    self.words = words
     self.card = card
   }
 
@@ -51,10 +50,9 @@ public struct DrawStage<Prompt: View, Card: View>: View {
       switch phase {
       case .orb:
         // The first layout that fits the height wins (OrbStageFit): the orb
-        // under the words, closer to them on a shorter page, then under the
-        // deck's name alone; or, where even that leaves less than a tap
-        // target at large Dynamic Type, the smallest orb and the words under
-        // it scrolling, so the orb never lies over the words. Each layout's
+        // under the words; or, where they leave less than a tap target at
+        // large Dynamic Type, the smallest orb and the words under it
+        // scrolling, so the orb never lies over the words. Each layout's
         // height is measured on the page, not taken from the device (#175).
         ViewThatFits(in: .vertical) {
           ForEach(OrbStageFit.allCases, id: \.self) { fit in
@@ -92,7 +90,7 @@ public struct DrawStage<Prompt: View, Card: View>: View {
   private let tint: DeckTint?
   private let foreground: OrbForeground
   private let orb: OrbAction
-  private let prompt: @MainActor (OrbStageFit) -> Prompt
+  private let words: @MainActor (OrbStageFit) -> Words
   private let card: Card
 
   /// The orb and the outline: the deck's accent, or the neutral token while
@@ -106,18 +104,18 @@ public struct DrawStage<Prompt: View, Card: View>: View {
   private func orbLayout(_ fit: OrbStageFit, appearance: GlassAppearance, style: MorphStyle) -> some View {
     if fit.scrolls {
       ScrollView {
-        VStack(spacing: fit.spacing) {
+        VStack(spacing: OrbStageFit.spacing) {
           // The orb first, so it is on the page from the start, and the
           // words read on from their beginning under it. Above it, a page
           // that opened at the orb showed only how they end (re: #58).
           orbButton(diameter: fit.orbDiameter(width: .zero, height: .zero), appearance: appearance, style: style)
-          prompt(fit)
+          words(fit)
         }
         .frame(maxWidth: .infinity)
       }
     } else {
-      VStack(spacing: fit.spacing) {
-        prompt(fit)
+      VStack(spacing: OrbStageFit.spacing) {
+        words(fit)
         GeometryReader { proxy in
           orbButton(
             diameter: fit.orbDiameter(width: proxy.size.width, height: proxy.size.height),
@@ -126,7 +124,7 @@ public struct DrawStage<Prompt: View, Card: View>: View {
           )
           .frame(width: proxy.size.width, height: proxy.size.height)
         }
-        .frame(minHeight: fit.minimumOrbHeight)
+        .frame(minHeight: OrbMetrics.minimumDiameter)
       }
     }
   }
@@ -145,14 +143,13 @@ public struct DrawStage<Prompt: View, Card: View>: View {
   }
 
   /// The card's outline, which the orb becomes: glass around the space the
-  /// card will fill, whose glass does not react to touch.
+  /// card will fill.
   private func outline(appearance: GlassAppearance, style: MorphStyle) -> some View {
     Color.clear.modifier(StageSurface(
       shape: RoundedRectangle(cornerRadius: Corner.card),
       fill: fill,
       appearance: appearance,
       style: style,
-      isInteractive: false,
       namespace: namespace,
     ))
   }
@@ -166,14 +163,7 @@ public struct DrawStage<Prompt: View, Card: View>: View {
     tint: gold,
     foreground: .dark,
     orb: OrbAction(label: Text(verbatim: "Draw a card"), identifier: "draw.button") { phase = .outline },
-    prompt: { layout in
-      VStack(spacing: layout.spacing) {
-        Text(verbatim: "Development Deck").font(Typography.caption)
-        if layout.showsPrompt {
-          Text(verbatim: "Tap the orb for a card").font(Typography.body)
-        }
-      }
-    },
+    words: { _ in Text(verbatim: "Development Deck").font(Typography.caption) },
     card: Button {
       phase = phase == .outline ? .card : .orb
     } label: {
