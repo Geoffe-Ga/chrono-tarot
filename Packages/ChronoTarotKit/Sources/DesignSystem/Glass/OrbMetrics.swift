@@ -10,6 +10,10 @@ enum OrbMetrics {
   /// Type, the stage scrolls rather than draw the orb over them.
   static let minimumDiameter = Spacing.tapTarget
 
+  /// How far the base the orb stands on shows under its foot, as a share of
+  /// the orb's diameter (#281). It lies outside the orb's frame.
+  static let baseShare = 0.075
+
   /// The width of the edge an opaque orb wears, so its boundary reaches 3:1
   /// against the screen (WCAG 1.4.11).
   static let edgeWidth = Spacing.small / 2

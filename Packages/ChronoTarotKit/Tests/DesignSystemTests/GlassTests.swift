@@ -137,72 +137,20 @@ struct GlassTests {
 
   /// An opaque surface wears an edge that reaches 3:1 against the screen
   /// (WCAG 1.4.11); glass needs none (re: #134).
-  @Test(arguments: [true, false])
-  func `an opaque surface wears the orb's edge, in its colour and width`(isInteractive: Bool) {
-    let finish = SurfaceFinish.decide(
-      appearance: .opaque,
-      glassAvailable: true,
-      isInteractive: isInteractive,
-      isLuminanceReduced: false,
-    )
-    #expect(finish == .opaque(edge: SurfaceEdge(color: Palette.orbEdge, width: OrbMetrics.edgeWidth)))
-    #expect(finish.edge == .orb)
+  @Test
+  func `an opaque surface wears the orb's edge, in its colour and width, and glass wears none`() {
+    let opaque = SurfaceFinish.decide(appearance: .opaque, glassAvailable: true)
+    #expect(opaque == .opaque(edge: SurfaceEdge(color: Palette.orbEdge, width: OrbMetrics.edgeWidth)))
+    #expect(opaque.edge == .orb)
     #expect(SurfaceEdge.orb.width > 0)
+    let glass = SurfaceFinish.decide(appearance: .glass, glassAvailable: true)
+    #expect(glass == .glass)
+    #expect(glass.edge == nil)
   }
 
-  @Test
-  func `where glass is unavailable the surface is opaque, with its edge, whatever the appearance`() {
-    for appearance in [GlassAppearance.glass, .opaque] {
-      let finish = SurfaceFinish.decide(
-        appearance: appearance,
-        glassAvailable: false,
-        isInteractive: true,
-        isLuminanceReduced: false,
-      )
-      #expect(finish == .opaque(edge: .orb), "\(appearance)")
-    }
-  }
-
-  @Test
-  func `glass wears no edge, and answers touch only where it is asked to`() {
-    let orb = SurfaceFinish.decide(
-      appearance: .glass,
-      glassAvailable: true,
-      isInteractive: true,
-      isLuminanceReduced: false,
-    )
-    let outline = SurfaceFinish.decide(
-      appearance: .glass,
-      glassAvailable: true,
-      isInteractive: false,
-      isLuminanceReduced: false,
-    )
-    #expect(orb == .glass(isInteractive: true))
-    #expect(outline == .glass(isInteractive: false))
-    #expect(orb.edge == nil)
-  }
-
-  /// In Always On the screen is dimmed and the wrist is down, so the orb's
-  /// glass stops answering touch: it neither reacts nor lights up while
-  /// dimmed (UX-6, re: #137 item 1).
-  @Test
-  func `with the screen dimmed in Always On the glass does not answer touch`() {
-    for isInteractive in [true, false] {
-      let finish = SurfaceFinish.decide(
-        appearance: .glass,
-        glassAvailable: true,
-        isInteractive: isInteractive,
-        isLuminanceReduced: true,
-      )
-      #expect(finish == .glass(isInteractive: false))
-    }
-    let opaque = SurfaceFinish.decide(
-      appearance: .opaque,
-      glassAvailable: true,
-      isInteractive: true,
-      isLuminanceReduced: true,
-    )
-    #expect(opaque == .opaque(edge: .orb), "a dimmed opaque surface keeps its edge")
+  @Test(arguments: [GlassAppearance.glass, .opaque])
+  func `where glass is unavailable the surface is opaque, with its edge`(appearance: GlassAppearance) {
+    #expect(SurfaceFinish.decide(appearance: appearance, glassAvailable: false) == .opaque(edge: .orb))
   }
 
   // MARK: Private

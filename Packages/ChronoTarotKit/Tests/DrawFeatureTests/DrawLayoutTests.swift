@@ -29,6 +29,8 @@ struct DrawLayoutTests {
     let orb = fit.orb(width: page.stageWidth, height: page.stageHeight, words: words[fit] ?? .infinity)
     let top = page.stageTop + orb.top
     let bottom = top + orb.diameter
+    // The base the orb stands on, and the sparks it lets off, reach below it.
+    let reach = bottom + orb.diameter * 0.1
     #expect(orb.diameter >= Spacing.tapTarget, "\(page.name): orb \(orb.diameter) across, \(fit)")
     #expect(
       abs(orb.diameter - 0.6 * page.stageWidth) < 1e-9,
@@ -36,7 +38,7 @@ struct DrawLayoutTests {
     )
     #expect(top >= page.stageTop, "\(page.name): orb top \(top), stage top \(page.stageTop)")
     #expect(bottom <= page.stageBottom, "\(page.name): orb bottom \(bottom), stage foot \(page.stageBottom), \(fit)")
-    #expect(bottom <= page.indicatorTop, "\(page.name): orb bottom \(bottom), page indicator \(page.indicatorTop)")
+    #expect(reach <= page.indicatorTop, "\(page.name): orb reaches \(reach), page indicator \(page.indicatorTop)")
   }
 
   /// The gear and the card of the day's control lie level with the clock, in

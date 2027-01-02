@@ -41,6 +41,10 @@ struct DrawScreen: Equatable {
       && !model.isAlwaysOn
       && model.destination == nil
       && model.isOnScreen
+    // The orb draws the eye only at rest, where the gradient drifts behind
+    // it: not while the draw it was pressed for runs, nor before the deck is
+    // read, whose colours it is drawn in (#281).
+    self.isOrbAttracting = isGradientDrifting && stagePhase == .orb && !model.isDrawing && look != nil
     self.doubleTap = Self.doubleTap(on: screen, model: model)
   }
 
@@ -99,6 +103,9 @@ struct DrawScreen: Equatable {
   /// Whether the gradient drifts: behind the orb and the outline, not behind
   /// the card, a sheet or another page, and not in Always On.
   let isGradientDrifting: Bool
+
+  /// Whether the orb draws the eye with its glimmer and its sparks.
+  let isOrbAttracting: Bool
 
   /// What Double Tap does on this screen, or `nil` for nothing: while a draw
   /// runs, while the card is on its way, while a Retry runs, and while a

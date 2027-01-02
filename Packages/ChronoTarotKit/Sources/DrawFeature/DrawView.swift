@@ -159,6 +159,7 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
             label: DrawCopy.drawButton.text,
             identifier: "draw.button",
             answersDoubleTap: screen.doubleTap == .draw,
+            attracts: screen.isOrbAttracting,
             action: model.requestDraw,
           ),
           words: { words(screen, fit: $0) },

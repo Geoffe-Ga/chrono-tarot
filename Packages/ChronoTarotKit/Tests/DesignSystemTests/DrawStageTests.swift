@@ -18,7 +18,7 @@ struct DrawStageTests {
         phase: phase,
         tint: tint,
         foreground: .dark,
-        orb: OrbAction(label: Text(verbatim: "Draw"), identifier: "draw.button") {
+        orb: OrbAction(label: Text(verbatim: "Draw"), identifier: "draw.button", attracts: true) {
           // A layout test draws nothing.
         },
         words: { fit in Text(verbatim: fit.scrolls ? "scrolling" : "fitted") },
@@ -66,8 +66,8 @@ struct DrawStageTests {
     ("Glass/DrawStage.swift", "words(fit)"),
     // The opaque surface's edge, which reaches 3:1 against the screen.
     ("Glass/StageSurface.swift", "shape.strokeBorder(edge.color, lineWidth: edge.width)"),
-    // Always On's say in the finish: glass stops answering touch when dim.
-    ("Glass/StageSurface.swift", "isLuminanceReduced: isLuminanceReduced,"),
+    // The glass, which never answers touch itself: the orb's press does.
+    ("Glass/StageSurface.swift", ".glassEffect(.regular.tint(fill), in: shape)"),
     // A reversed card's art, turned a half turn in card detail.
     ("CardFace.swift", ".rotationEffect(.degrees(Self.planeRotation(isReversed: isReversed)))"),
     // The gradient rests under Reduce Motion alone.

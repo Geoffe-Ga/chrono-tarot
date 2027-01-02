@@ -143,14 +143,13 @@ public struct DrawStage<Words: View, Card: View>: View {
   }
 
   /// The card's outline, which the orb becomes: glass around the space the
-  /// card will fill, whose glass does not react to touch.
+  /// card will fill.
   private func outline(appearance: GlassAppearance, style: MorphStyle) -> some View {
     Color.clear.modifier(StageSurface(
       shape: RoundedRectangle(cornerRadius: Corner.card),
       fill: fill,
       appearance: appearance,
       style: style,
-      isInteractive: false,
       namespace: namespace,
     ))
   }

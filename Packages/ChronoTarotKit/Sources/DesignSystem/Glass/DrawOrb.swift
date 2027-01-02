@@ -2,12 +2,14 @@ import SwiftUI
 
 // MARK: - DrawOrb
 
-/// The draw control at rest (docs/SPEC.md 6.3): a glass circle tinted by the
-/// deck that answers touch, with a sparkle on it. It is a button, so
+/// The draw control at rest (docs/SPEC.md 6.3): a raised, round button tinted
+/// by the deck, with cards on it (``OrbButtonStyle``). It is a button, so
 /// VoiceOver reads it as one, and its hit target is its whole circle. It is
 /// also the screen's primary action, which Double Tap presses, while its
 /// action says it answers Double Tap.
 struct DrawOrb: View {
+  // MARK: Internal
+
   let orb: OrbAction
   let diameter: Double
   let fill: Color
@@ -18,33 +20,39 @@ struct DrawOrb: View {
 
   var body: some View {
     Button(action: orb.action) {
-      Self.glyph(diameter: diameter)
-        .foregroundStyle(foreground.color)
-        .frame(width: diameter, height: diameter)
-        .contentShape(Circle())
-        .modifier(StageSurface(
-          shape: Circle(),
-          fill: fill,
-          appearance: appearance,
-          style: style,
-          isInteractive: true,
-          namespace: namespace,
-        ))
+      Self.glyph(diameter: diameter).foregroundStyle(foreground.color)
     }
-    .buttonStyle(.plain)
+    .buttonStyle(OrbButtonStyle(
+      diameter: diameter,
+      fill: fill,
+      attracts: orb.attracts,
+      reduceMotion: reduceMotion,
+      surface: StageSurface(
+        shape: Circle(),
+        fill: fill,
+        appearance: appearance,
+        style: style,
+        namespace: namespace,
+      ),
+    ))
     .handGestureShortcut(.primaryAction, isEnabled: orb.answersDoubleTap)
     .accessibilityLabel(orb.label)
     .accessibilityIdentifier(orb.identifier)
   }
 
-  /// The sparkle on an orb `diameter` across, sized from the orb, not a
-  /// text style: see ``OrbMetrics/glyphSize(diameter:)``. It is decoration:
-  /// VoiceOver reads the orb's label, not the glyph.
+  /// The cards on an orb `diameter` across, sized from the orb, not a text
+  /// style: see ``OrbMetrics/glyphSize(diameter:)``. They say what the orb
+  /// does now that no words do (#281), and are decoration to VoiceOver, which
+  /// reads the orb's label.
   static func glyph(diameter: Double) -> some View {
-    Image(systemName: "sparkles")
+    Image(systemName: "rectangle.portrait.on.rectangle.portrait.angled.fill")
       .font(.system(size: OrbMetrics.glyphSize(diameter: diameter)))
       .accessibilityHidden(true)
   }
+
+  // MARK: Private
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 }
 
 // MARK: - Previews
