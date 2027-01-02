@@ -123,6 +123,16 @@ enum JournalCopy: String, CaseIterable {
   /// Stops choosing entries to delete.
   case selectDone = "journal.select.done"
 
+  /// Chooses every entry the journal holds (FR-JRN-6, re: #279).
+  case selectAll = "journal.select.all"
+
+  /// Unchooses every entry, once all are chosen.
+  case deselectAll = "journal.select.none"
+
+  /// Shown when the journal could not be read for Select All, so nothing more
+  /// was chosen (ARCH-9, FR-JRN-9).
+  case selectAllFailed = "journal.select.allFailed"
+
   /// The moon-phase stamp: new moon (FR-DAY-4).
   case newMoon = "journal.moonPhase.newMoon"
 

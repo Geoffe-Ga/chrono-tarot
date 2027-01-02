@@ -85,6 +85,10 @@ actor PrefilledJournalStore: JournalStore {
     try await fixed.count + inner.count()
   }
 
+  func ids() async throws(JournalError) -> Set<UUID> {
+    try await inner.ids().union(fixed.map(\.id))
+  }
+
   func holding(_ ids: Set<UUID>) async throws(JournalError) -> [JournalEntry] {
     try await (fixed.filter { ids.contains($0.id) } + inner.holding(ids)).sorted { $0.precedes($1) }
   }

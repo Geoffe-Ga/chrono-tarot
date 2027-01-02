@@ -23,7 +23,7 @@ extension XCUIApplication {
   ///
   /// Call it after `launch()` and before the first gesture a test depends on.
   /// It taps the clock, above every row of a list and to the right of Draw's
-  /// gear and card of the day, on every watch.
+  /// gear and card of the day, and of the Journal's Select, on every watch.
   /// Each test then checks that the tap changed nothing, so a layout that puts
   /// a control there fails the test instead of passing by luck.
   ///

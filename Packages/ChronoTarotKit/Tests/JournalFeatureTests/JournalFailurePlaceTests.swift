@@ -1,4 +1,3 @@
-import DesignSystem
 import Journal
 import SwiftUI
 import Testing
@@ -73,13 +72,14 @@ struct JournalFailurePlaceTests {
   /// The buttons go when the wearer taps Done, which they can while the
   /// delete or the count runs. The failure is not lost with them.
   @Test(arguments: [Attempt.selected, .all, .count])
-  func `a delete or a count that fails after Done is told under Select`(attempt: Attempt) async throws {
+  func `a delete or a count that fails after Done is told for Select, at the top`(attempt: Attempt) async throws {
     let (model, store) = try await Self.loaded()
     try await Self.ask(attempt, model)
     model.endSelecting()
     await store.failNextWrite()
     await model.completeWrite()
     #expect(Self.places(in: model) == [.control(.select)])
+    #expect(model.failurePlaceAtTop == .control(.select))
     #expect(model.failureToReveal == .control(.select))
   }
 
@@ -131,7 +131,7 @@ struct JournalFailurePlaceTests {
 
   /// The parts are drawn, not the page (`JournalViewTests`).
   @Test
-  func `the day of a failed swipe, and the buttons after a failed Delete All, are taller by the line`() async throws {
+  func `the day of a failed swipe, and the footer after a failed Delete All, are taller by the line`() async throws {
     let (model, store) = try await Self.loaded()
     let view = JournalView(model: model)
     let day = try #require(model.days.first)
@@ -140,45 +140,35 @@ struct JournalFailurePlaceTests {
     let line = try Self.height(JournalFailureLine(.deleteFailed, at: Attempt.swipe.place))
     #expect(try abs(Self.height(view.section(for: day)) - dayBefore - line) <= 2)
     model.beginSelecting()
-    let buttonsBefore = try Self.height(JournalSelectionFooter(model: model))
+    let footerBefore = try Self.height(JournalDeleteAllFooter(model: model))
     try await Self.fail(.all, model, store)
-    // The line takes the place of the gap between Delete All and Done.
-    let grown = line - Spacing.small
-    #expect(try abs(Self.height(JournalSelectionFooter(model: model)) - buttonsBefore - grown) <= 2)
+    #expect(try abs(Self.height(JournalDeleteAllFooter(model: model)) - footerBefore - line) <= 2)
   }
 
-  /// The line comes right under the button that failed.
-  @Test
-  func `the buttons under the list are Select, or the two deletes and Done, and one that failed is named`(
-  ) async throws {
+  /// Select and the bar's buttons are not in the list, so their failures are
+  /// told at its top. Delete All and the rows are, and have their own lines.
+  @Test(arguments: Attempt.allCases)
+  func `only a failure of a button outside the list is told at the top`(attempt: Attempt) async throws {
     let (model, store) = try await Self.loaded()
-    #expect(model.controls == [.select])
-    model.beginSelecting()
-    #expect(model.controls == [.deleteSelected, .deleteAll, .selectDone])
-    #expect(model.failedControl == nil)
-    try await Self.fail(.selected, model, store)
-    #expect(model.failedControl == .deleteSelected)
-    try await Self.fail(.all, model, store)
-    #expect(model.failedControl == .deleteAll)
-    try await Self.fail(.count, model, store)
-    #expect(model.failedControl == .deleteAll, "Delete All asked for the count")
+    #expect(model.failurePlaceAtTop == nil)
+    try await Self.fail(attempt, model, store)
+    #expect(model.failurePlaceAtTop == (attempt == .selected ? .control(.deleteSelected) : nil))
   }
 
   /// `ImageRenderer` neither scrolls a list nor splits its sections, so both
   /// are read from the source, whole lines only.
   @Test
-  func `the list scrolls to the line, a row between the button that failed and those below it`() throws {
+  func `the list scrolls to the line, a row at its top or under Delete All`() throws {
     let folder = "Packages/ChronoTarotKit/Sources/JournalFeature"
     let list = try Repository.sourceLines("\(folder)/JournalView.swift")
     #expect(list.contains(".reveals(model.failureToReveal, after: model.writeFailures, isRow: true)"))
-    #expect(list.contains("if let failure = model.failureLine(at: .top) {"))
+    #expect(list.contains("if let place = model.failurePlaceAtTop, let failure = model.failureLine(at: place) {"))
+    #expect(list.contains("JournalFailureLine(failure, at: place)"))
     #expect(try Repository.sourceLines("\(folder)/JournalFailureLine.swift").contains(".revealed(as: place)"))
-    let lines = try Repository.sourceLines("\(folder)/JournalSelectionFooter.swift")
-    let row = try #require(lines.firstIndex(of: "JournalFailureLine(failure, at: .control(failed))"))
+    let lines = try Repository.sourceLines("\(folder)/JournalDeleteAllFooter.swift")
+    let row = try #require(lines.firstIndex(of: "JournalFailureLine(failure, at: .control(.deleteAll))"))
     #expect(lines[row - 1] == "Section {")
-    #expect(Array(lines[(row + 1) ... (row + 2)]) == ["} footer: {", "stack(controls.dropFirst(split))"])
-    let above = try #require(lines.firstIndex(of: "stack(controls.prefix(split))"))
-    #expect(above < row)
+    #expect(try #require(lines.firstIndex(of: "deleteAllControl")) < row)
   }
 
   // MARK: Private
@@ -191,7 +181,7 @@ struct JournalFailurePlaceTests {
 
   /// Every place the list can say it.
   private static var places: [JournalFailurePlace] {
-    [.top, .control(.deleteSelected), .control(.deleteAll), .control(.selectDone), .control(.select)] + entries
+    [.top, .control(.deleteSelected), .control(.deleteAll), .control(.selectAll), .control(.select)] + entries
       .map { .row($0.id) }
   }
 

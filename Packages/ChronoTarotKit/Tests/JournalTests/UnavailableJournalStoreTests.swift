@@ -20,7 +20,7 @@ struct UnavailableJournalStoreTests {
   }
 
   @Test
-  func `every note, delete, count and holding read fails as unopenable`() async {
+  func `every note, delete, count, ids and holding read fails as unopenable`() async {
     let store: any JournalStore = UnavailableJournalStore()
     await #expect(throws: JournalError.unopenable) {
       try await store.setNote("A note.", forEntry: Entries.id(1))
@@ -33,6 +33,9 @@ struct UnavailableJournalStoreTests {
     }
     await #expect(throws: JournalError.unopenable) {
       try await store.count()
+    }
+    await #expect(throws: JournalError.unopenable) {
+      try await store.ids()
     }
     await #expect(throws: JournalError.unopenable) {
       try await store.holding([Entries.id(1)])

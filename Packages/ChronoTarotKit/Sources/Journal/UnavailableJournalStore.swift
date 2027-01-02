@@ -46,6 +46,10 @@ public struct UnavailableJournalStore: JournalStore {
     throw .unopenable
   }
 
+  public func ids() throws(JournalError) -> Set<UUID> {
+    throw .unopenable
+  }
+
   public func holding(_: Set<UUID>) throws(JournalError) -> [JournalEntry] {
     throw .unopenable
   }

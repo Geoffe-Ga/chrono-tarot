@@ -1,7 +1,7 @@
 import DesignSystem
 import SwiftUI
 
-/// The line that says a delete, or the count before one, failed, which the
+/// The line that says a delete, the count before one, or Select All failed, which the
 /// list scrolls to as its place (FR-JRN-9, UX-5). It wraps and never truncates
 /// (A11Y-2).
 struct JournalFailureLine: View {

@@ -44,7 +44,7 @@ final class JournalDeleteUITests: XCTestCase {
     try checkTheDetail(in: app, titled: title)
     try openAndCancelTheEditor(in: app, returningTo: title)
     try deleteFromDetail(in: app, closing: title)
-    try swipeDeleteTheLast(of: rows, in: app)
+    swipeDeleteTheLast(of: rows, in: app)
   }
 
   // MARK: Private
@@ -115,13 +115,11 @@ final class JournalDeleteUITests: XCTestCase {
   /// A swipe deletes the one row left, the upright entry, at once (FR-JRN-5),
   /// and leaves the empty state.
   @MainActor
-  private func swipeDeleteTheLast(of rows: XCUIElementQuery, in app: XCUIApplication) throws {
+  private func swipeDeleteTheLast(of rows: XCUIElementQuery, in app: XCUIApplication) {
     let last = rows.element(boundBy: 0)
     XCTAssertTrue(last.waitUntilHittable(timeout: Self.timeout), "the upright entry should remain")
     XCTAssertEqual(rows.count, 1, "detail should delete its own entry and no other")
     XCTAssertEqual(last.label, Self.uprightLabel, "the entry left should be the upright one")
-    app.reach(app.buttons["journal.select"].firstMatch, whole: true)
-    try audit(app, "Journal, its foot")
     last.swipeLeft()
     // A swipe action's identifier may not reach XCUITest on every runtime,
     // so its English title finds it too.

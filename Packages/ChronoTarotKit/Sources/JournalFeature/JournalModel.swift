@@ -79,8 +79,8 @@ public final class JournalModel {
   /// read. The entries already loaded stay shown.
   public private(set) var loadFailure: JournalError?
 
-  /// How many writes have failed: a delete, or the count before Delete
-  /// All. The view plays the system's failure haptic each time it rises,
+  /// How many writes have failed: a delete, the count before Delete All, or
+  /// the read for Select All. The view plays the system's failure haptic each time it rises,
   /// beside the line saying what failed (UX-5, FR-JRN-9).
   public internal(set) var writeFailures = 0
 
@@ -123,13 +123,14 @@ public final class JournalModel {
   public internal(set) var deleteFailure: JournalError?
 
   /// The write that failed with ``deleteFailure``, or `nil`, so the line
-  /// names what failed: a count, or a delete, and which entries.
+  /// names what failed: a count, a read for Select All, or a delete, and which
+  /// entries.
   public internal(set) var failedWrite: JournalWrite?
 
-  /// The delete asked for and not yet finished, or `nil`.
+  /// The write asked for and not yet finished, or `nil`.
   public internal(set) var write: JournalWrite?
 
-  /// How many deletes have been asked for. The view keys the task that runs
+  /// How many writes have been asked for. The view keys the task that runs
   /// each one on it (ARCH-8).
   public internal(set) var writeNumber = 0
 
@@ -270,6 +271,15 @@ public final class JournalModel {
 
   // MARK: Internal
 
+  /// Every entry the journal held when Select All was last answered, less those
+  /// since deleted, or empty if it has not been answered since the Journal
+  /// began choosing. It tells whether the pages not loaded are all chosen.
+  var everyID: Set<UUID> = []
+
+  /// How many times the wearer has changed what is chosen, so an answer to
+  /// Select All can tell that the choice has changed since it was asked for.
+  @ObservationIgnored var choices = 0
+
   /// The latest write to fail of those ``failedWrite`` joins, or `nil`: the
   /// one the list scrolls to.
   var lastFailedWrite: JournalWrite?
@@ -341,6 +351,12 @@ public final class JournalModel {
     latestLoad += 1
   }
 
+  /// Whether the read numbered `load` may change what is shown: its task
+  /// was not cancelled, and no newer read has started.
+  func isCurrent(_ load: Int) -> Bool {
+    !Task.isCancelled && load == latestLoad
+  }
+
   /// Lists `loaded`, newest first, grouped by day. Entries already listed
   /// so are left alone, since grouping thousands is not free.
   func list(_ loaded: [JournalEntry]) {
@@ -389,6 +405,7 @@ private extension JournalModel {
       let older = keepingOlder && isFull ? entriesFollowing(page) : []
       show(page + older, art: found, full: isFull && (older.isEmpty || hasMore))
       await checkDetails(after: load, notIn: page)
+      await checkSelection(after: load, in: page)
 
     case let .failure(error):
       guard isCurrent(load) else {
@@ -481,12 +498,6 @@ private extension JournalModel {
     running += 1
     notesSaved = [:]
     return latestLoad
-  }
-
-  /// Whether the read numbered `load` may change what is shown: its task
-  /// was not cancelled, and no newer read has started.
-  func isCurrent(_ load: Int) -> Bool {
-    !Task.isCancelled && load == latestLoad
   }
 
   /// Shows `loaded`, newest first, with the art of their decks. `full` is

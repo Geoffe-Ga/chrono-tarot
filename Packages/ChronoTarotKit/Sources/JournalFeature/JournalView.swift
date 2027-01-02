@@ -74,13 +74,13 @@ public struct JournalView: View {
   /// The list of draws, under a header for each day.
   var list: some View {
     List {
-      if let failure = model.failureLine(at: .top) {
-        JournalFailureLine(failure, at: .top)
+      if let place = model.failurePlaceAtTop, let failure = model.failureLine(at: place) {
+        JournalFailureLine(failure, at: place)
       }
       statusLine
       ForEach(model.days) { section(for: $0) }
-      if model.canSelect {
-        JournalSelectionFooter(model: model)
+      if model.isSelecting {
+        JournalDeleteAllFooter(model: model)
       }
       pageFailureLine
     }
@@ -89,6 +89,16 @@ public struct JournalView: View {
     // has reached the Journal whatever the journal holds.
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("journal.page")
+    .toolbar {
+      if model.canSelect {
+        ToolbarItem(placement: Self.selectPlacement) { JournalSelectButton(model: model) }
+      }
+    }
+    .bottomBar {
+      if model.isSelecting {
+        JournalSelectionBar(model: model)
+      }
+    }
   }
 
   /// Why the journal could not be read, or that it is empty; nothing while
@@ -209,6 +219,16 @@ public struct JournalView: View {
   }
 
   // MARK: Private
+
+  /// Where Select sits: the toolbar's top leading corner, across from the
+  /// clock. The package's macOS test host has no such corner.
+  private static var selectPlacement: ToolbarItemPlacement {
+    #if os(watchOS)
+    .topBarLeading
+    #else
+    .automatic
+    #endif
+  }
 
   @Environment(\.locale) private var locale
   @Environment(\.deckLook) private var look

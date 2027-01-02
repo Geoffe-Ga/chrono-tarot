@@ -100,6 +100,7 @@ struct WidgetReloadTests {
     #expect(try await store.entries() == [daily, ordinary])
     #expect(try await store.page(newestFirstFrom: 0, limit: 1) == [ordinary])
     #expect(try await store.count() == 2)
+    #expect(try await store.ids() == [daily.id, ordinary.id])
     #expect(try await store.holding([ordinary.id]) == [ordinary])
     #expect(try await store.dailyCards(drawnIn: .distantPast ..< .distantFuture) == [daily])
   }
