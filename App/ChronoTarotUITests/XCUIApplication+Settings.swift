@@ -2,7 +2,7 @@ import XCUIAutomation
 
 extension XCUIApplication {
   /// Launch arguments that pin every setting off for one launch: reversals,
-  /// quick reveal, and the retired swipe hint, every list empty: the cards
+  /// quick reveal, and the retired scroll hint, every list empty: the cards
   /// Reference last viewed (QE-8, docs/adr/0022) and the lost decks the
   /// wearer was told of (docs/adr/0039), and every choice unset: the
   /// active deck, so the free deck is in use (docs/adr/0030).
@@ -19,7 +19,7 @@ extension XCUIApplication {
   /// case left unpinned, a pin that names no case, or a pin that is not `NO`
   /// for a setting or `()` for a list or a choice (#124).
   static let settingsOff = [
-    "-reversals", "NO", "-quickReveal", "NO", "-swipeHintRetired", "NO", "-recentCards", "()",
+    "-reversals", "NO", "-quickReveal", "NO", "-scrollHintRetired", "NO", "-recentCards", "()",
     "-toldLostDecks", "()", "-activeDeck", "()",
   ]
 

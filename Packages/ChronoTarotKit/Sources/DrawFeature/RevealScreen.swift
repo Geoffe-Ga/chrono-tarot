@@ -26,7 +26,8 @@ struct RevealScreen: Equatable {
     self.cardIdentifier = model.phase == .morphing ? "draw.outline" : "draw.card"
     self.isSettled = settled
     self.showsInfoButton = settled
-    self.showsSwipeHint = settled && !model.isSwipeHintRetired
+    self.showsScrollHint = model.showsScrollHint
+    self.nudges = model.hint.nudges
     self.isReversed = drawn.orientation == .reversed
     self.showsReversedLabel = settled && drawn.orientation == .reversed
     self.stamp = settled ? drawn.stamp : nil
@@ -54,10 +55,15 @@ struct RevealScreen: Equatable {
   /// the card is face up.
   let showsInfoButton: Bool
 
-  /// Whether the hint that a swipe up draws again shows: on revealed cards,
-  /// until the wearer has first put one away, at this launch or an earlier
-  /// one (owner rulings, 2026-12-06 and 2026-12-09).
-  let showsSwipeHint: Bool
+  /// Whether the hint that scrolling puts the card away shows: over a card
+  /// that a wearer who seems stuck has left lying, until they first put one
+  /// away, at this launch or an earlier one (owner rulings, 2026-12-06,
+  /// 2026-12-09 and 2027-01-02).
+  let showsScrollHint: Bool
+
+  /// How many times the card has been asked to bounce under the hint. Each
+  /// rise is one bounce.
+  let nudges: Int
 
   /// Whether the card was drawn reversed, so its face turns upside down once
   /// it shows (owner ruling on #29, 2026-12-09).

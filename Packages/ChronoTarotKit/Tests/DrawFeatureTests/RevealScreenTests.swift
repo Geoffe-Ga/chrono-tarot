@@ -40,16 +40,22 @@ struct RevealScreenTests {
   }
 
   @Test
-  func `the swipe hint shows on revealed cards until the wearer first swipes back`() async throws {
+  func `the scroll hint shows over a card left lying, until the wearer first swipes one away`() async throws {
     let model = try DrawModels.fixture()
     await model.draw()
-    #expect(RevealScreen(model: model)?.showsSwipeHint == false, "not while the card turns over")
+    model.hint.offer()
+    #expect(RevealScreen(model: model)?.showsScrollHint == false, "not while the card turns over")
     await model.finishReveal()
-    #expect(RevealScreen(model: model)?.showsSwipeHint == true)
+    model.hint.restart()
+    #expect(RevealScreen(model: model)?.showsScrollHint == false, "never right after the draw")
+    model.hint.offer()
+    #expect(RevealScreen(model: model)?.showsScrollHint == true)
+    #expect(RevealScreen(model: model)?.nudges == model.hint.nudges, "each offer is a bounce for the view to play")
     model.swipeCard(width: 0, height: -60)
     await model.draw()
     await model.finishReveal()
-    #expect(RevealScreen(model: model)?.showsSwipeHint == false, "once learned, the hint is not shown again")
+    model.hint.offer()
+    #expect(RevealScreen(model: model)?.showsScrollHint == false, "once learned, the hint is not shown again")
   }
 
   @Test

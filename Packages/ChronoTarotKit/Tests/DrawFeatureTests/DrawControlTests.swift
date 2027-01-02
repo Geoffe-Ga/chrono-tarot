@@ -18,7 +18,7 @@ struct DrawControlTests {
     model.showDrawControl()
     #expect(model.phase == .idle)
     #expect(model.destination == nil)
-    #expect(!model.isSwipeHintRetired, "the wearer has not swiped")
+    #expect(!model.isScrollHintRetired, "the wearer has not swiped")
     #expect(!model.isDrawing)
     #expect(await journal.count() == 1)
   }

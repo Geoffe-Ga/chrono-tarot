@@ -24,7 +24,7 @@ SETTING = Path("Packages/ChronoTarotKit/Sources/Settings/Setting.swift")
 SETTING_LIST = Path("Packages/ChronoTarotKit/Sources/Settings/SettingList.swift")
 SETTING_CHOICE = Path("Packages/ChronoTarotKit/Sources/Settings/SettingChoice.swift")
 PINS = Path("App/ChronoTarotUITests/XCUIApplication+Settings.swift")
-KEYS = ["reversals", "quickReveal", "swipeHintRetired"]
+KEYS = ["reversals", "quickReveal", "scrollHintRetired"]
 LIST_KEYS = ["recentCards"]
 CHOICE_KEYS = ["activeDeck"]
 LIST_PINS = ', "-recentCards", "()", "-activeDeck", "()"'
@@ -147,29 +147,29 @@ def test_an_unpinned_setting_fails_the_gate(tmp_path: Path) -> None:
 
 def test_a_pin_with_no_setting_fails_the_gate(tmp_path: Path) -> None:
     """A renamed case leaves a stale pin, which no longer pins anything: it fails, naming both."""
-    renamed = ["reversed", "quickReveal", "swipeHintRetired"]
+    renamed = ["reversed", "quickReveal", "scrollHintRetired"]
     root = write_tree(tmp_path, setting_enum(cases(renamed)), pins_file(pin_array(KEYS)))
     expect_failure(run_check(root), "-reversals", "reversed")
 
 
 def test_a_pin_that_is_not_off_fails_the_gate(tmp_path: Path) -> None:
     """A pin must turn its setting off; YES would leak a setting into every UI test."""
-    array = '["-reversals", "YES", "-quickReveal", "NO", "-swipeHintRetired", "NO"' + LIST_PINS + "]"
+    array = '["-reversals", "YES", "-quickReveal", "NO", "-scrollHintRetired", "NO"' + LIST_PINS + "]"
     root = write_tree(tmp_path, setting_enum(cases(KEYS)), pins_file(array))
     expect_failure(run_check(root), "-reversals", "YES")
 
 
 def test_several_cases_on_one_line_are_each_read(tmp_path: Path) -> None:
     """``case a, b`` declares two settings, and both must be pinned."""
-    body = "  case reversals, quickReveal\n  case swipeHintRetired, haptics\n"
+    body = "  case reversals, quickReveal\n  case scrollHintRetired, haptics\n"
     root = write_tree(tmp_path, setting_enum(body), pins_file(pin_array(KEYS)))
     expect_failure(run_check(root), "Setting.haptics")
 
 
 def test_an_explicit_raw_value_is_the_key(tmp_path: Path) -> None:
     """``case reversals = "allowReversals"`` keeps its setting under the raw value, not the name."""
-    body = '  case reversals = "allowReversals"\n  case quickReveal\n  case swipeHintRetired\n'
-    pinned = ["allowReversals", "quickReveal", "swipeHintRetired"]
+    body = '  case reversals = "allowReversals"\n  case quickReveal\n  case scrollHintRetired\n'
+    pinned = ["allowReversals", "quickReveal", "scrollHintRetired"]
     passing = write_tree(tmp_path / "pass", setting_enum(body), pins_file(pin_array(pinned)))
     result = run_check(passing)
     expect(result.returncode == 0, f"expected exit 0, got {result.returncode}: {result.stderr}")
@@ -179,7 +179,7 @@ def test_an_explicit_raw_value_is_the_key(tmp_path: Path) -> None:
 
 def test_a_raw_value_it_cannot_read_fails_closed(tmp_path: Path) -> None:
     """A raw value that is not a plain string literal is refused, not guessed at."""
-    body = '  case reversals = "a\\(b)"\n  case quickReveal\n  case swipeHintRetired\n'
+    body = '  case reversals = "a\\(b)"\n  case quickReveal\n  case scrollHintRetired\n'
     root = write_tree(tmp_path, setting_enum(body), pins_file(pin_array(KEYS)))
     expect_failure(run_check(root), "cannot read", "reversals")
 
@@ -187,8 +187,8 @@ def test_a_raw_value_it_cannot_read_fails_closed(tmp_path: Path) -> None:
 def test_a_case_line_it_cannot_read_fails_closed(tmp_path: Path) -> None:
     """A case with an associated value, or a malformed list, is refused, not skipped."""
     for name, body in {
-        "associated": "  case reversals(Bool)\n  case quickReveal\n  case swipeHintRetired\n",
-        "trailing-comma": "  case reversals,\n  case quickReveal\n  case swipeHintRetired\n",
+        "associated": "  case reversals(Bool)\n  case quickReveal\n  case scrollHintRetired\n",
+        "trailing-comma": "  case reversals,\n  case quickReveal\n  case scrollHintRetired\n",
     }.items():
         root = write_tree(tmp_path / name, setting_enum(body), pins_file(pin_array(KEYS)))
         expect_failure(run_check(root), "cannot read")
@@ -220,7 +220,7 @@ def test_the_word_case_elsewhere_in_the_enum_is_not_a_case(tmp_path: Path) -> No
 
 def test_comments_in_the_enum_are_not_cases(tmp_path: Path) -> None:
     """A trailing comment, or a block comment whose line reads ``case``, declares nothing."""
-    body = "  case reversals // the draw's\n  /*\n  case ghost\n  */\n  case quickReveal\n  case swipeHintRetired\n"
+    body = "  case reversals // the draw's\n  /*\n  case ghost\n  */\n  case quickReveal\n  case scrollHintRetired\n"
     root = write_tree(tmp_path, setting_enum(body), pins_file(pin_array(KEYS)))
     result = run_check(root)
     expect(result.returncode == 0, f"expected exit 0, got {result.returncode}: {result.stderr}")
@@ -262,14 +262,14 @@ def test_an_empty_or_odd_pin_array_fails_closed(tmp_path: Path) -> None:
 
 def test_a_pin_key_without_a_dash_fails_closed(tmp_path: Path) -> None:
     """``UserDefaults`` reads only ``-<key>`` arguments, so a key without the dash pins nothing."""
-    array = '["reversals", "NO", "-quickReveal", "NO", "-swipeHintRetired", "NO"' + LIST_PINS + "]"
+    array = '["reversals", "NO", "-quickReveal", "NO", "-scrollHintRetired", "NO"' + LIST_PINS + "]"
     root = write_tree(tmp_path, setting_enum(cases(KEYS)), pins_file(array))
     expect_failure(run_check(root), "`reversals`", "no leading `-`")
 
 
 def test_a_pin_array_it_cannot_read_fails_closed(tmp_path: Path) -> None:
     """Anything but string literals in the array (a constant, a call) is refused."""
-    array = '["-reversals", off, "-quickReveal", "NO", "-swipeHintRetired", "NO"' + LIST_PINS + "]"
+    array = '["-reversals", off, "-quickReveal", "NO", "-scrollHintRetired", "NO"' + LIST_PINS + "]"
     root = write_tree(tmp_path, setting_enum(cases(KEYS)), pins_file(array))
     expect_failure(run_check(root), "cannot read", "settingsOff")
 
@@ -277,7 +277,7 @@ def test_a_pin_array_it_cannot_read_fails_closed(tmp_path: Path) -> None:
 def test_a_pin_array_over_several_lines_is_read(tmp_path: Path) -> None:
     """SwiftFormat may wrap the array, one pair per line, with a trailing comma."""
     array = (
-        '[\n    "-reversals", "NO",\n    "-quickReveal", "NO",\n    "-swipeHintRetired", "NO",\n'
+        '[\n    "-reversals", "NO",\n    "-quickReveal", "NO",\n    "-scrollHintRetired", "NO",\n'
         '    "-recentCards", "()",\n    "-activeDeck", "()",\n  ]'
     )
     root = write_tree(tmp_path, setting_enum(cases(KEYS)), pins_file(array))

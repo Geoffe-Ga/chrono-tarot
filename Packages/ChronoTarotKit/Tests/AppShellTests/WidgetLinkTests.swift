@@ -64,7 +64,7 @@ struct WidgetLinkTests {
     await app.root.draw.completeRequestedDraw()
     Self.expectInvitation(app.root)
     #expect(app.root.draw.destination == nil)
-    #expect(!app.root.draw.isSwipeHintRetired)
+    #expect(!app.root.draw.isScrollHintRetired)
     #expect(await journal.saves == 1, "only the draw before the tap")
   }
 

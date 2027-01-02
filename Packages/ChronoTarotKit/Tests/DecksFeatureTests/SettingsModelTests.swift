@@ -72,16 +72,16 @@ struct SettingsModelTests {
 
   @Test
   func `saving leaves the settings the screen does not show alone`() async {
-    let store = ProbeSettingsStore(on: [.swipeHintRetired])
+    let store = ProbeSettingsStore(on: [.scrollHintRetired])
     let model = SettingsModel(store: store)
     await model.load()
     model.change(.reversals, to: true)
-    model.change(.swipeHintRetired, to: false)
-    #expect(!model.isOn(.swipeHintRetired), "the screen does not show the swipe hint")
-    model.change(.swipeHintRetired, to: true)
-    #expect(!model.isOn(.swipeHintRetired), "the screen does not show the swipe hint")
+    model.change(.scrollHintRetired, to: false)
+    #expect(!model.isOn(.scrollHintRetired), "the screen does not show the scroll hint")
+    model.change(.scrollHintRetired, to: true)
+    #expect(!model.isOn(.scrollHintRetired), "the screen does not show the scroll hint")
     await model.save()
-    #expect(store.isOn(.swipeHintRetired))
+    #expect(store.isOn(.scrollHintRetired))
     #expect(store.writes.map(\.setting) == [.reversals], "only the shown setting that changed is written")
   }
 

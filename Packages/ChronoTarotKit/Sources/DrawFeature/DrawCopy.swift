@@ -53,8 +53,8 @@ enum DrawCopy: String, CaseIterable {
   /// The VoiceOver action that puts the revealed card away.
   case backToDraw = "draw.card.backToDraw"
 
-  /// The hint over a revealed card that a swipe up draws again.
-  case swipeHint = "draw.swipeHint"
+  /// The hint over a card left lying: scrolling puts it away.
+  case scrollHint = "draw.scrollHint"
 
   /// VoiceOver's label for the info button that opens card detail.
   case infoButton = "draw.info"

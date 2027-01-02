@@ -77,8 +77,8 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
     // so a skip or leaving Draw cancels the wait (UX-1, ARCH-8).
     .task(id: model.phase) { await model.finishReveal() }
     // Once the wearer has put a card away, it is written down, so the
-    // swipe hint stays retired at the next launch.
-    .task(id: model.isSwipeHintRetired) { await model.rememberSwipeHint() }
+    // scroll hint stays retired at the next launch.
+    .task(id: model.isScrollHintRetired) { await model.rememberScrollHint() }
     // The deck's look, inside the sheet's presenter and not on it, so the
     // sheet's close button stays the system's (docs/adr/0040).
     .deckLook(screen.look)
@@ -106,13 +106,18 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
   func detailSheet(for destination: DrawDestination) -> some View {
     switch destination {
     case let .cardDetail(detail):
-      CardDetailView(detail: detail, note: model.revealedNote, editNote: editNoteAction, done: model.dismissDetail)
-        .deckLook(model.shownLook)
-        .sheetGround(model.shownLook)
-        // Over detail, so closing the editor returns to it (FR-DRAW-6).
-        .sheet(item: $model.noteEditor) { editor in
-          noteSheet(for: editor).deckLook(model.shownLook).sheetGround(model.shownLook)
-        }
+      CardDetailView(
+        detail: detail,
+        note: model.revealedNote,
+        editNote: editNoteAction,
+        done: model.dismissDetail,
+      )
+      .deckLook(model.shownLook)
+      .sheetGround(model.shownLook)
+      // Over detail, so closing the editor returns to it (FR-DRAW-6).
+      .sheet(item: $model.noteEditor) { editor in
+        noteSheet(for: editor).deckLook(model.shownLook).sheetGround(model.shownLook)
+      }
 
     case .settings:
       // Settings tints its own pages, inside its navigation stack, whose
@@ -127,9 +132,6 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
 
   /// Whether the screen is dimmed in Always On.
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
-
-  /// The wearer's text size, which decides how the card's foot lays out.
-  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   /// The Settings screen, from DecksFeature through AppShell.
   private let settings: () -> SettingsContent
@@ -192,6 +194,7 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
           prompt: { prompt(screen, fit: $0) },
           card: card(screen.content, answersDoubleTap: screen.doubleTap == .draw),
         )
+        .modifier(CardTouches(model: model, isOn: phase != .orb))
       }
     }
   }
@@ -213,54 +216,13 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
   @ViewBuilder
   private func card(_ content: DrawScreen.Content, answersDoubleTap: Bool) -> some View {
     if case let .reveal(reveal, showsNotSaved) = content {
-      revealedCard(reveal, showsNotSaved: showsNotSaved)
-        .background { drawAgain(answersDoubleTap: answersDoubleTap) }
-    }
-  }
-
-  /// Double Tap's draw-again on a revealed card, which has no draw control
-  /// on screen: a control under the card that no touch reaches and VoiceOver
-  /// skips, which offers Back to Draw instead, so it answers Double Tap alone
-  /// (assumed default on #30).
-  private func drawAgain(answersDoubleTap: Bool) -> some View {
-    Button(action: model.requestDraw) { Color.clear }
-      .buttonStyle(.plain)
-      .handGestureShortcut(.primaryAction, isEnabled: answersDoubleTap)
-      .accessibilityHidden(true)
-  }
-
-  /// The drawn card at full height: while the orb morphs, the space it will
-  /// fill, around which the stage draws the outline; then the card turning
-  /// over. A tap skips the morph and the turn, or opens detail; a vertical
-  /// swipe returns to the draw control.
-  private func revealedCard(_ reveal: RevealScreen, showsNotSaved: Bool) -> some View {
-    Button(action: model.tapCard) {
-      if reveal.showsOutline {
-        CardSpace(aspectRatio: reveal.card.aspectRatio)
-      } else {
-        RevealingCard(
-          imageURL: reveal.card.imageURL,
-          aspectRatio: reveal.card.aspectRatio,
-          isReversed: reveal.isReversed,
-          isSettled: reveal.isSettled,
-        )
-      }
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel(Text(verbatim: reveal.card.accessibilityLabel))
-    .accessibilityHint(reveal.cardHint.text)
-    .accessibilityIdentifier(reveal.cardIdentifier)
-    .accessibilityAction(named: DrawCopy.backToDraw.text, model.returnToDrawControl)
-    .simultaneousGesture(DragGesture(minimumDistance: Spacing.large).onEnded(swiped))
-    .overlay {
-      CardOverlay(
+      RevealedCardView(
         reveal: reveal,
         showsNotSaved: showsNotSaved,
-        foot: CardFoot.arrangement(for: dynamicTypeSize),
-        showInfo: model.showInfo,
+        answersDoubleTap: answersDoubleTap,
+        model: model,
       )
     }
-    .id(reveal.card)
   }
 
   /// The note editor for `target`, which tells the model what it saved.
@@ -268,11 +230,6 @@ public struct DrawView<SettingsContent: View, NoteContent: View>: View {
     noteEditor(target) { note in
       model.noteSaved(note, from: target)
     }
-  }
-
-  /// Hands a finished swipe on the card to the model.
-  private func swiped(_ value: DragGesture.Value) {
-    model.swipeCard(width: value.translation.width, height: value.translation.height)
   }
 }
 

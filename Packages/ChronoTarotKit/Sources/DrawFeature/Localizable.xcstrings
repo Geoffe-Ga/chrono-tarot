@@ -433,6 +433,18 @@
         }
       }
     },
+    "draw.scrollHint" : {
+      "comment" : "A hint beside a pointing finger, over a card that bounces: scrolling puts the card away and brings back the Draw button. One word.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scroll"
+          }
+        }
+      }
+    },
     "draw.settings" : {
       "comment" : "VoiceOver's label for the gear on the Draw screen that opens Settings.",
       "extractionState" : "manual",
@@ -441,18 +453,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings"
-          }
-        }
-      }
-    },
-    "draw.swipeHint" : {
-      "comment" : "A hint over the first revealed card: swiping the card away brings back the Draw button.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Swipe up to draw again"
           }
         }
       }

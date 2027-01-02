@@ -18,15 +18,15 @@ struct SettingsMigrationTests {
     try await Self.withSuites("CopiesAll") { old, oldName, new, newName in
       old.set(true, forKey: "reversals")
       old.set(true, forKey: "quickReveal")
-      old.set(false, forKey: "swipeHintRetired")
+      old.set(false, forKey: "scrollHintRetired")
       old.set(["major.13", "cups.2"], forKey: "recentCards")
       old.set("premium-test", forKey: "activeDeck")
       let copied = SettingsMigration.copyOnce(from: old, domain: oldName, to: new, domain: newName)
-      #expect(copied == ["reversals", "quickReveal", "swipeHintRetired", "recentCards", "activeDeck"])
+      #expect(copied == ["reversals", "quickReveal", "scrollHintRetired", "recentCards", "activeDeck"])
       let store = try #require(DefaultsSettingsStore(suiteName: newName))
       #expect(await store.isOn(.reversals))
       #expect(await store.isOn(.quickReveal))
-      #expect(await !store.isOn(.swipeHintRetired))
+      #expect(await !store.isOn(.scrollHintRetired))
       #expect(await store.list(.recentCards) == ["major.13", "cups.2"])
       #expect(await store.value(of: .activeDeck) == "premium-test")
     }
@@ -35,7 +35,7 @@ struct SettingsMigrationTests {
   @Test
   func `the keys copied are every setting's, every list's and every choice's`() {
     #expect(SettingsMigration.keys == [
-      "reversals", "quickReveal", "swipeHintRetired", "recentCards", "toldLostDecks", "activeDeck",
+      "reversals", "quickReveal", "scrollHintRetired", "recentCards", "toldLostDecks", "activeDeck",
     ])
     #expect(!SettingsMigration.keys.contains(SettingsMigration.doneKey))
   }

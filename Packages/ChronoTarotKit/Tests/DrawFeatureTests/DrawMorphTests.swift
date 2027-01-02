@@ -23,7 +23,7 @@ struct DrawMorphTests {
     #expect(reveal.showsOutline)
     #expect(!reveal.isSettled)
     #expect(!reveal.showsInfoButton)
-    #expect(!reveal.showsSwipeHint)
+    #expect(!reveal.showsScrollHint)
     #expect(!reveal.showsReversedLabel)
     #expect(reveal.cardHint == .cardHintSkip, "a tap during the morph skips to the card")
   }

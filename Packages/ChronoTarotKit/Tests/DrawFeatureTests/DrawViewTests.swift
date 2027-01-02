@@ -117,7 +117,14 @@ struct DrawViewTests {
       _ = view.detailSheet(for: destination)
       switch destination {
       case let .cardDetail(card):
-        _ = CardDetailView(detail: card, note: nil, editNote: nil, done: model.dismissDetail).body
+        _ = CardDetailView(
+          detail: card,
+          note: nil,
+          editNote: nil,
+          done: model.dismissDetail,
+        )
+        .body
+
       case .settings:
         #expect(destination == .settings)
       }
@@ -166,7 +173,9 @@ struct DrawViewTests {
     let revealed = try #require(RevealScreen(model: model))
     #expect(revealed.showsReversedLabel)
     #expect(revealed.showsInfoButton)
-    _ = CardOverlay(reveal: revealed, showsNotSaved: true, foot: arrangement, showInfo: model.showInfo).body
+    _ = CardOverlay(reveal: revealed, showsNotSaved: true, foot: arrangement, showInfo: model.showInfo) { _ in
+      // Nothing is pressed.
+    }.body
   }
 
   // MARK: Private

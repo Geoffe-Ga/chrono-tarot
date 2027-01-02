@@ -3,9 +3,10 @@ import SwiftUI
 import TarotCore
 
 /// What sits over the drawn card at full height: at its top, that it was not
-/// saved, how to draw again, and a card of the day's moon-phase stamp, whose
-/// name gives way where the card is too narrow for it; at its foot, "Reversed" and the info button
-/// that opens card detail (FR-DRAW-4, FR-DRAW-5).
+/// saved, the scroll hint for a wearer who seems stuck, and a card of the
+/// day's moon-phase stamp, whose name gives way where the card is too narrow
+/// for it; at its foot, "Reversed" and the info button that opens card detail
+/// (FR-DRAW-4, FR-DRAW-5).
 ///
 /// The words over the card are notices, not controls: `cardNotice` makes
 /// every one of them pass taps and swipes through to the card beneath, so a
@@ -27,18 +28,21 @@ struct CardOverlay: View {
   /// What the info button does: opens card detail.
   let showInfo: @MainActor () -> Void
 
-  /// Where the swipe hint does not fit the card with the not-saved line or
+  /// Told as a finger goes down on the info button, and comes off.
+  let press: @MainActor (Bool) -> Void
+
+  /// Where the scroll hint does not fit the card with the not-saved line or
   /// "Reversed", the hint gives way: together they ran past the card, and the
   /// first word went off the top of the 40 mm screen (re: #58). With neither,
-  /// the hint always shows, so a wearer learns the swipe at any text size.
+  /// the hint always shows, so a wearer learns to scroll at any text size.
   var body: some View {
-    if reveal.showsSwipeHint, showsNotSaved || reveal.showsReversedLabel {
+    if reveal.showsScrollHint, showsNotSaved || reveal.showsReversedLabel {
       ViewThatFits(in: .vertical) {
-        notices(showsSwipeHint: true)
-        notices(showsSwipeHint: false)
+        notices(showsScrollHint: true)
+        notices(showsScrollHint: false)
       }
     } else {
-      notices(showsSwipeHint: reveal.showsSwipeHint)
+      notices(showsScrollHint: reveal.showsScrollHint)
     }
   }
 
@@ -64,9 +68,10 @@ struct CardOverlay: View {
         .font(Typography.cardTitle)
         .foregroundStyle(Palette.onDeck, Palette.scrim)
         .frame(minWidth: Spacing.tapTarget, minHeight: Spacing.tapTarget)
+        .nudged()
         .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(CardPressStyle(press: press))
     .accessibilityLabel(DrawCopy.infoButton.text)
     .accessibilityIdentifier("draw.info")
   }
@@ -130,15 +135,14 @@ struct CardOverlay: View {
     }
   }
 
-  /// Everything over the card, with the swipe hint or without it.
-  private func notices(showsSwipeHint: Bool) -> some View {
+  /// Everything over the card, with the scroll hint or without it.
+  private func notices(showsScrollHint: Bool) -> some View {
     VStack(spacing: Spacing.small) {
       if showsNotSaved {
         cardNotice(NotSavedLine())
       }
-      if showsSwipeHint {
-        cardNotice(DrawCopy.swipeHint.text)
-          .accessibilityIdentifier("draw.swipeHint")
+      if showsScrollHint {
+        cardNotice(ScrollHintLabel())
       }
       if let stamp = reveal.stamp {
         cardNotice(stampNotice(DrawCopy.moonPhase(stamp).text, symbolName: stamp.symbolName))
@@ -156,7 +160,8 @@ struct CardOverlay: View {
   /// so at the accessibility text sizes it wraps rather than truncates where
   /// the card leaves it too little height (A11Y-2, re: #146). Its backing's
   /// corners are ``Corner/notice``, not a capsule's, so a wrapped line's
-  /// words stay on the scrim rather than spill onto the art.
+  /// words stay on the scrim rather than spill onto the art. It bounces with
+  /// the card.
   private func cardNotice(_ notice: some View) -> some View {
     notice
       .font(Typography.caption)
@@ -164,6 +169,7 @@ struct CardOverlay: View {
       .fixedSize(horizontal: false, vertical: true)
       .padding(Spacing.small)
       .background(Palette.scrim, in: RoundedRectangle(cornerRadius: Corner.notice))
+      .nudged()
       .allowsHitTesting(false)
   }
 }

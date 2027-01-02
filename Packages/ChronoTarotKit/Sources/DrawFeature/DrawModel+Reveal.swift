@@ -94,26 +94,29 @@ public extension DrawModel {
   /// The screen dimming into Always On, or brightening out of it, as the
   /// view reads it from the environment. A reveal under way when it dims
   /// completes at once, so the card lands face up rather than freezing mid
-  /// turn; the card on show stays on show (UX-6, assumed default on #30).
+  /// turn; the card on show stays on show (UX-6, assumed default on #30). The
+  /// scroll hint ends, and waits again once the screen is bright.
   func noteAlwaysOn(_ isOn: Bool) {
     isAlwaysOn = isOn
+    hint.restart()
     if isOn, phase.isUnderway {
       land()
     }
   }
 
   /// The Draw area's page coming on screen, or another page replacing it,
-  /// as AppShell reads it from the paged areas. Only the gradient heeds it,
-  /// freezing where it is while Draw is away (re: #152). A reveal under way
+  /// as AppShell reads it from the paged areas. The gradient freezes where it
+  /// is while Draw is away (re: #152), and the scroll hint ends. A reveal under way
   /// is waited out by the view's task, which leaving the page already
   /// cancels (ARCH-8).
   func noteOnScreen(_ isOn: Bool) {
     isOnScreen = isOn
+    hint.restart()
   }
 
   /// Shows the draw control, putting away the card on show and any sheet,
   /// for a wearer sent here by a widget rather than a swipe, so the hint that
-  /// says how to draw again stays. A draw under way is left to finish.
+  /// says how is still offered. A draw under way is left to finish.
   func showDrawControl() {
     guard !isDrawing, !phase.isUnderway else {
       return
@@ -124,11 +127,11 @@ public extension DrawModel {
   }
 
   /// Puts the card away and shows the draw control again, by a swipe or
-  /// VoiceOver's Back to Draw. Either way the wearer has found how to draw
-  /// again, so the hint that says how retires (re: #121). The card stays in
-  /// the journal; only the screen changes.
+  /// VoiceOver's Back to Draw. Either way the wearer has found how, so the
+  /// hint that says how retires (re: #121). The card stays in the journal;
+  /// only the screen changes.
   func returnToDrawControl() {
-    isSwipeHintRetired = true
+    isScrollHintRetired = true
     destination = nil
     phase = .idle
   }

@@ -102,7 +102,7 @@ struct CardDetailTests {
     let detail = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DrawFeature/CardDetailView.swift")
     let heading = ("Text(verbatim: detail.name)", ".accessibilityLabel(Text(verbatim: detail.spokenName))")
     #expect(zip(detail, detail.dropFirst()).contains { $0 == heading }, "the heading must read the spoken name")
-    let draw = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DrawFeature/DrawView.swift")
+    let draw = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/DrawFeature/RevealedCardView.swift")
     #expect(draw.contains(".accessibilityLabel(Text(verbatim: reveal.card.accessibilityLabel))"))
   }
 

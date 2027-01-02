@@ -146,6 +146,8 @@ struct LostDeckRootTests {
     #expect(root.contains(".modifier(LostDeckAlert(root: root))"))
     let alert = try Repository.sourceLines("Packages/ChronoTarotKit/Sources/AppShell/LostDeckAlert.swift")
     #expect(alert.contains(".task(id: root.lostDeckKey) { await root.checkForLostDeck() }"))
+    let covers = ".onChange(of: isShown.wrappedValue, initial: true) { root.draw.noteCovered(isShown.wrappedValue) }"
+    #expect(alert.contains(covers), "Draw's scroll hint waits for the notice to close")
     #expect(alert.contains(".task(id: root.lostDeck.changes) { await root.lostDeck.save() }"))
   }
 

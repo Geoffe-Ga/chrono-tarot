@@ -103,7 +103,7 @@ struct DrawCopyTests {
     .cardHintSkip: "Shows the card now",
     .cardHintDetail: "Opens card detail",
     .backToDraw: "Back to Draw",
-    .swipeHint: "Swipe up to draw again",
+    .scrollHint: "Scroll",
     .infoButton: "Card detail",
     .upright: "Upright",
     .reversed: "Reversed",

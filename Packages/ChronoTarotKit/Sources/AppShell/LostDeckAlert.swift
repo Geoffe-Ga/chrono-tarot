@@ -1,3 +1,4 @@
+import DrawFeature
 import SwiftUI
 
 /// The alert that tells the wearer the deck they chose is gone, over whichever
@@ -12,6 +13,8 @@ struct LostDeckAlert: ViewModifier {
     content
       .task(id: root.lostDeckKey) { await root.checkForLostDeck() }
       .task(id: root.lostDeck.changes) { await root.lostDeck.save() }
+      // Draw's scroll hint is for a card with nothing open over it.
+      .onChange(of: isShown.wrappedValue, initial: true) { root.draw.noteCovered(isShown.wrappedValue) }
       .alert(Text(LostDeckWords.title), isPresented: isShown, presenting: root.lostDeckShown) { deck in
         Button { root.lostDeck.acknowledge(deck) } label: { Text(LostDeckWords.done) }
       } message: { deck in

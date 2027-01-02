@@ -197,7 +197,7 @@ The app is a reference and a ritual, not an oracle. Meanings are written as "tra
 - **FR-DRAW-2.** Activating it draws one card from the active deck using the draw engine ([section 11](#11-randomness)).
 - **FR-DRAW-3.** Draws are upright unless the wearer turns reversals on in Settings. With reversals on, each draw is upright or reversed with equal probability (ADR-0003).
 - **FR-DRAW-4.** The result is saved to the journal before the reveal finishes. If saving fails, the card is still shown and the wearer is told it was not saved.
-- **FR-DRAW-5.** The reveal shows the card at full height. Tapping it, or the info button, opens card detail. Done returns to Draw.
+- **FR-DRAW-5.** The reveal shows the card at full height. Tapping it, or the info button, opens card detail. Done returns to Draw. A vertical swipe puts the card away. A card left untouched for 8 seconds bounces with the word "Scroll" and a pointing finger to show it, until the wearer first swipes a card away ([section 15](#15-decisions)).
 - **FR-DRAW-6.** Card detail shows the art, name, orientation, the meaning for that orientation, keywords, and the note with an add or edit action.
 - **FR-DRAW-7.** A second activation while a draw is in progress is ignored.
 - **FR-DRAW-8.** A deck that fails to load produces an explanatory screen with a retry, never a crash and never a silent fallback card.
@@ -772,8 +772,15 @@ Draw's first page shipped on these defaults, which the owner may revise (#175). 
 - **Per screen.** At the default text size on the watchOS 26.2 simulators, the orb lies whole above the page indicator on every screen. The 40 mm screen drops the prompt, with a 57 pt orb from y 110 to 167 against the indicator at 183. The 41 mm and 42 mm screens draw the gaps closer, with orbs of 45.5 and 46.5 pt ending at y 185 and 188, against 198 and 206. The 44 mm screens and larger keep the first layout, as before.
 - **Prompt.** Where the prompt gives way, the orb's VoiceOver label, "Draw a card", still says what it does. The deck's name (FR-DRAW-1) and the not-saved line (FR-DRAW-4) never give way.
 - **Text size and the not-saved line.** At the largest accessibility sizes (AX5), or with the not-saved line on the smallest watches, the stage scrolls. The orb is at its top, so it is on screen and can be tapped from the start, and the words are under it, what went wrong first. They were above it until #58, and the page opened on their last line, "a card" of "Tap the orb for a card".
-- **Over a revealed card.** "Reversed" is one whole word, above the info button where the card is too narrow for both. The swipe hint gives way to it or to the not-saved line where they do not all fit, and shows on the next card that has room (A11Y-2, #58).
+- **Over a revealed card.** "Reversed" is one whole word, above the info button where the card is too narrow for both. The scroll hint's word and finger give way to it or to the not-saved line where they do not all fit (A11Y-2, #58); the card still bounces.
 - **Tests.** A unit test measures Draw's words on each of the eight screens above, at the stage's width, and checks that the orb is at least 44 pt and lies inside the stage and above the page indicator, from frames measured on the simulators. CI runs every UI test, Double Tap's included, on the 46 mm and the 40 mm simulators.
+
+The hint that a revealed card scrolls away follows the owner's rulings of 2026-12-09 and 2027-01-02 (#280). The details are defaults, which the owner may revise:
+
+- **When.** A face-up card has been on screen for 8 seconds, with the app active, nothing open over it, and no touch. A touch that leaves the card there, a sheet closing, a return to Draw's page or to the app, the end of Always On, and a new card each start the 8 seconds again. VoiceOver's Back to Draw action counts as putting a card away, as before.
+- **What.** The card bounces three times, each lower than the last, in about two seconds, with "Scroll" and a pointing finger over its foot. It then rests with both showing, and bounces again after 8 more quiet seconds. With Reduce Motion the word and finger show and nothing moves. What can be tapped never moves with the bounce.
+- **When it ends.** At once on a touch, a sheet, a change of page or Always On. A swipe works throughout, wherever on the stage it starts.
+- **For good.** The first card the wearer puts away retires it, under the key `scrollHintRetired`. The hint before it, "Swipe up to draw again", was stored under `swipeHintRetired`, which is no longer read, so a wearer who learned that one sees this one until their next swipe. ADR-0020 describes the earlier key.
 
 Also open, for the owner: the card of the day on the watch face and in the Smart Stack (7.6, #55). It shipped on these defaults, which the owner may revise ([ADR-0033](adr/0033-the-widget-reads-the-journal-read-only-and-the-app-reloads-it.md)):
 
