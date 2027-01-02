@@ -69,16 +69,27 @@ struct RevealedCardViewTests {
   }
 
   /// At the accessibility sizes "Reversed" stands above the info button,
-  /// with room beside it or without (#130). The Mac does not scale the text,
-  /// so here the two differ by the layout alone.
-  @Test
-  func `the foot is laid out for the wearer's text size`() async throws {
+  /// with room beside it or without (#130). At each text size the card is
+  /// compared with the same card under an overlay given its foot by hand, so
+  /// the test holds on the watch, which scales the text, as on the Mac, which
+  /// does not.
+  @Test(arguments: [
+    (DynamicTypeSize.large, CardFoot.beside, CardFoot.stacked),
+    (.xLarge, .beside, .stacked),
+    (.accessibility5, .stacked, .beside),
+  ])
+  func `the foot is laid out for the wearer's text size`(
+    size: DynamicTypeSize,
+    foot: CardFoot,
+    other: CardFoot,
+  ) async throws {
     let model = try DrawModels.fixture(settings: InMemorySettingsStore(on: [.reversals, .quickReveal]))
     _ = try await DrawModels.firstReversed(by: model)
-    let view = try Self.view(of: model)
-    let large = try Self.picture(of: view.dynamicTypeSize(.large), side: Self.roomy)
-    #expect(try Self.picture(of: view.dynamicTypeSize(.xLarge), side: Self.roomy) == large)
-    #expect(try Self.picture(of: view.dynamicTypeSize(.accessibility5), side: Self.roomy) != large)
+    let drawn = try Self.picture(of: Self.view(of: model).dynamicTypeSize(size), side: Self.roomy)
+    let right = try Self.picture(of: Self.card(of: model, foot: foot).dynamicTypeSize(size), side: Self.roomy)
+    let wrong = try Self.picture(of: Self.card(of: model, foot: other).dynamicTypeSize(size), side: Self.roomy)
+    #expect(drawn == right)
+    #expect(drawn != wrong)
   }
 
   /// The hint is for a wearer who is looking, so the card says whether the app
@@ -151,6 +162,23 @@ struct RevealedCardViewTests {
       model: model,
     )
     .environment(\.scenePhase, scenePhase)
+  }
+
+  /// The card `model` shows, under an overlay whose foot is laid out as
+  /// `foot` says.
+  private static func card(of model: DrawModel, foot: CardFoot) throws -> some View {
+    let reveal = try #require(RevealScreen(model: model))
+    return RevealingCard(
+      imageURL: reveal.card.imageURL,
+      aspectRatio: reveal.card.aspectRatio,
+      isReversed: reveal.isReversed,
+      isSettled: reveal.isSettled,
+    )
+    .overlay {
+      CardOverlay(reveal: reveal, showsNotSaved: false, foot: foot, showInfo: model.showInfo) { _ in
+        // A picture is not pressed.
+      }
+    }
   }
 
   /// A model with a card face up, its settings `on`.
